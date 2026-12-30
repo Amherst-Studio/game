@@ -28,6 +28,11 @@ namespace Amherst
         }
         void Deform129BeginFrame(){
             if(!deform129Tracing)return;
+            // The pair can run for thousands of frames. Keep just the current frame's steps.
+            if(dent234Reports!=null&&deform129Start!=Time.frameCount){
+                deform129Start=Time.frameCount;
+                System.Array.Clear(deform129Times,0,(int)Deform129Step.Count+1);
+            }
             deform129Row=Mathf.Min(Deform129Rows-1,Time.frameCount-deform129Start);
             deform129Step=Deform129Step.Queue;
             deform129Last=Watch.GetTimestamp();

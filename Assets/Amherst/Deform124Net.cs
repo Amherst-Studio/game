@@ -77,14 +77,28 @@ namespace Amherst
             Deform124Write(w,hit);
             Coop16Send(w);
         }
+        static bool Dent242Valid(Deform124Contact h,Bounds box){
+            var d=h.point-box.center;
+            float n=h.inward.sqrMagnitude;
+            return n>=.98f&&n<=1.02f&&h.dv>0&&h.dv<=.99f&&
+                Mathf.Abs(d.x)<=box.extents.x+1&&Mathf.Abs(d.z)<=box.extents.z+1&&h.point.y>=-1&&h.point.y<=4;
+        }
         void Deform124SendSnapshot(Wreck31Record record,int to=-1){
             if(!coop16On||coop16Client)return;
             var bytes=Deform124Snapshot(record);
             if(bytes==null||bytes.Length!=Deform124Bytes)return;
             var w=Coop16Begin16(C16Deform124);
             long key=record.car.key;
-            // This follows the matching #45 record, so the key is enough for a single packet.
+            // This follows the matching #45 record, so the key identifies the car.
             w.I32((int)key);w.I32((int)(key>>32));w.Byte(255);w.Bytes(bytes,0,bytes.Length);
+            var marks=record.deform124?.dent242Marks??default;
+            w.Byte(marks.count);
+            for(int i=0;i<marks.count;i++){
+                var h=marks[i];
+                w.Fixed16(h.point.x,1000);w.Fixed16(h.point.y,1000);w.Fixed16(h.point.z,1000);
+                w.Byte(127+Mathf.RoundToInt(h.inward.x*127));w.Byte(127+Mathf.RoundToInt(h.inward.y*127));
+                w.Byte(127+Mathf.RoundToInt(h.inward.z*127));w.Byte(Mathf.Max(1,Mathf.RoundToInt(h.dv*255)));
+            }
             if(to>=0)coop16.Send(to,w.Data,w.Length,true);
             else Coop16Send(w);
         }
@@ -102,8 +116,22 @@ namespace Amherst
             int body=r.Byte();
             if(!r.Ok||key==0)return;
             if(body==255){
-                if(r.Left!=Deform124Bytes){r.Ok=false;return;}
-                if(wreck31.TryGetValue(key,out var record))Deform124Restore(record,Deform124ReadSnapshot(r));
+                if(r.Left<Deform124Bytes+1||r.Left>Deform124Bytes+41){r.Ok=false;return;}
+                if(!wreck31.TryGetValue(key,out var record))return;
+                var bytes=Deform124ReadSnapshot(r);
+                var marks=new Deform124Patch{count=r.Byte()};
+                if(marks.count>4||r.Left!=10*marks.count){r.Ok=false;return;}
+                var bounds=Deform124Bounds(record.car);
+                for(int i=0;i<marks.count;i++){
+                    var h=new Deform124Contact{
+                        point=new Vector3(r.Fixed16(1000),r.Fixed16(1000),r.Fixed16(1000)),
+                        inward=new Vector3(r.Index(r.Byte(),255)-127,r.Index(r.Byte(),255)-127,r.Index(r.Byte(),255)-127)/127f,
+                        dv=r.Byte()/255f
+                    };
+                    if(!r.Ok||!Dent242Valid(h,bounds)){r.Ok=false;return;}
+                    h.inward.Normalize();marks[i]=h;
+                }
+                if(!Dent242Restore(record,bytes,marks))r.Ok=false;
                 return;
             }
             if(body>Valley.CarWidth.Length){r.Ok=false;return;}

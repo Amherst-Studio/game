@@ -17,7 +17,7 @@ namespace Amherst.Net16 {
         public string Listing126;
     }
     public sealed class Net16Session {
-        public const int Version=6,MaxPlayers=4,MaxPeers=5,MaxDatagram=1180,DefaultPort=47616,CodeLength=6,NameLength=16;
+        public const int Version=7,MaxPlayers=4,MaxPeers=5,MaxDatagram=1180,DefaultPort=47616,CodeLength=6,NameLength=16;
         public const int MaxMessage=32*1024,Part=1100;
         const int Queue=512,Window=32,BadLimit=24;
         // Long enough for a game that stands still to load or compile; then the other side is told.
