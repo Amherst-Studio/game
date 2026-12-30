@@ -63,6 +63,7 @@ namespace Amherst {
             internal List<FrontSite22> hitch131Fronts;
             internal Exception hitch131FrontError;
             internal HomeLight[] shops44;
+            internal List<Matrix4x4>[] zoom138Gravel;
         }
         readonly Stack<ReadBuffers> packets=new Stack<ReadBuffers>(Intro32Readers+1);
         // Two medium blocks and one large block cover the downtown row.
@@ -153,6 +154,7 @@ namespace Amherst {
             packet.hitch131PitsReady=packet.hitch131FrontsReady=false;
             packet.hitch131Fronts=null;packet.hitch131FrontError=null;
             packet.pits44=null;packet.shops44=null;
+            packet.zoom138Gravel=null;
             packet.stand.Clear();
             packet.understory.Clear();
             if(packets.Count<=(Intro32On?Intro32Readers:MaxReads))packets.Push(packet);
@@ -359,6 +361,7 @@ namespace Amherst {
             }
             data.IndexRoads(tile);
             data.rural.Prepare(data,tile);
+            if(!Valley.Headless)Zoom138PrepareGravel(tile,packet);
             tile.bank=ShoreProfile(origin);
             if(tile.ground!=null)Rally21Page.Stamp(cell,tile.ground,data.roads,tile.roadIds,origin);
             if(tile.ground!=null)Factions28Page.Stamp(cell,tile.ground,data.roads,tile.roadIds,origin);
