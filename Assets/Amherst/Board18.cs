@@ -39,7 +39,7 @@ namespace Amherst
         }
         sealed partial class StreetFleet
         {
-            readonly List<(int id,int finish,int state,Matrix4x4 pose,Pieces18 parts,Open18 open,int fabric128,Vector4 film133)> opened18=new();
+            readonly List<(int id,int finish,int state,Matrix4x4 pose,Pieces18 parts,Open18 open,int fabric128,Vector4 film133,Matrix4x4 dent152Cabin)> opened18=new();
             readonly List<Pieces18> pieces18=new List<Pieces18>();
             // The near car once more, as objects: the body, and each piece about its own pins.
             sealed class Pieces18
@@ -55,6 +55,7 @@ namespace Amherst
                 public Transform root;
                 internal MeshRenderer[] lining64;
                 internal int fabric64=-1;
+                internal float dent152Scale,dent152Offset;
                 internal bool shadow64,apart64;
                 internal Open18 blur129Owner;
                 internal readonly Doors18.Panel52[] panels52=new Doors18.Panel52[8];
@@ -166,6 +167,13 @@ namespace Amherst
                     int fabric=car.fabric128;
                     bool shadow=open==Player18;
                     bool apart=open.Wide>0;
+                    if(apart&&(made.dent152Scale!=car.dent152Cabin.m00||made.dent152Offset!=car.dent152Cabin.m03)){
+                        made.dent152Scale=car.dent152Cabin.m00;made.dent152Offset=car.dent152Cabin.m03;
+                        foreach(var view in made.lining64){
+                            view.transform.localScale=new Vector3(made.dent152Scale,1,1);
+                            view.transform.localPosition=new Vector3(made.dent152Offset,0,0);
+                        }
+                    }
                     if(made.fabric64!=fabric||made.shadow64!=shadow||made.apart64!=apart){
                         made.apart64=apart;
                         made.fabric64=fabric;made.shadow64=shadow;

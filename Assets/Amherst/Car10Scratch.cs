@@ -174,8 +174,9 @@ namespace Amherst
                 // Gouges keep their own heights along the panel, so one rub draws long lines and not dashes.
                 var line=c;line.y=math.round(c.y*25)/25;
                 var side=region<2?Vector3.forward:Vector3.right;
-                Car10Haze(region,line,along,reach*1.5f,tall*.8f,new Color32(196,190,190,(byte)(35+40*strength)));
-                for(int i=0;i<2;i++){
+                // Leave paint between door gouges. Their lower lips already carry the dirt.
+                if(region>=2)Car10Haze(region,line,along,reach*1.5f,tall*.8f,new Color32(196,190,190,(byte)(35+40*strength)));
+                for(int i=0;region>=2&&i<2;i++){
                     var at=line+side*((Car10Random()-.5f)*reach*1.6f)+Vector3.up*((Car10Random()-.9f)*tall*1.4f);
                     Car10Haze(region,at,along,.12f+.22f*Car10Random(),.014f+.022f*Car10Random(),new Color32(62,52,40,(byte)(70+60*Car10Random())));
                 }

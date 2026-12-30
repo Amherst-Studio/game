@@ -16,6 +16,43 @@ namespace Amherst
     //   -moveStrips      only the film strips, side on and from behind
     public sealed partial class Homecoming
     {
+        // Save the largest interval from the worst step. Format only after the run.
+        struct Door149Sample {
+            internal long ticks,bytes,totalBytes;
+            internal string part;
+            internal int frame,step;
+            internal M10 state;
+        }
+        Door149Sample door149Current,door149Worst;
+        long door149Mark,door149Bytes,door149Initial;
+        bool door149Timing;
+
+        void Door149Start(bool trace){
+            door149Timing=trace;
+            if(!trace)return;
+            door149Current=default;
+            door149Initial=door149Bytes=GC.GetAllocatedBytesForCurrentThread();
+            door149Mark=System.Diagnostics.Stopwatch.GetTimestamp();
+        }
+        partial void Door149Split(string part){
+            if(!door149Timing)return;
+            long now=System.Diagnostics.Stopwatch.GetTimestamp(),bytes=GC.GetAllocatedBytesForCurrentThread();
+            if(now-door149Mark>door149Current.ticks){
+                door149Current.ticks=now-door149Mark;
+                door149Current.bytes=bytes-door149Bytes;
+                door149Current.part=part;
+            }
+            door149Mark=now;door149Bytes=bytes;
+        }
+        void Door149End(double ms){
+            door149Timing=false;
+            if(ms<=m10CostWorst)return;
+            door149Worst=door149Current;
+            door149Worst.totalBytes=door149Bytes-door149Initial;
+            door149Worst.frame=Time.frameCount;
+            door149Worst.step=m10CostCount+1;
+            door149Worst.state=m10State;
+        }
         struct Move10Spot { public Vector2 start,dir,centre; public M10 kind; public Solid8Source source; public float rise,depth; public int area; }
         static readonly Vector2[] move10Areas={new Vector2(662,-1030),new Vector2(-389.5f,1575),new Vector2(-1021,113),new Vector2(-315,1608),new Vector2(300,500)};
         static readonly string[] move10AreaNames={"cherry lane","downtown","campus","town hall","school"};
@@ -107,6 +144,8 @@ namespace Amherst
             if(Move10Part("refusals"))yield return Move10Refusals();
             if(Move10Part("random"))yield return Move10Random();
             if(Move10Part("rag"))yield return Move10Rags(lane,way);
+            var worst=door149Worst;
+            if(worst.part!=null)Debug.Log(Move10F($"AMHERST move10 worst step {worst.step} frame {worst.frame} state {worst.state} largest {worst.part} {Move10Ms(worst.ticks):F4} ms allocated {worst.bytes} B of {worst.totalBytes} B on this thread"));
             Move10Line(m10CostSum/Math.Max(1,m10CostCount)<=.3&&m10CostWorst<=2,
                 Move10F($"step cost average {m10CostSum/Math.Max(1,m10CostCount):F3} ms worst {m10CostWorst:F2} ms over {m10CostCount} steps (limit .3 / 2)"));
             Debug.Log($"AMHERST move10 probe done, fails {move10Fails}, jumps {m10Jumps} vaults {m10Vaults} mantles {m10Mantles} refusals {m10Refusals} back-to-safe {m10Resets}");

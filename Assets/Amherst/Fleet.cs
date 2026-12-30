@@ -130,9 +130,7 @@ namespace Amherst {
                     // The first three cells are paint (Cars18.Coat): colour without metal under a clear coat, as Unity's Complex Lit
                     // has it. Coat map: red is how much coat, green its smoothness.
                     var coat=new Color32[entries];
-                    // Four fifths of a full coat: what cars mirror is the open sky alone, and in a street its
-                    // bright low band stands behind houses and trees.
-                    for(int i=0;i<3;i++)coat[i]=new Color32(204,242,0,255);
+                    for(int i=0;i<3;i++)coat[i]=new Color32(255,240,0,255);
                     mask18=mask;cells18=baseColors;coat18=Shaded18(coat,Rows18.Coat);
                     // Last three cells: brake lamps, headlamps, tail lamps.
                     lights[entries-3]=new Color32(6,0,0,255);brakes[entries-3]=new Color32(255,3,1,255);
@@ -239,7 +237,11 @@ namespace Amherst {
                 // The file stores half extents; callers want whole body sizes.
                 for(int i=0;i<Shapes&&i<length.Length&&i<width.Length;i++){length[i]=sizes[i].length*2;width[i]=sizes[i].width*2;}
             }
+            // Only moving shells that passed fleet culling can carry a seated driver.
+            readonly Vector3[] gloss152Bodies=new Vector3[256];
+            int gloss152Count;
             public void Reset(Vector3 eye){
+                gloss152Count=0;
                 Paint133Begin();
                 cars128BayCount=0;
                 cars128Kit?.Begin(eye);
@@ -286,6 +288,7 @@ namespace Amherst {
                 int old129=rolling129?Car10Previous(id,cars128Id,lod,pose,ref now,rack79,out slot129,loose129):-1;
                 var body=now.Body(in pose);
                 if(lift!=0)body=Matrix4x4.Translate(Vector3.up*lift)*body;
+                if(moving&&gloss152Count<gloss152Bodies.Length)gloss152Bodies[gloss152Count++]=body.GetPosition();
                 if(slot129>=0){car10Now[slot129].body=body;car10Now[slot129].blur129Travel=travel;}
                 var at=new Car10Pose{objectToWorld=body,prevObjectToWorld=old129<0?body:car10Was[old129].body};
                 var damage=Homecoming.Game?.Wreck31Finish(pos);
@@ -316,6 +319,15 @@ namespace Amherst {
                     contact.Add(body*Matrix4x4.Scale(new Vector3(1.1f,1,2.3f)));
                     return;
                 }
+                // The extra upholstery is a rigid insert. Keep its outside edges behind both doors.
+                var dent152Cabin=Matrix4x4.identity;
+                if(bend128!=null){
+                    var steel=bend128.steel;
+                    float left=Mathf.Min(.31f,steel.bend.left*1.42f),right=Mathf.Min(.31f,steel.bend.right*1.42f);
+                    dent152Cabin.m00=1-(left+right)/(1.55f*steel.width);
+                    dent152Cabin.m03=(left-right)*.5f;
+                    at.objectToWorld*=dent152Cabin;at.prevObjectToWorld*=dent152Cabin;
+                }
                 Transform[] panels128=null;
                 if(burnt){
                     if(dent)dented.Add((dent,pane,finish,-1,body,false,false,seat124,id,film133));
@@ -324,7 +336,7 @@ namespace Amherst {
                 else if(pieces&&Prepare38(id,dent,pane) is Pieces18 ready){
                     panels128=ready.parts;
                     if(seat124!=null)seat124.shell=ready.root;
-                    opened18.Add((id,finish,state,body,ready,open52,fabric128,film133));
+                    opened18.Add((id,finish,state,body,ready,open52,fabric128,film133,dent152Cabin));
                     // The open model borrows the shell, but its sprung hood still needs a parent.
                     if(dent)dented.Add((dent,pane,finish,state,body,false,true,null,id,film133));
                     if(open52.Wide<=0)Queue64(id,fabric128,at,open52==Player18);
@@ -480,6 +492,7 @@ namespace Amherst {
             }
             public void Draw(Matrix4x4 playerContact){
                 Homecoming.Game?.EndBodies78();
+                Homecoming.Game?.Gloss152Seats(gloss152Bodies,gloss152Count);
                 if(playerContact.m33!=0)contact.Add(playerContact*Matrix4x4.TRS(
                     new Vector3(0,0,.087f),Quaternion.identity,new Vector3(1.15f,1,2.35f)));
                 for(int i=0;i<parts.Length;i++){

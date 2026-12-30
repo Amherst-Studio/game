@@ -11,14 +11,9 @@ namespace Amherst
     {
         Texture2D CaptureView(){
             if(auditTarget==null)return ScreenCapture.CaptureScreenshotAsTexture();
-            var restore=RenderTexture.active;
             var image=new Texture2D(auditTarget.width,auditTarget.height,TextureFormat.RGB24,false);
-            try{
-                RenderTexture.active=auditTarget;
-                image.ReadPixels(new Rect(0,0,auditTarget.width,auditTarget.height),0,0,false);
-                return image;
-            }catch{Destroy(image);throw;}
-            finally{RenderTexture.active=restore;}
+            try{ReadPicture(auditTarget,image);return image;}
+            catch{Destroy(image);throw;}
         }
 
         readonly int[] tour={1,2,3,4,5,9,10,11,12,13,14,15,0};

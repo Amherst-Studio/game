@@ -7,7 +7,7 @@ namespace Amherst
 {
     static class ImportMesh
     {
-        public static IEnumerable<(int id,Mesh mesh)> Read(string name){
+        public static IEnumerable<(int id,Mesh mesh)> Read(string name,bool dent152Body=false){
             var file=Resources.Load<TextAsset>(name);
             // The body colour of the player's cars has no picture of its own; its place in the texture says how much sky a corner sees.
             int coat=name=="Coupe"||name.EndsWith("/Coupe")||name.EndsWith("/Parked")?14:
@@ -25,6 +25,10 @@ namespace Amherst
                         if(id==coat)uv[i]=new Vector2(.5f,Cars18.Sky18(pos[i],norm[i]));
                     }
                     System.Buffer.BlockCopy(reader.ReadBytes(n*4),0,indices,0,n*4);Doors18.Sort(name+" "+id,indices);
+                    if(dent152Body&&(id==coat||coat==14&&(id==1||id==20))){
+                        Doors18.Dent152Panel(name+" "+id,ref pos,ref norm,ref uv,ref indices);
+                        count=pos.Length;
+                    }
                     var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name=name+" "+id,indexFormat=count>65535?IndexFormat.UInt32:IndexFormat.UInt16,vertices=pos,normals=norm,uv=uv,triangles=indices};
                     mesh.RecalculateBounds();mesh.RecalculateTangents();
                     yield return (id,mesh);
@@ -56,6 +60,7 @@ namespace Amherst
                 coatTone18=Strip(tone,false);coatSky18=Strip(sky,true);
             }
             var m=Paint133.Surface(new Material(Resources.Load<Material>("CarPaint")),2);
+            m.SetFloat("_ClearCoatMask",1);
             m.SetTexture("_BaseMap",coatTone18);m.SetTexture("_OcclusionMap",coatSky18);
             return m;
         }
@@ -84,7 +89,7 @@ namespace Amherst
                 // Opaque, nonmetallic red enamel covers the brake castings.
                 // Retain diffuse colour under the wheel arch without emission.
                 case 16:m=Paint(.935f,.122f,.068f,0,.65f);break;
-                case 14:case 15:case 20:m=Paint(.75f,.78f,.82f,.94f,.94f);break;
+                case 14:case 15:case 20:m=Paint(.75f,.78f,.82f,1,.975f);break;
                 case 17:m=Paint(.34f,.34f,.351f,.65f,.67f);break;
                 case 21:m=Paint(.48f,.512f,.559f,.74f,.74f);break;
                 case 18:case 19:m=Paint(.081f,.079f,.073f,0,.24f,.75f);break;   // tyres

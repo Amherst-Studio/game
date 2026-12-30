@@ -17,7 +17,7 @@ namespace Amherst
             Radio15InCabin&&(Actions.Held(Cmd.Radio)||Actions.Held(Cmd.RadioAlt)||Pad16.RadioHold);
 
         void Mouse132Sync(bool release=false){
-            if(testing||Valley.Testing||coop16ServerOn||Valley.Headless)return;
+            if((testing||Valley.Testing)&&!Valley.Has("-gfxScreen")||coop16ServerOn||Valley.Headless)return;
             bool free=release||!Application.isFocused||Mouse132Pointer||Actions.Tap(Cmd.Pause);
             bool capture=!free&&!Pad16.UsingPad;
             var mode=capture?CursorLockMode.Locked:CursorLockMode.None;

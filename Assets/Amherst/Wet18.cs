@@ -90,18 +90,18 @@ namespace Amherst
             lastWet=wet;lastStops=stops;
             // A dry street needs Box Projection, which is on in the URP assets of High and Ultra. Without it every window would show
             // the same far away street, and the sky is better.
-            if(wet<.05f&&!UniversalRenderPipeline.asset.reflectionProbeBoxProjection){
-                current=-1;
+            bool enabledHere=QualitySettings.GetQualityLevel()>0&&(wet>=.05f||UniversalRenderPipeline.asset.reflectionProbeBoxProjection);
+            if(!enabledHere){
                 foreach(var p in places){p.filled=false;if(p.open)Open(p,false);}
-                return;
+                if(current<0)return;
             }
             // Much too bright or too dark, and the player has been driving on: better the sky than that.
             foreach(var p in places)if(p.open&&Mathf.Abs(p.stops-stops)>2)Open(p,false);
             if(current>=0){
                 var p=places[current];
                 if(ticket>=0&&p.probe.IsFinishedRendering(ticket)){
-                    p.filled=true;misses=0;current=-1;
-                    if(Mathf.Abs(p.stops-stops)<=2)Open(p,true);
+                    p.filled=enabledHere;misses=0;current=-1;
+                    if(p.filled&&Mathf.Abs(p.stops-stops)<=2)Open(p,true);
                     Announce();
                 }else if(ticket<0||Time.frameCount-started>Patience){
                     current=-1;
@@ -168,6 +168,9 @@ namespace Amherst
         WetProbes18 wetProbes18;
         void Wet18Frame(Camera cam){
             if(Valley.Headless)return;
+#if AMHERST_TESTS
+            if(Homecoming.Gloss152Without=="probe")return;
+#endif
             if(wetProbes18==null){
                 var go=new GameObject("Wet street probes");
                 go.transform.SetParent(transform,false);

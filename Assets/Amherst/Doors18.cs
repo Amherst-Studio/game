@@ -12,7 +12,14 @@ namespace Amherst
     // drawn whole, as it always was; only while a door moves do those three stand in its place, each on its own object.
     static class Doors18
     {
-        sealed class Entry {public int triangles;public int[][] runs=new int[2][];}
+        sealed class Entry {
+            internal int[] dent152Sizes;
+            internal int Dent152Count(int side){
+                int n=0;
+                for(int i=1;i<runs[side].Length;i+=2)n+=runs[side][i];
+                return n*3;
+            }
+            public int triangles;public int[][] runs=new int[2][];}
         static Dictionary<string,Entry> table;
         static Dictionary<string,Entry> Table{get{
             if(table!=null)return table;
@@ -39,6 +46,14 @@ namespace Amherst
             var from=(int[])ids.Clone();int at=0;
             for(int s=0;s<3;s++)for(int t=0;t<side.Length;t++)if(side[t]==s){ids[at++]=from[t*3];ids[at++]=from[t*3+1];ids[at++]=from[t*3+2];}
         }
+        // Only the readable crash copy has extra faces. Preserve the sorted door boundaries.
+        internal static void Dent152Panel(string part,ref Vector3[] points,ref Vector3[] normals,ref Vector2[] uv,ref int[] ids){
+            if(Table.TryGetValue(part,out var e)){
+                int left=e.Dent152Count(0),right=e.Dent152Count(1);
+                e.dent152Sizes=new[]{ids.Length-left-right,left,right};
+                Cars18.Dent152Divide(e.dent152Sizes,ref points,ref normals,ref uv,ref ids,int.MaxValue);
+            }else Cars18.Dent152Divide(new[]{ids.Length},ref points,ref normals,ref uv,ref ids,int.MaxValue);
+        }
         // Body, left door, right door of each part. Taken just before it goes to the graphics card, where it cannot be read.
         static readonly Dictionary<string,Mesh[]> shut=new Dictionary<string,Mesh[]>();
         public static void Keep(Mesh mesh){
@@ -48,8 +63,10 @@ namespace Amherst
         }
         static Mesh[] Cut(Mesh mesh,string part){
             var e=Table[part];var whole=new Whole(mesh);
-            int Count(int s){int n=0;for(int i=1;i<e.runs[s].Length;i+=2)n+=e.runs[s][i];return n*3;}
-            int left=Count(0),right=Count(1),body=e.triangles*3-left-right;
+            bool divided=mesh.GetIndexCount(0)!=e.triangles*3;
+            int left=divided?e.dent152Sizes[1]:e.Dent152Count(0);
+            int right=divided?e.dent152Sizes[2]:e.Dent152Count(1);
+            int body=divided?e.dent152Sizes[0]:e.triangles*3-left-right;
             return new[]{whole.Take(part+" body",(0,body)),whole.Take(part+" left door",(body,left)),whole.Take(part+" right door",(body+left,right))};
         }
 

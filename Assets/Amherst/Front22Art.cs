@@ -119,8 +119,6 @@ namespace Amherst {
             }
             soft.Apply(true,true);
             mist=MakeInk("UnlitTransparent",soft);tv=MakeInk("UnlitTransparent",soft);warm=MakeInk("UnlitTransparent",soft);
-            tv.SetColor("_BaseColor",new Color(.47f,.71f,1,.67f));
-            warm.SetColor("_BaseColor",new Color(1,.73f,.39f,.49f));
             Quad(V(-.5f,-.5f,0),V(-.5f,.5f,0),V(.5f,.5f,0),V(.5f,-.5f,0),0);
             uv[0]=Vector2.zero;uv[1]=Vector2.up;uv[2]=Vector2.one;uv[3]=Vector2.right;
             Make(Part.Mist,mist);
@@ -309,6 +307,14 @@ namespace Amherst {
 #endif
         internal void Begin(){
             instances=0;fade=1;
+            // Light the lower sash evenly instead of showing the round smoke mask.
+            float night=NightRig.Night150Dark;
+            var scale=Vector2.one*Mathf.Lerp(1,.25f,night);
+            tv.SetTextureScale("_BaseMap",scale);warm.SetTextureScale("_BaseMap",scale);
+            tv.SetTextureOffset("_BaseMap",(Vector2.one-scale)*.5f);
+            warm.SetTextureOffset("_BaseMap",(Vector2.one-scale)*.5f);
+            tv.SetColor("_BaseColor",new Color(.47f,.71f,1,Mathf.Lerp(.67f,.085f,night)));
+            warm.SetColor("_BaseColor",new Color(1,.73f,.39f,Mathf.Lerp(.49f,.06f,night)));
             var c=Color.Lerp(new Color(.76f,.76f,.73f,.24f),new Color(.41f,.46f,.52f,.18f),Valley.Night);
             mist.SetColor("_BaseColor",c);
         }

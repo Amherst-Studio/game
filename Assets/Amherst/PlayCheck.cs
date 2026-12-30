@@ -191,6 +191,7 @@ namespace Amherst
             "-ground96Probe",
             "-odd84Probe",
             "-paint133Probe",
+            "-gloss151Probe",
             "-lord124Probe",
             "-name132Probe",
             "-season127Probe",
@@ -199,7 +200,11 @@ namespace Amherst
             "-sounds128Probe",
             "-valley127Probe",
             "-verse127Probe",
+            "-plants145Probe",
             "-view132Probe",
+            "-shade145Probe",
+            "-day155Probe",
+            "-night148Probe",
             "-weight134Probe",
             "-wild127Probe",
             "-woods128Probe",
@@ -598,9 +603,14 @@ namespace Amherst
                 Application.Quit(blur129Finished&&blur129Failures==0?0:3);yield break;
             }
             if(Valley.Has("-paint133Probe")){yield return ShotGuard(Paint133Probe());Application.Quit(paint133Passed?0:3);yield break;}
+            if(Valley.Has("-gloss151Probe")){yield return ShotGuard(Gloss151Probe());Application.Quit(gloss151Passed?0:3);yield break;}
             if(Valley.Has("-cars128Probe")){yield return ShotGuard(Cars128Probe());Application.Quit(cars128Passed?0:3);yield break;}
             if(Valley.Has("-fronts128Probe")){yield return ShotGuard(Fronts128Probe());Application.Quit();yield break;}
+            if(Valley.Has("-plants145Probe")){yield return ShotGuard(Plants145Probe());Application.Quit();yield break;}
             if(Valley.Has("-view132Probe")){yield return ShotGuard(View132Probe());Application.Quit();yield break;}
+            if(Valley.Has("-shade145Probe")){yield return ShotGuard(Shade145Probe());Application.Quit();yield break;}
+            if(Valley.Has("-day155Probe")){yield return ShotGuard(Day155Probe());Application.Quit(day155Passed?0:3);yield break;}
+            if(Valley.Has("-night148Probe")){yield return ShotGuard(Night148Probe());Application.Quit();yield break;}
             foreach(var own in ownTests)if(Valley.Has(own)){Directory.CreateDirectory(TestFolder);yield break;}
             Directory.CreateDirectory(TestFolder);
             if(Valley.Has("-pace17Probe")){yield return ShotGuard(Pace17Probe());yield break;}

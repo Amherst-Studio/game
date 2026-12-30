@@ -32,7 +32,7 @@ namespace Amherst
             public Quaternion head,upper,lower,wrist;   // head as posed, in the car; the right arm's own turns
             public float look;
         }
-        sealed class Still23 { public Transform root;public MeshFilter filter;public MeshRenderer renderer;public int rig=-1,look=-1,seat=-1; }
+        sealed class Still23 { internal Vector3 gloss152Origin; public Transform root;public MeshFilter filter;public MeshRenderer renderer;public int rig=-1,look=-1,seat=-1; }
         // What a car has been doing, for the head and the hand.
         struct Mind23 { public int key,seen;public Vector3 forward;public float turning,wave;public bool waiting; }
 
@@ -56,6 +56,38 @@ namespace Amherst
         static double Drivers23Ms(long from)=>(System.Diagnostics.Stopwatch.GetTimestamp()-from)*1000.0/System.Diagnostics.Stopwatch.Frequency;
 #endif
         const int Looks23=People20Rig.Outfits;
+
+        // The player and pooled people are posed before the final car list is known.
+        bool gloss152Hidden;
+        internal void Gloss152Seats(Vector3[] bodies,int count){
+            if(coop16ServerOn)return;
+            bool Present(Vector3 at){
+                for(int i=0;i<count;i++)if((bodies[i]-at).sqrMagnitude<=1)return true;
+                // Delivered sports cars have their own shell outside the fleet.
+                foreach(var peer in summon124Peers){
+                    var shell=peer?.view?.shell;
+                    if(shell&&shell.gameObject.activeInHierarchy&&(shell.position-at).sqrMagnitude<=1)return true;
+                }
+                return false;
+            }
+            if(walking)gloss152Hidden=false;
+            else if(driver&&car){
+                bool hidden=!bus30Taken&&(street13Other||FleetOwn78&&!missions13Lent)&&!Present(car.position);
+                if(hidden!=gloss152Hidden){
+                    gloss152Hidden=hidden;
+                    driver.gameObject.SetActive(!hidden);
+                }
+            }
+            if(!root23)return;
+            foreach(var g in figures23)if(g!=null){
+                bool hidden=!Present(g.root.position);
+                var person=g.rig.person;
+                if(person.skin.forceRenderingOff!=hidden)person.skin.forceRenderingOff=hidden;
+                if(person.mid&&person.mid.forceRenderingOff!=hidden)person.mid.forceRenderingOff=hidden;
+            }
+            foreach(var s in stills23)if(s!=null&&s.root.gameObject.activeSelf)
+                s.renderer.forceRenderingOff=!Present(s.gloss152Origin);
+        }
 
         void Drivers23Tick(float dt){
             if(root23==null||built23<Police28Bodies||coop16ServerOn)return;
@@ -493,6 +525,7 @@ namespace Amherst
             int seat=s.seat==Seat23.Driver?0:1;
             if(still.rig!=s.rig||still.seat!=seat){still.rig=s.rig;still.seat=seat;still.filter.sharedMesh=meshes23[s.rig*2+seat];still.look=-1;}
             if(still.look!=s.look){still.look=s.look;still.renderer.sharedMaterials=wear23[s.rig*Looks23+s.look];}
+            still.gloss152Origin=r.at;
             still.root.SetPositionAndRotation(r.at+r.turn*hips,r.turn);
             still.root.localScale=new Vector3(size,size,size);
             if(!still.root.gameObject.activeSelf)still.root.gameObject.SetActive(true);

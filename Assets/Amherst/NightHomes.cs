@@ -94,7 +94,7 @@ namespace Amherst {
             float fog=Mathf.Exp(-Vector3.Distance(at,Valley.CamPos)*Valley.FogDensity);
             var tint=new Color(colour.x,colour.y,colour.z,fog*Mathf.Min(back,1)*1.6f);
             float width=radius*.55f;
-            homeWashes.Quad(at,side*width,Vector3.up*width,tint);
+            if(back>0)homeWashes.Quad(at,side*width,Vector3.up*width,tint);
             var centre=at+ahead*(radius*.34f);
             float Height(Vector3 pos)=>Data.Height(new Vector2(pos.x,-pos.z));
             centre.y=Height(centre)+.06f;
@@ -113,12 +113,14 @@ namespace Amherst {
         }
         void HomePorch(Vector3 at,Vector3 ahead,float fade,float power){
             float wet=1+.25f*Valley.Rain;
-            // the wash on wall, floor and step close by, then the wider, weaker spread onto lawn and walk
-            HomeSpillAdd(at,ahead,new Vector3(.17f,.08f,.024f)*(fade*power*wet),3.6f,.75f,6.5f*fade*power);
-            HomeSpillAdd(at+ahead*1.3f+Vector3.down*.55f,ahead,new Vector3(.052f,.028f,.009f)*(fade*power*wet),5.4f,.6f,2.8f*fade*power);
+            // Let the spot light the siding. A wall card also paints the roof and trees.
+            float night=NightRig.Night150Dark,wall=1-night;
+            HomeSpillAdd(at,ahead,new Vector3(.17f,.08f,.024f)*(fade*power*wet),3.6f,.75f*wall,6.5f*fade*power);
+            HomeSpillAdd(at+ahead*1.3f+Vector3.down*.55f,ahead,new Vector3(.052f,.028f,.009f)*(fade*power*wet),5.4f,.6f*wall,2.8f*fade*power);
             if(nightRig!=null&&homeCoronaCount<HomeSpills&&Valley.Visible(at,1)){
-                float g=fade*power;
-                homeCoronaCount++;nightRig.porches.Night(at,.17f,.22f,0,2.1f*g,1.3f*g,.56f*g);
+                float facing=Vector3.Dot(ahead,(Valley.CamPos-at).normalized);
+                float g=fade*power*Mathf.Lerp(1,.42f*NightRig.Ramp(0,.3f,facing),night);
+                homeCoronaCount++;nightRig.porches.Night(at,Mathf.Lerp(.17f,.13f,night),.22f*wall,0,2.1f*g,1.3f*g,.56f*g);
             }
         }
         // After NightDraw and FabricDraw: gather and draw everything that lands.
@@ -142,7 +144,7 @@ namespace Amherst {
                             if(!HomeHours.Lit(light.rank,homeShare))continue;
                             homeWindowsLit++;
                             HomeSpillAdd(light.at+light.ahead*.3f,light.ahead,new Vector3(.068f,.035f,.01f)*(fade*(1+.25f*Valley.Rain)),
-                                3.1f+light.size,.62f,3.4f*fade);
+                                3.1f+light.size,.62f*(1-NightRig.Night150Dark),3.4f*fade);
                         }else{
                             if(light.rank/255f>=homeShare.z)continue;
                             homePorchesLit++;

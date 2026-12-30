@@ -45,7 +45,12 @@ namespace Amherst {
             try{LoadTrees18();plants13=true;}
             catch(Exception e){Debug.LogError("AMHERST plants13 disabled: "+e.Message);}
         }
-        void Flora13Release(){plants13=false;}
+        void Flora13Release(){
+            plants13=false;
+            if(woods156Templates)Destroy(woods156Templates);
+            foreach(var material in woods156Materials)Destroy(material);
+            woods156Materials.Clear();
+        }
         void Flora13Clear(){
             if(plants13)foreach(var k in kinds18)k.far.Clear();
         }
@@ -63,8 +68,15 @@ namespace Amherst {
             if(tree.species<18)m.m13+=.06f;
             // Planted yard fronds carry the final prefab transform. Wild fronds
             // and existing tree-based shrubs still use thicket substitution.
+            // Keep mapped roots and yard fits intact. Wild brush varies in small colonies.
+            if(k==Evergreen13&&!tree.yardRoot&&tree.species>=18){
+                float stand=Valley.Hash01(Mathf.FloorToInt(m.m03*.25f),Mathf.FloorToInt(m.m23*.25f));
+                if(stand<.29f)k=Rhodo13;
+                else if(stand<.48f)k=Burning13;
+            }
             Shrub18(k,tree.species>=18?3+tree.species-18:tree.species%3,m,grown,d,kept,n,
-                fitted:tree.yardRoot&&tree.species>=18);
+                fitted:tree.yardRoot&&tree.species>=18,
+                wild:!tree.yardRoot&&tree.model13==Evergreen13&&tree.brushRange==157);
         }
         // Foundation beds (YardCover.cs): kind 0..2 is the house's own shrub.
         void Flora13Bed(int brush,Vector2 p,in Matrix4x4 m,float d){

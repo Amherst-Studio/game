@@ -204,7 +204,8 @@ namespace Amherst
         static Vector3 Idle133Pocket(CastRig rig)=>rig.right.thigh.position+
             (rig.body.right*.096f+rig.body.forward*.115f+Vector3.up*.072f)*rig.WorldSize;
 
-        static void Idle133Reach(CastRig rig,Idle133Action action,Vector3 point,float t){
+        void Idle133Reach(CastRig rig,Idle133Action action,Vector3 point,float t){
+            Idle133Track(rig).Door149Contact=t>=(action==Idle133Action.Door?.73f:.32f);
             float w=Idle133Envelope(t);
             if(action==Idle133Action.Door)w=Mathf.SmoothStep(0,1,t*2.4f);
             var pocket=Idle133Pocket(rig);

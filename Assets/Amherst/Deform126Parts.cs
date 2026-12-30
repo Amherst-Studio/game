@@ -14,6 +14,7 @@ namespace Amherst
             internal MeshRenderer view;
             internal BoxCollider box;
             internal float life;
+            internal Deform124State dent154MirrorOwner;
             internal bool deform129Reserved;
         }
         readonly Deform126Loose[] deform126Loose=new Deform126Loose[12];
@@ -28,16 +29,16 @@ namespace Amherst
                 width=size.x*.5f,length=size.z*.5f,height=state.bounds.max.y};
             if(Deform124Model(r.car.key)>=0||id<0){
                 f.lamp=new Vector3(.63f,.64f,state.bounds.max.z-.19f);
-                f.axle=Deform124Model(r.car.key)==1?1.325f:1.486f;
-                f.length=state.bounds.max.z;f.jamb=.87f;f.latch=-.62f;f.radius=.37f;f.deck=true;
+                f.dent152Axle=1.38f;f.dent152Radius=.34f;f.dent156InnerTread=.55f;
+                f.dent152Tail=new Vector3(.64f,.73f,state.bounds.min.z+.12f);
+                f.length=state.bounds.max.z;f.jamb=.87f;f.latch=-.62f;
             }else{
                 var b=Cars18.Body(id);
                 f.lamp=Cars18.V(b.head);f.lamp.x=Mathf.Abs(f.lamp.x);
-                f.trim=Deform126Trim(id);
-                f.axle=b.front;f.radius=b.radius;f.jamb=b.pieces[0].Pivot.z;
+                f.dent152Tail=Cars18.V(b.tail);f.dent152Tail.x=Mathf.Abs(f.dent152Tail.x);
+                f.dent152Axle=b.front;f.dent152Radius=b.radius;f.dent156InnerTread=b.track-b.tread*.5f;
+                f.jamb=b.pieces[0].Pivot.z;
                 f.latch=b.pieces[0].panel52.box.min.z;
-                f.deck=id==Cars18.Sedan||id==Cars18.Muscle||id==Cars18.Taxi||id==Cars18.Police||
-                    id==Cars18.Sedan2||id==Cars18.WhiteSedan||id==Cars18.Orchard124;
             }
             return f;
         }
@@ -58,7 +59,7 @@ namespace Amherst
                 }
                 v.enabled=true;
             }
-            Attach(body.gap126);Attach(body.metal126);Attach(body.flap126);
+            Attach(body.dent152Scuff);Attach(body.gap126);Attach(body.flap126);
             if(body.flap126){
                 var paint=body.trim126?body.trim126:parent.GetComponent<MeshRenderer>().sharedMaterial;
                 body.flap126.sharedMaterial=paint;
@@ -72,7 +73,7 @@ namespace Amherst
                 if(!release)return;
                 Destroy(v.GetComponent<MeshFilter>().sharedMesh);Destroy(v.gameObject);
             }
-            Clear(body.gap126,release);Clear(body.metal126,release);Clear(body.flap126,release);
+            Clear(body.dent152Scuff,release);Clear(body.gap126,release);Clear(body.flap126,release);
             body.sprung126=0;
         }
         static void Deform126Layer(Deform124Worker w,Crash8Shape_ body,ref MeshRenderer view,string name,Material material,
@@ -87,7 +88,7 @@ namespace Amherst
         void Deform127Overlay(Deform124Worker w,Crash8Layer layer,NativeList<Deform126Vertex> vertices,bool glass){
             if(!layer.mesh)return;
             if(vertices.Length==0){layer.go.SetActive(false);return;}
-            if(glass&&w.deform127Sent==0&&!layer.go.activeSelf&&w.job.patch.count>0)
+            if(glass&&(w.steel126.flags&S.Glass)!=0&&w.deform127Sent==0&&!layer.go.activeSelf&&w.job.patch.count>0)
                 LifeFx82("fx.screen82",w.record.car.at+w.record.car.turn*w.steel126.bend.crack,.36f);
             Deform127Stream(w,layer.mesh,layer.go,vertices);
         }
@@ -96,8 +97,10 @@ namespace Amherst
             const MeshUpdateFlags quiet=MeshUpdateFlags.DontRecalculateBounds|MeshUpdateFlags.DontValidateIndices|MeshUpdateFlags.DontNotifyMeshUsers;
             if(at==0){
                 if(n>4096&&go)go.SetActive(false);
-                mesh.SetVertexBufferParams(n,deform124Layout);
-                mesh.SetIndexBufferParams(n,IndexFormat.UInt32);
+                if(loose==0||mesh.vertexCount<n){
+                    mesh.SetVertexBufferParams(n,deform124Layout);
+                    mesh.SetIndexBufferParams(n,IndexFormat.UInt32);
+                }
             }
             int count=Mathf.Min(n-at,4096);
             mesh.SetVertexBufferData(vertices.AsArray(),at,at,count,0,quiet);
@@ -112,7 +115,7 @@ namespace Amherst
             mesh.bounds=box;
             if(go&&!go.activeSelf)go.SetActive(true);
         }
-        // Budget the cover, exposed edges and each dropped part independently.
+        // Budget each detached part independently.
         bool Deform126Upload(Deform124Worker w,Crash8Shape_ body,int step){
             var cuts=w.cut126;
             switch(step){
@@ -120,10 +123,6 @@ namespace Amherst
                     Deform126Layer(w,body,ref body.gap126,"Crash8 gaps",crash8DeadLamp,cuts.black);
                     break;
                 case 1:
-                    Deform129Metal();
-                    Deform126Layer(w,body,ref body.metal126,"Crash8 metal",deform126Metal,cuts.steel);
-                    break;
-                case 2:
                     Material paint=null;
                     if(body.parent126)paint=body.trim126?body.trim126:body.parent126.GetComponent<MeshRenderer>().sharedMaterial;
                     else if(!body.fleet)foreach(var p in body.parts)if(p.paint&&p.view){paint=p.view.sharedMaterial;break;}
@@ -139,12 +138,15 @@ namespace Amherst
                     if((w.broken126&S.Hood)!=0)body.sprung126=1.4f;
                     Deform126Flap(w.record,0);
                     break;
-                case 3:case 4:case 5:case 6:
-                    int bit=step==3?S.LeftMirror:step==4?S.RightMirror:step==5?S.DropL126:S.DropR126;
+                case 2:case 3:case 4:case 5:
+                    int bit=step==2?S.LeftMirror:step==3?S.RightMirror:step==4?S.DropL126:S.DropR126;
                     if((w.broken126&bit)!=0&&cuts.Loose(bit).Length!=0)Deform126Drop(w,bit);
                     break;
-                case 7:Deform127Overlay(w,body.screen,cuts.deform127Glass,true);break;
-                case 8:Deform127Overlay(w,body.lamp,cuts.deform127Lens,false);break;
+                case 6:Deform127Overlay(w,body.screen,cuts.deform127Glass,true);break;
+                case 7:Deform127Overlay(w,body.lamp,cuts.deform127Lens,false);break;
+                case 8:
+                    Deform126Layer(w,body,ref body.dent152Scuff,"Fold scratches",deform126Metal,cuts.dent152Steel);
+                    break;
                 default:return false;
             }
             return true;
@@ -190,7 +192,15 @@ namespace Amherst
                 piece.rigid=go.AddComponent<Rigidbody>();
                 piece.rigid.interpolation=RigidbodyInterpolation.Interpolate;
                 piece.rigid.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;
-                if(piece.view)Blur129.Track(go.transform,piece.rigid);
+                if(piece.view){
+                    Blur129.Track(go.transform,piece.rigid);
+                    piece.view.sharedMaterial=crash8DeadLamp;
+                    Blur129.MaterialPass(crash8DeadLamp);
+                    Blur129.MaterialPass(deform126Metal);
+                    // Warm the first stream and renderer while the pooled object is inactive.
+                    piece.mesh.SetVertexBufferParams(3072,deform124Layout);
+                    piece.mesh.SetIndexBufferParams(3072,IndexFormat.UInt32);
+                }
             }
             return piece;
         }
@@ -204,6 +214,7 @@ namespace Amherst
                 deform126Next=(deform126Next+1)%deform126Loose.Length;
                 piece.deform129Reserved=true;
                 piece.rigid.gameObject.SetActive(false);
+                piece.dent154MirrorOwner=null;
                 piece.life=0;
             }
             // Check the shared budget between the final mesh upload and waking the body.
@@ -212,8 +223,6 @@ namespace Amherst
                 if(worker.deform127Sent==0)worker.deform127Sent=-1;
                 return;
             }
-            worker.deform127Sent=0;
-            piece.deform129Reserved=false;worker.deform129Piece=null;
             var rigid=piece.rigid;
             var car=worker.record.car;
             bool mirror=bit==S.LeftMirror||bit==S.RightMirror;
@@ -222,27 +231,33 @@ namespace Amherst
             // The authority can place the same solid without loading the render mesh.
             var mount=mirror?new Vector3(side*(form.width+.055f),form.height*.68f,form.jamb-.22f):
                 new Vector3(side*form.lamp.x,form.lamp.y,form.lamp.z);
-            piece.box.size=mirror?new Vector3(.19f,.13f,.13f):new Vector3(.31f,.15f,.17f);
-            if(piece.view){
-                piece.view.sharedMaterial=mirror?crash8DeadLamp:deform126Metal;
-                Blur129.MaterialPass(piece.view.sharedMaterial);
+            if(!piece.view||worker.deform127Sent==-1){
+                piece.box.size=mirror?new Vector3(.19f,.13f,.13f):new Vector3(.31f,.15f,.17f);
+                if(piece.view)piece.view.sharedMaterial=mirror?crash8DeadLamp:deform126Metal;
+                var center=piece.mesh?piece.mesh.bounds.center:mount;
+                piece.box.center=center;
+                rigid.mass=mirror?.66f:1.45f;
+                var release=mount-center+new Vector3(side*(mirror?.23f:.1f),0,mirror?0:.34f);
+                rigid.transform.SetPositionAndRotation(car.at+car.turn*release,car.turn);
+                if(piece.view){worker.deform127Sent=-2;return;}
             }
-            var center=piece.mesh?piece.mesh.bounds.center:mount;
-            piece.box.center=center;
-            rigid.mass=mirror?.66f:1.45f;
-            var release=mount-center+new Vector3(side*(mirror?.23f:.1f),0,mirror?0:.34f);
-            rigid.transform.SetPositionAndRotation(car.at+car.turn*release,car.turn);
+            worker.deform127Sent=0;
+            piece.deform129Reserved=false;worker.deform129Piece=null;
             rigid.gameObject.SetActive(true);
             rigid.ResetCenterOfMass();rigid.ResetInertiaTensor();
             rigid.linearVelocity=car.turn*new Vector3(side*1.4f,.45f,mirror?-.88f:1.18f);
             rigid.angularVelocity=car.turn*new Vector3(4,side*5,side*3);
+            piece.dent154MirrorOwner=mirror?worker.record.deform124:null;
             piece.life=14;
         }
         void Deform126Sweep(float dt){
             foreach(var piece in deform126Loose){
                 if(piece==null||piece.life<=0)continue;
                 piece.life-=dt;
-                if(piece.life<=0)piece.rigid.gameObject.SetActive(false);
+                if(piece.life<=0){
+                    piece.dent154MirrorOwner=null;
+                    piece.rigid.gameObject.SetActive(false);
+                }
             }
         }
         void Deform126Dispose(){

@@ -229,31 +229,15 @@ namespace Amherst
 
     // Workers reuse their buffers. Publish a car's offsets only when its vertices reach the mesh.
     internal sealed class Cars128Bend {
-        readonly Vector3[] nodes=new Vector3[Deform124Solver.Count];
         internal readonly Cars128Pin[] pins=new Cars128Pin[50];
         internal Transform hood;
         internal Deform126Steel steel;
-        Vector3 min,scale;
-        internal void Publish(in Deform124Solver job,in Deform126Steel form,NativeArray<Cars128Pin> surface){
-            min=job.bounds.min;
-            var size=job.bounds.size;
-            scale=new Vector3(4/size.x,3/size.y,8/size.z);
+        internal void Publish(in Deform126Steel form,NativeArray<Cars128Pin> surface){
             steel=form;
-            job.offsets.CopyTo(nodes);
             if(surface.IsCreated)surface.CopyTo(pins);
             else System.Array.Clear(pins,0,pins.Length);
         }
-        internal Vector3 Point(Vector3 p){
-            Deform124Skin.Cars128Cell(Vector3.Scale(p-min,scale),out int k,out var t);
-            var back=Vector3.LerpUnclamped(Vector3.LerpUnclamped(nodes[k],nodes[k+1],t.x),
-                Vector3.LerpUnclamped(nodes[k+5],nodes[k+6],t.x),t.y);
-            var front=Vector3.LerpUnclamped(Vector3.LerpUnclamped(nodes[k+20],nodes[k+21],t.x),
-                Vector3.LerpUnclamped(nodes[k+25],nodes[k+26],t.x),t.y);
-            var shift=Vector3.LerpUnclamped(back,front,t.z);
-            Vector3 dx=default,dy=default,dz=default;
-            steel.Fold(p,ref shift,ref dx,ref dy,ref dz);
-            return p+shift;
-        }
+        internal Vector3 Point(Vector3 p)=>p+steel.Dent152Shift(p);
     }
 
     // Parked details share one mesh. Moving plates and rims follow their own transforms.
