@@ -257,7 +257,7 @@ namespace Amherst
             var doll=Rag10Start(rig,traveler==1?1:0,default,default,default);
             if(doll==null)return;
             Rag10Rise(doll);
-            // Build the way back to the walker now, or the first fall pays for it.
+            // Exercise recovery once on the prepared rig.
             var rise=Handoff236(rig);
             rise.Move221Rise(doll.skeleton);rise.Move221Cut();
 #if ENABLE_MONO
@@ -337,7 +337,7 @@ namespace Amherst
             var made=rig.steps48.move221Rise=new Weight134Transfer(rig);
 #if AMHERST_TESTS
             handoff236Build=System.Diagnostics.Stopwatch.GetTimestamp()-began;
-            Debug.Log(FormattableString.Invariant($"AMHERST handoff236 built in {Move10Ms(handoff236Build):F2} ms, frame {Time.frameCount}, limp {m10State==M10.Limp}"));
+            Debug.Log(FormattableString.Invariant($"AMHERST handoff236 built in {Move10Ms(handoff236Build):F2} ms, frame {Time.frameCount}, limp {m10State==M10.Limp}, traveler={Array.IndexOf(travelers,rig)}"));
 #endif
             return made;
         }
