@@ -94,7 +94,7 @@ namespace Amherst {
             float fog=Mathf.Exp(-Vector3.Distance(at,Valley.CamPos)*Valley.FogDensity);
             var tint=new Color(colour.x,colour.y,colour.z,fog*Mathf.Min(back,1)*1.6f);
             float width=radius*.55f;
-            homeWashes.Quad(at,side*width,Vector3.up*width,tint);
+            if(back>0)homeWashes.Quad(at,side*width,Vector3.up*width,tint);
             var centre=at+ahead*(radius*.34f);
             float Height(Vector3 pos)=>Data.Height(new Vector2(pos.x,-pos.z));
             centre.y=Height(centre)+.06f;
@@ -113,12 +113,14 @@ namespace Amherst {
         }
         void HomePorch(Vector3 at,Vector3 ahead,float fade,float power){
             float wet=1+.25f*Valley.Rain;
-            // the wash on wall, floor and step close by, then the wider, weaker spread onto lawn and walk
-            HomeSpillAdd(at,ahead,new Vector3(.17f,.08f,.024f)*(fade*power*wet),3.6f,.75f,6.5f*fade*power);
-            HomeSpillAdd(at+ahead*1.3f+Vector3.down*.55f,ahead,new Vector3(.052f,.028f,.009f)*(fade*power*wet),5.4f,.6f,2.8f*fade*power);
+            // Let the spot light the siding. A wall card also paints the roof and trees.
+            float night=NightRig.Night150Dark,wall=1-night;
+            HomeSpillAdd(at,ahead,new Vector3(.17f,.08f,.024f)*(fade*power*wet),3.6f,.75f*wall,6.5f*fade*power);
+            HomeSpillAdd(at+ahead*1.3f+Vector3.down*.55f,ahead,new Vector3(.052f,.028f,.009f)*(fade*power*wet),5.4f,.6f*wall,2.8f*fade*power);
             if(nightRig!=null&&homeCoronaCount<HomeSpills&&Valley.Visible(at,1)){
-                float g=fade*power;
-                homeCoronaCount++;nightRig.porches.Night(at,.17f,.22f,0,2.1f*g,1.3f*g,.56f*g);
+                float facing=Vector3.Dot(ahead,(Valley.CamPos-at).normalized);
+                float g=fade*power*Mathf.Lerp(1,.42f*NightRig.Ramp(0,.3f,facing),night);
+                homeCoronaCount++;nightRig.porches.Night(at,Mathf.Lerp(.17f,.13f,night),.22f*wall,0,2.1f*g,1.3f*g,.56f*g);
             }
         }
         // After NightDraw and FabricDraw: gather and draw everything that lands.
@@ -142,7 +144,7 @@ namespace Amherst {
                             if(!HomeHours.Lit(light.rank,homeShare))continue;
                             homeWindowsLit++;
                             HomeSpillAdd(light.at+light.ahead*.3f,light.ahead,new Vector3(.068f,.035f,.01f)*(fade*(1+.25f*Valley.Rain)),
-                                3.1f+light.size,.62f,3.4f*fade);
+                                3.1f+light.size,.62f*(1-NightRig.Night150Dark),3.4f*fade);
                         }else{
                             if(light.rank/255f>=homeShare.z)continue;
                             homePorchesLit++;
@@ -174,7 +176,7 @@ namespace Amherst {
                     bool shop=source.kind==2;
                     level=(shop?ShopDark:dark)*(1-NightRig.Ramp(edge*.6f,edge,Mathf.Sqrt(homeNearest[i])));
                     if(level>.002f){
-                        light.transform.SetPositionAndRotation(source.at+source.ahead*.12f,
+                        light.transform.SetPositionAndRotation(source.kind==1?source.at:source.at+source.ahead*.12f,
                             Quaternion.LookRotation((source.ahead*.55f+Vector3.down).normalized,Vector3.up));
                         light.range=shop?11:6.5f;light.color=shop?new Color(1,.8f,.56f):new Color(1,.68f,.36f);
                         light.intensity=Homecoming.LampLight(shop?ShopCandela:2600)*level;
@@ -246,19 +248,19 @@ namespace Amherst {
                 vertex[(int)index[from+i]]=v;
             }
         }
-        // One kit piece: the rank of a window, and the light of a ground floor window or a front door.
+        // Scheduled and motion-triggered light share the same glass.
+        void Porch158Lamp(FabricBuilt built,int building,Vector3 at,Vector3 face){
+            var cell=built.cell;
+            byte rank=(byte)(Valley.Hash01(cell.x*31+cell.y*977,building+11)*255);
+            homeFound.Add(new HomeLight{kind=1,at=at,ahead=face,rank=rank});
+            if(FrontSite22.Reading)built.AddFront22(FrontKind22.Porch,at,face,Valley.Hash01(at.x,at.z,220),rank:rank);
+        }
+
         byte HomePiece(FabricKit kit,Vector2Int cell,int building,float ground,in Matrix4x4 pose){
             string name=kit.name;
             Vector3 right=pose.GetColumn(0),ahead=-(Vector3)pose.GetColumn(2).normalized,foot=pose.GetColumn(3);
             float width=kit.width*right.magnitude,height=kit.height*((Vector3)pose.GetColumn(1)).magnitude;
             var local=foot-new Vector3(cell.x*144+72,0,-(cell.y*144+72));
-            if(name.StartsWith("door_")){
-                if(foot.y-ground<2.6f&&homeDoors.Add(building))
-                    homeFound.Add(new HomeLight{kind=1,size=width,ahead=ahead,
-                        at=foot+right.normalized*(width*.5f+.24f)+Vector3.up*2.02f+ahead*.16f,
-                        rank=(byte)(Valley.Hash01(cell.x*31+cell.y*977,building+11)*255)});
-                return 0;
-            }
             var centre=local+Vector3.up*(height*.5f);
             float above=centre.y-ground;
             byte rank=HomeHours.Rank(HomeHouse(cell,building),HomeWindow(cell,centre,above));

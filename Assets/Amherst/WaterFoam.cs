@@ -10,6 +10,8 @@ namespace Amherst
         ParticleSystem foamPS, waterCrest;
         Material waterInk;
         float foamDue,foamTime;
+        int water140FoamRow,water140FoamLeft;
+        float water140FoamInterval;
         bool foamMissing;
         float foamTravel;
         float FoamRand()=>(float)foamRng.NextDouble();
@@ -127,6 +129,7 @@ namespace Amherst
             if (waterCrest) waterCrest.Clear(false);
             if (waterFan) waterFan.Clear(true);
             foamDue = foamTravel = 0;
+            water140FoamLeft=0;
         }
 
         // Sample the river at birth. World-space velocity, noise and fade are
@@ -185,16 +188,25 @@ namespace Amherst
             if (!EnsureWaterFoam()) return;
             foamTime += dt;
             foamDue += Mathf.Min(dt,.14f);
-            if (foamDue < .085f) return;
-            float elapsed = foamDue;
-            foamDue = 0;
+            if(water140FoamLeft==0){
+                if(foamDue<.085f)return;
+                water140FoamInterval=foamDue;
+                foamDue=0;
+                water140FoamRow=foamRng.Next(1,FoamN-1);
+                water140FoamLeft=FoamN-2;
+            }
+            float elapsed=water140FoamInterval;
             int space = FoamRoom - foamPS.particleCount;
             int crestSpace = CrestRoom - waterCrest.particleCount;
-            // Rotate the start row so a full pool cannot starve a particular bank.
-            int first = foamRng.Next(1,FoamN-1);
-            for (int row=0;row<FoamN-2 && (space>160 || crestSpace>0);row++)
+            // Resume a busy bank next frame without emitting the same row twice.
+            double until=Time.realtimeSinceStartupAsDouble+.00028;
+            while(water140FoamLeft>0)
             {
-                int z=1+(first+row)%(FoamN-2);
+                if(space<=160&&crestSpace<=0){water140FoamLeft=0;break;}
+                if(Time.realtimeSinceStartupAsDouble>=until)return;
+                int z=water140FoamRow;
+                water140FoamRow=1+z%(FoamN-2);
+                water140FoamLeft--;
                 for (int x=1;x<FoamN-1 && (space>160 || crestSpace>0);x++)
                 {
                     int i=z*FoamN+x;

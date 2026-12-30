@@ -109,6 +109,9 @@ namespace Amherst
             float split=halfTrackRatio*tangent;
             tires[0].steerAngle=Mathf.Atan(tangent/(1-split))*Mathf.Rad2Deg;
             tires[1].steerAngle=Mathf.Atan(tangent/(1+split))*Mathf.Rad2Deg;
+            tires[2].steerAngle=tires[3].steerAngle=0;
+            if(vehicleNative&&Wreck31Current is { } damage)
+                for(int i=0;i<4;i++)tires[i].steerAngle+=(i%2==0?1:-1)*damage.wheel[i]*1.2f;
         }
         void SetServiceSteps(bool active){
             if(serviceSteps==active)return;

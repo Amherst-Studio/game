@@ -70,7 +70,7 @@ namespace Amherst {
                 case 18:color="898581";smooth=.49f;metal=.61f;break;
                 case 19:color="141419";smooth=.4f;hidden=.6f;break;
             }
-            var m=k==14?CoatOfPaint18():CarSurfaceTemplate(hidden);m.name="Coupe finish "+k;
+            var m=k==14?CoatOfPaint18(true):CarSurfaceTemplate(hidden);m.name="Coupe finish "+k;
             ColorUtility.TryParseHtmlString("#"+color,out var albedo);
             m.SetColor("_BaseColor",albedo);m.SetFloat("_Metallic",metal);m.SetFloat("_Smoothness",smooth);
             if(k==4)LitGlow.Set(m,new Color(1540,1570,1630));

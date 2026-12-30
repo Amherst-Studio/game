@@ -32,15 +32,58 @@ namespace Amherst
         // 0 without the new trees.
         internal float Pace17TreeReach()=>kinds18==null?0:pace17Reach;
 
+        const int Woods156First=9,Woods156Kinds=4;
+        readonly List<Material> woods156Materials=new List<Material>(12);
+        GameObject woods156Templates;
+        int Woods156Kind(in Tree tree){
+            int kind=Which18(tree.model13);
+            // Only the forest records have local roll. Keep material selection independent of wind.
+            if(kinds18.Length<=Woods156First||tree.treeWell||Mathf.Abs(tree.pose.m10)<.00001f||Mathf.Abs(tree.pose.m12)>=.00001f)return kind;
+            return Woods156First+(tree.model13==5?3:kind);
+        }
+
+        // Clone each renderer layout once. The last level supplies the instanced materials too.
+        GameObject Woods156Template(GameObject source,int family){
+            if(!woods156Templates){
+                woods156Templates=new GameObject("Woodland templates");
+                woods156Templates.SetActive(false);
+            }
+            var copy=Instantiate(source,woods156Templates.transform,false);
+            var mapped=new Dictionary<Material,Material>();
+            foreach(var renderer in copy.GetComponentsInChildren<MeshRenderer>(true)){
+                var materials=renderer.sharedMaterials;
+                for(int slot=0;slot<materials.Length;slot++){
+                    var original=materials[slot];
+                    if(!mapped.TryGetValue(original,out var tinted)){
+                        tinted=new Material(original);
+                        var band=original.GetVector("_Flora13Band");
+                        band.w=family==3?3:family==0?2:4;
+                        tinted.SetVector("_Flora13Band",band);
+                        mapped.Add(original,tinted);
+                        woods156Materials.Add(tinted);
+                    }
+                    materials[slot]=tinted;
+                }
+                renderer.sharedMaterials=materials;
+            }
+            return copy;
+        }
+
         void LoadTrees18(){
             string[] names={"StreetTreeGreen","WhitePineTree","HemlockTree",
-                "HedgePlant","EvergreenPlant","EvergreenPlant","EvergreenPlant","EvergreenPlant","BareShrubPlant"};   // Hedge13..Bare13
-            kinds18=new Kind18[names.Length];
-            for(int i=0;i<names.Length;i++){
-                var k=kinds18[i]=new Kind18{prefab=Resources.Load<GameObject>("Trees18/"+names[i])};
-                if(!k.prefab)throw new System.IO.InvalidDataException("no tree "+names[i]);
-                string last=i<Shrubs18?"3":"2";
-                foreach(var r in k.prefab.GetComponentsInChildren<MeshRenderer>()){
+                "HedgePlant","EvergreenPlant","RhododendronPlant","BurningBushPlant","HydrangeaPlant","BareShrubPlant"};   // Hedge13..Bare13
+            // Servers need the existing tree dimensions for collision, but no extra shrub prefabs.
+            bool server=Valley.Headless||Homecoming.Plants145Server;
+            if(server)names[5]=names[6]=names[7]=names[4];
+            kinds18=new Kind18[names.Length+(server?0:Woods156Kinds)];
+            for(int i=0;i<kinds18.Length;i++){
+                int family=i-Woods156First;
+                int index=family<0?i:family%Shrubs18;
+                var k=kinds18[i]=new Kind18{prefab=family<0?Resources.Load<GameObject>("Trees18/"+names[index]):
+                    Woods156Template(kinds18[index].prefab,family)};
+                if(!k.prefab)throw new System.IO.InvalidDataException("no tree "+names[index]);
+                string last=index<Shrubs18?"3":"2";
+                foreach(var r in k.prefab.GetComponentsInChildren<MeshRenderer>(true)){
                     var mesh=r.GetComponent<MeshFilter>().sharedMesh;
                     if(r.name=="Crown_LOD0"){
                         var bounds=mesh.bounds;
@@ -51,7 +94,7 @@ namespace Amherst
                     if(r.name=="Crown_LOD"+last){k.leaves=mesh;k.leaf=r.sharedMaterials[0];}
                 }
                 var group=k.prefab.GetComponent<LODGroup>();var lods=group.GetLODs();k.size=group.size;k.last=lods[lods.Length-2].screenRelativeTransitionHeight;
-                if(!k.wood||!k.leaves||k.height<.3f)throw new System.IO.InvalidDataException("tree without far level "+names[i]);
+                if(!k.wood||!k.leaves||k.height<.3f)throw new System.IO.InvalidDataException("tree without far level "+names[index]);
             }
             oldBush18=new Vector2[9];
             for(int i=0;i<9;i++){
@@ -66,9 +109,20 @@ namespace Amherst
         Matrix4x4 Pose18(int which,int species,bool planted,in Matrix4x4 m,out float tall){
             tall=Canopy.Heights[species]*Mathf.Sqrt(m.m01*m.m01+m.m11*m.m11+m.m21*m.m21);
             float s=tall/kinds18[which].height;
-            s=planted?Mathf.Clamp(s,.6f,1.35f):Mathf.Clamp(s,.2f,1.7f);tall=s*kinds18[which].height;
-            float wide=s*(.92f+.2f*Valley.Hash01(m.m03,m.m23,1803));
-            return Matrix4x4.TRS(new Vector3(m.m03,m.m13,m.m23),Quaternion.Euler(0,Valley.Hash01(m.m03,m.m23,1802)*360,0),new Vector3(wide,s,wide));
+            float wide,lean=0;
+            if(!planted&&Mathf.Abs(m.m10)>.00001f&&Mathf.Abs(m.m12)<.00001f){
+                // Recover local roll after changing yaw. Clamp the original size before varying it.
+                lean=Mathf.Atan2(m.m10,Mathf.Sqrt(m.m00*m.m00+m.m20*m.m20))*Mathf.Rad2Deg;
+                float height=Woods156Height(m.m03,m.m23);
+                float basis=Mathf.Clamp(s/height,.2f,1.7f);
+                wide=basis*Woods156Width(m.m03,m.m23);
+                s=basis*height;
+            }else{
+                s=planted?Mathf.Clamp(s,.6f,1.35f):Mathf.Clamp(s,.2f,1.7f);
+                wide=s*(.92f+.2f*Valley.Hash01(m.m03,m.m23,1803));
+            }
+            tall=s*kinds18[which].height;
+            return Matrix4x4.TRS(new Vector3(m.m03,m.m13,m.m23),Quaternion.Euler(0,Valley.Hash01(m.m03,m.m23,1802)*360,lean),new Vector3(wide,s,wide));
         }
         // From how far on Unity's LOD Group shows the last level alone. The object must not appear or go nearer than that:
         // it would jump between two models.
@@ -92,7 +146,7 @@ namespace Amherst
             int which;Matrix4x4 pose;float widest;
             if(kept!=null&&kept.Has(n)){which=kept.which[n];pose=kept.pose[n];widest=kept.widest[n];}
             else{
-                which=Which18(tree.model13);pose=Pose18(which,tree.species,tree.treeWell,tree.pose,out _);widest=Widest18(pose);
+                which=Woods156Kind(tree);pose=Pose18(which,tree.species,tree.treeWell,tree.pose,out _);widest=Widest18(pose);
                 kept?.Keep(n,which,pose,widest);
             }
             var kind=kinds18[which];
@@ -110,7 +164,7 @@ namespace Amherst
         }
         const int Shrubs18=3;      // the first shrub in kinds18
         // A shrub the size of the generated thicket 'bush' (0..2 brush, 3..8 frond) at that place; m is the thicket's pose.
-        Matrix4x4 ShrubPose18(int model13,int bush,in Matrix4x4 m,out float tall){
+        Matrix4x4 ShrubPose18(int model13,int bush,in Matrix4x4 m,out float tall,bool wild=false){
             float breadth=Mathf.Sqrt(m.m00*m.m00+m.m20*m.m20),high=Mathf.Sqrt(m.m01*m.m01+m.m11*m.m11+m.m21*m.m21);
             var kind=kinds18[model13-Hedge13+Shrubs18];
             Vector3 scale;
@@ -121,13 +175,22 @@ namespace Amherst
                 up=Mathf.Clamp(up,across*.85f,across*1.35f);
                 scale=new Vector3(across,up,across);
             }
+            var turn=m.rotation;
+            if(wild){
+                // Cache the same asymmetry for the standing prefab and its distant mesh.
+                float width=.75f+.6f*Valley.Hash01(m.m03,m.m23,1471);
+                scale.x*=width;
+                scale.z*=1.05f+.45f*(width-1.05f);
+                scale.y*=.75f+.6f*Valley.Hash01(m.m03,m.m23,1472);
+                turn*=Quaternion.Euler(3+13*Valley.Hash01(m.m03,m.m23,1473),360*Valley.Hash01(m.m03,m.m23,1474),0);
+            }
             tall=scale.y*kind.height;
             var at=(Vector3)m.GetColumn(3);
             // Garden shrubs are leafy to the ground: their bare feet stand in the mulch.
             if(model13==Rhodo13||model13==Hydrangea13||model13==Burning13)at.y-=.14f*tall;
-            return Matrix4x4.TRS(at,m.rotation,scale);
+            return Matrix4x4.TRS(at,turn,scale);
         }
-        void Shrub18(int model13,int bush,in Matrix4x4 m,float grown,float d,Grove21 kept=null,int n=0,bool fitted=false){
+        void Shrub18(int model13,int bush,in Matrix4x4 m,float grown,float d,Grove21 kept=null,int n=0,bool fitted=false,bool wild=false){
             var at=new Vector2(m.m03,m.m23);
             bool stands=stand18.TryGetValue(at,out var there);
             if(stands&&Time.time>there.since+Settle18)return;
@@ -135,7 +198,7 @@ namespace Amherst
             Matrix4x4 pose;float widest;
             if(kept!=null&&kept.Has(n)){pose=kept.pose[n];widest=kept.widest[n];}
             else{
-                pose=fitted?m:ShrubPose18(model13,bush,m,out _);
+                pose=fitted?m:ShrubPose18(model13,bush,m,out _,wild);
                 widest=Widest18(pose);kept?.Keep(n,0,pose,widest);
             }
             float near=LastLevel18(kind,widest);
@@ -177,7 +240,7 @@ namespace Amherst
             if(kinds18==null||tree.model13==0)return null;
             var at=new Vector2(pose.m03,pose.m23);
             if(stand18.TryGetValue(at,out var s)){Destroy(s.go);stand18.Remove(at);}
-            int which=Which18(tree.model13);
+            int which=Woods156Kind(tree);
             pose=Pose18(which,tree.species,tree.treeWell,tree.pose,out _);
             return kinds18[which].prefab;
         }

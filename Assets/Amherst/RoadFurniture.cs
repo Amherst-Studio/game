@@ -19,6 +19,7 @@ namespace Amherst
         readonly Dictionary<int,Mesh> plates=new Dictionary<int,Mesh>();
         readonly Mesh[] solids=new Mesh[3];
         Material stripes39;
+        Texture2D day155Paint;
         Material metal,black,print,stripeFinish;
         readonly Material[] lamps=new Material[3];
         Material Solid(Color color,float gloss=.34f){
@@ -28,11 +29,18 @@ namespace Amherst
         void InitRoads(){
             LoadSignals();
             // Pigment colour from the palette in UV0.
-            stripeFinish=Lit(swatches,.3f);
+            // Keep the dusty edge independent of matching colors on buildings.
+            day155Paint=new Texture2D(4,1,TextureFormat.RGBA32,false,false){filterMode=FilterMode.Point};
+            day155Paint.SetPixel(0,0,new Color32(197,197,180,255));
+            day155Paint.SetPixel(1,0,new Color32(213,148,41,255));
+            day155Paint.SetPixel(2,0,Day155Edge(0));
+            day155Paint.SetPixel(3,0,new Color32(164,156,139,255));
+            day155Paint.Apply(false);
+            stripeFinish=Lit(day155Paint,.3f);
             // Garage and lot paint has no lane survey.
             if(!Valley.Headless){
                 stripes39=new Material(Resources.Load<Shader>("GroundLayers/Stripe39")){name="Stripe39"};
-                stripes39.SetTexture("_BaseMap",swatches);
+                stripes39.SetTexture("_BaseMap",day155Paint);
                 stripes39.SetFloat("_Smoothness",.3f);
             }
             print=Lit(Resources.Load<Texture2D>("RoadPlates"),.21f);
@@ -47,6 +55,7 @@ namespace Amherst
         }
         void ReleaseRoads(){
             ReleaseSignals();
+            Destroy(day155Paint);
             Destroy(stripes39);Destroy(print);Destroy(stripeFinish);Destroy(metal);Destroy(black);Destroy(unlitLens);Destroy(lensGrid);Destroy(solids[2]);
             foreach(var l in lamps)Destroy(l);
             foreach(var sign in plates.Values)Destroy(sign);
@@ -141,10 +150,8 @@ namespace Amherst
         }
         // The same 49 x 49 ground nodes already belong to this reader.
         // Only markings extending past its boundary require new samples.
-        static Vector2 PaintUV(int kind){
-            int color=kind==0?24+32*24+1024*22:kind==1?26+32*18+1024*5:kind==2?11+32*10+1024*10:20+32*19+1024*17;
-            return new Vector2(((color&255)+.5f)/256,((color>>8)+.5f)/128);
-        }
+        static Vector2 PaintUV(int kind)=>new Vector2((kind+.5f)/4,.5f);
+        static Color32 Day155Edge(float noon)=>Color32.Lerp(new Color32(90,82,82,255),new Color32(70,70,68,255),noon);
         internal static PaintData DecodePaint(ReadOnlySpan<byte> raw,Vector2Int cell,WorldData data,
             StripeStaging packet=null,Vector3[] terrain=null){
             if(raw.IsEmpty)return null;

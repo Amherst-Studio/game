@@ -19,9 +19,19 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         RenderTexture auditTarget;
-        // What a test draws into instead of the window. URP takes the MSAA from the texture, not from the pipeline asset, so it gets the player's.
-        static RenderTexture TestPicture(int width,int height)=>new RenderTexture(width,height,24,RenderTextureFormat.ARGB32){
+        // What a test draws into instead of the window. URP takes MSAA and color format from the texture,
+        // not from the pipeline asset, so it gets the player's: with an 8-bit texture everything brighter than 1 is cut off before the tone curve.
+        static RenderTexture TestPicture(int width,int height)=>new RenderTexture(width,height,24,RenderTextureFormat.RGB111110Float){
             antiAliasing=((UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset)UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline).msaaSampleCount};
+        // As the monitor would show it.
+        static void ReadPicture(RenderTexture from,Texture2D into){
+            var restore=RenderTexture.active;
+            var shown=RenderTexture.GetTemporary(from.width,from.height,0,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB);
+            try{
+                Graphics.Blit(from,shown);RenderTexture.active=shown;
+                into.ReadPixels(new Rect(0,0,from.width,from.height),0,0,false);
+            }finally{RenderTexture.active=restore;RenderTexture.ReleaseTemporary(shown);}
+        }
         // Opt-in local acceptance run. Never change the player's save or photo library.
         string TestFolder=>Environment.GetEnvironmentVariable("AMHERST_OUTPUT")??Path.Combine(Application.temporaryCachePath,"AmherstPlayCheck");
 

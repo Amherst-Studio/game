@@ -19,6 +19,8 @@ namespace Amherst
 
         // Keep the shared art through cuts. Only the instances follow the streaming radius.
         internal System.Collections.IEnumerator LakeWarm36(){
+            EnsureWaterFoam();
+            yield return null;
             if(Data.lake27==null)yield break;
             lakeColor36=Lake27Model.Picture("boat_color",false);
             yield return null;
