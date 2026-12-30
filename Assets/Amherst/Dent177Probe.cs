@@ -48,7 +48,7 @@ namespace Amherst
             }
         }
         static bool Dent201Check(Crash8Shape_ body,Vector3 point,bool repaired,bool rub=false){
-            bool near=false,far=false;
+            bool near=false,far=false,paint=false;
             var coords=new List<Vector4>();
             foreach(var p in body.parts){
                 if(!p.paint)continue;
@@ -65,13 +65,15 @@ namespace Amherst
                     if(repaired&&uv.w!=0)return false;
                     float d2=(body.dent177.points[p.dent177Start+i]-point).sqrMagnitude;
                     if(d2<.36f&&uv.w>0)near=true;
+                    // A glass roof has no paint to scrape at the contact.
+                    if(d2<.09f)paint=true;
                     if(d2>1){
                         if(uv.w!=0)return false;
                         far=true;
                     }
                 }
             }
-            return repaired||near&&far;
+            return repaired||(near||!paint)&&far;
         }
         IEnumerator Dent177Probe(){
             if(Valley.Headless){Debug.LogError("PROBE FAIL dents177 needs graphics");yield break;}

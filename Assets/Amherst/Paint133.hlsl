@@ -51,7 +51,10 @@ if (painted)
             float aa201 = .5*pixel201;
             float cut201 = saturate((radius201+aa201-offset201)/pixel201)
                          - saturate((aa201-radius201-offset201)/pixel201);
-            float run201 = along201*(1.2+2.8*rand201.z)+rand201.w;
+            // Bunches of cuts with bare paint between them, closer together at the contact.
+            float pack201 = frac(sin(floor(row201/7)*78.233)*43758.5453);
+            float keep201 = saturate((.6*(rand201.w+pack201)+.35*Coords.w-.915)*4);
+            float run201 = along201*(.8+2.2*rand201.z)+rand201.x;
             float taper201 = 1-smoothstep(.08,.46,abs(frac(run201)-.5));
             // Interpolate noise in meters so the edge never traces a mesh triangle.
             float2 q201 = float2(along201,across201)*float2(24,57);
@@ -63,7 +66,8 @@ if (painted)
             float noise201 = lerp(rows201.x,rows201.y,u201.y);
             float rub201 = smoothstep(.045,.58,Coords.w + (noise201-.5)*.32) * saturate(Coords.w*10);
             float depth201 = taper201*(.35+.65*rand201.y)*rub201;
-            float gouge201 = cut201*smoothstep(.09,.46,depth201);
+            // Most cuts only haze the clear coat. The deep ones reach the primer.
+            float gouge201 = cut201*keep201*smoothstep(.09,.46,depth201)*lerp(.3,1,smoothstep(.4,.75,depth201));
             float bare201 = smoothstep(.78,.95,Coords.w)*smoothstep(.55,.85,depth201);
             // Normal change per meter isolates tight bends from the flat center.
             float curve201 = length(turn201)/max(.0001,length(step201));
