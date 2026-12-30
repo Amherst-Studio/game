@@ -125,7 +125,35 @@ namespace Amherst
             }
             return false;
         }
-        bool Calls125Local()=>fireNear46||StreetStars>0||street13Outcome!=0||Move10Busy||Move10Limp||
+        // Match the starter in TownSound. The server sees driver changes in seat snapshots.
+        const float Call132Starter=.72f;
+        float call132LocalUntil,call132GuestUntil;
+        bool call132Driving;
+        int call132Drivers;
+
+        void Call132Seat(){
+            bool driver=!walking&&!aboard14&&!Coop16Riding&&!Bike29Riding&&!TriumphRiding&&!Lake27Mounted;
+            if(driver&&!call132Driving)call132LocalUntil=Valley.Time+Call132Starter;
+            call132Driving=driver;
+        }
+
+        void Call132Seats(){
+            int drivers=0;
+            if(coop16On&&!coop16Client)for(int id=1;id<coop16Guests.Length;id++){
+                var g=coop16Guests[id];
+                if(g.here&&g.heard&&(g.flags&(F16Walking|F16Riding|F16Triumph))==0&&
+                    g.pose.pose!=Lake27BoatPose&&g.bus30Ride<0&&!Bus30Driver(g))drivers|=1<<id;
+            }
+            if((drivers&~call132Drivers)!=0)call132GuestUntil=Valley.Time+Call132Starter;
+            call132Drivers=drivers;
+        }
+
+        bool Call132Hands()=>Guns27Out&&(Guns27Input(Cmd.Aim,Cmd.PadAim,false)||
+            Guns27Input(Cmd.Fire,Cmd.PadFire,false)||guns27Clicking||arms29Burst>0||
+            Guns27Input(Cmd.Reload,Cmd.PadReload,true));
+
+        bool Calls125Local()=>call132Driving&&Valley.Time<call132LocalUntil||Call132Hands()||
+            fireNear46||StreetStars>0||street13Outcome!=0||Move10Busy||Move10Limp||
             Shelter28Hands||shelter28Near&&shelter28Chopped<.5f||guns27Aiming||guns27Reload>0||street13Swing>=0||fight30Stomp>=0||
             (!walking||aboard14||Coop16Riding)&&Wreck31At(aboard14?Wreck31Phone(Coop16Me):Coop16Riding?Wreck31Peer(coop16Seat):Wreck31Active)?.Burning==true||
             Calls125Crash();
@@ -136,6 +164,7 @@ namespace Amherst
 
         // Only the scheduler considers other seats. Each screen can put its own call on hold.
         bool BusyCall46(){
+            if(call132Drivers!=0&&Valley.Time<call132GuestUntil)return true;
             if(coop16ServerOn?fireNear46:Calls125Local())return true;
             if(coop16On&&!coop16Client)for(int id=1;id<coop16Guests.Length;id++){
                 var g=coop16Guests[id];
@@ -148,6 +177,7 @@ namespace Amherst
 
         // A headless host has no camera. Give one connected player the director request.
         void Calls46(float dt){
+            Call132Seats();
             var e=missions13;
             var w=e.In;
             w.Request46=-1;

@@ -110,6 +110,7 @@ namespace Amherst
         partial void MissionsTick(float dt){
             if(missions13==null)return;
             var e=missions13;var w=e.In;
+            Call132Seat();
             CandidoTick(dt);
             if(coop16Client){Coop16MissionTick(dt);Missions13TricksTick(dt);return;}
             Missions13Riding();
@@ -221,6 +222,7 @@ namespace Amherst
         bool calls125Phone,calls125LaterPhone,calls125Release,calls125Client,calls125Resume;
         float calls125Left;
         int calls125Shown=-1;
+        (string body,string who,string yes,string no) call132Paused;
         bool Calls125Held()=>I1Held(Cmd.Answer1)||I1Held(Cmd.Answer2)||Pad16.On&&Pad16.Host.pad16Wheel;
         bool Calls125Blocked()=>page!=0||typing||inspecting||Hoops21Host.Hoops21Owns||
             QuestOn84||RaceBusy23||Events16First||Switch30Scene||InTalk36||window16||
@@ -230,6 +232,7 @@ namespace Amherst
         void Calls125Park(int i,bool phone,float left,bool resume){
             // Other calls are still in Messages. Keep the first caller in line.
             if(missions13Later>=0)return;
+            if(resume)call132Paused=(missions13OfferBody,missions13OfferWho,missions13Yes,missions13No);
             missions13Later=i;calls125LaterPhone=phone;calls125Left=left;
             calls125Client=coop16Client;calls125Resume=resume;
         }
@@ -241,7 +244,7 @@ namespace Amherst
             if(missions13Later>=0&&calls125Client!=coop16Client)missions13Later=-1;
             if(missions13Offer>=0){
                 if(!calls125Phone&&Switch30Scene)missions13Offer=-1;
-                else if(calls125Phone?Calls125Blocked():Events16First||QuestOn84){
+                else if(calls125Phone?talking||Calls125Blocked():Events16First||QuestOn84){
                     Calls125Park(missions13Offer,calls125Phone,missions13OfferLeft,true);
                     missions13Offer=-1;
                     return;
@@ -258,7 +261,9 @@ namespace Amherst
             if(calls125LaterPhone?talking||Calls125Blocked():Events16First||QuestOn84||RaceBusy23)return;
             missions13Later=-1;
             // A resumed line already has its text and voice. Ring only on first delivery.
-            if(!calls125Resume){
+            if(calls125Resume){
+                (missions13OfferBody,missions13OfferWho,missions13Yes,missions13No)=call132Paused;
+            }else{
                 Missions13Ask(i);
                 if(calls125LaterPhone)QuestCue76("message");
             }
@@ -290,7 +295,7 @@ namespace Amherst
             }
             // E also turns the view on foot: give that turn back when E means talk.
             bool talkable=missions13Near>=0||Missions13Listener()>=0;
-            Calls125Update(missions13Later>=0&&talkable&&I1Tap(Cmd.Interact));
+            Calls125Update((missions13Later>=0||missions13Offer>=0)&&I1Tap(Cmd.Interact));
             if(QuestOn84){
                 if(talkable&&I1Tap(Cmd.Interact))RefuseOdd84(LaneOdd84.Mission);
                 missions13Near=-1;
@@ -324,7 +329,8 @@ namespace Amherst
         void Missions13Ask(int i){
             var a=missions13Book.Activities[i];
             if(missions13Later==i)missions13Later=-1;
-            calls125Resume=calls125Phone=calls125Release=false;
+            // A conversation can temporarily cover a paused call.
+            calls125Phone=calls125Release=false;
             missions13Offer=i;missions13OfferLeft=30;
             Missions13OfferText(a.Texts[a.Message],missions13Book.People[a.Giver].Name,a.Texts[a.Yes],a.Texts[a.No]);
         }

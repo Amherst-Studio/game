@@ -237,13 +237,18 @@ namespace Amherst
             }
             if (!carrier)
             {
-                // A remote camera may still see someone behind the keeper.
-                if (!Hidden22(f.map,2) || Coop29Keeps(f.map,Coop16FolkReach))
+                // A visible shopper can use a bag already on their shoulder.
+                if ((f.wear&Lunch125Bags)!=0)
+                {
+                    f.wear |= Lunch22;
+                    f.lunch125Shop=0;
+                }
+                else if (!Hidden22(f.map,2) || Coop29Keeps(f.map,Coop16FolkReach))
                 {
                     Lunch125Note(Lunch125Event.Seen,f);
                     return;
                 }
-                Lunch125Dress(f,roll);
+                else Lunch125Dress(f,roll);
                 Lunch125Note(Lunch125Event.Returning,f);
             }
             ShopAim71(f);
@@ -255,25 +260,25 @@ namespace Amherst
         {
             var outward = (shop.lane-shop.door).normalized;
             aim = shop.door;
-            for (int step=0;step<=4;step++,aim+=outward*.5f)
+            for (int step=0;step<=7;step++,aim+=outward*.5f)
             {
                 var delta = aim-f.map;
                 float distance = delta.magnitude;
-                if (distance<3 || Vector2.Dot(Direction(f.heading),delta)<-.15f*distance) return false;
-                if (folkWalks.Kind(aim)!=FolkWalks.Walk || town.InBuilding(aim)) continue;
+                if (distance<3 || Vector2.Dot(Direction(f.heading),delta)<-.5f*distance) continue;
+                // Feet stop short of the door. Only the path to that stop needs pavement.
                 var stop = aim - delta*(1.25f/distance);
                 if (folkWalks.Kind(stop)!=FolkWalks.Walk || FolkOnRoad(stop) || !StreetClear(stop)) continue;
-                return FolkFree(stop,.95f) && Life21Path(f.map,stop);
+                if (FolkFree(stop,.95f) && Life21Path(f.map,stop)) return true;
             }
             return false;
         }
 
         // Use the actual facades. Stay on the walk even when a door is recessed.
         bool ShopAim71(Folk f){
-            float best=9*9;
+            bool lunch=(f.wear&Lunch22)!=0;
+            float best=lunch?14*14:9*9;
             int pick=-1;
             Vector2 target=default;
-            bool lunch=(f.wear&Lunch22)!=0;
             for(int i=0;i<fronts.Length;i++){
                 var door=fronts[i].door;
                 float d=(door-f.map).sqrMagnitude;
@@ -283,7 +288,8 @@ namespace Amherst
                 if(lunch){
                     bool taken=false;
                     foreach(var other in folks)
-                        if(other.alive && other.visit71!=0 && (other.face-door).sqrMagnitude<2.1f*2.1f){taken=true;break;}
+                        if(other.alive && other.visit71!=0 && (other.lunch125Shop==i+1 ||
+                            (other.face-door).sqrMagnitude<2.1f*2.1f)){taken=true;break;}
                     if(taken){Lunch125Note(Lunch125Event.Taken,f);continue;}
                     if(!Lunch125Clear(f,fronts[i],out aim)){Lunch125Note(Lunch125Event.Blocked,f);continue;}
                 }
@@ -291,7 +297,7 @@ namespace Amherst
             }
             if(pick<0){Lunch125Note(Lunch125Event.Missed,f);return false;}
             f.face=target;
-            f.visit71=8;
+            f.visit71=lunch?3+Vector2.Distance(f.map,target)/Mathf.Max(.75f,f.speed):8;
             f.think=0;
             if(lunch)f.lunch125Shop=pick+1;
             Lunch125Note(Lunch125Event.Target,f);

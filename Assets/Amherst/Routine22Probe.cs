@@ -167,16 +167,18 @@ namespace Amherst
                         yield return Picture22("lunch125-walk");
                     }
                     float start=(f.map-door).magnitude;
-                    for (int i=0;i<165 && f.alive && f.id==id && f.visit71>0 && f.face==aim;i++)
+                    float began=Valley.Time, deadline=began+Mathf.Max(0,f.visit71)+.2f;
+                    while (Valley.Time<deadline && f.alive && f.id==id && f.visit71!=0 && f.face==aim)
                     {
                         float left=(f.map-door).magnitude;
                         if ((f.map-aim).sqrMagnitude<=1.4f*1.4f && start-left>=1.5f && (f.wear&Lunch22)!=0 && ShopOpen71(shop) &&
                             (pictures22==null || Valley.Visible(data.World(f.map,1),0) && Street13Line(FolkEye,f.map)))
                         {
-                            Check22(true,"lunch125 open shop",$"id={id} front={shop} distance={start:F2} to {left:F2} m");
+                            Check22(true,"lunch125 open shop",$"id={id} front={shop} distance={start:F2} to {left:F2} m seconds={Valley.Time-began:F2}");
                             yield return Picture22("lunch125-door");
                             yield break;
                         }
+                        if (f.visit71<0) break;
                         yield return null;
                     }
                     break;
