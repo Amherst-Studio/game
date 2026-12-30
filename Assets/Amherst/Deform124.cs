@@ -148,6 +148,8 @@ namespace Amherst
             internal Crash8Part deform129Lead;
             internal Deform126Loose deform129Piece;
             internal int deform129At;
+            internal int dent229Pass,dent229Panel;
+            internal bool dent229First;
             internal Wreck31Record record;
             internal int cursor,phase,dent156LayerFrame;
             internal int deform127Channel,deform127Sent;
@@ -334,6 +336,7 @@ namespace Amherst
                     if(p.skin.Deform129Moved&&p.moved&&state.deform129First<0)state.deform129First=Time.frameCount;
 #endif
                 }
+                w.dent229Pass=0;w.dent229Panel=0;w.dent229First=true;
                 w.phase=1;
                 return true;
             }
@@ -349,18 +352,28 @@ namespace Amherst
                 Deform129Mark(Deform129Step.Bind);
                 if(shape.template!=null){Deform124BindPeer(shape,state.bounds);return true;}
                 if(shape.fleet&&!shape.screen.go){Deform129Glass(shape,state.bounds);return true;}
-                if(w.cursor==0&&shape.dent208Welds.IsCreated){
-                    bool first=true;
-                    foreach(var panel in shape.parts)if(panel.paint){
-                        if(panel!=w.deform129Lead)panel.skin.Schedule(w.job,w.steel126);
-                        w.handle=panel.skin.Dent208Join(shape.dent208Welds,first,false,w.handle);
-                        first=false;
+                // Check the queue budget after each panel. Gather every seam before applying any.
+                while(w.dent229Pass<2&&shape.dent208Welds.IsCreated){
+                    while(w.dent229Panel<shape.parts.Count){
+                        var panel=shape.parts[w.dent229Panel++];
+                        if(!panel.paint)continue;
+                        bool finish=w.dent229Pass==1;
+                        if(!finish&&panel!=w.deform129Lead)panel.skin.Schedule(w.job,w.steel126);
+                        w.handle=panel.skin.Dent208Join(shape.dent208Welds,w.dent229First,finish,w.handle);
+                        w.dent229First=false;
+                        return true;
                     }
-                    foreach(var panel in shape.parts)if(panel.paint)
-                        w.handle=panel.skin.Dent208Join(shape.dent208Welds,false,true,w.handle);
+                    w.dent229Panel=0;w.dent229Pass++;
                 }
-                if(w.cursor==0&&w.cutNeeded126)w.cut126.Clear();
-                if(w.cursor==0&&w.cutNeeded126)town.Cars128Mounts(r.car.type,Deform124Model(r.car.key),ref w.cut126.cars128Surface);
+                if(w.cutNeeded126&&w.dent229Pass<3){
+                    w.cut126.Clear();w.dent229Pass=3;
+                    return true;
+                }
+                if(w.cutNeeded126&&w.dent229Pass==3){
+                    town.Cars128Mounts(r.car.type,Deform124Model(r.car.key),ref w.cut126.cars128Surface);
+                    w.dent229Pass=4;
+                    return true;
+                }
                 if(w.cursor<shape.parts.Count){
                     var p=shape.parts[w.cursor++];
                     Deform129Mark(Deform129Step.Bend);
