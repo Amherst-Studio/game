@@ -9,6 +9,8 @@ namespace Amherst
 {
     public sealed partial class Neighborhood
     {
+        internal float ReachPeak=>reach?.peak??0;
+        internal float ReachFoam=>reach?.foam??0;
         internal float Wave107(Vector2 p)=>waterField.Sample(p);
         internal bool Shallow107(out Vector2 p){
             p=default;
@@ -390,6 +392,11 @@ namespace Amherst
                 if(!tried107&&town.Shallow107(out var step107)){
                     tried107=true;
                     wave107=GuestWade107(step107);
+                    town.ReachStrike(step107,along,1);
+                    for(int j=0;j<18;j++)yield return null;
+                    bool reactive=town.ReachPeak>.0001f&&town.ReachPeak<.25f&&town.ReachFoam>0;
+                    Debug.Log($"PROBE {(reactive?"PASS":"FAIL")} ReachFlow elevation={town.ReachPeak:F5} foam={town.ReachFoam:F4}");
+                    if(!reactive)riverFailures100++;
                 }
                 // Reverse toward dry land. Lift the low edge above water from midstream.
                 var away=Vector3.ProjectOnPlane(eye-aim,Vector3.up).normalized;
