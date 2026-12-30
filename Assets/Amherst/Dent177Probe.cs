@@ -53,8 +53,8 @@ namespace Amherst
             foreach(var p in body.parts){
                 if(!p.paint)continue;
                 var mesh=p.filter.sharedMesh;
-                // Stock paint has only xy and may have released its CPU copy.
-                if(mesh.GetVertexAttributeDimension(UnityEngine.Rendering.VertexAttribute.TexCoord0)<4)continue;
+                if(!Dent217Layout(mesh))return false;
+                if(mesh==p.stock)continue;
                 if(!mesh.isReadable)return false;
                 mesh.GetUVs(0,coords);
                 if(coords.Count!=p.rest.Length)return false;
@@ -75,6 +75,99 @@ namespace Amherst
             }
             return repaired||(near||!paint)&&far;
         }
+        static bool Dent217Layout(Mesh mesh){
+            if(mesh.vertexAttributeCount!=Dent217Paint.Length)return false;
+            for(int i=0;i<Dent217Paint.Length;i++)
+                if(!mesh.GetVertexAttribute(i).Equals(Dent217Paint[i]))return false;
+            return true;
+        }
+        bool Dent217Peer(Crash8Shape_ body,string phase,bool repaired){
+            var peer=new Coop16Guest();
+            var model=new GameObject("Rear damage probe").transform;
+            var before=new Dictionary<Crash8Part,List<Vector4>>();
+            bool ok=true,marked=false,rear=false;
+            long extra=0;
+            try{
+                foreach(var p in body.parts){
+                    if(!p.paint)continue;
+                    var child=new GameObject(p.stock.name).transform;
+                    child.SetParent(model,false);
+                    child.localPosition=p.filter.transform.localPosition;
+                    child.localRotation=p.filter.transform.localRotation;
+                    child.localScale=p.filter.transform.localScale;
+                    child.gameObject.AddComponent<MeshFilter>().sharedMesh=p.filter.sharedMesh;
+                    var snapshot=new List<Vector4>(p.rest.Length);
+                    p.copy.GetUVs(0,snapshot);
+                    before.Add(p,snapshot);
+                    ok&=Dent217Layout(p.stock)&&Dent217Layout(p.copy)&&Dent217Layout(p.dent177Back);
+                    extra+=8L*p.stock.vertexCount;
+                    var panels=Doors18.Dent217Panels(p.stock.name);
+                    if(panels!=null)foreach(var panel in panels)if(panel){
+                        ok&=Dent217Layout(panel);
+                        extra+=8L*panel.vertexCount;
+                    }
+                }
+                Dent217Guest(peer,model,!body.gt,192u<<8);
+                var local=new List<Vector4>();var remote=new List<Vector4>();
+                int index=0;
+                foreach(var p in body.parts){
+                    if(!p.paint)continue;
+                    var mesh=model.GetChild(index++).GetComponent<MeshFilter>().sharedMesh;
+                    if(!peer.coop29Meshes.Contains(mesh)||mesh==p.copy||!Dent217Layout(mesh))return false;
+                    mesh.GetUVs(0,remote);p.copy.GetUVs(0,local);
+                    var saved=before[p];
+                    if(remote.Count!=p.rest.Length||local.Count!=remote.Count||saved.Count!=local.Count)return false;
+                    var points=mesh.vertices;
+                    for(int i=0;i<remote.Count;i++){
+                        var uv=saved[i];
+                        if(!local[i].Equals(uv)||!remote[i].Equals(new Vector4(uv.x,uv.y,0,0)))return false;
+                        var rest=p.toBody.MultiplyPoint3x4(p.rest[i]);
+                        if(rest.z>1.35f&&uv.w>0&&(repaired||p.filter.sharedMesh==p.copy)){
+                            marked=true;
+                            ok&=p.filter.sharedMesh==(repaired?p.stock:p.copy);
+                        }
+                        float dz=p.toBody.MultiplyVector(points[i]-p.rest[i]).z;
+                        if(rest.z< -1.35f&&dz>.001f)rear=true;
+                        if(rest.z>1.35f&&Mathf.Abs(dz)>.0001f)ok=false;
+                    }
+                }
+            }finally{
+                Coop29ReleaseShell(peer);Destroy(model.gameObject);
+            }
+            ok&=rear&&marked&&crash16Warm>0;
+            Debug.Log($"PROBE {(ok?"PASS":"FAIL")} dents217 {phase} coupe={!body.gt} marked={marked} rear={rear} extraStockAndPanelBytes={extra}");
+            return ok;
+        }
+        long Dent217Misses(){
+            long total=0;
+            foreach(var c in warmed)if(c.cacheMissCollection!=null)total+=c.cacheMissCollection.totalGraphicsStateCount;
+            return total;
+        }
+        IEnumerator Dent217First(Crash8Shape_ body){
+            var box=body.dent177.solver.bounds;
+            var rear=new Vector3(box.center.x,.56f,box.min.z);
+            long misses=Dent217Misses();
+            yield return null;
+            double start=Time.unscaledTimeAsDouble;
+            float before=0,after=0;
+            // No mesh reads, logging or screenshots in either timing window.
+            do{
+                yield return null;
+                if(Time.unscaledTimeAsDouble-start>=2)before=Mathf.Max(before,Time.unscaledDeltaTime);
+            }while(Time.unscaledTimeAsDouble-start<3);
+            double hit=Time.unscaledTimeAsDouble;
+            Crash8Dent(chassis.position+chassis.rotation*rear,chassis.rotation*Vector3.forward,12);
+            do{
+                yield return null;
+                after=Mathf.Max(after,Time.unscaledDeltaTime);
+            }while(Time.unscaledTimeAsDouble-hit<1);
+            while(Time.unscaledTimeAsDouble-hit<3)yield return null;
+            var screen=lens.WorldToViewportPoint(body.root.TransformPoint(rear));
+            bool visible=body.root.gameObject.activeInHierarchy&&screen.z>0&&screen.x>0&&screen.x<1&&screen.y>0&&screen.y<1;
+            bool ok=visible&&body.dent187Hits==1&&body.dent187Depth>0;
+            dent177Passed&=ok;
+            Debug.Log($"PROBE {(ok?"PASS":"FAIL")} dents217First {(touring?"coupe":"GT")} 12 m/s visible={visible} maxBeforeMs={before*1000:F3} maxAfterMs={after*1000:F3} warmupCollections={warmed.Count} missesBefore={misses} missesAfter={Dent217Misses()}");
+        }
         IEnumerator Dent177Probe(){
             if(Valley.Headless){Debug.LogError("PROBE FAIL dents177 needs graphics");yield break;}
             while(!ready||!street13On||!folkReady)yield return null;
@@ -84,6 +177,12 @@ namespace Amherst
             yield return Settle(3);
             using var hold=P1ManualPhysics();
             bool passed=true;
+            bool first=Valley.Has("-dents217First");
+            dent177Passed=first;
+            if(!first){
+                // The disposal test below releases both warmed bodies.
+                foreach(var warm in crash8Bodies)passed&=warm!=null&&Dent217Peer(warm,"warm",true);
+            }
             var costs=new double[240];
             foreach(bool useCoupe in new[]{false,true}){
                 SelectVehicle(useCoupe);
@@ -93,6 +192,24 @@ namespace Amherst
                 yield return null;
                 var body=Crash8Prepare(touring?1:0);
                 while(!body.dent177Weld.IsCompleted)yield return null;
+                if(first){yield return Dent217First(body);continue;}
+                // Hit actual paint even if the center of the nose is a grille.
+                var nose217=new Vector3(0,.56f,body.dent177.solver.bounds.max.z);
+                var front217=Vector3.zero;
+                foreach(var panel in body.parts)if(panel.paint)for(int i=0;i<panel.rest.Length;i++){
+                    var point=body.dent177.points[panel.dent177Start+i];
+                    if(point.z>1.35f&&(point-nose217).sqrMagnitude<(front217-nose217).sqrMagnitude)front217=point;
+                }
+                Crash8Scar(chassis.position+chassis.rotation*front217,chassis.rotation*Vector3.right);
+                int wait217=0;
+                do{
+                    yield return null;
+                    if(++wait217>=costs.Length){Debug.LogError("PROBE FAIL dents217 scrape timeout");dent177Passed=false;yield break;}
+                }while(crash8ScrapeQueued||crash8Busy!=null);
+                passed&=Dent217Peer(body,"scrape",false);
+                Crash8Repair();
+                passed&=Dent217Peer(body,"repair",true);
+                yield return null;
                 var seams=new Dent187Seams(body);
                 var box=body.dent177.solver.bounds;
                 var expanded=new Bounds(box.center,box.size*1.2f);
@@ -209,7 +326,7 @@ namespace Amherst
                     yield return null;
                 }
             }
-            dent177Passed=passed;
+            if(!first)dent177Passed=passed;
         }
     }
 }

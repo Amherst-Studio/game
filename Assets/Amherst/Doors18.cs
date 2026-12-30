@@ -41,13 +41,16 @@ namespace Amherst
         }
         // Body, left door, right door of each part. Taken just before it goes to the graphics card, where it cannot be read.
         static readonly Dictionary<string,Mesh[]> shut=new Dictionary<string,Mesh[]>();
+#if AMHERST_TESTS
+        internal static Mesh[] Dent217Panels(string name)=>shut.TryGetValue(name,out var panels)?panels:null;
+#endif
         public static void Keep(Mesh mesh){
             var part=mesh.name;
             if(!Table.ContainsKey(part)||shut.TryGetValue(part,out var made)&&(made[0]||made[1]))return;
             shut[part]=Cut(mesh,part);
         }
         static Mesh[] Cut(Mesh mesh,string part){
-            var e=Table[part];var whole=new Whole(mesh);
+            var e=Table[part];var whole=new Whole(mesh,mesh.GetVertexAttributeDimension(VertexAttribute.TexCoord0)==4);
             int Count(int s){int n=0;for(int i=1;i<e.runs[s].Length;i+=2)n+=e.runs[s][i];return n*3;}
             int left=Count(0),right=Count(1),body=e.triangles*3-left-right;
             return new[]{whole.Take(part+" body",(0,body)),whole.Take(part+" left door",(body,left)),whole.Take(part+" right door",(body+left,right))};
@@ -111,9 +114,14 @@ namespace Amherst
         internal sealed class Whole
         {
             readonly Vector3[] at,normals;readonly Vector4[] tangents;readonly Vector2[] uv;
+            readonly List<Vector4> dent217Paint;
             readonly int[] ids,place;
-            public Whole(Mesh from){
-                at=from.vertices;normals=from.normals;tangents=from.tangents;uv=from.uv;ids=from.triangles;place=new int[at.Length];
+            public Whole(Mesh from,bool dent217Coated=false){
+                at=from.vertices;normals=from.normals;tangents=from.tangents;ids=from.triangles;place=new int[at.Length];
+                if(dent217Coated){
+                    dent217Paint=new List<Vector4>(at.Length);
+                    from.GetUVs(0,dent217Paint);
+                }else uv=from.uv;
             }
             // Some inner faces were packed with the fixed trim. Move only those
             // indices in the display copy so grip and damage still use the original ranges.
@@ -188,8 +196,16 @@ namespace Amherst
                 if(parts.Count==0)return null;
                 T[] Some<T>(T[] all){var some=new T[from.Count];for(int i=0;i<some.Length;i++)some[i]=all[from[i]];return some;}
                 var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name=name,
-                    indexFormat=from.Count>65535?IndexFormat.UInt32:IndexFormat.UInt16,vertices=Some(at),normals=Some(normals),uv=Some(uv)};
-                if(tangents.Length==at.Length)mesh.tangents=Some(tangents);
+                    indexFormat=from.Count>65535?IndexFormat.UInt32:IndexFormat.UInt16};
+                if(dent217Paint!=null){
+                    Homecoming.Dent217Panel(mesh,Some(at),Some(normals),Some(tangents));
+                    var paint=new Vector4[from.Count];
+                    for(int i=0;i<paint.Length;i++)paint[i]=dent217Paint[from[i]];
+                    mesh.SetVertexBufferData(paint,0,0,paint.Length,3);
+                }else{
+                    mesh.vertices=Some(at);mesh.normals=Some(normals);mesh.uv=Some(uv);
+                    if(tangents.Length==at.Length)mesh.tangents=Some(tangents);
+                }
                 mesh.subMeshCount=parts.Count;
                 for(int i=0;i<parts.Count;i++)mesh.SetTriangles(parts[i],i,false);
                 mesh.RecalculateBounds();

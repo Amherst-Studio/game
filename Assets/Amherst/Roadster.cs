@@ -27,6 +27,16 @@ namespace Amherst
                     System.Buffer.BlockCopy(reader.ReadBytes(n*4),0,indices,0,n*4);Doors18.Sort(name+" "+id,indices);
                     var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name=name+" "+id,indexFormat=count>65535?IndexFormat.UInt32:IndexFormat.UInt16,vertices=pos,normals=norm,uv=uv,triangles=indices};
                     mesh.RecalculateBounds();mesh.RecalculateTangents();
+                    if((name=="Afterhours/Cars/Coupe"&&id is 1 or 14 or 20)||
+                       ((name=="Roadster"||name=="Afterhours/Cars/GTTrim")&&id==11)){
+                        Homecoming.Dent217Panel(mesh,pos,norm,mesh.tangents);
+                        using var storage=new Unity.Collections.NativeArray<Vector4>(count,Unity.Collections.Allocator.Temp,
+                            Unity.Collections.NativeArrayOptions.UninitializedMemory);
+                        var paint=storage;
+                        for(int i=0;i<count;i++)paint[i]=uv[i];
+                        mesh.SetVertexBufferData(paint,0,0,count,3);
+                        mesh.triangles=indices;
+                    }
                     yield return (id,mesh);
                 }
             }

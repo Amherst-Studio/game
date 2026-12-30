@@ -202,22 +202,40 @@ namespace Amherst
             }
         }
 
+        // Use the same paint layout before a hit, during a swap and while a door moves.
+        internal static readonly VertexAttributeDescriptor[] Dent217Paint={
+            new VertexAttributeDescriptor(VertexAttribute.Position),
+            new VertexAttributeDescriptor(VertexAttribute.Normal,stream:1),
+            new VertexAttributeDescriptor(VertexAttribute.Tangent,dimension:4,stream:2),
+            new VertexAttributeDescriptor(VertexAttribute.TexCoord0,dimension:4,stream:3)
+        };
+        internal static void Dent217Panel(Mesh mesh,Vector3[] points,Vector3[] normals,Vector4[] tangent){
+            int n=points.Length;
+            mesh.SetVertexBufferParams(n,Dent217Paint);
+            mesh.SetVertexBufferData(points,0,0,n,0);
+            mesh.SetVertexBufferData(normals,0,0,n,1);
+            mesh.SetVertexBufferData(tangent,0,0,n,2);
+        }
         // Keep UVs and tangents resident when only the sheet moves.
         static void Dent177Streams(Crash8Part p){
             var m=p.copy;
-            var uv=m.uv;var tangent=m.tangents;
             int n=p.rest.Length;
+            if(p.paint){
+                // The fresh import already has all four streams.
+                p.dent184UV=new Vector4[n];p.dent201Shown=new Vector4[n];
+                using var data=Mesh.AcquireReadOnlyMeshData(m);
+                data[0].GetVertexData<Vector4>(3).CopyTo(p.dent184UV);
+                Array.Copy(p.dent184UV,p.dent201Shown,n);
+                return;
+            }
+            var uv=m.uv;var tangent=m.tangents;
             m.SetVertexBufferParams(n,new VertexAttributeDescriptor(VertexAttribute.Position),
                 new VertexAttributeDescriptor(VertexAttribute.Normal,stream:1),
                 new VertexAttributeDescriptor(VertexAttribute.Tangent,dimension:4,stream:2),
-                new VertexAttributeDescriptor(VertexAttribute.TexCoord0,dimension:p.paint?4:2,stream:3));
+                new VertexAttributeDescriptor(VertexAttribute.TexCoord0,dimension:2,stream:3));
             m.SetVertexBufferData(p.rest,0,0,n,0);m.SetVertexBufferData(p.flat,0,0,n,1);
             if(tangent.Length==n)m.SetVertexBufferData(tangent,0,0,n,2);
-            if(p.paint){
-                p.dent184UV=new Vector4[n];p.dent201Shown=new Vector4[n];
-                for(int i=0;i<uv.Length;i++)p.dent184UV[i]=p.dent201Shown[i]=uv[i];
-                m.SetVertexBufferData(p.dent184UV,0,0,n,3);
-            }else if(uv.Length==n)m.SetVertexBufferData(uv,0,0,n,3);
+            if(uv.Length==n)m.SetVertexBufferData(uv,0,0,n,3);
             m.triangles=p.triangles;m.bounds=p.local;
         }
         int dent177Cursor,dent177Frame=-1;
