@@ -172,14 +172,14 @@ namespace Amherst
                     if((c.pose.GetPosition()-origin).sqrMagnitude<=1)return true;
                 return false;
             }
-            if(!walking&&driver&&driver.gameObject.activeInHierarchy&&!Body(car.position)){
+            if(!walking&&driver&&driver.gameObject.activeInHierarchy&&Driver191Visible(activePerson?.person?.skin)&&!Body(car.position)){
                 var sport=touring?coupe:concept;
                 if(!sport||!sport.gameObject.activeInHierarchy||(sport.position-car.position).sqrMagnitude>1)return false;
             }
             foreach(var g in figures23)
-                if(g!=null&&g.root.gameObject.activeInHierarchy&&!g.rig.person.skin.forceRenderingOff&&!Body(g.root.position))return false;
+                if(g!=null&&Driver191Visible(g.rig.person.skin)&&!Body(g.root.position))return false;
             foreach(var s in stills23)
-                if(s!=null&&s.root.gameObject.activeInHierarchy&&!s.renderer.forceRenderingOff&&!Body(s.paint165Origin))return false;
+                if(s!=null&&Driver191Visible(s.renderer)&&!Body(s.paint165Origin))return false;
             return true;
         }
 
