@@ -186,6 +186,7 @@ namespace Amherst {
                 new LOD(.04f,lodRender[2].ToArray())
             });
             group.RecalculateBounds();
+            Blur129.Track(root);
             // Rest pose is identity. Park on the stand: drop the peg, then lean left about the contact line.
             int stand=Array.IndexOf(TriumphPartNames,"sidestand");
             parts[stand].localRotation=Quaternion.AngleAxis(-pack.standDown,TriumphSwap(pack.standAxis).normalized);

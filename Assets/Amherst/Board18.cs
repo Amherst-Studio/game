@@ -32,13 +32,14 @@ namespace Amherst
 
         internal static readonly List<Open18> peers52=new List<Open18>();
         internal static Open18 OpenAt52(Vector3 pos){
-            if(Player18.on&&(pos-Player18.at).sqrMagnitude<.09f)return Player18;
+            bool mine=Player18.on&&(pos-Player18.at).sqrMagnitude<.09f;
+            if(mine&&Player18.Wide>0)return Player18;
             foreach(var o in peers52)if(o.on&&(pos-o.at).sqrMagnitude<.09f)return o;
-            return null;
+            return mine?Player18:null;
         }
         sealed partial class StreetFleet
         {
-            readonly List<(int id,int finish,int state,Matrix4x4 pose,Pieces18 parts,Open18 open)> opened18=new List<(int,int,int,Matrix4x4,Pieces18,Open18)>();
+            readonly List<(int id,int finish,int state,Matrix4x4 pose,Pieces18 parts,Open18 open,int fabric128)> opened18=new List<(int,int,int,Matrix4x4,Pieces18,Open18,int)>();
             readonly List<Pieces18> pieces18=new List<Pieces18>();
             // The near car once more, as objects: the body, and each piece about its own pins.
             sealed class Pieces18
@@ -55,6 +56,7 @@ namespace Amherst
                 internal MeshRenderer[] lining64;
                 internal int fabric64=-1;
                 internal bool shadow64,apart64;
+                internal Open18 blur129Owner;
                 internal readonly Doors18.Panel52[] panels52=new Doors18.Panel52[8];
                 public Transform[] parts;                // in the order of Cars18Body.pieces
                 public readonly List<MeshRenderer> solid=new List<MeshRenderer>();
@@ -63,20 +65,20 @@ namespace Amherst
             Pieces18 cutting38;
             int cutFrame38=-1;
             bool requested38;
-            Pieces18 Cut18(int id,Mesh dent){
+            Pieces18 Cut18(int id,Mesh dent,Mesh deform124Pane){
                 var b=Cars18.Body(id);
                 var made=new Pieces18{id=id,root=new GameObject("Open "+b.name).transform,parts=new Transform[b.pieces.Length]};
                 made.root.SetParent(Home18,false);
                 made.root.gameObject.SetActive(false);
                 made.source=dent;
                 if(dent)made.temporary=new List<Mesh>();
-                made.cut=Slice38(made);
+                made.cut=Slice38(made,deform124Pane);
                 return made;
             }
-            IEnumerator<bool> Slice38(Pieces18 made){
+            IEnumerator<bool> Slice38(Pieces18 made,Mesh deform124Pane){
                 var q=parts[made.id*Levels];var b=Cars18.Body(made.id);
                 var shell=new Doors18.Whole(made.source?made.source:q.shell);
-                var windows=new Doors18.Whole(q.windows);
+                var windows=new Doors18.Whole(deform124Pane?deform124Pane:q.windows);
                 yield return true;
                 // The index lists hold the body and then every piece, in the paint, in the trim after it and in the glass.
                 int paint=0,trim=b.bodyIndices,pane=0;
@@ -111,7 +113,7 @@ namespace Amherst
                 if(m.temporary!=null)foreach(var mesh in m.temporary){Object.Destroy(mesh);Player18.live38--;}
             }
             // Keep the whole car visible until every panel is ready.
-            Pieces18 Prepare38(int id,Mesh dent){
+            Pieces18 Prepare38(int id,Mesh dent,Mesh deform124Pane){
                 foreach(var m in pieces18)
                     if(m.id==id&&ReferenceEquals(m.source,dent)&&!m.wanted){m.wanted=true;return m;}
                 if(cutting38!=null&&(cutting38.id!=id||!ReferenceEquals(cutting38.source,dent)))return null;
@@ -119,7 +121,7 @@ namespace Amherst
                 if(cutFrame38==Time.frameCount||Homecoming.impactFrame38==Time.frameCount)return null;
                 cutFrame38=Time.frameCount;
                 long start=System.Diagnostics.Stopwatch.GetTimestamp();
-                cutting38??=Cut18(id,dent);
+                cutting38??=Cut18(id,dent,deform124Pane);
                 while(cutting38.cut.MoveNext()){
                     if(dent&&System.Diagnostics.Stopwatch.GetTimestamp()-start>=System.Diagnostics.Stopwatch.Frequency/1000)return null;
                 }
@@ -158,7 +160,7 @@ namespace Amherst
 #if AMHERST_TESTS
                     long begin64=System.Diagnostics.Stopwatch.GetTimestamp();
 #endif
-                    int fabric=Fabric64(car.id,car.finish);
+                    int fabric=car.fabric128;
                     bool shadow=open==Player18;
                     bool apart=open.Wide>0;
                     if(made.fabric64!=fabric||made.shadow64!=shadow||made.apart64!=apart){
@@ -174,7 +176,10 @@ namespace Amherst
 #if AMHERST_TESTS
                     ticks64+=System.Diagnostics.Stopwatch.GetTimestamp()-begin64;
 #endif
-                    foreach(var v in made.solid)Doors18.Moves(v,!first);
+                    bool same129=!first&&made.blur129Owner==open&&(made.root.position-car.pose.GetPosition()).sqrMagnitude<16;
+                    made.blur129Owner=open;
+                    foreach(var v in made.solid)Doors18.Moves(v,same129);
+                    if(apart)foreach(var v in made.lining64)Doors18.Moves(v,same129);
                     made.root.SetPositionAndRotation(car.pose.GetPosition(),car.pose.rotation);
                     var b=Cars18.Body(car.id);
                     for(int i=0;i<made.parts.Length;i++){
@@ -212,12 +217,25 @@ namespace Amherst
         // Out of a street car one stands beside the door, not beside the middle of the car, if there is room.
         void Beside18(Vector2 side){
             if(!street13Other&&!FleetOwn78)return;
-            var p=player+Direction(heading)*Cars18.Body(DrivenShape56).Stand.z;
+            var body=Cars18.Body(DrivenShape56);
+            var p=player+Direction(heading)*body.Stand.z;
+            if(board18Asked&&forceSide94==0){
+                var right=Direction(heading+Mathf.PI*.5f);
+                int sign=Vector2.Dot(side,right)>0?-1:1;
+                foreach(var part in body.pieces){
+                    if(part.part!=(sign<0?"door_fl":"door_fr")||part.kind=="slide"||part.panel52.box.size.z<=.1f)continue;
+                    var mark=Boarding52.Door127Stand(sign,part.panel52.box,part.Pivot,part.open,out _);
+                    var spot=player+side+right*mark.x+Direction(heading)*mark.z;
+                    if(!BoltwoodDoorBlocked(spot)&&!town.Blocked(spot,.3f)&&!BridgeBarrier(spot,.3f)&&
+                       (floor==null||floor.Contains(spot)&&!floor.Contact(spot,.3f,true)))p=spot;
+                    break;
+                }
+            }
             if(!town.Blocked(p,.3f)&&!BridgeBarrier(p,.3f)&&(floor==null||floor.Contains(p)))player=p;
         }
         // The last part of the animation can be interrupted by the next key press.
         bool Playing55=>board18Time>=0;
-        bool Board18Busy=>Playing55&&board18Time<board18Walk+.34f+Climb18Long+.30f;
+        bool Board18Busy=>door127Local.elapsed52>=0||Playing55&&board18Time<board18Walk+.34f+Climb18Long+.30f;
 
         // F was pressed: remember where everything is, before the game changes over.
         void Board18Ask(){
@@ -255,8 +273,10 @@ namespace Amherst
                     board18Walk,Board18End-Boarding52.Release55);
         }
         void Board18Tick(float dt){
+            if(door127Local.elapsed52>=0&&(Move10Limp||!walking||door127Local.rig!=activePerson||
+               door127Local.boarding52.entering!=Coop16Riding||!coop16On))door127Local.Stop52();
             if(!Playing55)return;
-            board18Time+=dt;
+            board18Time=Door127Advance(motion52,board18Time,dt);
             if(!Board18Busy)board18Rig.body.localScale=board18Size;
             if(board18Time>=Board18End||walking==board18In||Move10Limp){
                 if(board18Time<Board18End)motion52.settling=false;
@@ -264,10 +284,10 @@ namespace Amherst
             }
             else if(board18In){board18At=car.position;board18Car=car.rotation;}
         }
-        // Keep both input deadlines independent of the door animation.
         void Board18Hold(ref float gas,ref float turn){
             if(!Board18Busy)return;
-            if(board18In||board18Time<.34f+Climb18Long*.8f)gas=turn=0;
+            // Starting the walk while the hand is still on the latch builds up a jump.
+            if(door127Local.elapsed52>=0||board18In||!motion52.forced94||board18Time<.34f+Climb18Long*.8f)gas=turn=0;
         }
         void Board18Doors(){
             var o=Neighborhood.Player18;
@@ -292,7 +312,7 @@ namespace Amherst
                     if(shown.type==street13Type&&(shown.pose.GetPosition()-board18At).sqrMagnitude<.09f)return;
                 foreach(var slot in street13Left){
                     if(slot.bus30||slot.type!=street13Type||(slot.pose.GetPosition()-board18At).sqrMagnitude>=.09f)continue;
-                    town.passing.Add(new Neighborhood.PassingCar{type=slot.type,paint=slot.paint,pose=slot.pose,
+                    town.passing.Add(new Neighborhood.PassingCar{type=slot.type,paint=slot.paint,pose=slot.pose,cars128Id=slot.cars128Id,
                         parked=true,flat=Knife20Flats(slot.map,slot.pose),lift=Upgrades20Parked(in slot)});
                     break;
                 }
@@ -301,6 +321,10 @@ namespace Amherst
         float Board18Swing=>motion52.Swing(board18Time-board18Walk);
         void Board18Pose(CastRig rig,float dt){
             if(bailOpen70&&!walking){BailSeat70(rig);return;}
+            if(door127Local.elapsed52>=0){
+                Door127LocalPose(rig,dt);
+                return;
+            }
             if(rig!=board18Rig)return;
             if(!Playing55){
                 if(motion52.settling&&board18Time<0&&walking!=board18In)motion52.Limit(dt);
@@ -318,7 +342,7 @@ namespace Amherst
 #endif
         }
         void Board18Camera(){
-            if(!Board18Busy)return;
+            if(!Playing55||!Board18Busy)return;
             float k=Mathf.SmoothStep(0,1,(board18Time-(motion52.forced94?Open18Long:0))/(board18In?Mathf.Max(.8f,board18Walk+.75f):.75f));
             if(k>=1)return;
             var now=lens.transform;

@@ -15,18 +15,18 @@ namespace Amherst
             }
         }
 
-        readonly double[] bays85=new double[3];
+        readonly double[] bays85=new double[3*dealers124.Length];
         readonly double[] saleUntil85=new double[Amherst.Net16.Net16Session.MaxPeers];
         readonly int[] salePaint85=new int[Amherst.Net16.Net16Session.MaxPeers];
         double requested85;
         int model85,finish85;
-        bool buying85,waiting85;
-        static Vector2 BayAt85(int slot)=>Delivery78+Vector2.right*(slot==0?0:slot==1?5.6f:8.35f);
-        int FreeBay85(int seat){
+        bool buying85,waiting85,dealer128Selling;
+        static Vector2 BayAt85(int slot,int dealer=0)=>dealer>0?dealers124[dealer].Spot(dealers124[dealer].count+slot):Delivery78+Vector2.right*(slot==0?0:slot==1?5.6f:8.35f);
+        int FreeBay85(int seat,int dealer=0){
             for(int n=0;n<3;n++){
                 int slot=(seat+n)%3;
-                if(bays85[slot]>Coop16Now)continue;
-                var bay=BayAt85(slot);
+                if(bays85[3*dealer+slot]>Coop16Now)continue;
+                var bay=BayAt85(slot,dealer);
                 if(!coop16ServerOn&&seat!=Coop16Me&&((player-bay).sqrMagnitude<6||
                     walking&&(parked-bay).sqrMagnitude<6))continue;
                 bool free=true;
@@ -44,10 +44,28 @@ namespace Amherst
         void BayReply85(bool ok,int slot){
             if(!waiting85)return;
             waiting85=false;
-            if(!DealerUp78||choice78!=model85||finish78!=finish85)return;
+            if(!DealerUp78||choice78!=model85||finish78!=finish85||trade124!=pendingTrade124||dealer124!=pendingShop124)return;
             if(ok&&Coop16Now-requested85>=5){Tell("Delivery space expired. Try again.",3);return;}
-            if(ok&&(uint)slot<3)Deal78(buying85,slot);
+            if(ok&&(uint)slot<3){
+                if(dealer128Selling)Dealer128Sell(true);
+                else Deal78(buying85,slot);
+            }
             else Tell("The lot is full. Try again in a moment.",3);
+        }
+        // Choice nine has no delivery. A standalone sale still needs the host's approval.
+        const int Dealer128Sale=9;
+        bool Dealer128Ask(bool buy,bool sell){
+            if(coop29Pending[Coop29Bay85].open)return false;
+            requested85=Coop16Now;model85=choice78;finish85=finish78;buying85=buy;dealer128Selling=sell;waiting85=true;
+            pendingTrade124=trade124;pendingShop124=dealer124;
+            bool release=coop16Client&&(buy||sell)&&trade124>0;
+            if(release)
+                Dealer128Send(Slot124(ModelAt78(trade124)),Dealer128Release,unchecked((byte)(coop29Seq[Coop29Bay85]+1)));
+            if(Coop29Ask(Coop29Bay85,dealer124*10+(sell?Dealer128Sale:choice78),finish78,player,buy?1:0,BayReply85))return true;
+            // A rate-limited request must never lend its trade to the next purchase.
+            if(release)unchecked{coop29Seq[Coop29Bay85]++;}
+            waiting85=false;
+            return false;
         }
         double nextStudy85;
         internal void Sleep85(int kind,int index,int hour){
@@ -73,14 +91,21 @@ namespace Amherst
             switch(request.sub){
                 case Coop29Bay85:
                 case Coop29Stock85:
-                    if(!DealerOpen78||(at-DealerPin78).sqrMagnitude>22*22||
-                        (uint)kind>=3||(uint)index>=6||(!mine&&(peer.flags&F16Walking)==0))return;
+                    int dealer=kind/10;
+                    if(!DealerOpen78||(uint)dealer>=dealers124.Length)return;
+                    var shop=dealers124[dealer];
+                    bool sell=request.sub==Coop29Bay85&&kind%10==Dealer128Sale&&request.value==0;
+                    if((at-shop.Pin).sqrMagnitude>22*22&&(at-shop.center).sqrMagnitude>22*22||
+                        !sell&&(uint)(kind%10)>=shop.count+(dealer==0?3:0)||request.sub==Coop29Stock85&&(uint)kind>=3||
+                        (uint)index>=6||!mine&&(peer.flags&(F16Walking|F16Down|F16Riding))!=F16Walking)return;
                     if(request.sub==Coop29Bay85){
-                        int slot=FreeBay85(seat);
-                        if(slot<0)return;
+                        if(!mine&&!Dealer128Approve(peer,dealer,kind%10,index,request.seq,request.value==1,sell))return;
+                        if(sell){yes=true;return;}
+                        int slot=FreeBay85(seat,dealer);
+                        if(slot<0){peer.dealer128Grant=default;return;}
                         // Cover the gap before the first pose with the new car.
-                        bays85[slot]=Coop16Now+5;value=slot;yes=true;
-                        saleUntil85[seat]=request.value==1?bays85[slot]:0;
+                        bays85[3*dealer+slot]=Coop16Now+5;value=slot;yes=true;
+                        saleUntil85[seat]=request.value==1?bays85[3*dealer+slot]:0;
                         salePaint85[seat]=kind*6+index;
                         return;
                     }

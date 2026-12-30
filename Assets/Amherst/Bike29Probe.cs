@@ -491,15 +491,42 @@ namespace Amherst
                     Bike29Core.Down==Fall.None && e.Can.Contains("bicycle"),"bad mission frame recovers upright");
             }
 
-            // The gates lie on this line. Follow its bends continuously, without setting
-            // vehicle positions or gates.
-            var line=Bike29Trail;
             var end=missions13Book.Places[missions13Book.FindPlace("trail_end")];
             var goal=new Vector2(end.X,end.Y);
+            yield return Blur131RideTrail(goal,mode);
+            if (e.StepIndex==4) {
+                int giver=e.Now.Steps[4].Need[0].Actor;
+                Bike29Check(Missions13Listener()==giver && Vector2.Distance(missions13Actors[giver].at,goal)<3,
+                    mode+" Rufus in reach at Hadley");
+                yield return Bike29Press(Cmd.Interact);
+            }
+            for (int i=0;i<900 && e.State==A13.State.Running;i++) yield return null;
+            Bike29Check(e.State==A13.State.Idle && e.Times[id]==before+1 && missions13LastDone==id,
+                $"{mode} railtrail complete {e.Last.Seconds:F1} s");
+        }
+
+        IEnumerator Blur131RideTrail(Vector2 goal,string solo=null)
+        {
+            var e=missions13;
+            var line=Bike29Trail;
+            // The way here can leave our own car on the trail. Stand it aside, as a player would.
+            var clear=(line[0]-Bike29Home).normalized;clear=new Vector2(-clear.y,clear.x);
+            float beside=Vector2.Dot(parked-Bike29Home,clear);
+            if ((parked-Bike29At).sqrMagnitude<900 && Mathf.Abs(beside)<8) parked+=clear*((beside<0?-9:9)-beside);
+            // A retry can start halfway along a long straight.
             int next=0;
+            float nearest=float.PositiveInfinity;
+            for (int i=0;i<line.Length;i++) {
+                var a=i==0?Bike29Home:line[i-1];
+                var edge=line[i]-a;
+                var offset=Bike29At-a;
+                float gap=(offset-edge*Mathf.Clamp01(Vector2.Dot(offset,edge)/edge.sqrMagnitude)).sqrMagnitude;
+                if (gap<nearest) { nearest=gap; next=i; }
+            }
             float pulses=0,metresRidden=0,drift=0;
             bool west=false;
-            for (int i=0;i<27000 && e.State==A13.State.Running && Bike29Riding;i++) {
+            float until=Time.realtimeSinceStartup+1500;
+            for (int i=0;Time.realtimeSinceStartup<until && e.State==A13.State.Running && Bike29Loan>=0;i++) {
                 var p=Bike29At;
                 var start=next==0?Bike29Home:line[next-1];
                 var d=line[next]-start;
@@ -533,18 +560,9 @@ namespace Amherst
             }
             if (!Bike29Riding) Bike29Fell();
             Bike29Controls();
-            Bike29Check(west && e.StepIndex==4 && metresRidden>2400,
-                $"{mode} six gates {metresRidden:F1} m step {e.StepIndex} at {player} {e.Why}");
-            if (Bike29Riding && Bike29Core.Speed<1.5f) yield return Bike29Press(Cmd.EnterExit);
-            if (e.StepIndex==4) {
-                int giver=e.Now.Steps[4].Need[0].Actor;
-                Bike29Check(Missions13Listener()==giver && Vector2.Distance(missions13Actors[giver].at,goal)<3,
-                    mode+" Rufus in reach at Hadley");
-                yield return Bike29Press(Cmd.Interact);
-            }
-            for (int i=0;i<900 && e.State==A13.State.Running;i++) yield return null;
-            Bike29Check(e.State==A13.State.Idle && e.Times[id]==before+1 && missions13LastDone==id,
-                $"{mode} railtrail complete {e.Last.Seconds:F1} s");
+            if (solo!=null) Bike29Check(west && e.StepIndex==4 && metresRidden>2400,
+                $"{solo} six gates {metresRidden:F1} m step {e.StepIndex} at {player} {e.Why}");
+            if (e.StepIndex==4 && Bike29Riding && Bike29Core.Speed<1.5f) yield return Bike29Press(Cmd.EnterExit);
         }
     }
 }

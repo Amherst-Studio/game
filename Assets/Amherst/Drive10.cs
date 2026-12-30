@@ -50,13 +50,14 @@ namespace Amherst
             var row=tune18;float bend;
             if(row.Rally)bend=wheelbase*row.SteerGain/(v*v+row.SteerSoft);
             else bend=wheelbase*9.81f*row.GripY[0]*Upgrades20Grip(drive10Wheels[0].surface)*Drive10Pressed(v)*Mathf.Lerp(1,Drive10WetGrip,drive10Wetness)/Mathf.Max(1,v*v);
-            return Mathf.Clamp(Mathf.Atan(bend)*Mathf.Rad2Deg+row.SteerExtra,row.SteerMin,row.SteerMax);
+            float extra=vehicleNative?Mathf.Lerp(1.2f,1.4f+.078f*settingsForVehicle.highSpeed,Mathf.InverseLerp(7,23,v)):row.SteerExtra;
+            return Mathf.Clamp(Mathf.Atan(bend)*Mathf.Rad2Deg+extra,row.SteerMin,row.SteerMax);
         }
         // Nobody turns the wheels further than the tyres can follow: at most Drive10Bite of their best slip angle, seen
         // from where the front axle is really going. There they already give 93 % of their grip; past it they only scrub, and the
         // car runs wide or the rear lets go first. Only the rally cars' wheels may dig into loose ground as far as the lock goes.
         float Drive10Follow(float wanted){
-            if(!Drive10On||wanted==0)return wanted;
+            if(vehicleNative||!Drive10On||wanted==0)return wanted;
             var rot=chassis.rotation;
             var going=chassis.GetPointVelocity(chassis.position+rot*new Vector3(0,0,tires[0].transform.localPosition.z));
             float ahead=Vector3.Dot(going,rot*Vector3.forward),way=Mathf.Sign(wanted);
@@ -77,7 +78,7 @@ namespace Amherst
         }
         // Counter-steer help: the front wheels lean towards where the car is really going.
         void Drive10Assist(float limit){
-            if(!Drive10On)return;
+            if(vehicleNative||!Drive10On)return;
             float slide=Drive10Slide(),over=Mathf.Abs(slide)-(tune18.Rally?8:Drive10CounterFrom);
             // Rally cars: no help while the player steers into the slide.
             if(over<=0||tune18.Rally&&rackDirection*slide<0)return;
@@ -92,6 +93,7 @@ namespace Amherst
             steerDegrees=Mathf.Clamp(steerDegrees+Mathf.Sign(slide)*Mathf.Min(over*counter*Skills16.SteerHelp,24),-most,most);
         }
         void Drive10Rest(){
+            VehicleFit();
             drive10Fresh=true;
             for(int i=0;i<4;i++)drive10Wheels[i]=default;
         }
@@ -168,9 +170,10 @@ namespace Amherst
                 float deep=grounded&&!row.Rally?.05f-tire.suspensionDistance+Drive10Travel(tire,in hit):0;
                 if(deep>0)bar+=row.Spring[i>>1]*row.StopRate*deep*deep/.05f;
                 if(bar!=0)chassis.AddForceAtPosition(up*bar,chassis.position+rot*tire.transform.localPosition);
-                bool rim=damage!=null&&damage.wheel[i]>=1;
+                float bend=damage?.wheel[i]??0;
+                bool rim=bend>=1;
                 float radius=tire.radius;
-                var turned=rot*Quaternion.Euler(0,tire.steerAngle,0)*Vector3.forward;
+                var turned=rot*Quaternion.Euler(0,tire.steerAngle+Deform124Toe(bend,i),0)*Vector3.forward;
                 if(drive10Fresh)w.omega=Vector3.Dot(velocity,turned)/radius;
                 // Drive, brake and aids for this wheel.
                 float drive=braking?0:torque*ShareDrive21(i>>1);
@@ -208,7 +211,11 @@ namespace Amherst
                 TyreDrive21(i,in w,ref grip,ref peak,ref shape,ref rolling,out float plough,out bool knob,out float tail);
                 grip*=Upgrades20Grip(w.surface);             // the tyres bought in the shop
                 if(rim){grip*=.36f;rolling*=6;}
-                else if(damage!=null)grip*=1-.2f*damage.wheel[i];
+                else if(bend>0){
+                    grip*=1-.2f*bend;
+                    // The tire rubs harder as the arch closes in on it.
+                    rolling+=.04f*bend*bend;
+                }
                 float loaded=grip*Mathf.Clamp(1-row.LoadFall*(w.load/row.LoadRef[i>>1]-1),.75f,1.15f);
                 var patch=new Drive10Patch{
                     vx=Vector3.Dot(under,forward),vy=Vector3.Dot(under,right),radius=radius,load=w.load,

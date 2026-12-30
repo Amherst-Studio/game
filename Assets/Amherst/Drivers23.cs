@@ -62,7 +62,7 @@ namespace Amherst
             frame23++;
             Drivers23Cars();
             Drivers23Sitters();
-            Drivers23Place(dt);
+            Drivers23Place(dt);Summon124ExitPose(dt);
         }
         // While the game loads: the people, and every car's shape. No driving frame reads a mesh.
         void Drivers23Start(){
@@ -92,7 +92,7 @@ namespace Amherst
             hips+=new Vector3(0,.13f,-.04f);
             if(seat==Seat23.Driver&&body<folk9Bodies)hips+=Stature27.SeatShift(folk9Stature[body]); // officers keep their size
             if(seat==Seat23.Back){
-                hips+=new Vector3(-.02f,0,-.82f);
+                hips+=new Vector3(-.02f,0,-Cars18.RowGap124(type));
                 // Cabs have no second row.
                 if(type==Cars18.Van||type==Cars18.BoxTruck||type==Cars18.Ambulance||type==Cars18.Pickup||type==Cars18.Muscle){size=0;return false;}
             }
@@ -143,6 +143,7 @@ namespace Amherst
                 Drivers23CarPose(car,out var at,out var turn);
                 Drivers23Add(car.uid,car.type,at,turn,car.speed,eye,false,DriverOut23(car));
             }
+            Summon124Drivers(eye);
             for(int i=0;i<street13Cops.Length;i++){
                 var c=street13Cops[i];
                 if(c==null||!c.on)continue;
@@ -182,6 +183,7 @@ namespace Amherst
             for(int i=0;i<rideCount23;i++){
                 ref var r=ref rides23[i];
                 if(!r.driverOut)Drivers23Seated(i,ref r,Seat23.Driver);
+                if(Summon124DriverKey(r.key))continue;
                 // Officers go in pairs; of the others every fourth car has company, one in ten somebody behind.
                 if(r.police||Drivers23Hash(r.key,3)%4==0)Drivers23Seated(i,ref r,Seat23.Passenger);
                 if(!r.police&&Drivers23Hash(r.key,4)%10==0)Drivers23Seated(i,ref r,Seat23.Back);
@@ -686,10 +688,12 @@ namespace Amherst
             return new FolkLooks.Reduction(v,shared.uv,subs,cell).Apply(v,n,t);
         }
         // The driver who is pulled out of a car is the one who sat in it (Street13Cars.cs).
-        void Drivers23Match(int key){
+        void Drivers23Match(int key,int type,Vector2 at,float yaw,Vector2 thief){
             if(!folk9On)return;
             foreach(var f in folks)if(f!=null&&f.alive&&f.id==street13LastDriver){
-                FolkChangeBody(f,Drivers23Rig(key,Seat23.Driver));f.look=Mathf.Min(Drivers23Look(key,Seat23.Driver,false),FolkLooks.PerRig-1);return;
+                FolkChangeBody(f,Drivers23Rig(key,Seat23.Driver));f.look=Mathf.Min(Drivers23Look(key,Seat23.Driver,false),FolkLooks.PerRig-1);
+                Door127Taken(f,type,at,yaw,thief);
+                return;
             }
         }
     }

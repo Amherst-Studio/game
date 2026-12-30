@@ -7,7 +7,7 @@ using UnityEngine.Networking;
 namespace Amherst
 {
     // Cabin radio. Starts itself, waits for the game, and never touches MixBus.
-    public sealed class Radio15:MonoBehaviour
+    public sealed partial class Radio15:MonoBehaviour
     {
         internal const string Radio15Save="amherst.radio.v1";
         const Key Radio15Hold=Key.LeftAlt;
@@ -211,9 +211,14 @@ namespace Amherst
                     radio15WheelScroll+=scroll;
                     if(radio15WheelScroll>40){radio15Pick=(radio15Pick+slots-1)%slots;radio15WheelScroll=0;}
                     if(radio15WheelScroll<-40){radio15Pick=(radio15Pick+1)%slots;radio15WheelScroll=0;}
-                    int hover=Radio15Hover();
-                    if(hover>=0)radio15Pick=hover;
-                    if(Actions.Tap(Cmd.Primary)&&hover>=0)Radio15Choose(hover);
+                    bool click=Actions.Tap(Cmd.Primary);
+                    if(click||!left&&!right&&scroll==0&&Actions.Vector(Cmd.Motion).sqrMagnitude>0){
+                        int hover=Radio15Hover();
+                        if(hover>=0){
+                            radio15Pick=hover;
+                            if(click)Radio15Choose(hover);
+                        }
+                    }
                 }
             }else{
                 radio15WasLeft=radio15WasRight=false;
@@ -274,9 +279,12 @@ namespace Amherst
             if(hear&&!Valley.Muted&&!Valley.Paused){
                 if(cabin){want=.86f;cut=16000;}
                 else{want=.42f*near;cut=Mathf.Lerp(420,1400,near);}
-                if(game.Radio15PhoneUp||game.Radio15PhoneTalk||game.Radio15MissionSaid>0)want*=.18f;
+                want*=game.Radio125SpeechGain;
             }
             if(Score17.Takes)want=0;
+#if AMHERST_TESTS
+            radio125Target=want;
+#endif
             float step=dt>0?dt:Valley.RealDt;
             float k=1-Mathf.Exp(-step*8);
             radio15Gain+=(want-radio15Gain)*k;
@@ -324,7 +332,7 @@ namespace Amherst
             have=radio15SlotReady[radio15Cur]&&radio15SlotStation[radio15Cur]==station&&radio15SlotTrack[radio15Cur]==track;
             int nextSlot=(slot+1)%Math.Max(1,st.LiveCount);
             int nextTrack=st.LiveCount>0?st.Order[nextSlot]:-1;
-            if(have&&!radio15Crossing&&nextTrack>=0){
+            if(have&&!radio15Crossing&&nextTrack>=0&&nextTrack!=track){
                 int idle=1-radio15Cur;
                 if(!(radio15SlotStation[idle]==station&&radio15SlotTrack[idle]==nextTrack))
                     Radio15Need(idle,station,nextTrack);
@@ -366,6 +374,8 @@ namespace Amherst
             if(radio15SlotStation[slot]==station&&radio15SlotTrack[slot]==track&&(radio15Req[slot]!=null||radio15SlotReady[slot]))
                 return;
             if(slot==radio15Cur&&radio15Crossing)return;
+            // Retuning during a fade reuses the outgoing slot for a new request.
+            radio15Crossing=false;
             Radio15DropSlot(slot);
             try{
                 string uri=radio15Uri[slot];
@@ -375,36 +385,65 @@ namespace Amherst
                 }
                 var type=tr.File.EndsWith(".mp3",StringComparison.OrdinalIgnoreCase)?AudioType.MPEG:AudioType.OGGVORBIS;
                 var req=Radio15OpenClip(uri,type);
-                if(req==null){tr.Failed=true;return;}
-                req.SendWebRequest();
                 radio15Req[slot]=req;
+                req.SendWebRequest();
                 radio15SlotStation[slot]=station;
                 radio15SlotTrack[slot]=track;
                 radio15SlotReady[slot]=false;
             }catch{
-                tr.Failed=true;
                 Radio15DropSlot(slot);
+                Radio126Skip(station,track);
+            }
+        }
+
+        void Radio126Skip(int station,int track){
+            var st=radio15Book[station];
+            if(st.Tracks[track].Failed)return;
+            st.Tracks[track].Failed=true;
+            // A failed preload can be before the current song after wrapping.
+            Radio15Talk.Radio15Locate(st,st.Clock,out int playing,out _,out _);
+            int n=st.LiveCount;
+            int live=Array.IndexOf(st.Live,track,0,n),slot=Array.IndexOf(st.Order,track,0,n);
+            if(slot<playing)st.Clock-=st.Tracks[track].Seconds;
+            if(slot==playing){
+                st.Clock=0;
+                for(int j=0;j<slot;j++)st.Clock+=st.Tracks[st.Order[j]].Seconds;
+                if(radio15Station==station){
+                    radio15Crossing=false;
+                    Radio15DropSlot(radio15Cur);
+                }
+            }
+            Array.Copy(st.Live,live+1,st.Live,live,n-live-1);
+            Array.Copy(st.Order,slot+1,st.Order,slot,n-slot-1);
+            if(--st.LiveCount>0)return;
+            st.Clock=0;
+            int pick=Radio15LiveIndex(station)+1;
+            if(radio15Pick==pick)radio15Pick=0;
+            else if(radio15Pick>pick)radio15Pick--;
+            st.OnDial=false;
+            radio15DialCount=Radio15Talk.Radio15Dial(radio15Book,radio15Dial);
+            if(radio15Station==station){
+                radio15On=false;
+                Radio15RefreshText(false);
             }
         }
 
         void Radio15PumpLoads(){
             for(int i=0;i<2;i++){
                 var req=radio15Req[i];
-                if(req==null||radio15SlotReady[i]||!req.isDone)continue;
-                var tr=Radio15TrackOf(radio15SlotStation[i],radio15SlotTrack[i]);
-                if(req.result!=UnityWebRequest.Result.Success){
-                    if(tr!=null)tr.Failed=true;
+                if(req==null||!req.isDone)continue;
+                var clip=radio15Clip[i];
+                if(clip==null&&req.result==UnityWebRequest.Result.Success){
+                    try{radio15Clip[i]=clip=Radio15ClipOf(req);}catch{clip=null;}
+                }
+                if(clip!=null&&clip.loadState==AudioDataLoadState.Loading)continue;
+                if(clip==null||clip.loadState==AudioDataLoadState.Failed||clip.length<=0){
+                    int station=radio15SlotStation[i],track=radio15SlotTrack[i];
                     Radio15DropSlot(i);
+                    Radio126Skip(station,track);
                     continue;
                 }
-                AudioClip clip=null;
-                try{clip=Radio15ClipOf(req);}catch{clip=null;}
-                if(clip==null){
-                    if(tr!=null)tr.Failed=true;
-                    Radio15DropSlot(i);
-                    continue;
-                }
-                radio15Clip[i]=clip;
+                if(radio15SlotReady[i])continue;
                 radio15SlotReady[i]=true;
                 Radio15Correct(radio15SlotStation[i],radio15SlotTrack[i],clip);
             }
@@ -428,13 +467,6 @@ namespace Amherst
         }
 
         static AudioClip Radio15ClipOf(UnityWebRequest req)=>DownloadHandlerAudioClip.GetContent(req);
-
-        Radio15Talk.Radio15Track Radio15TrackOf(int station,int track){
-            if((uint)station>=(uint)radio15Book.Length)return null;
-            var st=radio15Book[station];
-            if((uint)track>=(uint)st.Tracks.Length)return null;
-            return st.Tracks[track];
-        }
 
         AudioSource Radio15Src(int slot)=>slot==0?radio15Speaker:radio15CrossSrc;
 
@@ -467,6 +499,7 @@ namespace Amherst
         void Radio15DropSlot(int slot){
             var src=Radio15Src(slot);
             if(src!=null){src.Stop();src.clip=null;}
+            if(radio15Clip[slot]!=null)Destroy(radio15Clip[slot]);
             radio15Clip[slot]=null;
             radio15SlotReady[slot]=false;
             radio15SlotStation[slot]=-1;
@@ -635,12 +668,15 @@ namespace Amherst
                 // over the end of the first song into the second
                 if(st.LiveCount<2)continue;
                 st.Clock=st.Tracks[st.Order[0]].Seconds-1.5;float end=Time.realtimeSinceStartup+7;bool next=false;
+                AudioClip outgoing126=null;
                 while(!next&&Time.realtimeSinceStartup<end){
                     Radio15PumpLoads();Radio15Follow(at,false);Radio15ApplyGain(false);
+                    if(radio15SlotTrack[radio15Cur]==st.Order[0])outgoing126=radio15Clip[radio15Cur];
                     next=st.Clock>st.Tracks[st.Order[0]].Seconds&&radio15SlotTrack[radio15Cur]==st.Order[1]&&Radio15Src(radio15Cur).time>.3f&&!radio15Crossing;
                     st.Clock+=Time.unscaledDeltaTime;yield return null;
                 }
                 if(!next)fails++;
+                if(ReferenceEquals(outgoing126,null)||outgoing126!=null){fails++;Debug.Log("PROBE FAIL release previous clip on "+st.Name);}
                 Debug.Log((next?"PROBE PASS next song on ":"PROBE FAIL next song on ")+st.Name);
             }
             if(radio15DialCount!=6||songs<18)fails++;
@@ -762,15 +798,21 @@ namespace Amherst
     {
         internal bool Radio15Ready=>ready;
         internal bool Radio15Clean=>cleanFrame;
-        internal bool Radio15InCabin=>!walking||aboard14;
+        internal bool Radio15InCabin=>!walking||aboard14||Coop16Riding&&!coop29OnBoat;
         internal bool Radio15PhoneUp=>up14;
         internal bool Radio15PhoneTalk=>sayTime14<sayLong14;
+        // Police late update owns the ramp and skips phone rides.
+        internal float Radio125PatrolGain=>street13On&&!aboard14?patrolGain76:1;
+        // A call and a loudspeaker can overlap. Leave room for both with one dip.
+        internal float Radio125SpeechGain=>Mathf.Min(Radio125PatrolGain,
+            Radio15PhoneUp||Radio15PhoneTalk||Radio15MissionSaid>0?.18f:1);
         internal float Radio15MissionSaid=>missions13SaidLeft;
         internal bool Radio15HasFriend=>rideCar14!=null;
         internal bool Radio15Mask(Key key)=>Mask14(key);
         internal bool Radio15OverPhone=>Over14();
         internal Vector3 Radio15CabinPos{
             get{
+                if(Coop16Riding&&!coop29OnBoat)return coop16Guests[coop16Seat].at+Vector3.up*.8f;
                 if(aboard14&&rideCar14!=null&&data!=null)return data.spans.Position(rideCar14.lane,rideCar14.deck,.8f);
                 return car!=null?car.position:Valley.CarPos;
             }

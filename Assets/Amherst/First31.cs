@@ -72,15 +72,75 @@ namespace Amherst
             return Wreck31Damage.Pressure(Mathf.Sqrt(Mathf.Min(Mathf.Min(d.x,d.y),Mathf.Min(d.z,d.w))))>0;
         }
 
-        // Job offers go to everyone, including players on a dedicated server.
+        // Use the same sight test and range as a crash staged in view.
+        bool Calls125Witness(Vector2 at)=>(player-at).sqrMagnitude<=70*70&&!Life21Hidden(at);
+        Vector2 calls125Impact;
+        float calls125ShockUntil;
+        Coop16Car[] calls127Wrecks=new Coop16Car[Coop16CarsMost],calls127Next=new Coop16Car[Coop16CarsMost];
+        int calls127Count;
+
+        // A tipped car keeps its crash flag. Follow the ID across snapshot reordering.
+        void Calls127Impacts(){
+            int count=0;
+            for(int i=0;i<coop16CarCount;i++){
+                ref var c=ref coop16Cars[i];
+                if((c.flags&2)==0)continue;
+                int j=0;
+                while(j<calls127Count&&calls127Wrecks[j].uid!=c.uid)j++;
+                if(j<calls127Count){
+                    ref var last=ref calls127Wrecks[j];
+                    // Keep the last moving pose so slow rolls add up past network rounding.
+                    if((last.at-c.at).sqrMagnitude<.05f*.05f&&Mathf.Abs(Quaternion.Dot(last.turn,c.turn))>.9999f){
+                        calls127Next[count++]=last;
+                        continue;
+                    }
+                }
+                calls127Next[count++]=c;
+                var at=new Vector2(c.at.x,-c.at.z);
+                if(!Calls125Witness(at))continue;
+                calls125Impact=at;calls125ShockUntil=Valley.Time+4;
+            }
+            var previous=calls127Wrecks;calls127Wrecks=calls127Next;calls127Next=previous;
+            calls127Count=count;
+        }
+
+        bool Calls125Crash(){
+            if(!walking&&crash8Hot>0&&crash8LastDv>4)return true;
+            if(rooms19Room!=null)return false;
+            if(!Life21Mirroring)return life21Stage is >=Life21Stage.Hit and <Life21Stage.Leave&&Calls125Witness(life21At);
+            Calls127Impacts();
+            // Cars can settle before either driver opens a door.
+            if(Valley.Time<calls125ShockUntil&&Calls125Witness(calls125Impact))return true;
+            for(int i=0;i<coop16CarCount;i++){
+                ref var c=ref coop16Cars[i];
+                if((c.flags&2)!=0)continue;
+                // One empty driver's seat alone could be an abandoned car.
+                if(c.speed!=0||(c.duty&224)==0||!Calls125Witness(new Vector2(c.at.x,c.at.z)))continue;
+                if((c.duty&192)!=0)return true;
+                for(int j=0;j<coop16CarCount;j++){
+                    ref var other=ref coop16Cars[j];
+                    if(j!=i&&(other.flags&2)==0&&(other.duty&32)!=0&&other.speed==0&&
+                        (other.at-c.at).sqrMagnitude<100)return true;
+                }
+            }
+            return false;
+        }
+        bool Calls125Local()=>fireNear46||StreetStars>0||street13Outcome!=0||Move10Busy||Move10Limp||
+            Shelter28Hands||shelter28Near&&shelter28Chopped<.5f||guns27Aiming||guns27Reload>0||street13Swing>=0||fight30Stomp>=0||
+            (!walking||aboard14||Coop16Riding)&&Wreck31At(aboard14?Wreck31Phone(Coop16Me):Coop16Riding?Wreck31Peer(coop16Seat):Wreck31Active)?.Burning==true||
+            Calls125Crash();
+
+        // Only active shelter poses travel. A gun at rest or on the run is not aimed.
+        static bool Calls125Pose(int pose,int phase)=>pose is >=1 and <=4 or 7 or >=23 and <=26 or Fight30StompPose||
+            (pose==5||pose==6)&&phase>=192;
+
+        // Only the scheduler considers other seats. Each screen can put its own call on hold.
         bool BusyCall46(){
-            if(fireNear46)return true;
-            if(!coop16ServerOn&&(StreetStars>0||street13Outcome!=0||Move10Busy||Move10Limp||
-                (!walking||aboard14||Coop16Riding)&&Wreck31At(aboard14?Wreck31Phone(Coop16Me):Coop16Riding?Wreck31Peer(coop16Seat):Wreck31Active)?.Burning==true))return true;
+            if(coop16ServerOn?fireNear46:Calls125Local())return true;
             if(coop16On&&!coop16Client)for(int id=1;id<coop16Guests.Length;id++){
                 var g=coop16Guests[id];
                 if(!g.here||!g.heard)continue;
-                if(g.stars>0||(g.flags&F16Down)!=0||g.pose.pose is >=9 and <=15||
+                if(g.stars>0||(g.flags&F16Down)!=0||g.pose.pose is >=9 and <=15||Calls125Pose(g.pose.pose,g.pose.phase)||
                     (g.flags&(F16Walking|F16Riding))==0&&Wreck31At(Wreck31Peer(id))?.Burning==true)return true;
             }
             return false;

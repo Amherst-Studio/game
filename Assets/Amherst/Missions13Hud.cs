@@ -17,6 +17,7 @@ namespace Amherst
         Material missions13Warm;
         List<Vector2> missions13Route=new List<Vector2>();
         Vector2 missions13RouteTo;
+        int route126Place=-1,route126Actor=-1;
         float missions13SaidLeft,missions13SignLeft,missions13CardLeft,missions13FadeLeft,missions13DistanceClock;
         string missions13Said1="",missions13Speaker="",missions13Heading1="",missions13SignText="";
         // Cached so that the screen allocates only when a number changes.
@@ -78,7 +79,9 @@ namespace Amherst
                 var a=missions13Actors[k];
                 if(a.here&&a.name==who&&(a.aboard||(a.at-player).sqrMagnitude<40*40))near=true;
             }
+            if(missions13SaidLeft>0)Face127Stop(missions13Said1);
             missions13Speaker=who;missions13Said1=text;missions13SaidLeft=Named76(Caller76(who),text,seconds,Valley.CamPos,true);
+            face127MissionPending=!Valley.Headless;
             string shown=who=="Candido Vega"&&Missions13PlayerIsCandido()?"Stunt Candido":who;
             missions13Heading1=near?shown:shown+"   /   on the phone";
         }
@@ -126,6 +129,7 @@ namespace Amherst
                 priorJob74=job;priorStep74=step;
             }
             missions13SaidLeft-=dt;missions13SignLeft-=dt;missions13FadeLeft-=dt;
+            if(face127MissionPending)Face127MissionLine();
             if(missions13DoneUp){missions13CardLeft-=dt;if(missions13CardLeft<=0)missions13DoneUp=false;}
             CandidoLate(dt);
             if(page!=0||cleanFrame)return;
@@ -138,15 +142,20 @@ namespace Amherst
                 goal=quest74.at;missions13Aiming=true;
             }
             if(missions13Aiming)bearing74=directions31[Mathf.RoundToInt(WorldData.Heading(goal-player)*4/Mathf.PI)&7];
+            bool route=missions13Aiming&&(Running74||Aim46);
+            int place=route&&Running74?e.Markers[0].Place:-1;
+            int actor=route&&Running74?e.Markers[0].Actor:-1;
             missions13DistanceClock-=dt;
-            if(missions13RouteDirty||missions13Aiming&&(Running74||Aim46)&&missions13Route.Count==0&&(missions13RouteTo!=goal||missions13DistanceClock<=0)){
-                if(dt>0){
-                    missions13RouteDirty=false;missions13Route.Clear();
-                    if(missions13Aiming&&(Running74||Aim46)){missions13Route=RouteBetween(player,goal);missions13RouteTo=goal;}
-                }
+            // Change stops at once without rerouting for every step an actor takes.
+            bool changed=place!=route126Place||actor!=route126Actor||actor<0&&goal!=missions13RouteTo;
+            if(!route){
+                missions13Route.Clear();missions13RouteDirty=true;
+            }else if(dt>0&&(missions13RouteDirty||changed||missions13DistanceClock<=0&&
+                (missions13Route.Count==0||(goal-missions13RouteTo).sqrMagnitude>=20*20))){
+                missions13RouteDirty=false;missions13DistanceClock=2;
+                route126Place=place;route126Actor=actor;missions13RouteTo=goal;
+                missions13Route=RouteBetween(player,goal);
             }
-            if(!missions13Aiming||!Running74&&!Aim46)missions13Route.Clear();
-            if(missions13DistanceClock<=0)missions13DistanceClock=2;
             if(missions13Aiming){
                 float d=Vector2.Distance(player,goal);
                 int rounded=d<152?Mathf.RoundToInt(d*3.28084f/5):100+Mathf.RoundToInt(d/16);

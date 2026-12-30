@@ -19,6 +19,20 @@ namespace Amherst
         internal int Shops15Page{get=>page;set=>page=value;}
         internal Vector2 Shops15Player=>player;
         internal int Shops15Traveler=>traveler;
+        // Readers tick on both sides of DayStep. Wait for the snap before consuming a night.
+        int sleep124Nights;
+        float sleep124From;
+        internal void Sleep124Night(int nights=1){
+            sleep124From=Valley.Hour;
+            sleep124Nights=unchecked(sleep124Nights+nights);
+        }
+        internal bool Sleep124Passed(ref int seen){
+            if(seen==sleep124Nights||Valley.Hour==sleep124From)return false;
+            // Each reader handles one day per tick, including a midnight on this snap.
+            sleep124From=-1;
+            seen=unchecked(seen+1);
+            return true;
+        }
         internal int Shops15Travelers=>travelers!=null&&travelers.Length>0?travelers.Length:3;
         // Stops repeated SLEEP clicks or T-key laps from farming rent, while still paying a midnight soon after a sleep.
         internal static float Shops15RentGap=>300f;
@@ -284,7 +298,7 @@ namespace Amherst
             who=h.Shops15WhoIndex(who);
             styled=h.shops15Styled;
             Heat21Look(who,out outfit);
-            paint=h.shops15Painted?(h.shops15Paint+1)|(h.shops15Finish<<8)|(h.shops15Glass<<16)|(h.shops15Wheel<<24):0;
+            paint=h.shops15Painted?h.shops15Game.spray78|(h.shops15Finish<<8)|(h.shops15Glass<<16)|(h.shops15Wheel<<24):0;
             return true;
         }
         internal static bool Pad16MenuUp=>shops15Live!=null&&(shops15Live.shops15Open||shops15Live.shops15Game!=null&&shops15Live.shops15Game.DealerUp78);
@@ -331,27 +345,28 @@ namespace Amherst
             return prev>=16f&&now<10f;
         }
 
-        // Shared by the SLEEP buttons in Shops15 and Homes16. Picking the hour it already is counts as no sleep;
-        // going to an earlier or equal hour counts as a night passed through the shared Valley.Time gate.
-        // Only the host applies a shared sleep and advances the rent clock.
+        // Only the host changes the shared hour. An earlier wake time means tomorrow.
         internal static bool Shops15SleepTo(float targetHour)
         {
             float to=Mathf.Repeat(targetHour,24f);
             float cur=Mathf.Repeat(Valley.Hour,24f);
             if(Mathf.Abs(cur-to)<.05f)return false;
-            var live=shops15Live;
-            var game=live!=null?live.shops15Game:Homecoming.Game;
+            var game=Homecoming.Game;
             if(game!=null&&game.Shops15Guest)return false;
-            bool nightPassed=to<=cur;
+            if(to<cur&&game!=null){
+                game.Sleep124Night();
+                game.Sleep124Mission(to);
+            }
             Valley.RequestHour(to,true);
-            if(nightPassed&&live!=null&&live.shops15Ready)live.Shops15PayRent();
             return true;
         }
 
+        int sleep124Shops;
         void Shops15Income()
         {
+            if(Rally21.SkyHeld)return;
             float hour=Valley.Hour;
-            bool crossed=Shops15CrossedMidnight(shops15Hour,hour);
+            bool crossed=shops15Game.Sleep124Passed(ref sleep124Shops)||Shops15CrossedMidnight(shops15Hour,hour);
             shops15Hour=hour;
             if(crossed)Shops15PayRent();
         }
@@ -467,7 +482,7 @@ namespace Amherst
             Shops15Store();
         }
 
-        internal bool Shops15Pay(int dollars,string why)
+        internal bool Shops15Pay(int dollars,string why,bool store=true)
         {
             if(dollars<=0)return false;
             if(!shops15Wallet.TrySpend(dollars,why)){shops15Game.Shops15Tell("Not enough cash");return false;}
@@ -477,7 +492,7 @@ namespace Amherst
                 "car" or "home"=>"fx.receipt82",_=>"fx.coins"
             };
             Homecoming.LifeFx82(cue,shops15Game.StandingPoint(shops15Game.Shops15Player,1),.19f);
-            Shops15Store();
+            if(store)Shops15Store();
             return true;
         }
 
@@ -488,8 +503,8 @@ namespace Amherst
             shops15Paint=shops15Glass=shops15Wheel=0;shops15Finish=1;
             if(coatSlot78<0)return;
             foreach(var car in shops15Game.Upgrades20Cars)if(car.own==coatSlot78&&car.coat78!=0){
-                shops15Game.spray78=Mathf.Clamp(car.coat78&255,1,Shops15Places.Paints);
-                shops15Paint=shops15Game.spray78-1;
+                shops15Game.spray78=Mathf.Min(car.coat78&255,Shops15Places.Paints);
+                shops15Paint=Mathf.Max(0,shops15Game.spray78-1);
                 shops15Finish=(car.coat78>>8)&3;shops15Glass=(car.coat78>>16)&3;
                 shops15Wheel=((car.coat78>>24)&255)%Shops15Places.Cloth.Length;
                 shops15Painted=true;
@@ -498,7 +513,8 @@ namespace Amherst
         }
         void SaveCoat78(){
             if(coatSlot78<0)return;
-            shops15Game.spray78=shops15Paint+1;
+            shops15Painted=true;
+            shops15Game.Street13StageCash();
             shops15Game.Upgrades20Own(coatSlot78).coat78=shops15Game.spray78|(shops15Finish<<8)|(shops15Glass<<16)|(shops15Wheel<<24);
             shops15Game.Upgrades20Save();
         }
@@ -568,7 +584,7 @@ namespace Amherst
             if(!shops15Ready)return;
             var look=Shops15PackLooks();
             shops15Game.Street13StageCash();
-            Homecoming.U4Save.Set(Shops15Key,shops15Bank+"|"+shops15Owned+"|"+shops15Paint+"|"+shops15Finish+"|"+shops15Glass+"|"+shops15Wheel+"|"+look+"|"+(shops15Painted?"2":"1"));
+            Homecoming.U4Save.Set(Shops15Key,shops15Bank+"|"+shops15Owned+"|"+Mathf.Max(0,shops15Game.spray78-1)+"|"+shops15Finish+"|"+shops15Glass+"|"+shops15Wheel+"|"+look+"|"+(shops15Painted?"2":"1"));
             Homecoming.U4Save.Flush();
         }
 
@@ -1099,9 +1115,11 @@ namespace Amherst
             else if(kind==Shops15Places.Look)
             {
                 int who=Shops15WhoIndex(shops15Game.Shops15Traveler);
-                int price=Shops15Places.LookPrice[0];
-                i3Shop.ProbeSubmit("look-0");
-                line(shops15Hair[who]!=hair0&&shops15Game.StreetCash==cash0-price,tag+" buy",shops15Hair[who],shops15Game.StreetCash);
+                int row=Look124Outfits()>0?1:0;
+                byte coat=shops15Coat[who];
+                i3Shop.ProbeSubmit("look-"+row);
+                bool changed=row==1?shops15Coat[who]!=coat:shops15Hair[who]!=hair0;
+                line(changed&&shops15Game.StreetCash==cash0-LookPrice57(row),tag+" buy",row,shops15Game.StreetCash);
             }
             else if(kind==Shops15Places.Home)
             {

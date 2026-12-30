@@ -14,6 +14,23 @@ namespace Amherst
         public Quaternion turn;
         public float clock;
         public GameObject body;
+
+        internal int Rooms128Voice,Rooms128Speaker,Rooms128DoorMask,Rooms128Beat=-1;
+        internal float Rooms128Phase=-1,Rooms128Last=-100;
+        internal bool Rooms128Door,Rooms128Walk,Rooms128Cup;
+        internal Transform Rooms128Head,Rooms128Item;
+        internal Vector2 Counter125At,Counter125Forward;
+        internal Rooms19Action Counter125Desk;
+        internal Rooms19Guest Counter125Lead;
+        internal float Counter125Offset,Counter125Yaw,Counter125Start=-100;
+        internal int Counter125Seen,Counter125Target=-1;
+#if AMHERST_TESTS
+        internal float Counter125Head,Counter125Shoulder;
+#endif
+
+        internal void Counter125Reset(){
+            Counter125Seen=0;Counter125Target=-1;Counter125Start=-100;Counter125Yaw=0;
+        }
     }
 
     sealed partial class Rooms19Host
@@ -21,7 +38,8 @@ namespace Amherst
         const int Most=8;
         readonly Dictionary<Rooms19Live,int> planned=new Dictionary<Rooms19Live,int>();
 
-        static int Stamp(Rooms19Room r)=>r.Open(Valley.Hour)?1+(int)(Valley.Hour/3):0;
+        // Late joiners need the same cast across a change of shift.
+        int Stamp(Rooms19Room r)=>!r.Open(Valley.Hour)?0:game.Coop16Runs?10:1+(int)(Valley.Hour/3);
 
         // Which spots are taken at this hour.
         public void Plan(Rooms19Live live){
@@ -29,7 +47,7 @@ namespace Amherst
             Release(live);
             planned[live]=Stamp(r);
             if(!r.Open(Valley.Hour))return;
-            float h=Valley.Hour;
+            float h=game.Coop16Runs?13:Valley.Hour;
             float busy=h<6?.15f:h<10?.55f:h<11?.4f:h<14?.9f:h<17?.5f:h<21?.85f:.35f;
             int seed=r.name.Length*131+(int)(h/3);
             var staff=new List<int>();var others=new List<int>();
@@ -47,11 +65,12 @@ namespace Amherst
             int count=Mathf.Min(staff.Count,3);
             for(int i=0;i<count;i++)live.seats.Add(staff[i]);
             int guests=Mathf.Clamp(Mathf.RoundToInt((Most-count)*busy),1,Most-count);
+            Rooms128Seats(live,others,ref guests);
             foreach(int i in others){
                 if(guests<=0)break;
                 var s=r.spots[i];
                 bool crowded=false;
-                foreach(int j in live.seats)if((new Vector2(r.spots[j].x,r.spots[j].y)-new Vector2(s.x,s.y)).sqrMagnitude<.62f*.62f)crowded=true;
+                foreach(int j in live.seats)if(j>=0&&(new Vector2(r.spots[j].x,r.spots[j].y)-new Vector2(s.x,s.y)).sqrMagnitude<.62f*.62f)crowded=true;
                 if(crowded)continue;
                 live.seats.Add(i);guests--;
             }
@@ -64,25 +83,137 @@ namespace Amherst
 #if AMHERST_TESTS
             long clock=System.Diagnostics.Stopwatch.GetTimestamp();
 #endif
-            var guest=game.Rooms19MakeGuest(live,live.room.spots[at],at*7+live.room.name.Length*3+live.guests.Count*5);
+            var spot=at<0?Rooms128Start(live.room):live.room.spots[at];
+            var guest=game.Rooms19MakeGuest(live,spot,at*7+live.room.name.Length*3+live.guests.Count*5);
+            if(guest!=null){
+                guest.Rooms128Walk=at<0;
+                live.guests.Add(guest);
+            }
+            if(live.seats.Count==0){
+                Counter125Plan(live);
+                Rooms128Plan(live);
+            }
 #if AMHERST_TESTS
             guestWorst=System.Math.Max(guestWorst,(System.Diagnostics.Stopwatch.GetTimestamp()-clock)*1000.0/System.Diagnostics.Stopwatch.Frequency);
 #endif
-            if(guest!=null)live.guests.Add(guest);
         }
+
+        // The case is below eye level. A shelf or partition can still block the view.
+        static bool Counter125Clear(Rooms19Room room,Vector2 from,Vector2 to,float height){
+            int steps=Mathf.CeilToInt((to-from).magnitude/.28f);
+            for(int i=1;i<steps;i++){
+                var p=Vector2.Lerp(from,to,(float)i/steps);
+                if(!room.Airy(p.x,p.y,height))return false;
+            }
+            return true;
+        }
+
+        static void Counter125Plan(Rooms19Live live){
+            var room=live.room;
+            Rooms19Guest clerk=null,first=null,second=null;
+            float best=float.MaxValue,pair=float.MaxValue;
+            foreach(var g in live.guests){
+                if(g.spot.staff&&!g.spot.sit){
+                    foreach(var a in room.actions){
+                        bool service=a.service=="guns"||ShopOf(room,a)>=0;
+                        if(!service&&(a.verb!="talk"||g.spot.does!="till"&&g.spot.does!="desk"))continue;
+                        var at=new Vector2(a.x,a.y);
+                        var d=at-g.Counter125At;
+                        float score=d.sqrMagnitude+(service?0:9);
+                        if(score>=best||d.sqrMagnitude>2.8f*2.8f||Vector2.Dot(d,g.Counter125Forward)<=0||
+                            !Counter125Clear(room,g.Counter125At,at,1.58f))continue;
+                        if(clerk!=null)clerk.Counter125Desk=null;
+                        clerk=g;best=score;g.Counter125Desk=a;
+                    }
+                }
+                if(!g.spot.sit||g.spot.staff)continue;
+                foreach(var other in live.guests){
+                    if(other==g)break;
+                    if(!other.spot.sit||other.spot.staff)continue;
+                    if(Rooms128Pair(room,g.spot,other.spot,ref pair)){first=other;second=g;}
+                }
+            }
+            if(first==null)return;
+            // Both turns share the same road clock.
+            first.Counter125Lead=second.Counter125Lead=first;
+            first.Counter125Offset=Valley.Hash01(first.spot.x,first.spot.y)*3;
+            second.Counter125Offset=first.Counter125Offset+1.9f;
+            var across=second.Counter125At-first.Counter125At;
+            first.Counter125Yaw=Vector2.SignedAngle(across,first.Counter125Forward);
+            second.Counter125Yaw=Vector2.SignedAngle(-across,second.Counter125Forward);
+        }
+
         void Release(Rooms19Live live){
-            foreach(var g in live.guests)if(g.body)Destroy(g.body);
+            foreach(var g in live.guests){
+                g.Counter125Reset();g.Counter125Lead=null;g.Counter125Desk=null;
+                if(g.body)Destroy(g.body);
+            }
             live.guests.Clear();live.seats.Clear();
         }
         void Pose(Rooms19Live live,float dt){
-            foreach(var g in live.guests)game.Rooms19PoseGuest(g,dt);
+#if AMHERST_TESTS
+            long before=System.GC.GetAllocatedBytesForCurrentThread();
+#endif
+            float time=game.Rooms128Time;
+            System.Span<Vector2> visitors=stackalloc Vector2[Net16.Net16Session.MaxPeers];
+            for(int slot=0;slot<visitors.Length;slot++)
+                if(!game.Counter125Visitor(live,slot,out visitors[slot]))visitors[slot]=Vector2.positiveInfinity;
+            bool open=live.room.Open(Valley.Hour)&&!Valley.Headless;
+            foreach(var g in live.guests){
+                if(g.Rooms128Walk)Rooms128Step(live,g,time,dt,visitors);
+                if(g.Counter125Desk!=null||g.Rooms128Door){
+                    if(!open)g.Counter125Reset();
+                    else if(!Fading)Rooms128Notice(live,g,dt,visitors);
+                }
+                g.Rooms128Phase=time;
+                game.Rooms19PoseGuest(g,dt);
+                if(open&&!Fading)Rooms128Speak(g,time);
+            }
+#if AMHERST_TESTS
+            counter125Bytes+=System.GC.GetAllocatedBytesForCurrentThread()-before;
+#endif
+        }
+
+        // Trading places at the counter shouldn't greet either friend twice.
+        static void Counter125Choose(Rooms19Room room,Rooms19Guest g,float dt,System.ReadOnlySpan<Vector2> visitors){
+            int near=0,choice=-1;
+            float best=float.MaxValue;
+            Vector2 direction=default;
+            var desk=new Vector2(g.Counter125Desk.x,g.Counter125Desk.y);
+            float age=g.clock-g.Counter125Start;
+            for(int slot=0;slot<visitors.Length;slot++){
+                var at=visitors[slot];
+                float gap=(at-desk).sqrMagnitude;
+                var d=at-g.Counter125At;
+                float range=d.sqrMagnitude;
+                if(gap>1.85f*1.85f||range>3.25f*3.25f)continue;
+                near|=1<<slot;
+                if(Vector2.Dot(d,g.Counter125Forward)<=0)continue;
+                if(slot==g.Counter125Target&&age<1.65f){
+                    choice=slot;direction=d;continue;
+                }
+                if(age<2.5f||(g.Counter125Seen&(1<<slot))!=0||gap>1.35f*1.35f||range>2.8f*2.8f||
+                    range>=best||!Counter125Clear(room,g.Counter125At,at,1.58f))continue;
+                best=range;choice=slot;direction=d;
+            }
+            g.Counter125Seen&=near;
+            if(choice<0){
+                // Finish the gesture without following a customer behind the counter.
+                g.Counter125Target=-1;
+                return;
+            }
+            float yaw=Mathf.Clamp(Vector2.SignedAngle(direction,g.Counter125Forward),-48,48);
+            if(choice!=g.Counter125Target){
+                g.Counter125Target=choice;g.Counter125Seen|=1<<choice;
+                g.Counter125Start=g.clock+.12f;g.Counter125Yaw=yaw;
+            }else g.Counter125Yaw=Mathf.MoveTowards(g.Counter125Yaw,yaw,120*dt);
         }
         // Somebody standing there. A step away from them is always allowed.
         public bool Stands(Rooms19Room r,float px,float py,Vector2 from){
             if(inside==null)return false;
             foreach(var g in inside.guests){
                 if(g.spot.sit)continue;
-                var at=new Vector2(g.spot.x,g.spot.y);
+                var at=g.Counter125At;
                 float next=(at-new Vector2(px,py)).sqrMagnitude;
                 if(next<.3f*.3f&&next<(at-from).sqrMagnitude)return true;
             }
@@ -92,6 +223,22 @@ namespace Amherst
 
     public sealed partial class Homecoming
     {
+        internal bool Counter125Visitor(Rooms19Live live,int slot,out Vector2 at){
+            at=default;
+            if(slot==Coop16Me){
+                if(rooms19Room!=live||!Rooms19Walking)return false;
+                at=live.room.Local(player);
+                return true;
+            }
+            if(!coop16On)return false;
+            var peer=coop16Guests[slot];
+            if(peer==null||!peer.here||!peer.heard||peer.rig==null||!peer.rig.body||!peer.rig.body.gameObject.activeInHierarchy||
+                (peer.flags&(F16Indoors|F16Walking|F16Riding|F16Down))!=(F16Indoors|F16Walking)||
+                Mathf.Abs(peer.at.y-live.floorY)>.65f)return false;
+            at=live.room.Local(peer.map);
+            return Rooms19Room.InRing(live.room.outline,at.x,at.y);
+        }
+
         internal Rooms19Guest Rooms19MakeGuest(Rooms19Live live,Rooms19Spot spot,int seed){
             if(!folk9On||folk9Library==null||walker==null)return null;
             int who=Valley.HashInt(seed,folk9Bodies);
@@ -107,7 +254,10 @@ namespace Amherst
 #endif
             var rig=new CastRig(folk9Prefabs[who],live.people,1900+live.guests.Count);
             var guest=new Rooms19Guest{spot=spot,rig=rig,body=rig.body.gameObject,clock=seed*.73f,
+                Rooms128Head=rig.head,Rooms128Speaker=128000+live.guests.Count,
+                Rooms128Voice=(rig.person.female?200:212)+seed%4,
                 clips=folk9Library.sets[folk9Female[who]],
+                Counter125At=new Vector2(spot.x,spot.y),Counter125Forward=new Vector2(Mathf.Sin(spot.yaw*Mathf.Deg2Rad),-Mathf.Cos(spot.yaw*Mathf.Deg2Rad)),
                 floor=live.World(spot.x,spot.y)+Vector3.up*.006f,
                 turn=Quaternion.Euler(0,live.room.heading+180-spot.yaw,0)};
             rig.person.Wear(Valley.HashInt(seed+11,People20Rig.Outfits));
@@ -123,9 +273,21 @@ namespace Amherst
             rig.body.SetPositionAndRotation(guest.floor,guest.turn);
             bool sit=guest.spot.sit;
             var idle=guest.clips[sit?"sit_chair_idle_neutral_01":guest.spot.staff?"idle_neutral_02":"idle_neutral_01"];
-            float clock=sit?(.2f+.012f*Mathf.Sin(guest.clock*.45f))*idle.length:guest.clock;
+            float phase=guest.Rooms128Phase<0?guest.clock:guest.Rooms128Phase+guest.Rooms128Speaker%100*1.7f;
+            float clock=sit?(.2f+.026f*Mathf.Sin(phase*.45f))*idle.length:phase;
             var state=rig.steps48;
             FolkSteps48(rig,clock,dt,0,idle,grounded:state.seat48<=0,cadence59:1,chair59:sit);
+            if(guest.Rooms128Door||guest.Counter125Desk!=null||guest.Counter125Lead!=null){
+#if AMHERST_TESTS
+                var head=rig.head.rotation;
+                var spine=rig.spine.rotation;
+#endif
+                Counter125Look(guest,rig,dt);
+#if AMHERST_TESTS
+                guest.Counter125Head=Quaternion.Angle(head,rig.head.rotation);
+                guest.Counter125Shoulder=Quaternion.Angle(spine,rig.spine.rotation);
+#endif
+            }
             state.seat48=Mathf.MoveTowards(state.seat48,sit?1:0,dt*4);
             float weight=Mathf.SmoothStep(0,1,state.seat48);
             if(weight<=0)return;
@@ -140,6 +302,30 @@ namespace Amherst
                 var bend=Vector3.Slerp(side.knee.position-side.thigh.position,f+up,weight);
                 Reach(side.thigh,side.knee,side.ankle,Vector3.Lerp(side.ankle.position,foot,weight),bend);
                 side.ankle.rotation=flat;
+            }
+            if(guest.Rooms128Item)Rooms128Hold(guest,rig);
+        }
+
+        static void Counter125Look(Rooms19Guest g,CastRig rig,float dt){
+            bool seated=g.Counter125Lead!=null;
+            float t=seated?Mathf.Repeat(g.Rooms128Phase-g.Counter125Offset,8.7f):g.clock-g.Counter125Start;
+            if(t<=0||t>=1.65f){
+                rig.steps48.Eyes125Clear();
+                return;
+            }
+            float release=1-Mathf.SmoothStep(0,1,(t-1.15f)/.5f);
+            float look=Mathf.SmoothStep(0,1,t/.38f)*release;
+            float follow=Mathf.SmoothStep(0,1,(t-.12f)/.42f)*release;
+            float nod=Mathf.Sin(Mathf.PI*Mathf.Clamp01((t-.34f)/.5f))*(seated?4:6);
+            float yaw=g.Counter125Yaw;
+            // The eyes lead the turn. The spine already carries part of the head rotation.
+            float eyes=Eyes125Step(rig.steps48,yaw*look,t<1.15f,rig.left.eye&&rig.right.eye,dt);
+            float shoulder=yaw*(seated?.1f:.2f)*follow;
+            rig.spine.rotation=Quaternion.AngleAxis(shoulder,Vector3.up)*Quaternion.AngleAxis(follow*1.6f,rig.body.right)*rig.spine.rotation;
+            rig.head.rotation=Quaternion.AngleAxis(yaw*look-shoulder-eyes,Vector3.up)*Quaternion.AngleAxis(nod,rig.body.right)*rig.head.rotation;
+            if(eyes!=0){
+                var glance=Quaternion.AngleAxis(eyes,Vector3.up);
+                rig.left.Look(glance);rig.right.Look(glance);
             }
         }
     }

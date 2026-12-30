@@ -104,6 +104,7 @@ namespace Amherst
             }
             foreach(var part in DriverReadyRoadster()){
                 int key=part.id%100,assembly=part.id/100;
+                Blur129Fit(part.mesh,assembly,key,1);
                 var obj=new GameObject(part.mesh.name);
                 obj.layer=8;
                 obj.AddComponent<MeshFilter>().sharedMesh=part.mesh;
@@ -115,13 +116,27 @@ namespace Amherst
                 else if(assembly!=0)obj.transform.SetParent(assembly==5?gtRim:rims[assembly-1],true);
                 Doors18.Keep(part.mesh);part.mesh.UploadMeshData(true);fascia.Add(part.mesh);
             }
-            town.Plate(root);CabinSky();
+            CabinSky();
             return root;
+        }
+        static float Deform124Toe(float bend,int wheel)=>(wheel%2==0?1:-1)*bend*1.2f;
+        internal static Quaternion Deform124Alignment(Wreck31Damage damage,int wheel){
+            float bend=damage?.wheel[wheel]??0;
+            if(bend<=0)return Quaternion.identity;
+            return Quaternion.Euler(0,Deform124Toe(bend,wheel),(wheel%2==0?5:-5)*bend);
+        }
+        static void Deform124Hub(Wreck31Damage damage,int wheel,Transform hub,Transform carrier){
+            if(damage==null||damage.wheel[wheel]<=0)return;
+            // Tilt the axle in the body frame so the brake stays with the spinning rim.
+            var turn=Deform124Alignment(damage,wheel);
+            hub.localRotation=turn*hub.localRotation;
+            if(carrier)carrier.localRotation=turn*carrier.localRotation;
         }
         void Wheels(float dt){
             if(FleetOwn78)return;
-            CabinPose();MotorPose(dt);
-            int flats=Wreck31Current?.DriveFlats??0;
+            var damage=Wreck31Current;
+            CabinPose();MotorPose(dt,damage);
+            int flats=damage?.DriveFlats??0;
             for(int i=0;i<4;i++){
                 var hub=touring?coupeWheels[i]:rims[i];
                 if(hub)hub.localScale=(flats&(1<<i))!=0?new Vector3(1.05f,.74f,.74f):Vector3.one;
@@ -139,11 +154,12 @@ namespace Amherst
                     var up=car.up;
                     var forward=Vector3.Cross(rotation*Vector3.right,up);
                     gtCarriers[i].SetPositionAndRotation(wheel,Quaternion.LookRotation(forward,up)*rest);
-                    continue;
+                }else{
+                    var steer=Quaternion.Euler(0,i<2?steering*22:0,0);
+                    rims[i].SetLocalPositionAndRotation(Original(i),steer*Quaternion.AngleAxis(wheelAngle,Vector3.right)*rest);
+                    gtCarriers[i].SetLocalPositionAndRotation(Original(i),steer*rest);
                 }
-                var steer=Quaternion.Euler(0,i<2?steering*22:0,0);
-                rims[i].SetLocalPositionAndRotation(Original(i),steer*Quaternion.AngleAxis(wheelAngle,Vector3.right)*rest);
-                gtCarriers[i].SetLocalPositionAndRotation(Original(i),steer*rest);
+                Deform124Hub(damage,i,rims[i],gtCarriers[i]);
             }
             float tail=braking?12000:1390;
             LitGlow.Set(reverse,speed<-.18f?new Color(4200,4100,3800):Color.black);

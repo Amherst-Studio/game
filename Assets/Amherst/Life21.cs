@@ -19,12 +19,12 @@ namespace Amherst
             public void Life21Fresh(){
                 life21Motion=default;life21Attention=default;life21GuestSwing=life21GuestHit=false;
                 Life21ClearBlow(this);
-                life21=0;life21Road=false;life21Pose=Life21Pose.None;
+                door127Left=0;life21=0;life21Road=false;life21Pose=Life21Pose.None;
                 life21First=life21PoseIn=0;
                 life21Yaw=life21Pitch=life21Nod=life21LookFor=life21LookRest=0;life21LookAt=default;
             }
         }
-        partial class Neighbor { public byte life21; public Mesh life21Dent; }
+        partial class Neighbor { public byte life21; }
         internal static bool life21ProbeQuiet;
         static bool Life21On => life21Enabled && !life21ProbeQuiet;
         static bool life21Enabled=true;

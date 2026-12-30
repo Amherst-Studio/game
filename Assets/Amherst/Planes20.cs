@@ -200,6 +200,7 @@ namespace Amherst
                 lamps[i]=new GameObject[3];
                 for(int k=0;k<3;k++)lamps[i][k]=Part("Lamp",go.transform,bulb,glows[k]);
                 trails[i]=Part("Vapour",go.transform,ribbons,vapour);
+                Blur129.Track(go.transform);
                 go.SetActive(false);
             }
             engine=gameObject.AddComponent<AudioSource>();

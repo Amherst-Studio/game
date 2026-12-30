@@ -198,7 +198,7 @@ namespace Amherst
                 }
             }
             if(!market15On)return;
-            if(!market15Caught&&Valley.Frame>=2){Market15CatchHour();market15Caught=true;}
+            if(!Rally21.SkyHeld&&!market15Caught&&Valley.Frame>=2){Market15CatchHour();market15Caught=true;}
             Market15WatchWorld(game);
             Market15Advance(Valley.Paused?0:Valley.Dt,Valley.Hour,Valley.Night);
             market15BannerWait+=Valley.RealDt;
@@ -236,16 +236,21 @@ namespace Amherst
             }
         }
 
+        int sleep124Market;
         public void Market15Advance(float dt,float hour,float night){
             if(dt<0)dt=0;
             bool paid=false;
-            if(market15HaveHour){
-                float dh=hour-market15Hour;
-                if(dh<-12f){dh+=24f;paid=Market15NewDay();}
+            if(!Rally21.SkyHeld){
+                bool slept=market15Game!=null&&market15Game.Sleep124Passed(ref sleep124Market);
+                float dh=market15HaveHour?hour-market15Hour:0;
+                if(slept||dh<-12f){
+                    if(dh<0)dh+=24f;
+                    paid=Market15NewDay();
+                }
                 float expect=dt*(24f/(48f*60f));
                 if(dh>expect+.08f)market15Clock+=(dh-expect)*120f;
+                market15Hour=hour;market15HaveHour=true;
             }
-            market15Hour=hour;market15HaveHour=true;
             market15Clock+=dt;
             if(paid)Market15SaveNow();
             int steps=0;

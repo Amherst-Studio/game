@@ -48,7 +48,8 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         sealed class Life21Audit {
-            public int failures,samples,slow,turns,heads,offenders,impacts,stages,pictures;
+            internal int stops128Caps;
+            public int failures,samples,slow,turns,heads,offenders,impacts,stages,entered,pictures;   // stages: seen long enough for a picture. entered: every stage of this run.
             public float peakYaw,longest;
             public readonly double[] part=new double[5];
             public int slowNotes,offNotes;
@@ -69,7 +70,7 @@ namespace Amherst
         Life21Audit life21Audit;
         bool Life21InCar(Neighbor c,Vector2 p)=>Mathf.Abs(Vector2.Dot(p-c.lane,Life21Right(c.forward)))<BodyWidth(c)*.5f&&
             Mathf.Abs(Vector2.Dot(p-c.lane,c.forward))<BodyLength(c)*.5f;
-        // -life21Only roads,disputes,poses,stops,soak runs only these parts. The soak is not part of the full run.
+        // The sidewalk replay and the soak run only when named.
         static string[] Life21Parts35(){
             var args=Environment.GetCommandLineArgs();int at=Array.IndexOf(args,"-life21Only");
             if(at<0)at=Array.IndexOf(args,"-life21Part");
@@ -77,7 +78,7 @@ namespace Amherst
             if(at+1>=args.Length)throw new ArgumentException("Missing -life21Only part");
             var parts=args[at+1].Split(',');
             foreach(var part in parts)
-                if(part!="roads"&&part!="disputes"&&part!="poses"&&part!="stops"&&part!="soak")
+                if(part!="roads"&&part!="disputes"&&part!="poses"&&part!="stops"&&part!="soak"&&part!="sidewalk")
                     throw new ArgumentException("Unknown -life21Only part "+part);
             return parts;
         }
@@ -97,6 +98,8 @@ namespace Amherst
             }
             spot=near;bearing=0;return false;
         }
+        static float Stops126OffWalk(float prior,bool same,bool stopped,float dt)=>
+            stopped?(same?prior:0)+dt:0;
         void Life21Sample(bool impact){
             var a=life21Audit;
             // A clears its counters every two seconds, before the late pose pass.
@@ -132,10 +135,11 @@ namespace Amherst
                     ref var published=ref Valley.Walkers[j];
                     if(published.crossing&&(published.map-f.map).sqrMagnitude<.01f){stopped=false;break;}
                 }
-                a.off[i]=stopped?(same?a.off[i]:0)+ride19Dt:0;
+                a.off[i]=Stops126OffWalk(a.off[i],same,stopped,ride19Dt);
                 a.longest=Mathf.Max(a.longest,a.off[i]);
                 if(a.off[i]>10&&a.off[i]-ride19Dt<=10){
                     a.offenders++;
+                    Debug.Log($"PROBE INFO Life21 stood off Walk at {f.map} life {f.life21} stage {life21Stage} state {f.state} goal {f.goal}");
                     if(a.offNotes++<25)Debug.Log(FormattableString.Invariant($"PROBE INFO stands off the walk: id {f.id} at {f.map.x:F1},{f.map.y:F1} kind {folkWalks.Kind(f.map)} state {f.state} act {f.act} life {f.life21} road {f.life21Road} pose {f.life21Pose} rag {f.rag!=null}, on the road {FolkOnRoad(f.map)}, {Vector2.Distance(f.map,player):F0} m from the player"));
                 }
             }
@@ -206,14 +210,20 @@ namespace Amherst
                 f.jogger=false;f.speed=1.25f;n++;break;
             }
         }
+        bool Traffic128AtCurb(Neighbor c)=>c.life21==2&&Life21Loose(c) is Crash8Car s&&s.wreck&&
+            Life21Rests(c)&&Traffic128CurbRoom(c,out float room)&&room<=.1f&&(Flags22(c)&12)==12;
         string Life21Remaining(){
             if(life21Stage!=Life21Stage.Idle)return life21Stage.ToString();
             foreach(var f in folks)if(f.alive&&(f.life21!=0||f.life21Road||f.life21First!=0||
                 f.life21Pose!=Life21Pose.None||f.life21Hurt>0||f.life21Swing>0||f.life21Target!=null))
                 return $" person {f.id} scene {f.life21} at {f.map} pose {f.life21Pose}";
-            foreach(var c in traffic)if(c.life21==1||c.life21Dent!=null)return $" car {c.uid} dent {c.life21Dent!=null} stuck {c.stuck:F1}";
+            foreach(var c in traffic){
+                if(c.life21==0&&Crash8Shell(c)==null)continue;
+                // A disabled car stays visible. It must be out of the travel lane with both signals on.
+                if(Traffic128AtCurb(c))continue;
+                return $" car {c.uid} dent {Crash8Shell(c)!=null} stuck {c.stuck:F1} life {c.life21} near {c.lane}";
+            }
             foreach(var a in life21Cast)if(a.scene!=0)return $" actor {a.id} scene {a.scene}";
-            foreach(var d in life21Dents)if(d.car!=null)return $" dent {d.uid}";
             foreach(var s in life21Scenes)if(s.ticket!=0)return $" dispute {s.ticket}";
             foreach(var id in life21Falls)if(id!=0)return $" fall {id}";
             foreach(var busy in life21Busy)if(busy)return " director busy";
@@ -225,15 +235,94 @@ namespace Amherst
                 (other.lane-car.lane).sqrMagnitude<64&&Life21Bumpers(car,other)<-.02f)return false;
             return true;
         }
-        IEnumerator Life21RoadRun(Road road,int to,bool miss,int run){
+        void Stops129Street(float elapsed,Vector2 origin,Vector2 dir,Stops126Queue queue){
+            var right=Life21Right(dir);
+            var observer=player-origin;
+            var rows=new System.Text.StringBuilder(2048);
+            foreach(var c in traffic){
+                var rel=c.lane-origin;float along=Vector2.Dot(rel,dir),side=Vector2.Dot(rel,right);
+                if(Mathf.Abs(along)>85||Mathf.Abs(side)>10)continue;
+                rows.Append(FormattableString.Invariant($"\n   {c.uid} {(Vector2.Dot(c.forward,dir)>0?"with":"against")} along {along:F1} side {side:F1} speed {c.speed:F1} stuck {c.stuck:F1} for '{c.waitReason62}' {c.waitUid62}"));
+                rows.Append(FormattableString.Invariant($" past {c.crash8Past} want {c.crash8Want:F1} line {c.crash8Swerve:F1} axles {c.offset86:F1} back {c.crash8Back:F1} holdFor {c.holdFor:F2}"));
+                rows.Append(FormattableString.Invariant($" stops128Wait {c.stops128Wait:F2} heldBy {(c.stops128Wait>0?c.stops129HeldBy:0)} lastGapFor {c.stops129Gap} turn {c.stops128Site}/{c.stops128Passes}"));
+                rows.Append(FormattableString.Invariant($" request {c.stops127Back:F1} stops128Refused {c.stops128Refused:F2} lastReverse {c.stops129Reverse??"none"}"));
+                if(c.stops129Rear>0)rows.Append(" rearCar ").Append(c.stops129Rear);
+                if(c.stops129Rear<0)rows.Append(" walkerSlot ").Append(-1-c.stops129Rear);
+                rows.Append(FormattableString.Invariant($" tries {c.steer79.tries86} yield {c.manners22.yield89:F1} {c.manners22.move} {c.manners22.shift:F1} body {c.crash8!=0} life {c.life21}"));
+                if(c.ride14)rows.Append(FormattableString.Invariant($" ride halt '{halt14}' blocked {block14:F1} retreat {retreat14:F1}"));
+            }
+            Debug.Log(FormattableString.Invariant($"PROBE INFO street at {elapsed:F1}s stage {life21Stage} for {life21Time:F1}s reached {queue?.reached} passed {queue?.passed} player along {Vector2.Dot(observer,dir):F1} side {Vector2.Dot(observer,right):F1}{rows}"));
+        }
+        struct Stops126Arrival {
+            internal int uid;
+            internal float arrival,wait,passed;
+        }
+        sealed class Stops126Queue {
+            readonly Stops126Arrival[] rows=new Stops126Arrival[PoolCars*2];
+            internal int reached,passed;
+            int stops128Standing,stops128Moving,stops128Visible,stops128Full,stops128Blocker;
+            float stops128Blocked,stops128Longest;
+            internal bool Stops128Feed(List<Neighbor> cars,Vector2 start,float dt){
+                bool occupied=false;
+                foreach(var c in cars){
+                    if((c.lane-start).sqrMagnitude>=100)continue;
+                    occupied=true;
+                    if(c.speed>=.3f)continue;
+                    stops128Standing++;
+                    stops128Blocked+=dt;
+                    if(stops128Blocked>stops128Longest){
+                        stops128Longest=stops128Blocked;stops128Blocker=c.uid;
+                    }
+                    return false;
+                }
+                stops128Blocked=0;
+                if(occupied)stops128Moving++;
+                return !occupied;
+            }
+            internal void Stops128Skipped(bool visible){
+                if(visible)stops128Visible++;else stops128Full++;
+            }
+            internal bool Stops128Jam(){
+                // Also catch a blocked entrance with no eligible arrivals at all.
+                if(stops128Longest>=30)return true;
+                for(int i=0;i<reached;i++)if(rows[i].arrival<=30&&rows[i].passed==0)return true;
+                return false;
+            }
+            internal void Sample(Neighbor c,float along,float side,float dot,bool open,float elapsed,float dt){
+                int i=0;
+                while(i<reached&&rows[i].uid!=c.uid)i++;
+                if(i==reached){
+                    if(!open||along>=-5||along< -50||Mathf.Abs(side)>2.5f||dot<.8f||c.deck!=null||
+                       c.gone||c.curving||c.held||c.crash8!=0||c.life21!=0||c.ride14||c.duty22!=Duty22.None||
+                       c.manners22.move!=Move22.Lane||c.pull22!=0||c.recover79>0)return;
+                    rows[reached++]=new Stops126Arrival{uid=c.uid,arrival=elapsed};
+                }
+                ref var row=ref rows[i];
+                if(row.passed>0||c.gone||c.crash8!=0||c.life21!=0)return;
+                if(c.speed<.3f)row.wait+=dt;
+                if(along>6&&dot>.8f){row.passed=elapsed;passed++;}
+            }
+            internal void Report(bool controlled){
+                Debug.Log($"PROBE INFO Life21 queue controlled={controlled} reached={reached} passed={passed}");
+                Debug.Log($"PROBE INFO Life21 skipped feed frames standing={stops128Standing} moving={stops128Moving} visible={stops128Visible} pool={stops128Full} longest={stops128Longest:F2}s blocker={stops128Blocker}");
+                for(int i=0;i<reached;i++){
+                    ref var row=ref rows[i];
+                    Debug.Log(FormattableString.Invariant($"PROBE INFO Life21 car {row.uid} arrived={row.arrival:F2}s waited={row.wait:F2}s passed={row.passed>0}"));
+                }
+            }
+        }
+        IEnumerator Life21RoadRun(Road road,int to,bool miss,int run,bool controlled=false){
             var audit=life21Audit;
             Vector2 middle=(road.points[to-1]+road.points[to])*.5f,dir=(road.points[to]-road.points[to-1]).normalized;
             var right=Life21Right(dir);
-            ReleaseCamera();Place(middle-dir*45-right*4,Heading(dir));
+            // The cross street at the upstream end must stay open to turning cars.
+            ReleaseCamera();Place(run==0?middle-right*32:middle-dir*45-right*4,Heading(dir));
             walking=(run&1)!=0;
             if(walking)ParkAside(player-dir*18,dir);
             Life21Camera(middle,right);
             for(int i=0;i<180&&(i<22||town.Queued>0);i++)yield return null;
+            // The game calls an accident off beside a town event: that is not what these runs are about.
+            Events16Host.Live?.Events16ProbeHush();
             // A live incident has priority over the staged approach, including after a jump.
             // An unattended street event may take 115 game seconds to clear.
             float until=Time.time+120;
@@ -249,19 +338,29 @@ namespace Amherst
             if(!Life21ForceRoad(road,to,miss)){audit.Check(false,"road fixture "+road.id);yield break;}
             Life21Camera(life21At,right);
             var front=life21Pair[0];var rear=life21Pair[1];
+            if(controlled){
+                // Keep all five behind the braking pair on the same straight, even on an 80 m link.
+                float spacing=Mathf.Min(8,((middle-road.points[to-1]).magnitude-22)/4);
+                for(int i=0;i<5;i++)if(Life21TestCar(road,to,1,middle-dir*(21+i*spacing),0,3)==null)
+                    audit.Check(false,"controlled queue missing car "+i);
+                if(Life21TestCar(road,to-1,-1,middle+dir*33,7,3)==null)audit.Check(false,"missing opposing car");
+            }
             Life21Extras(life21At,dir);
             var beforeA=front.car.lane;var beforeB=rear.car.lane;
             bool hit=false,stopped=false,awake=false,sleep=false,safe=true,contact=false,rejoin=true;
             float travel=0,minGap=float.MaxValue,closing=0,elapsed=0,stuck=0,nose=0,maxNose=0;
-            int passed=0,down=Rag10Count(),horns=solidHorns;
+            int down=Rag10Count(),horns=solidHorns;
             bool opposite=false;
-            int[] seen=new int[PoolCars],drivers=new int[2];
+            var queue=run==0&&!miss?new Stops126Queue():null;
+            int[] drivers=new int[2];
             int[] slots={-1,-1};
             var covered=new bool[2];
             var lastCar=new[]{front.car.lane,rear.car.lane};
             bool[] present={true,true},rejoined={false,false};
-            float feed=2;int shown=0;
+            float feed=2;int shown=0,stops129Next=1;
             Life21MeterStart();
+            int caps=audit.stops128Caps;
+            // Sample the deadline before a later cleanup can erase a hang.
             while(elapsed<(miss?7:run==0?150:101)&&Life21On){
                 var prior=life21Stage;
                 yield return null;
@@ -321,15 +420,20 @@ namespace Amherst
                     if(va)beforeA=front.car.lane;
                     if(vb)beforeB=rear.car.lane;
                 }
+                if(run==0&&!miss&&stops129Next<=60&&elapsed>=stops129Next){
+                    Stops129Street(elapsed,life21At,dir,queue);
+                    stops129Next++;
+                }
                 if(hit&&elapsed<60){
                     // Feed the queue outside the shot. DriveCar still decides when and how to pass.
-                    if(run==0&&elapsed>=feed){
+                    if(run==0&&!controlled&&elapsed>=feed){
                         int step=feed==2?-1:1;
                         Vector2 start=middle-dir*(step*33);
-                        bool clear=true;
-                        foreach(var c in traffic)if((c.lane-start).sqrMagnitude<100)clear=false;
-                        if(clear&&Life21Hidden(start)&&traffic.Count<PoolCars-2){
-                            Life21TestCar(road,step>0?to:to-1,step,start,7,3);feed=elapsed+3;
+                        if(queue.Stops128Feed(traffic,start,ride19Dt)){
+                            if(!Life21Hidden(start))queue.Stops128Skipped(true);
+                            else if(traffic.Count>=PoolCars-2||Life21TestCar(road,step>0?to:to-1,step,start,7,3)==null)
+                                queue.Stops128Skipped(false);
+                            else feed=elapsed+3;
                         }
                     }
                     bool facing=false;
@@ -341,8 +445,8 @@ namespace Amherst
                         float dot=Vector2.Dot(c.forward,dir),along=Vector2.Dot(rel,dir);
                         if(dot<-.7f)opposite=true;
                         stuck=Mathf.Max(stuck,c.stuck);
-                        if(dot>.8f&&along< -5)seen[k]=c.uid;
-                        if(along>6&&seen[k]==c.uid){passed++;seen[k]=0;}
+                        queue?.Sample(c,along,Vector2.Dot(rel,right),dot,va&&vb&&front.car.life21!=0&&front.car.crash8!=0&&
+                            rear.car.life21!=0&&rear.car.crash8!=0&&c.road==road,elapsed,ride19Dt);
                         if(c.speed>.3f)continue;
                         foreach(var other in traffic)if(other!=c&&other.speed<.3f&&Vector2.Dot(c.forward,other.forward)<-.8f&&
                             Vector2.Dot(other.lane-c.lane,c.forward)>0&&(other.lane-c.lane).sqrMagnitude<64&&
@@ -389,13 +493,209 @@ namespace Amherst
                 $"near miss {run+1} gap={minGap:F2} horn={solidHorns-horns}");
             else{
                 audit.rejoined|=rejoined[0]||rejoined[1];
-                audit.Check(hit&&awake&&safe&&sleep&&travel<4&&Mathf.Abs(closing-6)<=1.5f&&rejoin&&life21Stage==Life21Stage.Idle,
-                    $"crash {run+1} road={road.id} foot={walking} wake={awake} safe={safe} sleep={sleep} move={travel:F2} closing={closing:F2} rejoin={rejoin}");
+                audit.Check(hit&&awake&&safe&&sleep&&travel<4&&Mathf.Abs(closing-6)<=1.5f&&rejoin&&life21Stage==Life21Stage.Idle&&caps==audit.stops128Caps,
+                    $"crash {run+1} road={road.id} foot={walking} wake={awake} safe={safe} sleep={sleep} move={travel:F2} closing={closing:F2} rejoin={rejoin} stage={life21Stage} after {elapsed:F0}s ways={life21Pair[0].way},{life21Pair[1].way} actors={life21Pair[0].actor},{life21Pair[1].actor}");
                 if(run==0){
-                    audit.Check(opposite&&passed>=5&&stuck<=50&&maxNose<=10,$"traffic passed={passed} opposing={opposite} stuck={stuck:F1} nose={maxNose:F1}");
+                    queue.Report(controlled);
+                    audit.Check(stuck<=50&&maxNose<=10,$"traffic stuck={stuck:F1} nose={maxNose:F1}");
                     string left=Life21Remaining();
-                    audit.Check(elapsed>=150&&left==null,"release at 150s"+left);
+                    bool released=elapsed>=150&&left==null&&caps==audit.stops128Caps;
+                    audit.Check(released,"release at 150s"+left);
+                    bool jam=queue.Stops128Jam();
+                    audit.Check(!jam,$"feed clear and early arrivals passed, reached={queue.reached} passed={queue.passed}");
+                    if(queue.reached<5&&!controlled&&!jam&&released){
+                        Debug.Log("PROBE INFO Life21 too few arrivals, retrying with five queued cars");
+                        yield return Life21RoadRun(road,to,false,run,true);
+                    }else if(queue.reached<5)audit.Check(false,$"queue reached={queue.reached}/5 controlled={controlled}");
+                    else audit.Check(opposite&&queue.passed>=5,$"traffic reached={queue.reached} passed={queue.passed} opposing={opposite}");
                 }
+            }
+        }
+        Neighbor stops126Car;
+        bool stops126Paved;
+        Vector2 stops126Sample;
+        Solid8Shape stops126Post;
+        bool Stops126Surface(Vector2 p,Vector2 f,float length,float width){
+            stops126Sample=p;
+            return stops126Paved&&(stops126Post==null||!Solid8RectHit(stops126Post,p,f,length*.5f+.12f,width*.5f+.11f));
+        }
+        void Stops128Checks(Road road,int to){
+            var savedFront=life21Pair[0];var savedRear=life21Pair[1];
+            var at=life21At;var dir=life21Dir;var loose=crash8Cars[0];
+            try{
+                var c=new Neighbor{type=2,uid=1,stuck=2};
+                Life21TestLane(c,road,to,1,(road.points[to-1]+road.points[to])*.5f);
+                var start=c.at18=c.lane;var way=c.facing18=c.forward;
+                var side=Life21Right(way);float length=BodyLength(c);
+                var rear=new Neighbor{type=2,uid=2,life21=1,crash8=1,forward=way,lane=start+way*(length+2)};
+                var front=new Neighbor{type=2,uid=3,life21=1,crash8=1,forward=way,lane=rear.lane+way*(length+.1f)};
+                var other=new Neighbor{type=2,uid=4,forward=-way,lane=front.lane+way*32-side*3.6f};
+                life21Pair[0]=new Life21Driver{car=front,uid=front.uid};
+                life21Pair[1]=new Life21Driver{car=rear,uid=rear.uid};
+                life21Dir=way;life21At=(front.lane+rear.lane)*.5f;
+                crash8Cars[0]=new Crash8Car{wreck=true};
+                traffic.Clear();traffic.Add(front);traffic.Add(c);traffic.Add(rear);traffic.Add(other);
+                Crash8Round(c);
+                Life21Queue(out _);
+                bool asked=c.stops127Back>0&&c.stops128Wait>0&&c.holdFor==0;
+                c.holdFor=.1f;
+                bool held=!Crash8Back(c,.05f)&&c.stops128Refused==0&&c.lane==start;
+                c.holdFor=0;
+                traffic.Reverse();Crash8Round(c);Life21Queue(out _);
+                life21Audit.Check(asked&&held&&Crash8Back(c,.05f)&&Vector2.Dot(start-c.lane,way)>0,
+                    "live queue allows backing in either order and preserves the impact hold");
+
+                // Even when the scene ends mid-pass, keep the lane during a second try.
+                traffic.Remove(front);rear.life21=2;rear.lane=start+way*(length+7);
+                c.stops127Back=0;c.stops127Lead=false;
+                bool entered=Stops127Enter(c,rear,length+7,-2.8f);
+                c.crash8Back=3;other.stops128Wait=0;
+                bool safe=entered;
+                for(int n=0;n<60&&c.crash8Back>0;n++){
+                    other.stops128Wait-=.05f;
+                    safe&=Crash8Back(c,.05f)&&other.stops128Wait>0;
+                }
+                life21Audit.Check(safe&&c.crash8Back<=0,"opposing lane stays held for a three-meter reverse");
+                c.stops127Lead=true;c.stops127Back=4;c.stops128Refused=1;
+                c.stops128Wait=.3f;c.stops128Room=3;c.stops128Site=rear.uid;c.stops128Passes=2;
+                c.crash8=1;c.life21=1;c.holdFor=.5f;
+                c.Stops131ClearPass();
+                life21Audit.Check(c.stops127Way==default&&c.stops127Exit==default&&!c.stops127Lead&&c.stops127Back==0&&
+                    c.stops128Refused==0&&c.stops128Wait==0&&c.stops128Room==0&&c.stops128Site==0&&c.stops128Passes==0&&
+                    c.crash8Past==0&&c.crash8==1&&c.life21==1&&c.holdFor==.5f,
+                    "a new impact drops the old pass and keeps the crash and impact hold");
+                traffic.Remove(c);
+                var van=new Neighbor{type=2,uid=5,lane=start+way*1.5f,forward=way,stuck=2,duty22=Duty22.Mail};
+                traffic.Add(van);
+                life21Audit.Check(Stops127Enter(van,rear,length+5.5f,-2.8f),"mail van uses the available run-up");
+                traffic.Remove(van);
+                var next=new Neighbor{type=2,uid=6,lane=start,forward=way,stuck=2};
+                other.speed=1;other.stuck=other.stops128Wait=0;
+                life21Audit.Check(!Stops127Enter(next,rear,length+7,-2.8f)&&other.stops128Wait==0,
+                    "after two passes the oncoming driver keeps the turn while rolling");
+                var follower=new Neighbor{type=2,uid=7,forward=-way,lane=rear.lane+way*60-side*3.6f};
+                traffic.Add(follower);
+                other.lane=rear.lane+way*(length+21)-side*3.6f;
+                bool free=!Stops127Enter(next,rear,length+7,-2.8f)&&follower.stops128Wait==0;
+                follower.lane=other.lane+way*8;
+                traffic.Reverse();
+                life21Audit.Check(free&&!Stops127Enter(next,rear,length+7,-2.8f)&&other.stops128Wait==0&&follower.stops128Wait>0,
+                    "the next oncoming car approaches the stop line while the first takes its turn");
+            }finally{
+                life21Pair[0]=savedFront;life21Pair[1]=savedRear;
+                life21At=at;life21Dir=dir;crash8Cars[0]=loose;
+            }
+        }
+        void Stops126Checks(Road road,int to){
+            // No frame runs with the test bodies in the published lists.
+            var cars=traffic.ToArray();var parkedCars=parkedNear.ToArray();
+            int count=Valley.WalkerCount;var walker=Valley.Walkers[0];var person=published100[0];
+            try{
+                traffic.Clear();parkedNear.Clear();Valley.WalkerCount=0;
+                var c=stops126Car=new Neighbor{type=2};
+                var origin=new Vector2(20,20);var f=Vector2.right;var r=Right22(f);
+                float length=BodyLength(c),width=BodyWidth(c);
+                void Step(string name,float expected,float request=.25f){
+                    c.lane=origin;c.forward=f;c.speed=5;c.braking=false;
+                    c.manners22=new Intent22{move=Move22.Pass,shift=1,target=1,offset=r,sample=.22f};
+                    stops126Sample=default;
+                    float metres=request;
+                    Shift22(c,ref metres,.05f);
+                    bool ok=Mathf.Abs(metres-expected)<.00001f&&
+                        (expected==0?c.braking&&c.speed==0&&c.lane==origin:
+                        c.speed==1.4f&&c.lane==origin-r&&stops126Sample==origin+f*expected);
+                    life21Audit.Check(ok,$"roadside {name} step={metres:F3} speed={c.speed:F1} sample={stops126Sample}");
+                }
+                stops126Paved=false;
+                Step("invalid ground",0);
+                stops126Paved=true;
+                Valley.WalkerCount=1;
+                Valley.Walkers[0].map=origin+r*(width*.5f+.48f);
+                Step("clear squeeze",.07f);
+                Step("shorter request",.03f,.03f);
+                // Only the short step overlaps this post behind the rear bumper.
+                stops126Post=new Solid8Shape{circle=true,c=origin-f*(length*.5f+.05f),r=.05f};
+                Step("post at capped step",0);
+                stops126Post=null;Valley.WalkerCount=0;
+                void Park(Vector2 at)=>parkedNear.Add(new ParkedSlot{map=at,forward=f,length=length,width=width});
+                Park(origin+r*(width-.04f));
+                Step("same flank",.07f);
+                stops126Paved=false;Step("flank off road",0);stops126Paved=true;
+                Park(origin+f*(length+.03f));
+                Step("second bumper",0);
+                parkedNear.Clear();
+                Park(origin+r*(width-.24f));
+                Step("deep overlap",0);
+                parkedNear.Clear();
+
+                Life21TestLane(c,road,to,1,(road.points[to-1]+road.points[to])*.5f);
+                c.manners22=default;c.at18=c.lane;c.facing18=c.forward;
+                var start=c.position;var lane=c.lane;
+                traffic.Add(new Neighbor{type=2,forward=c.forward,lane=lane+c.forward*length});
+                void Reverse(string name,bool clear){
+                    float left=1;
+                    bool moved=Reverse86(c,ref left,.05f,0,1.2f);
+                    life21Audit.Check(moved==clear&&(clear?left<1&&c.lane!=lane:
+                        left==1&&c.position==start&&c.lane==lane&&c.at18==lane),$"reverse {name} moved={moved} left={left:F2}");
+                }
+                traffic.Add(new Neighbor{type=2,forward=c.forward,lane=lane-c.forward*(length+.18f)});
+                Reverse("car behind",false);
+                traffic.RemoveAt(1);Valley.WalkerCount=1;
+                Valley.Walkers[0].map=lane-c.forward*(length*.5f+.66f);
+                Reverse("person behind",false);
+                // The crossing is just outside the forward check.
+                var way=c.forward;var side=Life21Right(way);
+                var ride=new Neighbor{uid=1192,type=5,ride14=true,forward=way,lane=lane-way*16.1f,stuck=50};
+                var wreck=traffic[0];
+                wreck.uid=1175;wreck.crash8=1;wreck.life21=2;wreck.lane=ride.lane+way*19.9f;
+                c.uid=1176;c.stuck=60;c.speed=0;
+                var other=new Neighbor{uid=1211,type=2,forward=-way,lane=ride.lane+way*23.9f-side*3.6f,stuck=3};
+                traffic.Add(c);traffic.Add(ride);traffic.Add(other);
+                Stops127Enter(c,wreck,Vector2.Dot(wreck.lane-c.lane,way),-2.8f);
+                life21Audit.Check(c.stops127Back>9&&ride.crash8Past==0,"wreck queue makes room for the lead car");
+                var crossing=new Folk{alive=true,map=ride.lane+way*Mathf.Sqrt(17.7f*17.7f-1.35f*1.35f)+side*1.35f};
+                published100[0]=crossing;
+                Valley.Walkers[0].map=crossing.map;Valley.Walkers[0].crossing=true;
+                Reverse("person beside front corner",false);
+                life21Audit.Check(Vector2.Dot(crossing.curb100,side)>.99f,"crossing clears away from the car");
+                Valley.WalkerCount=0;
+                wreck.lane=lane+way*length;
+                Reverse("front bumper only",true);
+
+                // Check priority after the lead car has backed into steering range.
+                c.lane=wreck.lane-way*(length+10);
+                c.stops127Back=0;
+                c.stops127Lead=false;
+                Stops127Enter(c,wreck,Vector2.Dot(wreck.lane-c.lane,way),-2.8f);
+                life21Audit.Check(other.stops127Back>0&&c.crash8Past==0,"oncoming queue makes room before the first pass");
+                // Visit the tail first. It must be free to back up even past the stop line.
+                var tail=new Neighbor{type=2,uid=1212,forward=-way,lane=wreck.lane+way*(length+19)-side*3.6f};
+                traffic.Insert(0,tail);
+                Stops127Enter(c,wreck,length+10,-2.8f);
+                life21Audit.Check(tail.stops127Back>0&&tail.holdFor==0,"oncoming request reaches the next car");
+                traffic.Remove(tail);
+                other.lane=wreck.lane+way*(length+23)-side*3.6f;
+                other.speed=9;other.stuck=other.stops127Back=0;
+                life21Audit.Check(!Stops127Enter(c,wreck,length+10,-2.8f)&&other.stops128Wait==0,
+                    "moving car inside braking distance clears first");
+                other.speed=0;
+                Stops127Enter(ride,wreck,Vector2.Dot(wreck.lane-ride.lane,way),-2.8f);
+                Stops127Enter(c,wreck,Vector2.Dot(wreck.lane-c.lane,way),-2.8f);
+                life21Audit.Check(c.stops127Way==way&&c.crash8Past==wreck.uid&&ride.crash8Past==0,
+                    "only the lead car passes once the lane clears");
+                // The scene can end while the last driver is still out of lane.
+                other.stops128Wait=0;wreck.life21=0;wreck.crash8=0;
+                c.crash8Swerve=-2.5f;c.crash8Past=0;
+                Stops127Protect(c);
+                life21Audit.Check(other.stops128Wait>0&&other.holdFor==0,"oncoming lane stays held through rejoin");
+                c.crash8Swerve=other.stops128Wait=0;
+                Stops127Protect(c);
+                life21Audit.Check(other.stops128Wait==0&&c.stops127Way==default,"oncoming lane reopens after rejoin");
+                Stops128Checks(road,to);
+            }finally{
+                stops126Car=null;stops126Post=null;
+                traffic.Clear();traffic.AddRange(cars);parkedNear.Clear();parkedNear.AddRange(parkedCars);
+                Valley.WalkerCount=count;Valley.Walkers[0]=walker;published100[0]=person;
             }
         }
         IEnumerator Life21Interruptions(Road road,int to){
@@ -406,6 +706,7 @@ namespace Amherst
                 ReleaseCamera();Place(middle-dir*45-Life21Right(dir)*4,Heading(dir));
                 Life21Camera(middle,Life21Right(dir));
                 for(int i=0;i<180&&(i<22||town.Queued>0);i++)yield return null;
+                if(test==0)Stops126Checks(road,to);
                 if(!Life21ForceRoad(road,to,false)){a.Check(false,names[test]+" fixture");continue;}
                 bool needDriver=test>=3&&test<=6;
                 for(int i=0;i<380&&life21Stage!=Life21Stage.Idle;i++){
@@ -458,9 +759,10 @@ namespace Amherst
                         while(ride14.Next(out _)){} // replace only pickup and dispatch
                         Enter14(path);
                         int uid=rideCar14.uid;
-                        float travel=0;
+                        float travel=0;int stops129Next=1;
                         while(ride14.Wanted&&rideCar14!=null&&rideCar14.uid==uid&&travel<60){
                             yield return null;travel+=ride19Dt;
+                            if(travel>=stops129Next){Stops129Street(travel,middle,dir,null);stops129Next++;}
                             if(rideCar14!=null&&rideCar14.uid==uid&&Vector2.Dot(rideCar14.lane-middle,dir)>8){
                                 triggered=ride14.Wanted&&rideCar14.crash8==0;break;
                             }
@@ -472,7 +774,7 @@ namespace Amherst
                                 var rel=c.lane-rideCar14.lane;
                                 float ahead=Vector2.Dot(rel,dir),side=Vector2.Dot(rel,Life21Right(dir));
                                 if(c!=rideCar14&&ahead>0&&ahead<25&&Mathf.Abs(side)<4)Debug.Log(FormattableString.Invariant(
-                                    $"PROBE INFO ahead of ride: car {c.uid} {ahead:F1} m, {side:F1} right, facing {Vector2.Dot(c.forward,dir):F2}, speed {c.speed:F1}, stuck {c.stuck:F0} s, body {c.crash8!=0}, life {c.life21}, passing {c.crash8Past}"));
+                                    $"PROBE INFO ahead of ride: car {c.uid} {ahead:F1} m, {side:F1} right, facing {Vector2.Dot(c.forward,dir):F2}, speed {c.speed:F1}, stuck {c.stuck:F0} s for {c.waitReason62} {c.waitUid62}, body {c.crash8!=0}, life {c.life21}, passing {c.crash8Past}"));
                             }
                             Debug.Log(rideCar14==null?"PROBE INFO ride car gone":FormattableString.Invariant($"PROBE INFO ride car {Vector2.Dot(rideCar14.lane-middle,dir):F1} along, speed {rideCar14.speed:F1}, stuck {rideCar14.stuck:F0} s, halt '{halt14}', passing {rideCar14.crash8Past}, same car {rideCar14.uid==uid}, wanted {ride14.Wanted}; wrecks{wrecks}; want {rideCar14.crash8Want:F2} swerve {rideCar14.crash8Swerve:F2} hold {rideCar14.holdFor:F1} blocked {block14:F0} s: {stuckWhy14} ")+Held16(rideCar14));
                         }
@@ -508,6 +810,48 @@ namespace Amherst
             ReleaseCamera();
         }
         // A car shoved while its driver is out, then somebody standing beside it for longer than the wait used to last.
+        string Shove129Direct(Folk f,Vector2 door){
+            int steps=Mathf.CeilToInt(Vector2.Distance(f.map,door)/.1f);
+            var from=f.map;
+            for(int step=1;step<=steps;step++){
+                var p=Vector2.Lerp(f.map,door,(float)step/steps);
+                if(FolkCarStep(from,p))return $"traffic at {p}";
+                if(ParkedAt(p,.24f))return $"parked at {p}";
+                if(Shove129Player(from,p,false))return $"player or vehicle at {p}";
+                if(town.InBuilding(p))return $"building at {p}";
+                if(FolkBumps(from,p,true))return $"prop or barrier at {p}";
+                if(FolkBumps(from,p))return $"crosses curb at {p}";
+                if(!Life21ClearStep(f,from,p,true))return $"person at {p}";
+                from=p;
+            }
+            return "clear";
+        }
+        void Shove129Trace(int i){
+            var d=life21Pair[i];var c=d.car;
+            if(c==null){Debug.Log($"PROBE INFO shoved driver {i} Back {life21Time:F1}s released");return;}
+            var s=Life21Loose(c);
+            bool route=Life21Route(c),has=Life21Has(d.actor,out var f);
+            var a=has?life21Cast[d.actor]:default;
+            var dir=c.forward;
+            var lane=route?TrafficLane(c,c.position,c.to,out dir):c.lane;
+            var delta=s!=null?SolidMap(s.body.position)-lane:default;
+            float across=Vector2.Dot(delta,Life21Right(dir)),along=Vector2.Dot(delta,dir);
+            float up=s!=null?(s.body.rotation*Vector3.up).y:0;
+            var plan=shove129Routes[i];
+            string why=d.broken?"broken":Life21Moving(s)?"moving car":!Life21Lane(c,s)?"lane":
+                d.inside?"inside":!has?"no actor":f.life21!=1?"released":f.rag!=null?"rag":
+                f.flee>0?"flee":f.bump>0?"bump":a.slide>0?"exiting":a.slide<0?Board18Busy?"panel busy":"entering":
+                Shove129Held(c)?"both doors blocked":a.moving?a.blocked>.5f?"stalled":"walking":plan.retry>life21Time?"no clear route":
+                plan.leg==0?"planning":(a.goal-f.map).sqrMagnitude>.0004f?"blocked leg":"arrived";
+            var door=c.lane+Life21Right(c.forward)*((BodyWidth(c)*.5f+.42f)*d.side);
+            string direct=has&&a.slide==0?Shove129Direct(f,door):"n/a";
+            Debug.Log($"PROBE INFO shoved driver {i} Back {life21Time:F1}s why={why} way={d.way} actor={d.actor} state={f?.state} at={f?.map} goal={a.goal} "+
+                $"remaining={(has?Vector2.Distance(f.map,a.goal):-1):F2} door={door} planned={d.door} side={d.side} distance={(has?Vector2.Distance(f.map,door):-1):F2} "+
+                $"direct={direct} slide={a.slide}/{a.slid:F2} stalls={a.stalls} blocked={a.blocked:F2} leg={plan.leg} kerb={d.kerb} gate={d.gate} "+
+                $"car={c.lane} facing={c.forward} player={Coop29Nearest(c.lane)} Life21Moving={Life21Moving(s)} speed2={s?.body.linearVelocity.sqrMagnitude:F4} "+
+                $"Life21Lane={Life21Lane(c,s)} loose={s!=null} route={route} alive={!Wreck31Dead(Wreck31Traffic(c))} damage={s?.damage:F2}<2.5 rests={Life21Rests(c)} "+
+                $"absAcross={Mathf.Abs(across):F2}<2.6 along=-5.5<{along:F2}<12 up={up:F3}>0.9");
+        }
         IEnumerator Life21Shoved(Road road,int to){
             var a=life21Audit;
             Vector2 p=road.points[to-1],q=road.points[to],middle=(p+q)*.5f,dir=(q-p).normalized,right=Life21Right(dir);
@@ -534,12 +878,19 @@ namespace Amherst
             for(int i=0;i<2;i++){life21Pair[i].broken=false;var hurt=Life21Loose(life21Pair[i].car);if(hurt!=null)hurt.damage=1;}
             // Away from the side its driver is on: a car shoved into them is another test.
             var away=Life21Has(front.actor,out var who)&&Vector2.Dot(who.map-car.lane,right)>0?-right:right;
+            Debug.Log($"PROBE INFO shove road={road.id} front={car.lane} door={front.door} driver={who?.map} away={away} rear={other.lane} parking={parkedNear.Count}");
             loose.body.WakeUp();loose.body.position+=new Vector3(away.x,0,-away.y)*1.6f;
             float age=0;
             while(age<60&&life21Stage!=Life21Stage.Back&&life21Stage!=Life21Stage.Idle){yield return null;age+=ride19Dt;}
             // In front of the front car before anybody is back at the wheel.
             player=car.lane+car.forward*4.3f;speed=0;          // not a teleport: that would take the drivers away
-            while(age<90&&life21Stage!=Life21Stage.Leave&&life21Stage!=Life21Stage.Idle){yield return null;age+=ride19Dt;}
+            int nextTrace=0;
+            while(age<90&&life21Stage!=Life21Stage.Leave&&life21Stage!=Life21Stage.Idle){
+                if(life21Stage==Life21Stage.Back&&life21Time>=nextTrace){
+                    Shove129Trace(0);Shove129Trace(1);nextTrace++;
+                }
+                yield return null;age+=ride19Dt;
+            }
             a.Check(life21Stage==Life21Stage.Leave&&life21Pair[0].inside&&life21Pair[1].inside,
                 $"shoved: both drivers back in, stage {life21Stage} after {age:F0}s");
             for(age=0;age<18;age+=ride19Dt)yield return null;
@@ -843,6 +1194,86 @@ namespace Amherst
             }
             life21Audit.Check(crashes>0&&misses>0&&quarrels>1&&fights>0,$"soak 44 min: crashes {crashes}, near misses {misses}, quarrels {quarrels}, fights {fights}, falls {falls}");
         }
+        IEnumerator Stops128Follower(){
+            var at=new Vector2(-137.37f,1494.89f);var goal=new Vector2(-136.92f,1494.73f);
+            yield return Life21Stand(("follower",at.x-12,at.y,at.x,at.y),12,0);
+            int leader=FolkSlot();
+            bool start=leader>=0&&folkWalks.Kind(at)==FolkWalks.None&&!FolkOnRoad(at)&&
+                folkWalks.Kind(goal)==FolkWalks.Walk&&FolkFree(at,.7f);
+            life21Audit.Check(start,$"follower starts off the walk and road at {at}, goal {goal}, gap={Vector2.Distance(at,goal):F2}m");
+            if(!start)yield break;
+            // Face along the crossing with room beside the leader for the landing.
+            float bearing=Heading(goal-at),beside=1;
+            var spot=goal-Life21Right(Direction(bearing));
+            if(folkWalks.Kind(spot)!=FolkWalks.Walk||!FolkFree(spot,.7f)){
+                beside=-1;spot=goal+Life21Right(Direction(bearing));
+            }
+            if(folkWalks.Kind(spot)!=FolkWalks.Walk||!FolkFree(spot,.7f)){
+                life21Audit.Check(false,"no standing place beside the crossing");yield break;
+            }
+            var g=FolkMake(leader,spot,bearing);int gid=g.id;
+            g.state=FolkState.Standing;g.pace=0;g.clock=20;g.act=Doing.Phone;g.face=spot+Direction(bearing);
+            int slot=FolkSlot();
+            if(slot<0){FolkRemove(leader);life21Audit.Check(false,"no follower slot");yield break;}
+            var f=FolkMake(slot,at,bearing);int id=f.id;
+            f.lead=leader;f.leadId=gid;f.beside=beside;f.state=FolkState.Crossing;
+            f.goal=goal;f.jogger=false;f.speed=1.25f;f.pace=0;
+            life21Sweep=5; // Exercise a full sweep interval before the landing.
+            bool stood=true,landed=false,followed=false;
+            float elapsed=0,longest=0;
+            Life21MeterStart();
+            while(elapsed<12&&Life21On){
+                yield return null;elapsed+=ride19Dt;
+                if(!f.alive||f.id!=id||!g.alive||g.id!=gid)break;
+                // The person landing beside the leader may nudge them a little. A quarter meter is still standing.
+                stood&=g.state==FolkState.Standing&&g.pace<.2f&&(g.map-spot).sqrMagnitude<.0625f;
+                followed|=f.lead==leader&&f.state==FolkState.Walking&&folkWalks.Kind(f.map)==FolkWalks.None;
+                Life21Sample(false);
+                longest=Mathf.Max(longest,life21Audit.off[slot]);
+                landed|=folkWalks.Kind(f.map)==FolkWalks.Walk;
+            }
+            life21Audit.Check(stood&&followed&&landed&&longest<=10&&elapsed>=12&&f.alive&&f.id==id&&g.alive&&g.id==gid,
+                $"sidewalk follower {id} followed={followed} leader stood={stood} landed={landed} longest={longest:F2}s observed={elapsed:F2}s");
+            if(f.alive&&f.id==id)FolkRemove(slot);
+            if(g.alive&&g.id==gid)FolkRemove(leader);
+        }
+        IEnumerator Stops126Sidewalk(){
+            yield return Stops128Follower();
+            var audit=life21Audit;
+            var at=new Vector2(-147.33f,1531);var goal=new Vector2(-146.94f,1530.69f);
+            yield return Life21Stand(("sidewalk",at.x-12,at.y,at.x,at.y),12,0);
+            int slot=FolkSlot();
+            if(slot<0||folkWalks.Kind(at)!=FolkWalks.None||!FolkFree(at,.5f)){
+                audit.Check(false,$"sidewalk start unavailable at {at}, kind={folkWalks.Kind(at)} slot={slot}");
+            }else{
+                var f=FolkMake(slot,at,Heading(goal-at));int id=f.id;
+                f.goal=goal;f.jogger=false;f.speed=1.25f;f.pace=0;
+                float elapsed=0,longest=0;bool landed=false;
+                Life21MeterStart();
+                while(elapsed<12&&Life21On){
+                    yield return null;elapsed+=ride19Dt;
+                    if(!f.alive||f.id!=id)break;
+                    Life21Sample(false);
+                    longest=Mathf.Max(longest,audit.off[slot]);
+                    landed|=folkWalks.Kind(f.map)==FolkWalks.Walk;
+                }
+                audit.Check(landed&&longest<=10&&f.alive&&f.id==id&&elapsed>=12,
+                    $"sidewalk walker {id} reached Walk={landed} longest={longest:F2}s observed={elapsed:F2}s");
+            }
+            var mark=new Vector2(-714.76f,833.51f);
+            Road road=null;int to=0;
+            foreach(var r in data.roads)if(r.id==594)for(int i=1;i<r.points.Length;i++){
+                if(((r.points[i]+r.points[i-1])*.5f-mark).sqrMagnitude>100)continue;
+                road=r;to=i;break;
+            }
+            if(road==null){audit.Check(false,"sidewalk driver road 594 missing");yield break;}
+            audit.longest=0;audit.offenders=0;audit.entered=0;
+            yield return Life21RoadRun(road,to,false,1);
+            // Two cars off their lane are left on the first tick of Back, long before its picture.
+            bool back=(audit.entered&(1<<(int)Life21Stage.Back))!=0;
+            audit.Check(audit.driver&&back&&audit.offenders==0,
+                $"sidewalk driver road 594 emerged={audit.driver} back={back} longest={audit.longest:F2}s violations={audit.offenders}");
+        }
         internal IEnumerator Life21Probe(){
             var parts=Life21Parts35();
             bool Life21Part(string name)=>Array.IndexOf(parts,name)>=0;
@@ -865,6 +1296,19 @@ namespace Amherst
             var market=Market15Host.Live;
             var shares=market==null?null:(int[])market.market15Shares.Clone();
             life21Age=61;life21Due[1]=life21Due[2]=10000;
+            if(Life21Part("sidewalk")){
+                Time.captureDeltaTime=.06f;
+                yield return Stops126Sidewalk();
+                if(parts.Length==1){
+                    a.Check(Life21On,"no fault shutdown");
+                    Debug.Log($"PROBE Life21 finished {a.failures} failures");
+                    Application.Quit(a.failures==0?0:3);
+                    yield break;
+                }
+                Time.captureDeltaTime=1f/60;
+                yield return Life21Stand(life21Places[0],12,0);
+                a=life21Audit=new Life21Audit{path=a.path,failures=a.failures};
+            }
             var north=Vector2.down;var west=Vector2.left;
             a.Check(TrafficFirst(true,north,1,false,west,0)&&!TrafficFirst(false,north,0,false,west,1)&&
                 TrafficFirst(false,west,1,false,north,0)&&TrafficFirst(false,north,0,false,-north,1)&&

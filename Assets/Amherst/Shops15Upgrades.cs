@@ -10,7 +10,6 @@ namespace Amherst
     {
         int upgrades20Car,upgrades20Part=-1,upgrades20Value;
         readonly List<Homecoming.Listed20> upgrades20Cars=new List<Homecoming.Listed20>();
-        readonly List<(int type,int paint)> upgrades20Sale=new List<(int,int)>();
         readonly string[] upgrades20Text=new string[8];
         static readonly string[] upgrades20Figure={"Power","0 to 100 km/h","100 to 0 km/h","Height"};
         VisualElement upgrades20Rows,upgrades20Numbers;
@@ -18,12 +17,15 @@ namespace Amherst
         void Upgrades20Menu(bool tuning){
             var root=i3Shop.Root;
             var open=i3Shop.Bind("upgrades",()=>Upgrades20Page(1));
-            var sale=i3Shop.Bind("for-sale",()=>Upgrades20Page(2));
-            I3Menu.Show(open,Upgrades20.On);I3Menu.Show(sale,Upgrades20.On&&tuning);
+            int dealer=tuning?1:shops15Near==11?2:0;
+            var sale=i3Shop.Bind("for-sale",()=>{
+                Shops15Close();
+                shops15Game.TuningCounter124(dealer);
+            });
+            I3Menu.Show(open,Upgrades20.On);I3Menu.Show(sale,dealer!=0);
             i3Shop.Bind("tune-prev",()=>Upgrades20Turn(-1));
             i3Shop.Bind("tune-next",()=>Upgrades20Turn(1));
             i3Shop.Bind("tune-back",()=>Upgrades20Page(0));
-            i3Shop.Bind("sales-back",()=>Upgrades20Page(0));
             upgrades20Rows=root.Q("tune-rows");
             for(int part=0;part<Upgrades20.Parts;part++){
                 int p=part;
@@ -44,7 +46,7 @@ namespace Amherst
                 var then=new Label();then.AddToClassList("then");row.Add(then);
             }
         }
-        // 0 the garage's own page, 1 upgrades, 2 cars for sale.
+        // 0 the garage's own page, 1 upgrades.
         internal void Upgrades20Page(int page){
             var root=i3Shop.Root;
             if(page==1){
@@ -52,30 +54,11 @@ namespace Amherst
                 upgrades20Car=Mathf.Clamp(shops15Game.ShopRow78,0,upgrades20Cars.Count-1);
                 upgrades20Part=-1;Upgrades20Count();
             }
-            if(page==2)Upgrades20Sales();
             I3Menu.Show(root.Q("garage"),page==0);
             I3Menu.Show(root.Q("tune"),page==1);
-            I3Menu.Show(root.Q("sales"),page==2);
             if(page==1)Upgrades20Fill();
-            var first=page==1?root.Q<Button>("tune-look-0"):page==2?root.Q("sale-rows").Q<Button>():root.Q<Button>("upgrades");
+            var first=page==1?root.Q<Button>("tune-look-0"):root.Q<Button>("upgrades");
             if(first!=null)I3Menu.FocusShown(first);
-        }
-        void Upgrades20Sales(){
-            Homecoming.Manual20Stock(upgrades20Sale);
-            var rows=i3Shop.Root.Q("sale-rows");
-            rows.Clear();
-            foreach(var (type,paint) in upgrades20Sale){
-                var row=new VisualElement();row.AddToClassList("sale");rows.Add(row);
-                row.Add(new Label(Manual20.Name(Homecoming.Lean20Kind(type))));
-                var price=new Label("$"+Skills16.ShopPrice(Homecoming.Manual20Price));price.AddToClassList("price");row.Add(price);
-                var buy=new Button{text="BUY"};buy.AddToClassList("primary");
-                row.Add(i3Shop.Bind(buy,()=>{
-                    int cost=Skills16.ShopPrice(Homecoming.Manual20Price);
-                    if(shops15Game.StreetCash<cost)shops15Game.Shops15Tell("Not enough cash");
-                    else if(!shops15Game.Manual20Deliver(type,paint,Shops15Places.All[shops15Near].park))shops15Game.Shops15Tell("No room outside");
-                    else{Shops15Pay(cost,"car");shops15Game.Shops15Tell("It is outside");}
-                }));
-            }
         }
         // Writes the whole page; after each press, not each frame.
         void Upgrades20Fill(){
@@ -125,7 +108,7 @@ namespace Amherst
             var listed=upgrades20Cars[upgrades20Car];
             if(value<=0||!shops15Game.Coop29CanFit(listed))return false;
             int price=Skills16.ShopPrice(Upgrades20.Price(part,value));
-            if(!Shops15Pay(price,"upgrade"))return false;
+            if(!Shops15Pay(price,"upgrade",store:false))return false;
             var c=shops15Game.Upgrades20Keep(listed,0);
             int old=Upgrades20.Get(c,part);
             // What is taken off to make room goes back at half. A further engine stage keeps the ones before.
@@ -150,6 +133,8 @@ namespace Amherst
             upgrades20Part=-1;
             shops15Game.Coop29Fit(upgrades20Cars[upgrades20Car]);
             shops15Game.Upgrades20Refit();
+            // Save the old part's credit with its replacement.
+            shops15Game.Street13StageCash();
             shops15Game.Upgrades20Save();
             Upgrades20Count();Upgrades20Fill();
         }

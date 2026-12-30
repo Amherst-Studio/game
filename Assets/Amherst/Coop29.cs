@@ -182,6 +182,7 @@ namespace Amherst
         bool Coop29OwnCrowd=>!coop16Client||!coop16FolkHeard||coop29Keeper==Coop16Me;
         // 255 denotes the host. Law assigns groups and fills the sight masks.
         readonly byte[] coop29Keepers=new byte[Net16Session.MaxPeers],coop29Serials=new byte[Net16Session.MaxPeers];
+        readonly (Coop29Fired flash,int next)[] fix128KeeperFire=new (Coop29Fired,int)[Net16Session.MaxPeers];
         readonly Coop29Cadence[] coop29Cadence=new Coop29Cadence[Net16Session.MaxPeers];
         readonly Coop29ExpectedShot[] coop29ExpectedShots=new Coop29ExpectedShot[Net16Session.MaxPeers*256];
         readonly Coop29SceneClock[] coop29Scenes=new Coop29SceneClock[256];
@@ -376,6 +377,10 @@ namespace Amherst
         // Time of the last reported swing, even when a distant keeper judges the contact.
         readonly float[] coop29SwungAt=new float[Net16Session.MaxPeers];
         void Coop29ResetSeat(int seat,bool joining){
+            lord124Peers[seat]=0;
+            fix128KeeperFire[seat]=default;
+            fix128KeeperPunch[seat]=fix128KeeperShot[seat]=0;
+            Fix128ContactReset(seat);
             coop29Records[seat]=coop16ServerOn&&seat==0?default:new Coop29Record{street13Alert=Police30.Dispatch,street13LastDriver=-1,heat21Near=-1,heat21Claim=-9,
                 guns27FiredAt=-99,heat21On=heat21On};
             Coop29AssignKeeper(seat,255,0);coop29Cadence[seat]=default;
@@ -390,8 +395,15 @@ namespace Amherst
             if(!client&&!coop16ServerOn)coop29Records[0]=Coop29SaveRecord();
             Coop29ShotsBegin(client);Coop29LawBegin(client);Coop29SeenBegin(client);Coop29SceneBegin(client);
         }
+        // A fuse can outlast a guest. Keep the fire and damage with the car.
+        void Fix128ForgetCause(int seat){
+            foreach(var r in wreck31Live)if(r.cause==seat)r.cause=-1;
+        }
         void Coop29End(bool guest){
-            if(!guest)for(int i=1;i<coop16Guests.Length;i++)Wreck31ReleaseSeat(i);
+            if(!guest)for(int i=1;i<coop16Guests.Length;i++){
+                Fix128ForgetCause(i);
+                Wreck31ReleaseSeat(i);
+            }
             Array.Clear(coop29GarageOwners,0,coop29GarageOwners.Length);
             Array.Clear(coop29Imports,0,coop29Imports.Length);
             Coop29ShotsEnd(guest);Coop29LawEnd(guest);Coop29SeenEnd(guest);Coop29SceneEnd(guest);
@@ -412,8 +424,10 @@ namespace Amherst
             Coop29FreeFoes(-1);
         }
         void Coop29Joined(int seat){
+            lord124Sent=-1;
             if(coop16.Count<=2)foreach(var track in coop29History)track.Clear();
             Coop29ResetSeat(seat,true);
+            Lord124Join(seat);
             Coop29ShotsJoined(seat);Coop29LawJoined(seat);Coop29SeenJoined(seat);Coop29SceneJoined(seat);
         }
         void Coop29FreeFoes(int seat){
@@ -425,6 +439,7 @@ namespace Amherst
             }
         }
         void Coop29Gone(int seat){
+            if(Coop29Host)Fix128ForgetCause(seat);
             Coop29Reap(seat,coop16.Peers[seat],true);
             Coop29ShotsGone(seat);Coop29LawGone(seat);Coop29SeenGone(seat);Coop29SceneGone(seat);
             if(Coop29Host)Wreck31Reuse(Wreck31Rally(seat));
@@ -439,6 +454,7 @@ namespace Amherst
                 Coop29Reap(i,coop16.Peers[i],false);
                 Coop29FlushTell(i);
                 var guest=coop16Guests[i];
+                if(guest.server130Outcome>0)Server130Down(i,guest,Coop16Now);
                 if(guest.here&&guest.heard&&(guest.flags&F16Indoors)==0){
                     fireX46[i-1]=guest.map.x;
                     fireY46[i-1]=guest.map.y;
@@ -480,6 +496,12 @@ namespace Amherst
             if(s.seat!=from||!Coop29PlayerSeat(from))return false;
             for(int i=0;i<s.n;i++)if((s.rays[i].what&7)==5&&!Coop29PlayerSeat(s.rays[i].index))return false;
             return true;
+        }
+        // The spare ray bit keeps a yard index separate from crowd IDs.
+        const int Fix126Gang=16;
+        bool Fix128HostTarget(in Coop29Shot s){
+            for(int i=0;i<s.n;i++)if((s.rays[i].what&~8) is 2 or 3 or 4 or 5 or 6 or 7 or Fix126Gang)return true;
+            return false;
         }
         bool Coop29RelayFired(int from,in Coop29Fired f){
             if(f.shooter==2)return Coop29KeeperFlash(from,f);
@@ -540,6 +562,28 @@ namespace Amherst
         void Coop29SendOutcome(int what){
             var w=Coop16Begin16(C16Outcome);new Coop29Outcome{what=what}.Write(w);Coop16Send(w);
         }
+        internal bool Respray124Request(int garage){
+            if(coop29Pending[Coop29Escape].open)return false;
+            return Coop29Ask(Coop29Escape,1,garage,player,GarageSlot78,Respray124Reply);
+        }
+        void Respray124Reply(bool ok,int result){
+            Tell(ok?Respray124Text(result)??"New paint":"New paint. The police kept the description.",3);
+        }
+        bool Respray124Guest(in Coop29Request q,out int result){
+            result=0;
+            var peer=Coop29Guest;
+            if(!Coop29Host||peer==null||Coop16Now-peer.last>2||peer.loan>=0||
+                (peer.flags&(F16Down|F16Riding|F16Other|F16Triumph))!=0||peer.pose.pose==Lake27BoatPose||
+                (uint)q.index>=Shops15Places.All.Length)return false;
+            int slot=Fix127GuestSlot(peer);
+            var garage=Shops15Places.All[q.index];
+            if(slot!=q.value||garage.kind!=Shops15Places.Garage)return false;
+            if(walking){
+                if((peer.flags&F16Parked)==0||(player-garage.door).sqrMagnitude>4*4)return false;
+            }else if(Mathf.Abs(speed)>Shops15WalkPace||(player-garage.park).sqrMagnitude>9*9)return false;
+            result=Respray124Apply();
+            return true;
+        }
         void Coop29SendBlow(int target,int index,int how,float yaw,float speed,int seen){
             if(!coop16On||coop16ServerOn||!coop29Blows.Take(Coop16Now))return;
             var w=Coop16Begin16(C16Punch);
@@ -555,6 +599,53 @@ namespace Amherst
             Coop29SendBlow(1,f.id&65535,how,Heading(dir),speed,(int)Math.Round(coop16FolkTracks[i].Shown*1000));
             return true;
         }
+        readonly double[] fix128KeeperPunch=new double[Net16Session.MaxPeers];
+        readonly double[] fix128KeeperShot=new double[Net16Session.MaxPeers];
+        bool Fix128KeeperHurt(int from,in Coop29Hurt h){
+            if(!Coop29Exposed(h.seat))return false;
+            var g=coop16Guests[h.seat];
+            double now=Coop16Now;
+            if(now<coop29OutUntil[h.seat]||now-g.last>.5||(g.flags&F16Walking)==0||g.pose.pose==Lake27BoatPose)return false;
+            if(h.how==0){
+                if(h.amount!=Street13FighterPunch||now<fix128KeeperPunch[h.seat])return false;
+                fix128KeeperPunch[h.seat]=now+1.1;
+                return true;
+            }
+            // The keeper's one armed pedestrian sends the flash immediately before a hit.
+            var (flash,next)=fix128KeeperFire[from];
+            if(h.how!=5||h.amount!=Guns27ArmedHarm/Street13Tough||now<fix128KeeperShot[from]||
+                flash.shooter!=2||flash.seq!=coop29Serials[h.seat]||next!=coop16.ReliableId||now>coop29NpcFlashAt[from])return false;
+            var muzzle=new Vector2(flash.x,-flash.z);
+            var end=muzzle+Direction(flash.yaw)*(flash.distance*.01f*(float)Math.Cos(flash.pitch));
+            if((end-g.map).sqrMagnitude>9||(muzzle-g.map).sqrMagnitude>(Guns27ArmedFar+3)*(Guns27ArmedFar+3))return false;
+            fix128KeeperFire[from]=default;
+            fix128KeeperShot[from]=now+Guns27ShotGap;
+            return true;
+        }
+        // Only the host orders an arrest. A knockout can arrive before its down pose.
+        void Server130Outcome(int seat,int what){
+            var g=coop16Guests[seat];
+            if(!g.here||!g.heard)return;
+            double now=Coop16Now;
+            if(what==0){
+                if(now<coop29OutUntil[seat]&&g.server130Outcome<0){
+                    g.server130Outcome=0;Coop29ClearGuest(seat);
+                }
+                return;
+            }
+            if(what==2||now<coop29OutUntil[seat]||now<g.server130DownUntil)return;
+            g.server130Outcome=what;
+            g.server130DownUntil=now+2;
+            Server130Down(seat,g,now);
+        }
+        void Server130Down(int seat,Coop16Guest g,double now){
+            if(now>=g.server130DownUntil){g.server130Outcome=0;return;}
+            if(g.server130Outcome<=0||now-g.last>1||(g.flags&F16Down)==0)return;
+            if(g.server130Outcome==1)Coop16Taken(seat);
+            else coop29OutUntil[seat]=now+Street13OutcomeTime;
+            g.server130Outcome=-1;
+        }
+
         void Coop29Hear(int kind,int from,Net16Reader r){
             switch(kind){
                 case C16Punch:
@@ -583,23 +674,16 @@ namespace Amherst
                     Coop29Outcome outcome=default;
                     if(!outcome.Read(r))return;
                     if(coop16Client)break;
-                    if(outcome.what==0)Coop29ClearGuest(from);
-                    else if(outcome.what!=3)Coop16Taken(from);
-                    // By a friend: out of the chase too, but no mission hears of it.
-                    else coop29OutUntil[from]=Coop16Now+Street13OutcomeTime;
+                    Server130Outcome(from,outcome.what);
                     return;
                 case C16Hurt:
                     Coop29Hurt h=default;
                     if(!h.Read(r))return;
                     if(!coop16Client){
-                        if(!Coop29IsKeeper(from)||!Coop29Speaks(from,h.seat)||
-                            h.by!=255&&!Coop29Speaks(from,h.by))break;
-                        if(h.seat!=0){
-                            if(Coop16MayPassOn(from,Coop29Channel.News)){
-                                var w=Coop16Begin16(C16Hurt);h.Write(w);coop16.Send(h.seat,w.Data,w.Length,true);
-                            }
-                            return;
-                        }
+                        if(coop16.ReliableId<0||h.by!=255||h.bits!=0||h.seat==from||!Coop29IsKeeper(from)||!Coop29Speaks(from,h.seat))break;
+                        if(!Fix128KeeperHurt(from,h)||!Coop16MayPassOn(from,Coop29Channel.News))return;
+                        var w=Coop16Begin16(C16Hurt);h.Write(w);coop16.Send(h.seat,w.Data,w.Length,true);
+                        return;
                     }else if(h.seat!=255&&h.seat!=Coop16Me)break;
                     if(street13Outcome!=0||Switch30Protected)return;
                     float before=street13Health;
@@ -619,10 +703,11 @@ namespace Amherst
                         int keeper=Coop29Keeper(from);
                         bool remote=Coop29IsKeeper(keeper);
                         ref var expected=ref coop29ExpectedShots[from*256+coop29Shot.seq];
-                        if(remote&&(coop29Shot.serial!=coop29Serials[from]||expected.queued))return;
+                        bool current=coop29Shot.serial==coop29Serials[from];
+                        if(remote&&expected.queued||!current&&!Fix128HostTarget(coop29Shot))return;
                         double now=Coop16Now;
                         if(!coop29Cadence[from].Take(coop29Shot,now))return;
-                        if(remote)expected.Remember(coop29Shot,keeper,now);
+                        if(remote&&current)expected.Remember(coop29Shot,keeper,now);
                     }
                     Coop29HearShot(from,coop29Shot);return;
                 case C29Fired:

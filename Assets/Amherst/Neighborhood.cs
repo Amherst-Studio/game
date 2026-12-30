@@ -291,6 +291,7 @@ namespace Amherst
             public GameObject root;
             public WorldData.Tile tile;
             public Mesh boltwoodShell,boltwoodPaint;
+            public Material tunnelLamp;
             public List<Vector4> waterStones;
             public Mesh ground,details,striping,water,bridgeContact,repairs;
             public int[] detailSlots;
@@ -305,7 +306,8 @@ namespace Amherst
             public readonly List<SignalLamp> lights=new List<SignalLamp>();
             public byte[] mown;
             public GameObject surface;
-            public MeshCollider contact;
+            public Collider contact;
+            public SurveyTerrain survey;
             public readonly Dictionary<int,List<Matrix4x4>> elements=new Dictionary<int,List<Matrix4x4>>();
             internal Dictionary<int,Solid18.Part> solid18;   // the kinds that stand as objects (issue 118)
             internal List<(long key,WorldData.Footprint shape)> footings30;
@@ -329,10 +331,12 @@ namespace Amherst
             }
             public void Release(){
                 grove21?.Drop();grove21=null;
+                if(tunnelLamp!=null)Object.Destroy(tunnelLamp);
                 if(boltwoodShell!=null)Object.Destroy(boltwoodShell);
                 if(boltwoodPaint!=null)Object.Destroy(boltwoodPaint);
                 if(repairs!=null)Object.Destroy(repairs);
                 if(bridgeContact!=null)Object.Destroy(bridgeContact);
+                if(contact is TerrainCollider terrain&&terrain!=null)Object.Destroy(terrain.terrainData);
                 if(tint!=null)Object.Destroy(tint);
                 if(cover!=null)Object.Destroy(cover);
                 if(paving!=null)Object.Destroy(paving);
@@ -344,6 +348,7 @@ namespace Amherst
         internal System.Collections.IEnumerable Initialize(WorldData geo,Task<FabricData> buildings,Texture2D distantLand)
         {
             InitStream();Data=geo;FabricInit(buildings);yield return null;
+            var fixtures126=Wayside126Read();yield return null;
             HomesInit();lake=new Material(Resources.Load<Material>("Fx/StillWater"));Plants();yield return null;
             InitHorizon(distantLand);yield return null;
             ReservoirSurfaces();Lake27Surfaces();yield return null;
@@ -356,6 +361,7 @@ namespace Amherst
             walls=Lit(swatches,.23f);
             fleet=new StreetFleet();
             yield return null;
+            foreach(var level in fleet.Cars124())yield return null;
             siding=Lit(Resources.Load<Texture2D>("facades"),.13f);
             sashGlass=Lit(Resources.Load<Texture2D>("Sashes"),.59f);
             foreach(var data in geo.models){
@@ -374,6 +380,15 @@ namespace Amherst
             }
             InitRoads();InitPavement();InitGround();yield return null;
             LoadHiker();LoadPlaces();yield return null;
+            if(!Valley.Headless){
+#if ENABLE_MONO
+                if(Data.boltwood!=null)((Func<Block,Mesh>)BoltwoodGround).Method.MethodHandle.GetFunctionPointer();
+#endif
+                // Prime the actual mesh and material cache before the first downtown block.
+                var lamp=Props32Town.Stand(transform,Vector3.zero);
+                if(lamp){lamp.SetActive(false);Destroy(lamp);}
+                yield return null;
+            }
             MakeLoop();yield return null;
             InitSkyline();yield return null;
             LoadCollege();yield return null;
@@ -383,7 +398,7 @@ namespace Amherst
             ReadPondLand();LoadTrail();LoadCrowns();LoadWoodland();yield return null;
             AddGardenKit(geo);
             stepModel=models.Count;models.Add(ToMesh(geo.landings.step));
-            LoadWayside();
+            LoadWayside(fixtures126);fixtures126=null;
             LoadTransit();
             yield return null;
             highResWood=models.Count;highResLeaves=highResWood+18;
@@ -416,6 +431,9 @@ namespace Amherst
             LoadFlora13();
             localBoxes=new Bounds[models.Count];
             for(int i=0;i<models.Count;i++)if(models[i]!=null)localBoxes[i]=models[i].bounds;
+#if AMHERST_TESTS
+            if(Valley.Testing)StartCoroutine(Wayside126Probe());
+#endif
         }
         static Material Lit(Texture tex,float smoothness)
         {
@@ -615,16 +633,16 @@ namespace Amherst
             sign.transform.localScale=new Vector3(width,height,1);
             return sign.transform;
         }
-        public void Plate(Transform parent){
-            var badge=Label("AMHERST",parent,.351f,.108f);badge.GetComponent<MeshRenderer>().Unbounced();      // it moves with the car
-            badge.localPosition=new Vector3(0,.313f,-1.924f);
-        }
         public WorldData.Tile Tile(Vector2 p)=>active.TryGetValue(WorldData.Cell(p),out var b)?b.tile:null;
         public IEnumerable<WorldData.Tile> VisibleTiles(){foreach(var b in active.Values)yield return b.tile;}
         public WorldData.Match Street(Vector2 p,Overpasses.Deck above=null)=>Data.Nearest(Tile(p),p,above,true);
         // Only the panel triangles survive upload. Check adjacent cells near a
         // seam because the owning tile is determined by the curb midpoint.
         public float WalkLift(Vector2 p){
+#if AMHERST_TESTS
+            // The first surface query after the walker is shown comes from foot placement.
+            Load13.Hitch131Step(Load13.Hitch131Walker,Load13.Hitch131Soles);
+#endif
             if(FortFloor(p,out float trail))return Mathf.Max(0,trail-Data.Height(p));
             if(Approach78(p)&&DealerFound78)return Mathf.Max(0,ApronHeight78((p.y-2728.9f)*.5f)-Data.Height(p));
             if(DealerLot78.Inside78(p)&&DealerFound78)return Mathf.Max(0,Floor78-Data.Height(p));
@@ -781,6 +799,7 @@ namespace Amherst
 #endif
         // Keep the packet reserved and the root hidden until collision and paint agree.
         bool Attach(WorldData.Tile tile,Vector2 player,bool slice=false){
+            double until=slice?Time.realtimeSinceStartupAsDouble+.00265:double.PositiveInfinity;
             long t21=Load13.Begin();
             var cell=tile.cell;
             var origin=WorldData.Origin(cell);
@@ -795,23 +814,56 @@ namespace Amherst
                 building49.bounds=new Bounds(Data.World(origin+Vector2.one*72),new Vector3(248,230,248));
                 phase49=0;
             }
+#if AMHERST_TESTS
+            if(phase49!=0)Hitch36.Current?.Hitch131Resume(cell);
+#endif
             var block=building49;
             // The steps look up walks and neighbors by cell. Between two pictures nobody may find a half block.
             active.Add(cell,block);
-            double until=slice?Time.realtimeSinceStartupAsDouble+.0015:double.PositiveInfinity;
             do{
                 switch(phase49++){
                     case 0:Ground49(block,origin,player,ref t21);break;
-                    case 1:Things49(block,origin,ref t21);break;
-                    case 2:Trees49(block,origin,ref t21);break;
-                    case 3:Pages49(block,origin,ref t21);break;
+                    case 1:AttachRoads(block);Load13.Next(Load13.AttachRoads,ref t21);break;
+                    case 2:AttachPavement(block);Load13.Next(Load13.AttachRoads,ref t21);break;
+                    case 3:
+                        Load13.Hitch130Begin(Load13.Hitch131Front);
+                        Hitch131Fronts(block);
+                        Load13.Hitch130End(Load13.Hitch131Front);
+                        Load13.Next(Load13.AttachMesh,ref t21);break;
+                    case 4:
+                        Load13.Hitch130Begin(Load13.Hitch131Upload);
+                        Hitch131Landmark(block);
+                        Load13.Hitch130End(Load13.Hitch131Upload);
+                        Load13.Next(Load13.AttachMesh,ref t21);break;
+                    case 5:Things49(block,origin,ref t21);break;
+                    case 6:Trees49(block,origin,ref t21);break;
+                    case 7:TrimRightOfWay(block);StandSignals18(block);Load13.Next(Load13.AttachPages,ref t21);break;
+                    case 8:
+                        Load13.Hitch130Begin(Load13.Hitch131Posts);
+                        Posts30Stand(block);
+                        Load13.Hitch130End(Load13.Hitch131Posts);
+                        Load13.Next(Load13.AttachPages,ref t21);break;
+                    case 9:PlaceWayside(block);Load13.Next(Load13.AttachPages,ref t21);break;
+                    case 10:Pages49(block,origin,ref t21);Load13.Next(Load13.AttachPages,ref t21);break;
                     default:
                         building49=null;
                         if(!block.root.activeSelf)block.root.SetActive(true);
                         FinishBlock49(block,origin,ref t21);
                         return true;
                 }
-            }while(Time.realtimeSinceStartupAsDouble<until);
+                if(!slice)continue;
+#if AMHERST_TESTS
+                if(hitch131Compare)break;
+#endif
+                // Leave room for the next engine call, especially a large downtown upload.
+                double reserve=phase49 switch{
+                    1=>.0014,
+                    4 when tile.surfaces!=null=>tile.surfaces.vertexCount>65535?.00235:.00065,
+                    8 when tile.posts30!=null=>.0015,
+                    10=>.0011,11=>.00145,_=>.00035
+                };
+                if(Time.realtimeSinceStartupAsDouble+reserve>=until)break;
+            }while(true);
             active.Remove(cell);
             return false;
         }
@@ -823,9 +875,18 @@ namespace Amherst
             var vertices=tile.scratch.terrain;
             var indices=gridIndices;
             BridgeBed(block,indices);
-            var ground=tile.scratch.boltwoodPoints!=null?BoltwoodGround(block):PublishGrid(tile.scratch,block.bridgeContact!=null);
-            block.ground=ground;
-            // Carries the collision mesh. What is seen is cut from the same grid (GroundPaving.cs).
+            // Cut beds and the authored garage have separate collision geometry.
+            if(tile.scratch.boltwoodPoints!=null){
+                Load13.Hitch130Begin(Load13.Hitch131Garage);
+                block.ground=BoltwoodGround(block);
+                Load13.Hitch130End(Load13.Hitch131Garage);
+            }else if(block.bridgeContact!=null)block.ground=PublishGrid(tile.scratch,true);
+            else{
+                block.survey=tile.scratch.survey;
+                if(checkGrid)Object.Destroy(PublishGrid(tile.scratch,false));
+            }
+            tile.scratch.survey=null;
+            // What is seen is cut from the same grid (GroundPaving.cs).
             block.surface=new GameObject("Surface");block.surface.transform.SetParent(block.root.transform,false);
             int firstContact=u2Pending.Count;
             if(Distance(previous,cell)<=1)EnableContact(block);
@@ -858,29 +919,41 @@ namespace Amherst
             }
             Load13.Next(Load13.AttachShore,ref t21);
             AttachOverpasses(block);
+            if(cell==ServiceTunnels.Cell&&Data.tunnels!=null)AttachTunnels(block);
             U2Dispatch31(firstContact,player);
-            AttachRoads(block);AttachPavement(block);
             Load13.Next(Load13.AttachRoads,ref t21);
+        }
+        void Hitch131Fronts(Block block){
+            var tile=block.tile;
+            if(!tile.scratch.hitch131PitsReady)CoverPits44(tile,tile.scratch.pits44);
+            if(tile.surfaces==null)return;
+            block.walks=tile.surfaces.walks;
+            block.shops=tile.scratch.shops44;
+            if(!FrontSite22.Reading||Valley.Headless||block.shops==null)return;
+            if(tile.scratch.hitch131FrontError!=null){FrontError22(tile.scratch.hitch131FrontError);return;}
+            try{block.front22=tile.scratch.hitch131FrontsReady?tile.scratch.hitch131Fronts:FrontGlass22(tile.surfaces);}
+            catch(Exception e){FrontError22(e);}
+        }
+        void Hitch131Landmark(Block block){
+            var tile=block.tile;
+            if(tile.surfaces!=null){
+#if AMHERST_TESTS
+                if(hitch131Compare)Hitch131Surface(tile.surfaces);
+#endif
+                MakeLandmark(block.root.transform,"Landmarks",tile.surfaces,out block.details,out block.detailSlots);
+                block.glassIndex=Array.IndexOf(block.detailSlots,5);
+                tile.surfaces=null;
+            }
+            if(tile.cell==new Vector2Int(1,7)){
+                block.walks??=new List<Vector3>();
+                block.walks.AddRange(schoolWalk);
+            }
         }
         void Things49(Block block,Vector2 origin,ref long t21){
             var tile=block.tile;
             var cell=tile.cell;
             bool reservoir=tile.bank!=null&&tile.bank[0].y>0;
             var pits=tile.scratch.pits44;
-            CoverPits44(tile,pits);
-            if(tile.surfaces!=null){
-                block.walks=tile.surfaces.walks;
-                block.shops=tile.scratch.shops44;
-                if(FrontSite22.Reading&&!Valley.Headless&&block.shops!=null)try{block.front22=FrontGlass22(tile.surfaces);}catch(System.Exception e){FrontError22(e);}
-                MakeLandmark(block.root.transform,"Landmarks",tile.surfaces,out block.details,out block.detailSlots);
-                block.glassIndex=Array.IndexOf(block.detailSlots,5);
-                tile.surfaces=null;
-            }
-            if(cell==new Vector2Int(1,7)){
-                block.walks??=new List<Vector3>();
-                block.walks.AddRange(schoolWalk);
-            }
-            Load13.Next(Load13.AttachMesh,ref t21);
             foreach(var entry in tile.instances){
                 int id=(int)entry[0];
                 if(id>=6&&id<24){
@@ -905,21 +978,13 @@ namespace Amherst
                     }
                 }
                 if(id>=44&&id<50){
-                    float a=(float)entry[4];
-                    var center=new Vector2((float)entry[1],(float)entry[3]);
-                    if(DealerLot78.Reserved78(center)||Street13Gone(center))continue;   // taken (Street13Cars.cs)
-                    tile.houses.Add(CarFootprint(entry,id,center,a));
-                    var carSeat=Data.World(center,.012f);
-                    // The 3528 lot packs four-tire fits on its sloped asphalt.
-                    // Keep the normal drape if this grade has since changed.
-                    if(cell.x==1&&cell.y==-4&&center.x>=160&&center.x<178&&center.y>=-468&&center.y<=-451){
-                        float fitted=(float)entry[2];
-                        if(Mathf.Abs(fitted-carSeat.y)<=.04f)carSeat.y=fitted;
-                    }
-                    var parkedPose=Matrix4x4.TRS(carSeat,Data.Orientation(center,a),new Vector3((float)entry[5],(float)entry[6],(float)entry[7]));
-                    if(entry is Newtonsoft.Json.Linq.JArray parked&&parked.Count==9){
+                    var car=new Parking128Car(entry,id);
+                    if(!Parking128Open(car.center))continue;
+                    tile.houses.Add(CarFootprint(entry,id,car.center,car.yaw));
+                    var parkedPose=car.Pose(Data,cell);
+                    if(car.Type>=0){
                         block.fixedCars??=new List<(int,Matrix4x4,int)>(5);
-                        block.fixedCars.Add((Cars18.Ordinary78(id-44),parkedPose,(int)parked[8]));
+                        block.fixedCars.Add((car.Type,parkedPose,car.paint));
                     }else block.Add(id,parkedPose);
                     continue;
                 }
@@ -971,7 +1036,7 @@ namespace Amherst
         void Pages49(Block block,Vector2 origin,ref long t21){
             var tile=block.tile;
             var pits=tile.scratch.pits44;
-            PlaceWayside(block);PitStage(block,pits,"wire clearance");
+            PitStage(block,pits,"wire clearance");
             SettleTreePits(block,pits);
             StampRoots(block,origin);PitStage(block,pits,"curb margin mask");
             PitReport(block,pits);
@@ -1004,6 +1069,7 @@ namespace Amherst
         void FinishBlock49(Block block,Vector2 origin,ref long t21){
             var tile=block.tile;
             var cell=tile.cell;
+            Parking128Cull(block);
             if(Valley.Headless){
                 ReturnPacket(tile);
                 AttachHooks(block);
@@ -1011,6 +1077,9 @@ namespace Amherst
             }
             Load13.Next(Load13.AttachPages,ref t21);
             LayGround(block,origin);
+#if AMHERST_TESTS
+            if(hitch131Compare)Hitch131Ground(tile.scratch.cut);
+#endif
             ReturnPacket(tile);
             Load13.Next(Load13.AttachBlit,ref t21);
             StandBlock(block);
@@ -1200,12 +1269,13 @@ namespace Amherst
             WaterUpdate(cam);
             StandHomes(eye);Load13.Next(Load13.DrawHomes,ref t21);
             if(!testHideDistance)DrawSkyline(eye);Load13.Next(Load13.DrawSkyline,ref t21);
-            fleet.Reset();
+            fleet.Reset(eye);
+            sales124?.SubmitLots124(this,eye,planes);
             if(lotCar78.m33!=0)fleet.Add(Cars18.Muscle,lotCar78,Homecoming.BodyPaint78(lotPaint78),false,false,0,eye,planes);
             DrawGarageParking(eye);
             DrawTransit(eye);
             if(car10Feed!=null){passing.Clear();passing.AddRange(car10Feed);}
-            foreach(var car in passing)if(car.own)fleet.Under14(car.pose,Body14.Named(model14.name));else fleet.Add(car.type,car.pose,car.paint,!car.parked,car.braking,car.travel,eye,planes,car.dent,car.flat,car.lift,car.rack79);
+            foreach(var car in passing)if(car.own)fleet.Under14(car.pose,Body14.Named(model14.name));else fleet.Add(car.type,car.pose,car.paint,!car.parked,car.braking,car.travel,eye,planes,car.dent,car.flat,car.lift,car.rack79,car.cars128Id,seat124:car.seat124,loose129:car.blur129Loose);
             Load13.Next(Load13.DrawCars,ref t21);
             Lots10Draw(eye);Load13.Next(Load13.DrawLots,ref t21);
             foreach(var kv in active){

@@ -1,17 +1,22 @@
 @import url("Screens.uss");
 
 #shade { background-color: transparent; }
-#dealer78 { position: absolute; left: 32px; top: 54px; width: 450px; height: 612px; }
-#dealer78 Label, #dealer78 Button { left: 26px; right: 26px; height: 42px; }
-#brand78 { top: 10px; font-size: 15px; color: var(--mint); -unity-font: var(--heavy); }
-#dealer78 #name78 { top: 46px; font-size: 40px; height: 58px; }
-#price78 { top: 106px; font-size: 20px; color: var(--gold); -unity-font: var(--heavy); }
-#stats78 { top: 145px; font-size: 16px; }
-#model78 { top: 204px; }
-#paint78 { top: 255px; }
-#sit78 { top: 306px; }
-#drive78 { top: 357px; }
-#buy78 { top: 408px; }
-#dealer78 #said78 { top: 456px; height: 72px; white-space: normal; color: var(--mint); }
-#dealer78 #close-hint { top: 545px; right: 126px; font-size: 14px; color: var(--muted); }
-#dealer78 #close78 { left: 322px; top: 545px; }
+#dealer78 { position: absolute; left: 32px; top: 36px; width: 466px; height: 644px; }
+#dealer78 Label, #dealer78 Button { left: 24px; right: 24px; height: 40px; }
+#dealer78 Button { font-size: 16px; }
+#dealer78 #brand78 { top: 8px; font-size: 14px; color: var(--mint); -unity-font: var(--heavy); }
+#dealer78 #name78 { top: 39px; font-size: 34px; height: 48px; }
+#price78 { top: 83px; font-size: 19px; color: var(--gold); -unity-font: var(--heavy); }
+#stats78 { top: 114px; font-size: 15px; }
+#dealer78 #versus124 { top: 154px; height: 53px; font-size: 15px; white-space: normal; color: var(--muted); border-top-width: 1px; border-top-color: var(--muted); }
+#dealer78 #model78 { top: 218px; right: 236px; }
+#dealer78 #compare124 { top: 218px; left: 238px; }
+#dealer78 #paint78 { top: 266px; right: 236px; }
+#dealer78 #sit78 { top: 266px; left: 238px; }
+#drive78 { top: 314px; }
+#dealer78 #trade124 { top: 362px; right: 130px; }
+#dealer78 #sell124 { top: 362px; left: 344px; }
+#buy78 { top: 410px; }
+#dealer78 #said78 { top: 464px; height: 89px; font-size: 17px; white-space: normal; color: var(--mint); }
+#dealer78 #close-hint { top: 578px; right: 126px; font-size: 14px; color: var(--muted); }
+#dealer78 #close78 { left: 336px; top: 578px; }

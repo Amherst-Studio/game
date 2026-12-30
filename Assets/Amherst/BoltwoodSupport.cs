@@ -6,7 +6,7 @@ namespace Amherst
     // BoltwoodGarage registers a validated plan. A default instance passes through the existing surface.
     internal readonly struct BoltwoodSupport
     {
-        internal enum Level { Invalid, Upper, Ramp, Lower }
+        internal enum Level { Invalid, Upper, Ramp, Lower, EastTunnel, SouthTunnel }
 
         internal readonly struct Pose
         {

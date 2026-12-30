@@ -87,6 +87,7 @@ namespace Amherst
                   Lunch22 = 1 << 12, Child22 = 1 << 13, Stroll22 = 1 << 14, Worker22 = 1 << 15;
         const int Pack22 = 1 << (int)StreetKit.Item.Backpack, Bag22 = 1 << (int)StreetKit.Item.Shoulder;
         const int Kit22 = Pack22 | Bag22 | (1 << (int)StreetKit.Item.Tote);
+        const int Lunch125Bags = Kit22 & ~Pack22;
         const int Special22 = Dog22 | Parcel22 | Student22 | Lunch22 | Child22 | Stroll22 | Worker22;
 
         // Sum disjoint call sites, including the extra draw submissions, only while
@@ -159,22 +160,25 @@ namespace Amherst
                 return true;
             }
             if (Crowd71 && district==Valley.District.Downtown){
+                Lunch125Note(Lunch125Event.Arrival,f);
                 if(t.At(465,1140)&&roll<.14f){
+                    Lunch125Note(Lunch125Event.Student,f);
                     f.wear=(f.wear&~Kit22)|Pack22|Student22;
                     return false;
                 }
                 if(!t.wet && t.Lunch && roll>.90f && DogStart22(f)){
+                    Lunch125Note(Lunch125Event.Dog,f);
                     f.wear=Dog22;f.speed=1.12f;return true;
                 }
-                if(t.At(480,1440)&&roll>.54f&&ShopAim71(f))return true;
+                if(!t.Lunch && t.At(480,1440) && roll>.54f && ShopAim71(f))return true;
             }
             if (district == Valley.District.Downtown && t.Lunch && roll < .57f)
             {
-                f.wear = (f.wear & ~Kit22) | Lunch22 | (roll < .26f ? Bag22 : 1 << (int)StreetKit.Item.Tote);
+                Lunch125Dress(f,roll);
+                Lunch125Note(Lunch125Event.Assigned,f);
                 f.speed = 1.12f + roll * .65f;
-                // Some head down the walk together. The others keep their ordinary
-                // StreetLife meetings, phones and seats.
-                return roll < .32f;
+                // Leave the others free to meet a friend or walk in pairs.
+                return (Crowd71 && ShopAim71(f)) || roll < .32f;
             }
             // A quiet morning still has its runner and its dog walker: without one yet, the next few people are likelier to be it.
             if (t.Exercise && roll < (RunnerOut22() ? .19f : .5f))
@@ -199,19 +203,98 @@ namespace Amherst
             return false;
         }
 
+        enum Lunch125Event { Arrival, Student, Dog, Assigned, Returning, Busy, Seen, Closed, Blocked, Taken, Missed, Target, Step }
+        partial void Lunch125Note(Lunch125Event what, Folk f);
+
+        static void Lunch125Dress(Folk f,float roll)
+        {
+            int bag = f.wear & Lunch125Bags;
+            if (Has(f,StreetKit.Item.Umbrella)) bag = Bag22;
+            else if (bag==0) bag = roll < .32f ? Bag22 : 1 << (int)StreetKit.Item.Tote;
+            f.wear = (f.wear & ~Kit22) | Lunch22 | bag;
+            f.lunch125Shop = 0;
+        }
+
+        // A full block has few new arrivals. Use the next walking decision
+        // behind the camera, and let the carrier spot a shop farther along.
+        void Lunch125Walk(Folk f)
+        {
+            const int reserved = (Special22 & ~Lunch22) | Pack22;
+            if (f.visit71!=0 || f.lunch125Next>Valley.Time || (f.wear & reserved)!=0 || !Coop29OwnCrowd) return;
+            bool carrier = (f.wear & Lunch22)!=0;
+            if (carrier && f.lunch125Shop!=0) return;
+            float roll = Valley.Hash01(f.id,125+RoutineDay22);
+            f.lunch125Next = Valley.Time + .8f + roll;
+            if (!carrier && (f.wear & Lunch125Bags)==0 && roll>=.40f) return;
+            if (DistrictOf(f.map)!=Valley.District.Downtown) return;
+            int slot = f.slot100;
+            if (!Life21CanStop(f) || f.group!=0 || f.jogger || f.sprinted || f.park100!=null ||
+                Factions28Member(f) || Interrupted22(f) || Protected22(slot,f) || Life21Claimed(slot,f.id) ||
+                Rage27Driver(f.id) || Coop29Held(slot) || folkWalks.Kind(f.map)!=FolkWalks.Walk || FolkOnRoad(f.map))
+            {
+                Lunch125Note(Lunch125Event.Busy,f);
+                return;
+            }
+            if (!carrier)
+            {
+                // A remote camera may still see someone behind the keeper.
+                if (!Hidden22(f.map,2) || Coop29Keeps(f.map,Coop16FolkReach))
+                {
+                    Lunch125Note(Lunch125Event.Seen,f);
+                    return;
+                }
+                Lunch125Dress(f,roll);
+                Lunch125Note(Lunch125Event.Returning,f);
+            }
+            ShopAim71(f);
+        }
+
+        // Some walks stop short of the facade. Follow the same outward
+        // line as StreetAnchors and leave room for someone coming out.
+        bool Lunch125Clear(Folk f,Front shop,out Vector2 aim)
+        {
+            var outward = (shop.lane-shop.door).normalized;
+            aim = shop.door;
+            for (int step=0;step<=4;step++,aim+=outward*.5f)
+            {
+                var delta = aim-f.map;
+                float distance = delta.magnitude;
+                if (distance<3 || Vector2.Dot(Direction(f.heading),delta)<-.15f*distance) return false;
+                if (folkWalks.Kind(aim)!=FolkWalks.Walk || town.InBuilding(aim)) continue;
+                var stop = aim - delta*(1.25f/distance);
+                if (folkWalks.Kind(stop)!=FolkWalks.Walk || FolkOnRoad(stop) || !StreetClear(stop)) continue;
+                return FolkFree(stop,.95f) && Life21Path(f.map,stop);
+            }
+            return false;
+        }
+
         // Use the actual facades. Stay on the walk even when a door is recessed.
         bool ShopAim71(Folk f){
             float best=9*9;
             int pick=-1;
+            Vector2 target=default;
+            bool lunch=(f.wear&Lunch22)!=0;
             for(int i=0;i<fronts.Length;i++){
-                if(!ShopOpen71(i))continue;
-                float d=(fronts[i].door-f.map).sqrMagnitude;
-                if(d<best){best=d;pick=i;}
+                var door=fronts[i].door;
+                float d=(door-f.map).sqrMagnitude;
+                if(d>=best)continue;
+                if(!ShopOpen71(i)){Lunch125Note(Lunch125Event.Closed,f);continue;}
+                var aim=door;
+                if(lunch){
+                    bool taken=false;
+                    foreach(var other in folks)
+                        if(other.alive && other.visit71!=0 && (other.face-door).sqrMagnitude<2.1f*2.1f){taken=true;break;}
+                    if(taken){Lunch125Note(Lunch125Event.Taken,f);continue;}
+                    if(!Lunch125Clear(f,fronts[i],out aim)){Lunch125Note(Lunch125Event.Blocked,f);continue;}
+                }
+                best=d;pick=i;target=aim;
             }
-            if(pick<0)return false;
-            f.face=fronts[pick].door;
+            if(pick<0){Lunch125Note(Lunch125Event.Missed,f);return false;}
+            f.face=target;
             f.visit71=8;
             f.think=0;
+            if(lunch)f.lunch125Shop=pick+1;
+            Lunch125Note(Lunch125Event.Target,f);
             return true;
         }
 
@@ -219,6 +302,8 @@ namespace Amherst
         // carriageway when a walker rounds a kerb or a thin corner.
         sealed partial class Folk
         {
+            internal float lunch125Next;
+            internal int lunch125Shop;
             internal Vector2 dog22;
             internal float dogYaw22, dogStride22, dogPace22;
             internal int dogOwner22;
@@ -315,7 +400,17 @@ namespace Amherst
                 Size22(f);
             }
             if ((f.wear & Student22)!=0 && !Now22.Change) f.wear &= ~Student22;
-            if ((f.wear & Lunch22)!=0 && !Now22.Lunch) f.wear &= ~Lunch22;
+            if (f.visit71>0) Lunch125Note(Lunch125Event.Step,f);
+            if ((f.wear & Lunch22)!=0 && !Now22.Lunch)
+            {
+                f.wear &= ~Lunch22;
+                f.lunch125Shop = 0;
+                f.lunch125Next = 0;
+            }
+            if (f.visit71<0 && (f.wear&Lunch22)!=0 && f.lunch125Shop>0 && f.act==Doing.None &&
+                !Interrupted22(f) && !Protected22(f.slot100,f))
+                f.want = Heading(fronts[f.lunch125Shop-1].door-f.map);
+            if (Crowd71 && f.think<=0 && f.state==FolkState.Walking && Now22.Lunch) Lunch125Walk(f);
             if (!f.jogger && (f.wear & Stroll22) == 0) return;
             if (f.sprinted || f.flee > 0 || f.hurt) return;
             var t = Now22;

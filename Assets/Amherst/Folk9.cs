@@ -25,6 +25,7 @@ namespace Amherst
             public float clock;
             public int user=-1;
             public readonly Folk9Fade fade48=new Folk9Fade();
+            internal Anim128Motion anim128Guest;
             public Vector3 at48;
             public Quaternion facing48;
             public int frame48=-2,key48;
@@ -32,8 +33,18 @@ namespace Amherst
             public float phase48,seat48,cheer59,brake48,aim48;
             public Vector3 target48;
             public bool moving48,visible48;
+            internal Anim124Weight anim124Weight;
+            internal float anim124Yaw,anim124YawRate,anim124Stride,anim124StrideRate;
+            internal Folk9Clip anim124Limp;
+            internal float eyes125Aim,eyes125Head,eyes125Focus;
+            internal void Eyes125Clear(){
+                eyes125Aim=eyes125Head=eyes125Focus=0;
+            }
             public void Clear48(){
-                fade48.Reset();soles.Clear();edge48=idle=null;
+                Eyes125Clear();
+                fade48.Reset();soles.Clear();edge48=idle=anim124Limp=null;
+                anim128Guest?.Reset();
+                anim124Weight=default;anim124Yaw=anim124YawRate=anim124StrideRate=0;anim124Stride=1;
                 frame48=-2;visible48=moving48=false;aim48=brake48=seat48=cheer59=phase48=0;
             }
         }
@@ -112,6 +123,7 @@ namespace Amherst
                 for(int look=0;look<folk9Looks;look++){
                     var set=(Material[])source.Clone();
                     for(int s=0;s<set.Length;s++)if(looks.Length>0)set[s]=looks[Mathf.Min(look,looks.Length-1)];
+                    foreach(var material in set)Blur129.MaterialPass(material);
                     folkLooks.materials[rig*folk9Looks+look]=set;
                 }
             }
@@ -146,11 +158,21 @@ namespace Amherst
             if(k>0&&k<FolkLooks.WalkFrames&&(k&1)==1)return frame-1;
             return frame;
         }
+        // A bag shortens the step. A startled walker takes quicker steps at the same speed.
+        static float Anim124Stride(Folk f,out float lean){
+            lean=0;
+            if(f==null)return 1;
+            bool carry=(f.wear&Parcel22)!=0||Has(f,StreetKit.Item.Backpack)||Has(f,StreetKit.Item.Tote)||Has(f,StreetKit.Item.Shoulder);
+            bool hurry=f.flee>0||f.fleeWait>0;
+            lean=(carry?2.4f:0)+(hurry?3:f.gawk>0?-1:0);
+            return 1-((f.wear&Child22)!=0?.045f:0)-(carry?.035f:0)-(hurry?.045f:f.gawk>0?.02f:0);
+        }
         // Metres per loop of the walk a person is using.
         float Folk9Stride(Folk f){
             float size=folk9States[f.rig*folkRigsPerPerson].body.ratio*f.wide,speed=f.speed*Mathf.Max(.5f,f.pace);
             // A ready-made pose has the stride it was made with.
             if(f.near<0)speed=f.jogger?Folk9Jog:Folk9Pace;
+            else size*=folk9States[f.near].anim124Stride;
             var limp=f.near<0?null:Folk9Limp(f.rig,f.speed);
             return Mathf.Max(.5f,(limp!=null?limp.cycle:Folk9Gait.Cycle(folk9Library.sets[folk9Female[f.rig]],f.near<0?speed:speed/size))*size);
         }
@@ -177,7 +199,7 @@ namespace Amherst
                 case 2:return set["idle_look_around_01"];
                 case 3:return set["idle_neutral_05"];
                 case 4:return set["idle_breathe_01"];
-                default:return set[f.act==Doing.Bus?"idle_waiting_01":"idle_look_around_01"];
+                default:return set["idle_look_around_01"];
             }
         }
         // A near person, with the full skeleton.
@@ -214,22 +236,66 @@ namespace Amherst
                 float to=Angle(f.heading,Heading(you))*Mathf.Rad2Deg;
                 if(Mathf.Abs(to)<70){yaw=to*.7f;weight=1;}
             }
-            if(memory22!=null)try{TalkLook22(f,ref yaw,ref weight,dt);}catch(System.Exception e){TalkFault22(e);}
+            float talk=0;
+            if(memory22!=null)try{TalkLook22(f,ref yaw,ref talk,dt);}catch(System.Exception e){TalkFault22(e);}
+            if(talk>0)weight=1;
             if(Life21On){Life21Head(f,ref yaw,ref weight,dt);f.life21Yaw=weight>0?yaw:0;}
-            if(weight>0)rig.head.rotation=Quaternion.AngleAxis(yaw,Vector3.up)*rig.head.rotation;
+            // Keep both attention records intact. An idle street scan can mask a conversation.
+            bool street=Life21On&&(f.life21LookFor>0&&f.life21Attention.wait<=0||f.life21Attention.shake>0);
+            bool focus=talk>0||street;
+            var s=rig.steps48;
+            bool ordinary=f.life21==0&&f.life21Motion.id==0&&f.faction28==0&&!f.pinned&&f.park100==null&&
+                (f.wear&Child22)==0&&f.flee<=0&&f.bump<=0&&f.flinch<=0&&s.seat48==0;
+            if(ordinary&&(focus||s.eyes125Focus>0)){
+                float target=street||talk==0?(weight>0?yaw:0):f.glanceYaw22;
+                Eyes125Pose(rig,target,focus,dt);
+                // Whoever stops listening turns away from where the head is now.
+                s.anim124Yaw=s.eyes125Head;s.anim124YawRate=0;
+            }else{
+                s.Eyes125Clear();
+                s.anim124Yaw=Mathf.SmoothDampAngle(s.anim124Yaw,weight>0?yaw:0,ref s.anim124YawRate,.14f,260,dt);
+                if(ordinary)s.eyes125Aim=s.eyes125Head=s.anim124Yaw;
+                if(Mathf.Abs(s.anim124Yaw)>.01f)rig.head.rotation=Quaternion.AngleAxis(s.anim124Yaw,Vector3.up)*rig.head.rotation;
+            }
+        }
+        static float Eyes125Split(float aim,float head,float dt){
+            // The neck catches up after the glance. Both eyes share the same world turn.
+            float follow=Mathf.Lerp(head,aim*.8f,1-Mathf.Exp(-10*dt));
+            return Mathf.Clamp(aim-follow,-9,9);
+        }
+        static float Eyes125Clip(CastRig rig){
+            var face=rig.body.InverseTransformDirection(rig.head.rotation*rig.face61*Vector3.forward);
+            return Mathf.Atan2(face.x,face.z)*Mathf.Rad2Deg;
+        }
+        static float Eyes125Step(Folk9State s,float target,bool focus,bool paired,float dt){
+            s.eyes125Focus=Mathf.MoveTowards(s.eyes125Focus,focus?1:0,dt*(focus?6:3));
+            s.eyes125Aim=Mathf.MoveTowards(s.eyes125Aim,target,dt*235);
+            float eyes=0;
+            if(paired){
+                eyes=Eyes125Split(s.eyes125Aim,s.eyes125Head,dt);
+                if(!focus&&dt>0)eyes=Mathf.Clamp(eyes,-9*s.eyes125Focus,9*s.eyes125Focus);
+            }
+            s.eyes125Head=s.eyes125Aim-eyes;
+            return eyes;
+        }
+        static void Eyes125Pose(CastRig rig,float target,bool focus,float dt){
+            var s=rig.steps48;
+            float eyes=Eyes125Step(s,target,focus,rig.left.eye&&rig.right.eye,dt);
+            // A speaking clip may already face the listener. Leave its nod and tilt alone.
+            float clip=Mathf.Clamp(Eyes125Clip(rig),-20,20);
+            float turn=s.eyes125Head-clip*Mathf.SmoothStep(0,1,s.eyes125Focus);
+            rig.head.rotation=Quaternion.AngleAxis(turn,Vector3.up)*rig.head.rotation;
+            if(eyes==0)return;
+            var glance=Quaternion.AngleAxis(eyes,Vector3.up);
+            rig.left.Look(glance);rig.right.Look(glance);
         }
         static bool InView48(Vector3 at)=>!Valley.Headless&&(at-Valley.CamPos).sqrMagnitude<=1600&&Valley.Visible(at+Vector3.up*.9f,1.2f);
 
-        // Match Walk23Start without constructing the mirror name on every start.
+        // Both starts open with the left ankle ahead. The run's first lift comes later.
         static Folk9Clip StartClip48(CastRig rig,Folk9Library.Set set,bool fast){
-            var clip=set[fast?"run_start":"walk_start"];
             bool leftBehind=Vector3.Dot(rig.left.ankle.position-rig.right.ankle.position,rig.body.forward)<0;
-            foreach(byte contact in clip.contact){
-                if((contact&3)==3)continue;
-                if(((contact&1)==0)!=leftBehind)return set[fast?"run_start_other":"walk_start_other"];
-                break;
-            }
-            return clip;
+            if(fast)return set[leftBehind?"run_start_other":"run_start"];
+            return set[leftBehind?"walk_start_other":"walk_start"];
         }
         // Only the mesh turns here. Sight, aim and hits use the simulation heading.
         void FolkSteps48(CastRig rig,float clock,float dt,float speed,Folk9Clip idle=null,Folk gang=null,
@@ -283,6 +349,10 @@ namespace Amherst
                 pose.Apply(rig.person);
                 return;
             }
+            float strideScale=Anim124Stride(gang,out float lean);
+            s.anim124Stride=Mathf.SmoothDamp(s.anim124Stride,strideScale,ref s.anim124StrideRate,.16f,1,dt);
+            size*=s.anim124Stride;
+            if(s.anim124Limp!=limp){s.anim124Limp=limp;s.key48++;}
             // A chase stops at a fixed radius. Let the torso settle before the feet stop.
             s.brake48=Mathf.MoveTowards(s.brake48,brake&&move?1:0,dt*6);
             if(move!=s.moving48){
@@ -304,8 +374,8 @@ namespace Amherst
             var edge=s.edge48;
             if(edge!=null){
                 if(move){
-                    s.phase48=edge.PhaseAt(edge.Travelled(s.phase48)+metres/size);
-                    s.gait.phase=edge.StrideAt(s.phase48);
+                    s.phase48=Mathf.Min(edge.PhaseAt(edge.Travelled(s.phase48)+metres/size),s.phase48+Walk23Rush*dt/edge.length);
+                    s.gait.Anim128Phase(edge.StrideAt(s.phase48));
                 }else s.phase48+=dt/edge.length;
                 if(s.phase48>=.97f||move&&s.gait.phase-edge.StrideAt(.01f)>(speed>2.3f?.32f:.65f)){
                     s.edge48=edge=null;s.key48++;
@@ -319,14 +389,9 @@ namespace Amherst
             if(special!=null){pose.Begin(true);pose.Add(special,Mathf.Min(.98f,fraction),1);}
             bool social59=cadence59>0||gang!=null&&gang.faction28==0;
             float fade59=special!=null?.15f:social59?.25f:move?.18f:.23f;
-            s.fade48.Blend(pose,special!=null?-action:s.key48,fade59,dt);
-            // The outgoing shoe bears the weight until the new clip takes over.
-            if(s.fade48.Blending48&&pose.count>0){
-                int lead=0;
-                for(int i=1;i<pose.count;i++)if(pose.layers[i].weight>pose.layers[lead].weight)lead=i;
-                ref var layer=ref pose.layers[lead];
-                s.gait.contact=layer.clip.Contact(layer.phase);
-            }
+            bool stride128=guest&&grounded&&!seat&&special==null&&!boarding52;
+            s.fade48.Blend(pose,special!=null?-action:stride128?0:s.key48,fade59,dt);
+            s.gait.contact=s.fade48.Anim124Contact(pose,s.gait.contact);
             if(gang!=null&&Life21On)Life21Over(gang,set,pose);
             pose.Apply(rig.person);
             if(speech59){
@@ -334,11 +399,21 @@ namespace Amherst
                 left59.Blend(rig.left,under59);right59.Blend(rig.right,under59);
             }
             if(s.brake48>0)rig.spine.rotation=Quaternion.AngleAxis(-8*s.brake48,root.right)*rig.spine.rotation;
-            if(!grounded||seat||special!=null)s.soles.Clear();
+            if(!stride128)s.anim128Guest?.Reset();
+            if(!grounded||seat||special!=null){s.soles.Clear();s.anim124Weight=default;}
             // Boarding blends the incoming pose before it plants the shoes.
             else if(boarding52)return;
-            else if(guest)PlantFeet(rig,dt,true);
-            else Folk9Stand(rig,ref s.soles,s.gait,at.y,scale,dt);
+            else{
+                s.anim124Weight.Apply(rig,root,speed,clock,dt,ref s.soles.left,ref s.soles.right,lean);
+                if(guest){
+                    s.body??=new Folk9Body(folk9Library,rig.person.female?1:0,root,rig.named);
+                    s.anim128Guest??=new Anim128Motion();
+                    bool step131Settle=move?s.edge48!=null:s.edge48==null;
+                    s.gait.contact=s.anim128Guest.Apply(s.body,100+s.key48,fade59,dt,s.gait.contact,step131Settle);
+                    PlantFeet(rig,dt,true);
+                }
+                else Folk9Stand(rig,ref s.soles,s.gait,at.y,scale,dt);
+            }
         }
 
         void GangSteps48(Folk f,CastRig rig,Folk9Clip idle,float dt){
@@ -346,12 +421,16 @@ namespace Amherst
             if(f.rag!=null||f.coop29Down>0||Guns27Dead(f)||(uint)(f.faction28-1)<12&&factions28Members[f.faction28-1]?.dead==true){
                 s.Clear48();return;
             }
+            bool repeat=dt>0&&s.frame48==Time.frameCount;
             FolkSteps48(rig,s.clock,dt,f.vel.magnitude,idle,f,f.phase);
+            // A second draw reuses the sampled pose, including its head turn.
+            if(repeat)return;
             bool seated=f.state==FolkState.Sitting;
             s.seat48=Mathf.MoveTowards(s.seat48,seated?1:0,4*dt);
             if(s.seat48>0)StreetPose(rig,rig.body,FolkLooks.FirstSit,f.scale,Mathf.SmoothStep(0,1,s.seat48));
             if(!s.visible48)return;
             if(seated){
+                s.Eyes125Clear();
                 if(s.seat48<1&&f.life21Motion.rig==rig)f.life21Motion.last.Blend(rig,Mathf.SmoothStep(0,1,s.seat48));
                 if(Life21On)Life21Seat(f,rig,dt);
                 return;
@@ -375,17 +454,18 @@ namespace Amherst
             float up=s.Floor(height,onA,onB,Vector3.Dot(a-rig.left.thigh.position,forward),Vector3.Dot(b-rig.right.thigh.position,forward),gait.Walking,dt)-height;
             s.sink=Folk9Foot.Sink(s.sink,ref s.sinkSpeed,put,dt);
             rig.pelvis.position+=Vector3.up*(up-s.sink);
-            // They come down for a long step, but not for a low spot: that leg reaches with its toe.
-            Vector3 rise=Vector3.up*up;
-            rig.pelvis.position+=Vector3.down*Mathf.Max(Folk9Drop(rig.left,a+rise),Folk9Drop(rig.right,b+rise));
-            Folk9Leg(rig.left,a+Vector3.up*onA.Rise(up),ref s.left,onA.near,right,forward,dt);
-            Folk9Leg(rig.right,b+Vector3.up*onB.Rise(up),ref s.right,onB.near,right,forward,dt);
+            a+=Vector3.up*onA.Rise(up);
+            b+=Vector3.up*onB.Rise(up);
+            float drop=Mathf.Max(Folk9Drop(rig.left,a),Folk9Drop(rig.right,b));
+            rig.pelvis.position-=Vector3.up*s.Anim124Drop(drop,dt);
+            Folk9Leg(rig.left,a,ref s.left,onA.near,right,forward,dt);
+            Folk9Leg(rig.right,b,ref s.right,onB.near,right,forward,dt);
         }
         // Where the leg goes on level ground, and in 'on' how the real ground under the shoe differs from that.
         Vector3 Folk9Shoe(BodySide side,ref Folk9Foot foot,bool down,bool mayStep,Vector3 forward,float limit,float baseHeight,float scale,float dt,ref float put,out Folk9Step on){
             Vector3 ankle=side.ankle.position,toe=side.toe.position;
             float heelClear=ankle.y-side.heelHeight*scale-baseHeight,toeClear=toe.y-side.toeHeight*scale-baseHeight;
-            toe=foot.Turn(ankle,toe,Mathf.Min(heelClear,toeClear),down,dt);
+            toe=foot.Turn(ankle,toe,side.ankle.rotation*Quaternion.Inverse(side.restFoot),Mathf.Min(heelClear,toeClear),down,dt);
             var move=foot.Solve(ankle,toe,heelClear,toeClear,Vector3.Dot(ankle-side.thigh.position,forward),down,limit,mayStep,dt);
             var goal=ankle+move;
             var p=new Vector2(goal.x,-goal.z);
@@ -402,7 +482,7 @@ namespace Amherst
             return goal;
         }
         // How far the hips must come down for a leg to reach its spot.
-        static float Folk9Drop(BodySide side,Vector3 goal){
+        static float Folk9Drop(BodySide side,Vector3 goal,float room=.11f){
             Vector3 hip=side.thigh.position,knee=side.knee.position;
             float leg=(knee-hip).magnitude+(side.ankle.position-knee).magnitude;
             Vector3 line=hip-goal;
@@ -411,7 +491,7 @@ namespace Amherst
             float from=leg*.988f,give=leg*.0108f;
             if(far<=from)return 0;
             leg=from+give*(1-Mathf.Exp((from-far)/give));
-            return Mathf.Clamp(line.y-Mathf.Sqrt(Mathf.Max(0,leg*leg-flat)),0,.11f);
+            return Mathf.Clamp(line.y-Mathf.Sqrt(Mathf.Max(0,leg*leg-flat)),0,room);
         }
         // A leg too short for its spot lifts the heel and keeps the toe there: pushing off from below, or reaching down.
         void Folk9Leg(BodySide side,Vector3 goal,ref Folk9Foot foot,float near,Vector3 right,Vector3 forward,float dt){
@@ -431,6 +511,7 @@ namespace Amherst
             }
             Reach(side.thigh,side.knee,side.ankle,goal,forward+right*(side.sign*.084f));
             side.ankle.rotation=rotation;
+            foot.Anim124Solved(side.ankle.position,side.toe.position);
         }
     }
 }

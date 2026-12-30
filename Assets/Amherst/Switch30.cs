@@ -47,7 +47,7 @@ namespace Amherst {
             parked=s.car;parkedHeading=s.bearing;
             parkFloor=s.deck>0?data.spans.At(parked):null;
             Switch30Stand(s);
-            boltwoodParked=s.deck==BoltwoodLayer;
+            RestoreParked(s.deck);
             Pose(1);
         }
         void Switch30Load(Progress save){
@@ -69,18 +69,18 @@ namespace Amherst {
             walking=true;inspecting=cruise=hood=onFootView=move10Live=false;
             lastPose=player=s.map;bodyAngle=heading=yaw=s.yaw;
             floor=s.layer>0?data.spans.At(player):null;
-            BoltwoodPlace(player,s.layer==BoltwoodLayer);
+            BoltwoodPlace(player,s.layer);
             speed=steering=gaze=pitch=pace=runWeight=0;
             street=town.Street(player,floor);
         }
         void Switch30Remember(Switch30Life s){
-            s.first=false;s.selection78=SavedModel78+1;s.paint=selectedColors[SavedModel78<0?3:SavedModel78];
+            s.first=false;s.selection78=SavedModel78+1;s.paint=Paint124(SavedModel78);
             s.car=street13Other?street13OwnMap:walking?parked:player;
             s.bearing=street13Other?street13OwnHeading:walking?parkedHeading:heading;
-            s.deck=BoltwoodCarBelow?BoltwoodLayer:(street13Other?street13OwnDeck:walking?parkFloor:floor)==null?-1:1;
+            s.deck=BoltwoodCarBelow?CarInterior:(street13Other?street13OwnDeck:walking?parkFloor:floor)==null?-1:1;
             s.onFoot=walking&&!aboard14&&!Coop16Riding&&!Lake27Mounted&&rooms19Room==null&&!Swim21Swimming&&!Move10Busy&&!Move10Limp;
             s.map=s.onFoot?player:s.car;s.yaw=s.onFoot?heading:s.bearing;
-            s.layer=s.onFoot?(BoltwoodBelow?BoltwoodLayer:floor==null?-1:1):s.deck;
+            s.layer=s.onFoot?(BoltwoodBelow?InteriorLayer(boltwoodPose.Surface):floor==null?-1:1):s.deck;
         }
         void Switch30Save(Progress save){
             if(Switch30Lives==null)return;

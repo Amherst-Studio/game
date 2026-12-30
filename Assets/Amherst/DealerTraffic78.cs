@@ -73,7 +73,7 @@ namespace Amherst
             internal Transform root78;
             internal readonly Transform[] wheels78=new Transform[4];
             internal readonly System.Collections.Generic.List<MeshRenderer> views78=new();
-            internal int model78;
+            internal int model78,blur129Key;
             internal bool used78,burnt78;
         }
         readonly System.Collections.Generic.List<StreetBody78> bodies78=new();
@@ -83,7 +83,7 @@ namespace Amherst
         internal void EndBodies78(){
             foreach(var item in bodies78)if(!item.used78&&item.root78.gameObject.activeSelf)item.root78.gameObject.SetActive(false);
         }
-        internal void StreetModel78(int model,in Matrix4x4 pose,in Motion18 motion,float travel,bool burned){
+        internal Transform[] StreetModel78(int model,in Matrix4x4 pose,in Motion18 motion,float travel,bool burned,int key129,out Transform root){
             StreetBody78 item=null;
             foreach(var entry in bodies78)if(!entry.used78&&entry.model78==model){item=entry;break;}
             if(item==null){
@@ -93,8 +93,11 @@ namespace Amherst
                 coat.SetColor("_BaseColor",GarageColor78(model==0?0:2));
                 Flaked18(coat,model==0?0:2);
                 item.root78=CopyBody78(model,transform,coat,item.wheels78,0,item.views78);
+                Blur129.Track(item.root78);
                 bodies78.Add(item);
             }
+            if(item.blur129Key!=key129&&item.root78.TryGetComponent<Blur129>(out var history))history.Blur129Restart();
+            item.blur129Key=key129;
             item.used78=true;
             if(burned!=item.burnt78)Wreck31Char(item.views78,item.burnt78=burned);
             if(!item.root78.gameObject.activeSelf)item.root78.gameObject.SetActive(true);
@@ -106,6 +109,8 @@ namespace Amherst
                 item.wheels78[i].SetLocalPositionAndRotation(at+Vector3.up*motion.lift[i],
                     turn*spin*Quaternion.Euler(0,model==1&&i<2?30:0,0));
             }
+            root=item.root78;
+            return item.wheels78;
         }
         float RareDistance78(Vector2 at)=>coop16On?Coop16Nearest2(at):(at-player).sqrMagnitude;
         void RareDrive78(Neighbor car,Vector2 toPlayer){

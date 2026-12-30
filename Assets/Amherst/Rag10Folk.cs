@@ -16,10 +16,12 @@ namespace Amherst
             public float flinch,bump,fleeWait,flee,gawkWait,gawk,spared;
             public Vector2 bumpWay,fleeWay,gawkAt;
             public void Rag10Fresh(){
+                gfx15Frame=-9;
                 impact80=0;coop29Down=0;rag=null;hurt=pinned=backing=sprinted=false;
                 flinch=bump=fleeWait=flee=gawkWait=gawk=spared=0;
                 faction28=0;
                 guns27HurtId=guns27DeadId=0;guns27Hurt=0;
+                street13LootId=-1;
                 Life21Fresh();
             }
         }
@@ -123,7 +125,7 @@ namespace Amherst
             float quick=velocity.magnitude;
             for(int i=0;i<folks.Length;i++){
                 var f=folks[i];
-                if(!f.alive||f.coop29Down>0)continue;
+                if(!f.alive||(f.wear&Child22)!=0||f.coop29Down>0)continue;
                 float dx=f.map.x-at.x,dz=-f.map.y-at.z;
                 if(dx*dx+dz*dz>36)continue;
                 float ground=data.Height(f.map)+f.lift;
@@ -205,7 +207,8 @@ namespace Amherst
         }
         bool Rag10Hit(int index,Vector3 push,float speedIn){
             var f=folks[index];
-            if(f.coop29Down>0)return false;
+            // Secondary impacts and server falls bypass the vehicle sweep.
+            if((f.wear&Child22)!=0||f.coop29Down>0)return false;
             f.impact80=0;
             bool available=!coop16ServerOn||Rag10On;
 #if AMHERST_TESTS
@@ -245,7 +248,7 @@ namespace Amherst
             if(life21Quiet)return;
             for(int i=0;i<folks.Length;i++){
                 var f=folks[i];
-                if(i==victim||f.life21!=0||!f.alive||f.rag!=null||f.state==FolkState.Sitting||f.flee>0||f.gawk>0)continue;
+                if(i==victim||f.life21!=0||!f.alive||(f.wear&Child22)!=0||f.rag!=null||f.state==FolkState.Sitting||f.flee>0||f.gawk>0)continue;
                 float d=(f.map-at).magnitude;
                 if(d>(speedIn>Rag10Hard?22:15))continue;
                 float roll=Valley.Hash01(f.id,61);
@@ -266,7 +269,7 @@ namespace Amherst
         void Rag10Threat(Vector2 from,Vector2 dir,float quick,float within,float wide){
             for(int i=0;i<folks.Length;i++){
                 var f=folks[i];
-                if(!f.alive||f.rag!=null||f.pinned||f.state==FolkState.Sitting||f.flee>0)continue;
+                if(!f.alive||(f.wear&Child22)!=0||f.rag!=null||f.pinned||f.state==FolkState.Sitting||f.flee>0)continue;
                 var rel=f.map-from;
                 float along=Vector2.Dot(rel,dir);
                 if(along<.5f||along>within)continue;

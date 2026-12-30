@@ -64,11 +64,11 @@ namespace Amherst
             Hit80(f.rag,f.id,f.impact80,car);
         }
         void AirContact80(HeliState73 h){
-            if(!folkReady||gore80==2&&!coop16On)return;
+            if(!folkReady)return;
             var inv=Quaternion.Inverse(h.rot73);
             for(int i=0;i<folks.Length;i++){
                 var f=folks[i];
-                if(!f.alive||f.rag!=null||f.coop29Down>0||Guns27Dead(f)||(f.map-Flat73(h.pos73)).sqrMagnitude>32)continue;
+                if(!f.alive||f.rag!=null||f.coop29Down>0||Guns27Dead(f)||Guns27Kept(f)||(f.map-Flat73(h.pos73)).sqrMagnitude>32)continue;
                 var p=inv*(data.World(f.map,f.lift)-h.pos73);
                 float radius=Mathf.Sqrt(p.x*p.x+p.z*p.z);
                 bool rotor=radius<5.26f&&p.y<1.49f&&p.y+1.78f*f.scale>1.49f;
@@ -84,7 +84,7 @@ namespace Amherst
             if(m10Doll==null||traveler==Danny14||Switch30Protected)return;
             playerHit80=Code80(speed,velocity,walker.right);
             Hit80(m10Doll,traveler,playerHit80,false);
-            if(playerHit80>=32&&(gore80!=2||coop16On)&&street13On){
+            if(playerHit80>=32&&street13On){
                 Street13Hurt(1000,"runover");
                 if(street13Health<=0)Street13Begin(1);
             }

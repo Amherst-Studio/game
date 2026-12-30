@@ -103,7 +103,7 @@ namespace Amherst
             }
 
             // Inboard surface of the packed door at the armrest, in meters from center.
-            static readonly float[] card64={.59f,.70f,.635f,.71f,.705f,.70f,.785f,.735f,.635f,.635f,.785f,.88f,.76f,.74f,.73f,.74f};
+            static readonly float[] card64={.59f,.70f,.635f,.71f,.705f,.70f,.785f,.735f,.635f,.635f,.785f,.88f,.76f,.74f,.73f,.74f,.784f,.875f,.75f};
             readonly Mesh[] closed64=new Mesh[Shapes];
             readonly Mesh[][] split64=new Mesh[Shapes][];
             readonly Material[] upholstery64=new Material[3];
@@ -111,7 +111,6 @@ namespace Amherst
             readonly List<int> used64=new(Shapes*3);
             readonly List<Car10Pose> driver64=new(1);
             int driven64;
-            int Fabric64(int id,int finish)=>(finish%liveries+id)%3;
 
             // Weld split normals by position. Only edges used once border the cut.
             static Vector3[] Rim67(Vector3[] p,int[] indices,int first,int count,float belt,float width,int samples){
@@ -182,6 +181,7 @@ namespace Amherst
                     var mask=new Color32[8];
                     for(int j=0;j<8;j++)mask[j]=new Color32((byte)(j==4?130:0),255,0,(byte)(j==4?152:j==0||j==3?26:72));
                     var mat=upholstery64[i]=Keep(new Material(template){enableInstancing=true});
+                    Blur129.MaterialPass(mat);
                     mat.SetTexture("_BaseMap",Shaded18(map,Rows18.Colour));
                     var finish=Shaded18(mask,Rows18.Mask);
                     mat.SetTexture("_OcclusionMap",finish);mat.SetTexture("_MetallicGlossMap",finish);
@@ -189,6 +189,7 @@ namespace Amherst
                 }
                 var work=new Stitch64();
                 for(int id=0;id<Cars18.Loaded;id++){
+                    if(Cars18.Have21(id)!=id)continue;
                     var b=Cars18.Body(id);
                     var pieces=split64[id]=new Mesh[b.pieces.Length];
                     var shell=parts[id*Levels].shell;
@@ -228,7 +229,8 @@ namespace Amherst
                             System.Array.Copy(trim,dress,indices,count,piece.trim);
                             dress+=piece.trim;
                         }
-                        var rim=Rim67(verts,indices,trim==null?start:0,trim==null?count:indices.Length,
+                        // Cars with baked inner skins already have the folded edge and jamb.
+                        var rim=id>=Cars18.Juniper124?null:Rim67(verts,indices,trim==null?start:0,trim==null?count:indices.Length,
                             belt-.006f,b.width,pieces.Length>3?52:96);
                         start+=count;window+=piece.glass;
                         float sign=Mathf.Sign(piece.Pivot.x);
@@ -237,9 +239,11 @@ namespace Amherst
 #if AMHERST_TESTS
                         pads[i]=work.labels67.Count;
 #endif
-                        float skin=Skin67(id,sign);
-                        work.Wrap67(rim,sign,skin,false);
-                        frame.Wrap67(rim,sign,skin,true);
+                        if(rim!=null){
+                            float skin=Skin67(id,sign);
+                            work.Wrap67(rim,sign,skin,false);
+                            frame.Wrap67(rim,sign,skin,true);
+                        }
                         pieces[i]=Keep(work.Sew64(b.name+" lining "+i));
                     }
                     pieces[0]=Keep(frame.Sew64(b.name+" upholstery"));
@@ -280,6 +284,14 @@ namespace Amherst
                 // Leave the original rear bench, cargo bay or roll cage clear.
                 float start=s.z-.19f,end=wheel.z+.165f;
                 work.Pad64("carpet",new Vector3(0,floor+.003f,(start+end)*.5f),new Vector3(width*2,.022f,end-start),3);
+                if(id>=Cars18.Juniper124){
+                    // The upholstered center post stays in place when either door opens.
+                    float post=b.pieces[2].Pivot.z;
+                    for(int sign=-1;sign<=1;sign+=2)
+                        work.Pad64("pillar",new Vector3(sign*(side-.078f),(s.y+roof)*.5f,post),
+                            new Vector3(.044f,roof-s.y,.071f),1,.064f,.15f);
+                    return;
+                }
                 work.Pad64("tunnel",new Vector3(0,floor+.076f,(start+end)*.5f),new Vector3(.167f,.158f,end-start),1,0,.25f);
                 work.Pad64("console",new Vector3(0,s.y-.055f,s.z+.15f),new Vector3(.187f,.172f,.55f),2,0,.15f);
                 work.Pad64("lid",new Vector3(0,s.y+.047f,s.z),new Vector3(.17f,.05f,.254f),0);
@@ -321,6 +333,12 @@ namespace Amherst
                 if(narrow)depth=.024f;
                 if(id==Cars18.Suv&&sign<0)
                     work.Pad64("mirror_trim",new Vector3(-.644f,.971f,.818f),new Vector3(.023f,.195f,.178f),1,.33f,.12f);
+                if(id>=Cars18.Juniper124){
+                    // The shell carries the armrest, handle and switches. Keep the pocket clear of the rear arch.
+                    Part("insert",.008f,.69f,.04f,.023f,height*.42f,.72f,0);
+                    Part("pocket",.015f,.22f,.18f,.045f,.085f,.42f,1);
+                    return;
+                }
                 Part("card",.015f-depth*.5f,.53f,0,depth,height*.83f,id==Cars18.Hatchback?.70f:.87f,2);
                 Part("insert",.006f,.68f,0,.027f,height*.41f,.83f,0);
                 Part("armrest",narrow?.014f:.037f,.51f,-.065f,narrow?.044f:.082f,.056f,.55f,1);
@@ -330,11 +348,11 @@ namespace Amherst
                 Part("pocket_lip",.027f,.194f+.05f/height,.027f,.034f,.009f,.56f,5);
             }
 
-            void Queue64(int id,int finish,Car10Pose pose,bool driver){
+            void Queue64(int id,int fabric,Car10Pose pose,bool driver){
 #if AMHERST_TESTS
                 long begin64=System.Diagnostics.Stopwatch.GetTimestamp();
 #endif
-                int key=id*3+Fabric64(id,finish);
+                int key=id*3+fabric;
                 var batch=driver?driver64:nearby64[key];
                 if(driver)driven64=key;
                 else if(batch.Count==0)used64.Add(key);

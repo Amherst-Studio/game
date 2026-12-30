@@ -254,7 +254,7 @@ namespace Amherst
             var adjust=Turn(head)*Quaternion.Inverse(Turn(nod));
             rig.head.rotation=adjust*rig.head.rotation;
             var look=Turn(eyes)*adjust*Quaternion.Inverse(Turn(glance))*Quaternion.Inverse(adjust);
-            rig.left.Blink(0,look);rig.right.Blink(0,look);
+            rig.left.Look(look);rig.right.Look(look);
         }
 
         // Keep one late frame or a stalled capture from turning an ease into a cut.
@@ -332,6 +332,7 @@ namespace Amherst
             returningTalk32=true;
             // A new phone message or an ending line may already own the caption.
             if(missions13Heading1==introShotHeading){
+                Face127Stop(missions13Said1);
                 missions13SaidLeft=0;
                 missions13Speaker=missions13Heading1=missions13Said1="";
             }

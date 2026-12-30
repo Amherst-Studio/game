@@ -88,7 +88,9 @@ namespace Amherst
                     if(!keeper||crime.serial!=coop29Serials[seat])return;
                     if(!Heat21OfficerSees(player)){Coop29PhoneReport(crime);return;}
                 }
-                if(crime.bits!=0)Coop16Raise(seat,crime.weight,crime.least);
+                // A distant crowd keeper may be the only witness to the shot.
+                if(keeper&&crime.bits!=0&&crime.weight==0&&crime.least==Guns27ShotStars&&victim==-1)Guns27Raise(Guns27ShotStars);
+                else if(crime.bits!=0)Coop16Raise(seat,crime.weight,crime.least);
                 else Coop16Crime(crime.weight,crime.least,victim);
             }finally{Coop29Back(kept);}
         }
@@ -237,7 +239,9 @@ namespace Amherst
             }
             return h;
         }
+        int heat132Caller=-1,heat132Other=-1;   // on the phone about me, says the host
         partial void Coop29HearHeat(in Coop29Heat h){
+            heat132Caller=h.n>0?h.id0:-1;heat132Other=h.n>1?h.id1:-1;
             heat21Tracked=(h.status&1)!=0;heat21Sighted=(h.bits&1)==0;
             heat21LookTrue=heat21LookKnown=(h.bits&2)!=0;heat21CarTrue=heat21CarKnown=(h.bits&4)!=0;
             heat21Circle=(h.bits&8)!=0;heat21CircleAt=new Vector2(h.x,h.y);
@@ -281,6 +285,7 @@ namespace Amherst
             for(int i=1;i<coop16Guests.Length;i++)if(i!=from&&Coop29Keeper(i)==from)coop16.Send(i,w.Data,w.Length,true);
         }
         void Coop29ShowLine(in Coop29Say say,bool conversation76=false){
+            if(coop29Line.speaker==1&&Coop16Now<coop29LineUntil)Face127Stop(coop29Line.text);
             coop29Line=say;coop29LineUntil=Coop16Now+say.tenths*.1;
             int slot=say.speaker==1?Coop29FolkSlot(say.index):-1;
             if(slot<0)return;
@@ -289,7 +294,7 @@ namespace Amherst
             if(duration>0){
                 coop29LineUntil=0;
                 if(!conversation76)RememberBubble76(slot,line,duration);
-            }
+            }else Face127Say(~folks[slot].id,null,default,say.text,line?.group,duration:say.tenths*.1f);
         }
         internal bool Coop29Bubble(out Vector3 head,out string words,out float fade){
             head=default;words=coop29Line.text;fade=0;

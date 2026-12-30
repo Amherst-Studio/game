@@ -105,8 +105,8 @@ namespace Amherst
                 o.limit=Gfx15Limits[Turn(Mathf.Max(0,Array.IndexOf(Gfx15Limits,o.limit)),s,Gfx15Limits.Length)];changed=true;}
             s=Row("Field of view",o.fov==0?"Standard":(o.fov>0?"+":"−")+Mathf.Abs(o.fov)+"°");
             if(s!=0){o.fov=Mathf.Clamp(o.fov+s*2,-10,20);changed=true;}
-            s=Row("Motion blur",o.blur==0?"Off":"At speed");
-            if(s!=0){o.blur=1-o.blur;changed=true;}
+            s=Row("Motion blur",o.blur==0?"Off":o.blur==2?"Low":"Full");
+            if(s!=0){o.blur=Turn(o.blur,-s,3);own=changed=true;}
             if(Row("Intro movie",o.intro30Off?"Off":"On")!=0){
                 o.intro30Off=!o.intro30Off;Gfx15Store();I2Options();
             }

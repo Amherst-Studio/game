@@ -160,7 +160,7 @@ namespace Amherst
         }
 
         // From the open side of the pavement, both faces in view. The test itself needs its own camera, so give it back.
-        IEnumerator TalkPhoto22(string name)
+        IEnumerator TalkPhoto22(string name,Folk close=null)
         {
             string path=Environment.GetEnvironmentVariable("AMHERST_SHOTS_DIR");
             if (string.IsNullOrEmpty(path) || Valley.Headless) yield break;
@@ -174,12 +174,135 @@ namespace Amherst
                 if ((p-player).sqrMagnitude>1.6f && TalkClear22(p,middle) && !town.InBuilding(p) && !town.Blocked(p,.3f)) { from=p; break; }
             }
             HoldCamera(data.World(from,1.6f),data.World(middle,1.35f),58);
+            if(close!=null&&close.near>=0){
+                var rig=folkPool[close.near];
+                var face=rig.head.position+Vector3.up*.045f;
+                var forward=Vector3.ProjectOnPlane(rig.head.rotation*rig.face61*Vector3.forward,Vector3.up).normalized;
+                HoldCamera(face+forward*.72f,face,29);
+            }
             yield return null;
+            yield return Eyes125Capture(path,name);
+            shotEye=eye; shotRotation=turn; shotFov=fov; shotCamera=held;
+        }
+        IEnumerator Eyes125Capture(string path,string name)
+        {
+            if(string.IsNullOrEmpty(path)||Valley.Headless)yield break;
             yield return new WaitForEndOfFrame();
             var picture=ScreenCapture.CaptureScreenshotAsTexture();
             System.IO.File.WriteAllBytes(System.IO.Path.Combine(path,"talk22-"+name+".png"),picture.EncodeToPNG());
             Destroy(picture);
-            shotEye=eye; shotRotation=turn; shotFov=fov; shotCamera=held;
+        }
+
+        IEnumerator Eyes125Probe(Talk22Probe test,Vector2 spot,float bearing)
+        {
+            int pairs=0,partialEyes=0;
+            for(int i=0;i<folk9Bodies;i++){
+                var body=folkPool[i*folkRigsPerPerson];
+                if(body.left.eye&&body.right.eye)pairs++;
+                else if(body.left.eye||body.right.eye)partialEyes++;
+            }
+            Debug.Log($"Eyes125 paired={pairs}/{folk9Bodies} single={partialEyes}");
+            // Exercise both directions even when this crowd has no separate eye bones.
+            float peak=0;
+            bool leads=true;
+            for(int sign=-1;sign<=1;sign+=2){
+                float head=0;
+                for(int i=1;i<=60;i++){
+                    float aim=sign*Mathf.Min(32,i*175f/60);
+                    float eyes=Eyes125Split(aim,head,1f/60);
+                    head=aim-eyes;
+                    if(i==1)leads&=sign*eyes>sign*head&&sign*head>=0;
+                    peak=Mathf.Max(peak,Mathf.Abs(eyes));
+                    if(i==60)leads&=Mathf.Abs(head-sign*25.6f)<.05f;
+                }
+            }
+            test.Check(leads&&peak<=9,"Eyes125 supported turn leads and settles, peak="+peak);
+            FolkClear();
+            reactionAt22=ambientAt22=Valley.Time+100;
+            var f=FolkMake(0,spot,bearing);
+            f.state=FolkState.Standing;f.act=Doing.Talk;f.face=spot+Direction(bearing);
+            f.wear=0;f.clock=100;f.pace=0;f.jogger=false;
+            TalkKnow22(0).leaveAlone=Valley.Time+60;
+            var at=data.World(spot,f.lift+.004f);
+            var forward=Quaternion.Euler(0,bearing*Mathf.Rad2Deg,0)*Vector3.forward;
+            var face=at+Vector3.up*(1.58f*f.scale);
+            HoldCamera(face+forward*1.4f,face,42);
+            yield return null;
+            if(f.near<0){test.Check(false,"Eyes125 missing near rig");yield break;}
+            int slot=f.near;
+            var rig=folkPool[slot];
+            var s=rig.steps48;
+            bool paired=rig.left.eye&&rig.right.eye;
+            var sample=new Folk9Pose();
+            sample.Add(folk9Library.sets[folk9Female[f.rig]]["gestic_listen_neutral_01"],.31f,1);
+            sample.Apply(rig.person);
+            face=rig.head.position+Vector3.up*.045f;
+            HoldCamera(face+Quaternion.AngleAxis(18,Vector3.up)*forward*.72f,face,28);
+            string path=Environment.GetEnvironmentVariable("AMHERST_SHOTS_DIR");
+            // The talk harness suppresses the street director. Step its actual sound turn here.
+            for(int shot=0;shot<3;shot++){
+                yield return null;
+                if(f.near!=slot){test.Check(false,"Eyes125 lost close rig");yield break;}
+                sample.Apply(rig.person);
+                float clip=Eyes125Clip(rig);
+                var left=paired?rig.left.eye.rotation:Quaternion.identity;
+                var right=paired?rig.right.eye.rotation:Quaternion.identity;
+                s.Eyes125Clear();
+                f.life21Yaw=f.life21Pitch=0;
+                Life21Look(f,Life21Focus.Sound,spot+Direction(bearing+32*Mathf.Deg2Rad)*4,2);
+                int frames=shot==2?3:60;
+                for(int i=0;i<frames;i++){
+                    Life21TurnHead(f,rig,1f/60,out f.life21Yaw);
+                    if(shot!=0)Eyes125Step(s,f.life21Yaw,true,paired,1f/60);
+                }
+                if(shot==0)rig.head.rotation=Quaternion.AngleAxis(f.life21Yaw,Vector3.up)*rig.head.rotation;
+                else{
+                    long start=GC.GetAllocatedBytesForCurrentThread();
+                    Eyes125Pose(rig,f.life21Yaw,true,0);
+                    long bytes=GC.GetAllocatedBytesForCurrentThread()-start;
+                    if(shot==2)test.Check(bytes==0,"Eyes125 warm pose allocated bytes="+bytes);
+                }
+                float head=Eyes125Clip(rig),eyes=s.eyes125Aim-s.eyes125Head;
+                Debug.Log($"Eyes125 shot={shot} clip={clip:F2} head={head:F2} eyes={eyes:F2} target={f.life21Yaw:F2}");
+                if(shot!=0){
+                    float turn=f.life21Yaw-Mathf.Clamp(clip,-20,20)*Mathf.SmoothStep(0,1,s.eyes125Focus);
+                    var look=Quaternion.AngleAxis(turn,Vector3.up);
+                    bool aligned=!paired||Quaternion.Angle(look*left,rig.left.eye.rotation)<.1f&&
+                        Quaternion.Angle(look*right,rig.right.eye.rotation)<.1f;
+                    test.Check(aligned&&Mathf.Abs(head+eyes-clip-turn)<.1f&&Mathf.Abs(eyes)<=9.01f&&
+                        (paired||eyes==0),"Eyes125 sound turn counted once "+shot);
+                }
+                yield return Eyes125Capture(path,"eyes125-"+(shot==0?"before":shot==1?"after":"noise"));
+            }
+            Folk9Near(f,at,0);
+            var first=rig.head.rotation;
+            var firstLeft=paired?rig.left.eye.rotation:Quaternion.identity;
+            var firstRight=paired?rig.right.eye.rotation:Quaternion.identity;
+            Folk9Near(f,at,0);
+            test.Check(Quaternion.Angle(first,rig.head.rotation)<.1f&&(!paired||
+                Quaternion.Angle(firstLeft,rig.left.eye.rotation)<.1f&&Quaternion.Angle(firstRight,rig.right.eye.rotation)<.1f),
+                "Eyes125 paused pose holds");
+            f.life21LookFor=f.glanceUntil22=f.glanceYaw22=0;
+            for(int i=0;i<30;i++)Eyes125Step(s,0,false,paired,1f/60);
+            test.Check(s.eyes125Aim==0&&s.eyes125Head==0&&s.eyes125Focus==0,"Eyes125 releases");
+            yield return null;
+            sample.Apply(rig.person);
+            yield return Eyes125Capture(path,"eyes125-released");
+            Eyes125Pose(rig,-30,true,.04f);
+            int bodyIndex=f.rig,oldId=f.id;
+            FolkRemove(0);
+            f=FolkMake(0,spot,bearing);
+            f.rig=bodyIndex;
+            FolkGiveRig(slot,0);
+            test.Check(s.user==f.id&&f.id!=oldId&&s.eyes125Head==0&&s.eyes125Aim==0&&s.eyes125Focus==0,"Eyes125 immediate reuse");
+            Folk9Near(f,at,0);
+            HoldCamera(face+forward*3,face,42);
+            yield return null;
+            yield return Eyes125Capture(path,"eyes125-walk");
+            HoldCamera(face+forward*(FolkMidRange+2),face,18);
+            yield return null;
+            test.Check(f.alive&&f.near<0,"Eyes125 far mesh releases rig");
+            yield return Eyes125Capture(path,"eyes125-far");
         }
         internal IEnumerator TalkProbeRun22(Talk22Probe test,TalkBook22 sample)
         {
@@ -218,6 +341,7 @@ namespace Amherst
             TalkScan22(now,.16f);
             test.Check(current22.scene?.kind==Kind.pair && current22.b>=0,"visible pair discovered");
             bool turned=false,clips=false,swapped=false,shown=false; int photo=-1;
+            int eyes125Lines=0;
             float deadline=Time.realtimeSinceStartup+20;
             while (current22.scene?.kind==Kind.pair && Time.realtimeSinceStartup<deadline)
             {
@@ -229,13 +353,22 @@ namespace Amherst
                         Vector3.Dot(folkPool[left.near].head.forward,folkPool[right.near].head.forward)<.8f;
                     clips|=a!=null && b!=null && a.name.Contains("gestic_talk") && b.name.Contains("gestic_listen");
                     swapped|=a!=null && b!=null && b.name.Contains("gestic_talk") && a.name.Contains("gestic_listen");
+                    var l=folk9States[left.near];var r=folk9States[right.near];
+                    if(l.eyes125Focus==1&&r.eyes125Focus==1&&current22.pause<=0&&
+                        Mathf.Abs(l.eyes125Aim-left.glanceYaw22)<.1f&&Mathf.Abs(r.eyes125Aim-right.glanceYaw22)<.1f)
+                        eyes125Lines|=1<<current22.line;
                 }
                 shown|=TalkBubble22(out _,out _,out float alpha) && alpha>.5f;
-                if (current22.line!=photo && current22.elapsed>.7f && current22.pause<=0) { photo=current22.line; yield return TalkPhoto22("pair-line"+photo); }
+                if (current22.line!=photo && current22.elapsed>.7f && current22.pause<=0) {
+                    photo=current22.line;
+                    yield return TalkPhoto22("pair-line"+photo);
+                    yield return TalkPhoto22("eyes125-line"+photo,left);
+                }
                 if (current22.line==1 && current22.elapsed>.85f) break;
                 yield return null;
             }
             test.Check(turned && clips && swapped && shown,"pair turns heads, swaps talk/listen clips and shows a line");
+            test.Check((eyes125Lines&3)==3,"Eyes125 both faces follow the selected turn across lines");
             if (current22.scene?.kind==Kind.pair)
             {
                 int voice=current22.a;
@@ -245,6 +378,7 @@ namespace Amherst
                 TalkAdvance22(at,.01f);
                 player=before;
                 test.Check(current22.close && current22.lookUntil>at,"pair notices a close approach");
+                yield return TalkPhoto22("eyes125-approach",left);
                 memory22.people[voice].afraid=at+2;
                 TalkAdvance22(at,.05f);
                 bool stopped=current22.scene==null && !TalkResume22(at+1);
@@ -324,6 +458,7 @@ namespace Amherst
             Street13FightClear();
             FolkRemove(0);
             test.Check(memory22.people[0].generation==0 && TalkSeen22(0,Valley.Time,out _)==0,"retired pedestrian forgets opinion and sightings");
+            yield return Eyes125Probe(test,mid,bearing);
             ReleaseCamera();
         }
     }

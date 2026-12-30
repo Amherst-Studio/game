@@ -212,7 +212,7 @@
     },
     {
       "group": "fx.rifle",
-      "voice": 500,
+      "voice": 503,
       "female": false,
       "text": "",
       "file": "town30.ogg",
@@ -221,7 +221,7 @@
     },
     {
       "group": "fx.rifle_far",
-      "voice": 500,
+      "voice": 502,
       "female": false,
       "text": "",
       "file": "town31.ogg",
@@ -230,7 +230,7 @@
     },
     {
       "group": "fx.slide",
-      "voice": 500,
+      "voice": 502,
       "female": false,
       "text": "",
       "file": "town32.ogg",
@@ -239,7 +239,7 @@
     },
     {
       "group": "fx.magin",
-      "voice": 500,
+      "voice": 502,
       "female": false,
       "text": "",
       "file": "town33.ogg",

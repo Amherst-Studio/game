@@ -4,13 +4,81 @@ using UnityEngine.InputSystem;
 namespace Amherst {
     // Carfeel: the living chase camera, look back, the driver's seat view and the gear readout.
     public sealed partial class Homecoming {
+#if ENABLE_MONO
+        delegate void Hitch131Slide(float dt,float range,bool onFoot,ref Vector2 pivot,ref Vector2 offset,out float tight);
+#endif
+        // Prepare both sides of the door without changing vehicles or generating input.
+        internal System.Collections.IEnumerator Hitch131Door(){
+            if(coop16ServerOn||Valley.Headless||activePerson==null||walking||!folk9On||folk9Library==null)yield break;
+#if ENABLE_MONO
+            Move10Compile56((System.Action<float,float,float>)Walk);
+            Move10Compile56((System.Action<float,float,float>)Move10Walk);
+            Move10Compile56((System.Action)Move10Begin);
+            Move10Compile56((System.Action<float>)Move10Sim);
+            Move10Compile56((System.Func<CastRig,float,float>)Folk9Stroll);
+            Move10Compile56((System.Action<CastRig,float,bool>)PlantFeet);
+            Move10Compile56((System.Func<Vector3,float>)FootSurface);
+            Move10Compile56((System.Action<float>)Anim124Look);
+            Move10Compile56((System.Action<float>)Folk9Turn);
+            yield return null;
+            Move10Compile56((System.Action)Board18Start);
+            Move10Compile56((System.Action<CastRig,float>)Board18Pose);
+            Move10Compile56((System.Action<bool,Cars18Body,bool,Transform,Vector3,Quaternion,Vector3,int>)motion52.Begin);
+            Move10Compile56((System.Action<Homecoming,Vector3,Quaternion,float,float>)motion52.Pose);
+            Move10Compile56((System.Action<float>)motion52.Limit);
+            Move10Compile56((System.Action)Board18Camera);
+            if(townAudio!=null)Move10Compile56((System.Action<Vector3,string,float,float>)townAudio.CarDoor23);
+            yield return null;
+            Move10Compile56((Hitch131Slide)SlideCamera);
+            Move10Compile56((System.Func<Vector2,Vector2,float,bool,float>)town.CameraRange);
+            Move10Compile56((System.Action<float>)FinishWalkCamera);
+            Move10Compile56((System.Action<float,bool>)Guns27Camera);
+            yield return null;
+#endif
+            // Spread shell reads across loading frames. Move10Warm reuses these same profiles.
+            if(Move10On&&walk12Hits&&Rag10On&&walk12Hulls){
+                double end=Time.realtimeSinceStartupAsDouble+.004;
+                for(int i=0;i<walk12Profile.Length;i++){
+                    Walk12Hull(i);
+                    if(Time.realtimeSinceStartupAsDouble<end)continue;
+                    yield return null;
+                    end=Time.realtimeSinceStartupAsDouble+.004;
+                }
+            }
+            var rig=activePerson;
+            motion52.Capture(rig,true);
+            // Prepare the real graph. Restore the seated pose including bones adjusted by hand.
+            var body=folk9Travelers[traveler]??=new Folk9Body(folk9Library,rig.person.female?1:0,rig.body,rig.named);
+            var bones=rig.body.GetComponentsInChildren<Transform>(true);
+            var saved=new Pose[bones.Length];
+            for(int i=0;i<bones.Length;i++)saved[i]=new Pose(bones[i].localPosition,bones[i].localRotation);
+            var last=rig.person.last;
+            try{
+                var idle=new Folk9Pose();
+                idle.Begin(true);
+                idle.Add(folk9Library.sets[body.gender]["idle_neutral_01"],0,1);
+                idle.Apply(body);
+                if(Move10On)Move10Warm();
+            }finally{
+                rig.person.last=last;
+                for(int i=0;i<bones.Length;i++)bones[i].SetLocalPositionAndRotation(saved[i].position,saved[i].rotation);
+            }
+            yield return null;
+        }
         bool nearDeckDoor;
         bool EastRearEyes(Vector2 p){
+#if AMHERST_TESTS
+            Load13.Hitch131Step(Load13.Hitch131Car,Load13.Hitch131Walker);
+#endif
             if(p.x<704||p.x>717||p.y< -1014||p.y> -1005)return nearDeckDoor=false;
             var q=Neighborhood.EastLot(p);
             return nearDeckDoor=q.x> -6.67f&&q.x< -1.81f&&q.y< -5.35f&&q.y>(nearDeckDoor?-9.02f:-6.71f);
         }
         static void EastRearAim(Vector2 p,float feet,float range,float pitch,ref Vector3 eye,ref Vector3 aim){
+#if AMHERST_TESTS
+            Load13.Hitch131Step(Load13.Hitch131Walker,Load13.Hitch131View);
+            Load13.Hitch131Step(Load13.Hitch131Soles,Load13.Hitch131View);
+#endif
             if(p.x<704||p.x>717||p.y< -1014||p.y> -1005)return;
             var q=Neighborhood.EastLot(p);
             float w=Mathf.SmoothStep(0,1,(q.y+11.21f)/1.1f)*Mathf.SmoothStep(0,1,(-q.y-5.35f)/.91f)*
@@ -50,6 +118,12 @@ namespace Amherst {
             return new Vector3(v.x*c+v.z*s,v.y,v.z*c-v.x*s);
         }
         partial void CarFeelCamera(float dt,int view,ref Vector3 eye,ref Vector3 aim,ref float fov,ref bool handled){
+#if AMHERST_TESTS
+            Load13.Hitch131Step(Load13.Hitch131Car,Load13.Hitch131After);
+            Load13.Hitch131Step(Load13.Hitch131Walker,Load13.Hitch131After);
+            Load13.Hitch131Step(Load13.Hitch131Soles,Load13.Hitch131After);
+            Load13.Hitch131Step(Load13.Hitch131View,Load13.Hitch131After);
+#endif
             if(!feelReady||walking||view>1||!car||activePerson==null)return;
             long began=System.Diagnostics.Stopwatch.GetTimestamp();
             bool back=Held(Key.Q);
@@ -130,6 +204,9 @@ namespace Amherst {
             fov=(touring?62:66)-5+Mathf.Min(v,42)*.14f;
         }
         partial void CarFeelHud(){
+#if AMHERST_TESTS
+            Load13.Hitch131Step(Load13.Hitch131HudBefore,Load13.Hitch131HudAfter);
+#endif
             if(!feelReady||walking)return;
             var set=Gears;
             string label=gearNames[Mathf.Clamp(gear+1,0,gearNames.Length-1)];

@@ -84,7 +84,10 @@ namespace Amherst
             bodies.End();
             feetPool.End();
         }
-        void Put(Mesh part, in Matrix4x4 pose) => bodies.Next(part, part == activeBrush ? brush : activeInk, pose);
+        object blur129Animal;
+        int blur129Part;
+        void Put(Mesh part, in Matrix4x4 pose) => bodies.Next(part, part == activeBrush ? brush : activeInk, pose,
+            owner129:blur129Animal,part129:blur129Part++);
 
         static Vector3 P(float x, float y, float z) => new Vector3(x, y, z);
         static Quaternion Pitch(float angle) => Quaternion.AngleAxis(angle, Vector3.right);
@@ -92,11 +95,12 @@ namespace Amherst
         // phase advances by one turn per stride or wing beat. Feed, alert,
         // folded wings, glide and flapping all blend without swapping meshes.
         internal void Add(WildKind22 kind, Vector3 feet, Quaternion facing, float scale, float phase,
-            float speed, float alert, float flight = 0, float flap = 0, Vector3? hand = null, float impact = 0)
+            float speed, float alert, float flight = 0, float flap = 0, Vector3? hand = null, float impact = 0, object owner129 = null, int index129 = 0)
         {
             if (!material || scale <= .001f) return;
             var r = rigs[(int)kind];
             if (!r.coat) return;
+            blur129Animal=owner129;blur129Part=index129*32;
             activeInk = r.far == null ? material : fur;
             if (r.far != null && Valley.CamDistance2(feet) > 15 * 15) r = r.far;
             activeBrush = kind == WildKind22.Squirrel ? r.tail : null;
@@ -184,7 +188,7 @@ namespace Amherst
             pose.m11 += (bob - lift) / socket.y;
             pose.m21 = -reach / socket.y;
             if (flight > 0) pose *= Matrix4x4.Rotate(Pitch(80 * flight));
-            feetPool.Next(part, activeInk, body * pose);
+            feetPool.Next(part, activeInk, body * pose,owner129:blur129Animal,part129:blur129Part++);
         }
 
         // Each six-digit coat colour gets a patch of directional fleck with

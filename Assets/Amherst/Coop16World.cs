@@ -40,6 +40,7 @@ namespace Amherst
         readonly float[] coop16Heat=new float[Net16Session.MaxPeers];
 
         void Coop16WorldBegin(){
+            Net124ResetMail();
             // Two disjoint snapshots plus the 24 tracks kept for brief dropouts.
             Array.Clear(stops94,0,stops94.Length);
             if(coop16Client)while(coop16Spare.Count+coop16CarTracks.Count<2*Coop16CarsMost+24)coop16Spare.Push(new Coop16Track());
@@ -53,6 +54,7 @@ namespace Amherst
             Array.Clear(bays85,0,bays85.Length);Array.Clear(saleUntil85,0,saleUntil85.Length);
             privateStock85=Stock85;
             coop28Hour=Valley.Hour;coop28Weather=weather;coop28Day=clearDay;coop28Rain=rain;
+            sleep124Host=-1;
             coop16ClockStamp=coop16CarsNewest=coop16FolkStamp=coop16PoliceStamp=-1;
         }
         // What was overtaken on the way is old news, and would make things flicker.
@@ -62,6 +64,7 @@ namespace Amherst
         }
         // A guest's mirrored streets are thrown away and filled again by the game itself.
         void Coop16WorldEnd(bool guest){
+            Net124ResetMail();
             Array.Clear(stops94,0,stops94.Length);
             if(guest&&bus30Seat!=null)Bus30Leave(false);
             waiting85=false;
@@ -87,10 +90,13 @@ namespace Amherst
         // dividends or new daily limit for it. Held a moment, until the new hour has arrived.
         float coop28Hour,coop28Rain,coop28HoldUntil;int coop28Weather;bool coop28Day;
         internal bool Coop28Guest=>coop16Client;
-        void Coop28HoldDays(){coop28HoldUntil=Time.unscaledTime+2;}
+        int sleep124Host;
+        void Coop28HoldDays(){coop28HoldUntil=Time.unscaledTime+2;Coop28Days();}
         void Coop28Days(){
             if(Time.unscaledTime>coop28HoldUntil)return;
             Homes16Host.Coop28ForgetHour();Shops15Host.Coop28ForgetHour();Side15Host.Coop28ForgetHour();Market15Host.Coop28ForgetHour();
+            event21?.Days124ForgetRally();
+            live23?.Days124ForgetCircuit();
         }
         // ------------------------------------------------------------ where the players are
         // Use the same real seats even in shoes or between server centre changes.
@@ -120,6 +126,8 @@ namespace Amherst
             w.U16(Stock85);w.Byte(Guide85(id));
             season22?.WriteFilm(w);
             if(RoutineOn22)SendClock22(w);
+            // Repeat the sleep count so a lost clock packet cannot lose a night.
+            w.Byte(sleep124Nights&255);
             coop16.Send(id,w.Data,w.Length,false);
         }
         static float Coop16Wrap(float a)=>Mathf.Repeat(a+Mathf.PI,Mathf.PI*2)-Mathf.PI;
@@ -212,14 +220,25 @@ namespace Amherst
             if(stamp85<0||Coop16Overtaken(ref coop16ClockStamp,stamp85))return;
             guide85=guide;
             if(stock!=Stock85)ShowStock85(stock);
-            if(Mathf.Abs(Mathf.DeltaAngle(hour*15,Valley.Hour*15))>.5f)Valley.RequestHour(hour,true);
-            if(sky!=weather||day!=clearDay){weather=sky;clearDay=day;rain=wet;LightingPreset();}
-            rain=wet;
-            if(Mathf.Abs(road-town.RoadTime)>.25f)town.TickRoads(road-town.RoadTime);
             // Film is tagged 22, whereas a routine-only tail starts with day 0..6.
             if(season22!=null)season22.ReadFilm(r);
             else if(r.Left>=3&&r.Data[r.At]==22)r.At+=3;
             if(RoutineOn22)HearClock22(r);
+            bool slept=false;
+            if(r.Ok&&r.Left==1){
+                int nights=r.Byte();
+                if(sleep124Host<0)Coop28HoldDays();
+                else if(nights!=sleep124Host){
+                    // The packet stamp already ruled out older clocks.
+                    Sleep124Night((nights-sleep124Host)&255);
+                    slept=true;
+                }
+                sleep124Host=nights;
+            }
+            if(slept||Mathf.Abs(Mathf.DeltaAngle(hour*15,Valley.Hour*15))>.5f)Valley.RequestHour(hour,true);
+            if(sky!=weather||day!=clearDay){weather=sky;clearDay=day;rain=wet;LightingPreset();}
+            rain=wet;
+            if(Mathf.Abs(road-town.RoadTime)>.25f)town.TickRoads(road-town.RoadTime);
         }
 
         void Coop16HearFolk(int from,Net16Reader r){
@@ -266,8 +285,8 @@ namespace Amherst
                 if(!s.on)continue;
                 if(!f.alive){
                     // Only the receiving camera knows which side of a guest's street is visible.
-                    // A courier steps out of the van the guest is looking at.
-                    if(!s.dead&&!s.held&&!s.drawn&&(s.flags&~1)==0&&(s.wear&Worker22)==0&&s.id!=rage27Mirror&&folkAlive>=20&&CrowdSeen99(s.map)){
+                    // A courier steps out of the van the guest is looking at. A caller must show, or nobody can talk them out of it.
+                    if(!s.dead&&!s.held&&!s.drawn&&(s.flags&~1)==0&&(s.wear&Worker22)==0&&s.id!=rage27Mirror&&s.id!=heat132Caller&&s.id!=heat132Other&&folkAlive>=20&&CrowdSeen99(s.map)){
                         if(crowdHeldId101[i]!=s.id){crowdHeldId101[i]=s.id;crowdHeld101[i]=Coop16Now;}
                         // A street the guest keeps watching fills from its far end.
                         if(Coop16Now-crowdHeld101[i]<4||(s.map-FolkEye).sqrMagnitude<60*60)continue;
@@ -294,6 +313,7 @@ namespace Amherst
                         var shift=new Vector3(shown.x-hips.x,0,-shown.z-hips.z);
                         if(shift.sqrMagnitude>.0004f){
                             shift.y=Rag10Ground(hips+shift)-Rag10Ground(hips);
+                            if(shift.sqrMagnitude>.25f)Blur130FolkReset(f);
                             for(int bone=0;bone<doll.count;bone++){
                                 doll.now[bone]+=shift;doll.was[bone]+=shift;
                                 doll.body[bone].position=doll.now[bone];
@@ -308,6 +328,8 @@ namespace Amherst
                 if(coop16FolkTracks[i].Sample(now,out var p,out float yaw)){
                     var map=new Vector2(p.x,p.z);
                     f.vel=dt>0?(map-f.map)/dt:default;
+                    if(f.vel.sqrMagnitude>36||(map-f.map).sqrMagnitude>.25f||Mathf.Abs(p.y-f.lift)>.5f)
+                        Blur130FolkReset(f);
                     if(f.vel.sqrMagnitude>36)f.vel=default;
                     f.map=map;f.from=f.goal=map;f.lift=p.y;f.heading=f.want=yaw;
                 }
@@ -327,6 +349,11 @@ namespace Amherst
             Rag10Tick(dt);
             FolkPublish();
             return true;
+        }
+        void Blur130FolkReset(Folk f){
+            f.gfx15Frame=-9;
+            if(f.near>=0&&folkPool[f.near].body.TryGetComponent<Blur129>(out var history))
+                history.Blur129Restart();
         }
         void Coop16HearPolice(Net16Reader r){
             ref var m=ref coop29Police;
@@ -379,7 +406,11 @@ namespace Amherst
                 if(!coop29CarsTrack[i].Sample(now,out var p,out float yaw))continue;
                 var c=street13Cops[i];var map=new Vector2(p.x,p.z);
                 var forward=Direction(yaw);
-                float moved=Roll79(map-c.map,c.on?c.forward:default,forward,Street13PoliceType,dt,ref c.steer79);
+                // A correction changes the car's position without rolling the wheels.
+                var delta=map-c.map;
+                bool snap=!c.on||delta.sqrMagnitude>=16;
+                if(snap)c.motion=default;
+                float moved=Roll79(delta,snap?default:c.forward,forward,Street13PoliceType,dt,ref c.steer79);
                 c.speed=dt>0?moved/dt:0;c.travel+=moved;c.on=true;c.map=map;c.forward=forward;
                 Street13Place(c);
             }
@@ -387,8 +418,18 @@ namespace Amherst
                 if(!coop29MenTrack[i].Sample(now,out var p,out float yaw))continue;
                 var o=street13Officers[i];var map=new Vector2(p.x,p.z);
                 float moved=o.on?Mathf.Min(2,(map-o.map).magnitude):0;
+                if(moved>.5f&&o.rig.body.TryGetComponent<Blur129>(out var history))history.Blur129Restart();
                 if(!o.on){o.rig.steps48.Clear48();o.on=true;o.rig.body.gameObject.SetActive(true);o.phase=o.clock=0;}
+                if(o.clock==0){
+                    var car=street13Cops[o.cop];
+                    var offset=map-car.map;
+                    float across=Vector2.Dot(offset,Life21Right(car.forward));
+                    // A late join can first see an officer already on patrol.
+                    o.door127Side=car.on&&Mathf.Abs(Mathf.Abs(across)-1.7f)<.12f&&
+                        Mathf.Abs(Vector2.Dot(offset,car.forward))<.18f?(across<0?-1:1):0;
+                }
                 o.map=map;o.heading=yaw;o.clock+=dt;
+                if(o.clock>=Door127Duration||o.coop29Down>0||moved>.12f)o.door127Side=0;
                 if(o.rag==null){
                     Street13Stand(o,moved,dt);
                     if(o.coop29Down>0){Street13Floor(o,default);Hit80(o.rag,o.cop,o.impact80,false);}

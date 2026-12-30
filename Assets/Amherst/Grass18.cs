@@ -47,7 +47,8 @@ namespace Amherst {
             readonly float far,farMesh,above;             // the longest reach; simpler meshes beyond; nothing from higher up
             readonly float hold;                          // share of the reach where all of them stand, before any thinning
             readonly double budget;                       // milliseconds a frame for making patches
-            readonly int kinds,most,keepers;
+            readonly int kinds,keepers;
+            int grass127Peak;
             static int Capacity(float range)=>(int)(Mathf.PI*(range+Size)*(range+Size)/(Size*Size)*1.15f)+8;
             readonly Action<Vector2Int,Vector2Int> place; // puts the plants of one 4 m square (its key, its cell) with Add
             internal readonly Mesh[] meshes;              // near and far of each kind
@@ -58,9 +59,9 @@ namespace Amherst {
 
             readonly Vector2Int[] order;                  // patches around the camera, nearest first
             readonly Dictionary<Vector2Int,Patch> patches=new Dictionary<Vector2Int,Patch>(256);
-            readonly Stack<Patch> spare=new Stack<Patch>(64);
+            readonly Stack<Patch> spare=new Stack<Patch>(288);
             // Oldest first, so a buffer is not written while the graphics card may still be drawing it.
-            readonly Queue<GraphicsBuffer> buffers=new Queue<GraphicsBuffer>(64);
+            readonly Queue<GraphicsBuffer> buffers=new Queue<GraphicsBuffer>(288);
             readonly List<Vector2Int> wanted=new List<Vector2Int>(256),gone=new List<Vector2Int>(64);
             readonly Tuft18[][] made;
             readonly int[] count;
@@ -73,14 +74,15 @@ namespace Amherst {
             long sent,weightSum;
             double msSum,worst,buildWorst;
 
-            // caps: the most plants of each kind in a patch.
-            internal Plants18(Neighborhood town,string name,Material material,float[] reach,int[] caps,float farMesh,float above,float hold,double budget,Action<Vector2Int,Vector2Int> place){
+            // Only independent kinds can reach all their caps together.
+            internal Plants18(Neighborhood town,string name,Material material,float[] reach,int[] caps,float farMesh,float above,float hold,double budget,Action<Vector2Int,Vector2Int> place,int packedLimit=0){
                 this.town=town;this.name=name;this.material=material;this.reach=reach;this.farMesh=farMesh;this.above=above;this.hold=hold;this.budget=budget;this.place=place;
                 kinds=reach.Length;far=Mathf.Max(reach);
                 made=new Tuft18[kinds][];count=new int[kinds];
-                for(int kind=0;kind<kinds;kind++){made[kind]=new Tuft18[caps[kind]];most+=caps[kind];}
-                upload=new Tuft18[most];firsts=new int[kinds];counts=new int[kinds];
-                if(patches21)for(int i=0;i<4;i++)packets.Push(new Packet{tufts=new Tuft18[most],first=new int[kinds],count=new int[kinds]});
+                for(int kind=0;kind<kinds;kind++)made[kind]=new Tuft18[caps[kind]];
+                if(packedLimit==0)foreach(int cap in caps)packedLimit+=cap;
+                upload=new Tuft18[packedLimit];firsts=new int[kinds];counts=new int[kinds];
+                if(patches21)for(int i=0;i<4;i++)packets.Push(new Packet{tufts=new Tuft18[packedLimit],first=new int[kinds],count=new int[kinds]});
                 meshes=new Mesh[kinds*2];weight=new int[kinds*2];
                 int rings=Mathf.CeilToInt(far/Size)+1;
                 var steps=new List<Vector2Int>();
@@ -89,6 +91,25 @@ namespace Amherst {
                 order=steps.ToArray();
                 // All that can be in reach, and some that were just passed.
                 keepers=Capacity(far);
+            }
+            Patch Hitch130Patch()=>new Patch{first=new int[kinds],count=new int[kinds]};
+            GraphicsBuffer Hitch130Buffer(){
+                Load13.Hitch130Count(Load13.Hitch130NewBuffer);
+                return new GraphicsBuffer(GraphicsBuffer.Target.Structured,upload.Length,32);
+            }
+            // Reserve the ordinary footprint. A larger view can still grow.
+            internal System.Collections.IEnumerator Hitch130Warm(){
+                int target=keepers+4;
+                int live=0;
+                foreach(var patch in patches.Values)if(patch.tufts!=null)live++;
+                double start=Time.realtimeSinceStartupAsDouble;
+                while(buffers.Count+live<target||spare.Count+patches.Count<target){
+                    if(buffers.Count+live<target)buffers.Enqueue(Hitch130Buffer());
+                    if(spare.Count+patches.Count<target)spare.Push(Hitch130Patch());
+                    if(Time.realtimeSinceStartupAsDouble-start<.002)continue;
+                    yield return null;
+                    start=Time.realtimeSinceStartupAsDouble;
+                }
             }
             internal void Release(){
                 Clear();
@@ -125,7 +146,10 @@ namespace Amherst {
                 // Placement changes with plant quality. Never reuse the other tier's buffers.
                 bool full=gfx15Reach>=1&&town.host!=null&&town.host.FullWoods40;
                 if(lush!=full){Clear();lush=full;}
+                int take130=this==town.grass18?Load13.Hitch130GrassTake:Load13.Hitch130UnderTake;
+                Load13.Hitch130Begin(take130);
                 Take21();planned=false;
+                Load13.Hitch130End(take130);
                 var eye=cam.transform.position;
                 var look=cam.transform.forward;
                 var map=new Vector2(eye.x,-eye.z);
@@ -177,7 +201,7 @@ namespace Amherst {
                 if(hurry>0)hurry--;
                 else{worst=Math.Max(worst,ms);buildWorst=Math.Max(buildWorst,build);}
                 if(Valley.Testing&&++frames==240){
-                    Debug.Log(FormattableString.Invariant($"AMHERST {name} cpu mean {msSum/frames:F3} ms worst {worst:F2} ms (build {buildWorst:F2}) patches {patches.Count} made {built} waiting {waiting} plants {sent/frames} parts {weightSum/frames} calls {calls/frames}"));
+                    if(!Load13.Hitch130Active)Debug.Log(FormattableString.Invariant($"AMHERST {name} cpu mean {msSum/frames:F3} ms worst {worst:F2} ms (build {buildWorst:F2}) patches {patches.Count} made {built} waiting {waiting} plants {sent/frames} parts {weightSum/frames} calls {calls/frames}"));
                     frames=built=calls=0;sent=weightSum=0;msSum=worst=buildWorst=0;
                 }
             }
@@ -193,7 +217,7 @@ namespace Amherst {
                         var key=wanted[next++];
                         var cell=WorldData.Cell(((Vector2)key+Vector2.one*.5f)*Size);
                         if(patches.ContainsKey(key)||!town.YardCellReady(cell,eye))continue;
-                        now=spare.Count>0?spare.Pop():new Patch{first=new int[kinds],count=new int[kinds]};
+                        now=spare.Count>0?spare.Pop():Hitch130Patch();
                         now.key=key;now.cell=cell;now.tile=town.active[cell].tile;now.squares=0;
                         Array.Clear(count,0,kinds);
                     }
@@ -258,7 +282,7 @@ namespace Amherst {
                     var p=ready[i];
                     packets.Push(p);
                     if(patches.ContainsKey(p.key)||!town.active.TryGetValue(p.cell,out var block)||block.tile!=p.tile)continue;
-                    var patch=spare.Count>0?spare.Pop():new Patch{first=new int[kinds],count=new int[kinds]};
+                    var patch=spare.Count>0?spare.Pop():Hitch130Patch();
                     patch.key=p.key;patch.cell=p.cell;patch.tile=p.tile;
                     Publish(patch,p.tufts,p.first,p.count,p.total,p.low,p.high);
                 }
@@ -266,15 +290,17 @@ namespace Amherst {
             }
             // Every patch that stands, laid out again here and compared with what the graphics card has.
             internal string Check21(){
-                held=false;now=null;int looked=0,wrong=0;
-                var card=new Tuft18[most];
+                held=false;now=null;int looked=0,wrong=0,live=0;
+                var card=new Tuft18[upload.Length];
                 foreach(var patch in patches.Values){
+                    if(patch.tufts!=null)live++;
                     if(!town.active.TryGetValue(patch.cell,out var block)||block.tile!=patch.tile)continue;
                     Array.Clear(count,0,kinds);
                     for(int k=0;k<4;k++)place(patch.key*2+new Vector2Int(k&1,k>>1),patch.cell);
-                    int total=Order(patch.key,upload,firsts,counts,out _,out _);looked++;
+                    int total=Order(patch.key,upload,firsts,counts,out var low,out var high);looked++;
                     bool same=(patch.tufts!=null)==(total>0);
-                    for(int k=0;k<kinds;k++)same&=counts[k]==patch.count[k];
+                    for(int k=0;k<kinds;k++)same&=counts[k]==patch.count[k]&&firsts[k]==patch.first[k];
+                    if(same&&total>0)same=patch.tufts.count==upload.Length&&patch.tufts.stride==32&&patch.bounds.Equals(Grass127Bounds(low,high));
                     if(same&&total>0){
                         patch.tufts.GetData(card,0,0,total);
                         same=System.Runtime.InteropServices.MemoryMarshal.AsBytes(new ReadOnlySpan<Tuft18>(card,0,total)).SequenceEqual(
@@ -282,7 +308,7 @@ namespace Amherst {
                     }
                     if(!same)wrong++;
                 }
-                return $"{looked} checked, {wrong} different";
+                return $"{looked} checked, {wrong} different, buffers {live} live {buffers.Count} spare {(live+buffers.Count)*upload.Length*32} bytes, peak {grass127Peak}/{upload.Length}";
             }
             // All four squares are placed: into random order and onto the graphics card, once.
             void Finish(Patch patch){
@@ -302,18 +328,25 @@ namespace Amherst {
                         (list[i],list[other])=(list[other],list[i]);
                     }
                     for(int i=0;i<n;i++){low=Vector3.Min(low,list[i].at);high=Vector3.Max(high,list[i].at);}
+                    if(total+n>upload.Length)throw new InvalidOperationException("Plant patch exceeds packed capacity.");
                     Array.Copy(list,0,upload,total,n);
                     total+=n;
                 }
+                grass127Peak=Math.Max(grass127Peak,total);
                 return total;
+            }
+            Bounds Grass127Bounds(Vector3 low,Vector3 high){
+                // Leave room for sideways wind and the tallest plants.
+                Bounds bounds=default;
+                if(this==town.under18&&lush)bounds.SetMinMax(low-new Vector3(1.6f,1,1.6f),high+new Vector3(1.6f,2,1.6f));
+                else bounds.SetMinMax(low-new Vector3(.8f,.3f,.8f),high+new Vector3(.8f,1.6f,.8f));
+                return bounds;
             }
             void Publish(Patch patch,Tuft18[] upload,int[] first,int[] counts,int total,Vector3 low,Vector3 high){
                 Array.Copy(first,patch.first,kinds);Array.Copy(counts,patch.count,kinds);
                 if(total>0){
-                    // Room for a blade blown sideways, and for the tallest plants.
-                    if(this==town.under18&&lush)patch.bounds.SetMinMax(low-new Vector3(1.6f,1,1.6f),high+new Vector3(1.6f,2,1.6f));
-                    else patch.bounds.SetMinMax(low-new Vector3(.8f,.3f,.8f),high+new Vector3(.8f,1.6f,.8f));
-                    patch.tufts=buffers.Count>0?buffers.Dequeue():new GraphicsBuffer(GraphicsBuffer.Target.Structured,most,32);
+                    patch.bounds=Grass127Bounds(low,high);
+                    patch.tufts=buffers.Count>0?buffers.Dequeue():Hitch130Buffer();
                     patch.tufts.SetData(upload,0,0,total);
                     var origin=WorldData.Origin(patch.cell);
                     patch.props.SetBuffer(tuftsId,patch.tufts);
@@ -384,8 +417,9 @@ namespace Amherst {
             }
             Shader.SetGlobalFloat("_Grass9",1);
             grass18Material=new Material(template);
-            // Up to 16 tufts on each square metre, and three weeds.
-            grass18=new Plants18(this,"grass18",grass18Material,grass18Reach,new[]{1024,1024,1024,1024,192},22,14,0,.35,Grass18Place);
+            // Subdividing a square meter still gives at most 16 tufts. Only whole lawns add weeds.
+            const int packed=4*16*(16+3);
+            grass18=new Plants18(this,"grass18",grass18Material,grass18Reach,new[]{1024,1024,1024,1024,192},22,14,0,.35,Grass18Place,packed);
             grass18Feet=new Vector2[Grass18Kinds][];
             for(int kind=0;kind<Grass18Kinds;kind++){Grass18Mesh(kind,false);Grass18Mesh(kind,true);}
             Debug.Log(FormattableString.Invariant($"AMHERST grass18 ready: blades in a tuft {grass18.weight[0]} {grass18.weight[2]} {grass18.weight[4]} {grass18.weight[6]}"));

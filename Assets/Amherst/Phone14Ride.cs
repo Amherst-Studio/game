@@ -75,22 +75,20 @@ namespace Amherst
 
         public void Tick(float dt,in Facts f){
             time+=dt;
+            if(f.broken&&Wanted){Fail("crash");return;}
             switch(state){
                 case Ride14.Ringing:
                     if(time>=RingFor){Go(Ride14.Talking);Say(Ride14Event.PickedUp);}
                     break;
                 case Ride14.OnTheWay:
-                    if(f.broken){Fail("crash");break;}
                     if(f.standing){nudged=false;Go(Ride14.Waiting);Say(Ride14Event.Outside);break;}
                     if(time>WayLong)Fail("stuck");
                     break;
                 case Ride14.Waiting:
-                    if(f.broken){Fail("crash");break;}
                     if(!nudged&&time>patience*.55f){nudged=true;Say(Ride14Event.StillHere);}
                     if(time>patience){Go(Ride14.Leaving);Say(Ride14Event.GaveUp);}
                     break;
                 case Ride14.Riding:
-                    if(f.broken){Fail("crash");break;}
                     if(f.standing&&time>1){Go(Ride14.Arriving);Say(Ride14Event.Arrived);}
                     break;
                 case Ride14.Leaving:

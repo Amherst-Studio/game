@@ -58,7 +58,8 @@ namespace Amherst
                 }else if(phase!=worst55.phase55&&delta>other55.angle55)other55=peak;
             }
             internal Measure52(CastRig rig){
-                bones=new Transform[rig.named.Count];rig.named.Values.CopyTo(bones,0);
+                // A blink closes the lids in a frame or two. That is no joint out of place.
+                bones=System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Where(rig.named.Values,b=>!b.name.StartsWith("FACIAL_")));
                 before=new Quaternion[bones.Length];
                 for(int i=0;i<bones.Length;i++)before[i]=bones[i].localRotation;
             }
@@ -204,7 +205,7 @@ namespace Amherst
             var end=new WaitForEndOfFrame();
             Time.captureFramerate=60;
             bool all=true;
-            foreach(int id in new[]{Cars18.Sedan,Cars18.Muscle,Cars18.Van,-2})
+            foreach(int id in new[]{Cars18.Sedan,Cars18.Muscle,Cars18.Van,Cars18.Juniper124,Cars18.Granite124,Cars18.Orchard124,-2})
             foreach(int side in new[]{-1,1})
             foreach(bool running in new[]{false,true}){
                 // A failed return must not leave a second car over the next subject.

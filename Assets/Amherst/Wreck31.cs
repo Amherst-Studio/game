@@ -25,13 +25,23 @@ namespace Amherst
     {
         // Negative keys are mobile. Parked cars use centimetres as on the Thing wire.
         static long Wreck31Own(int seat,bool coupe)=>(coupe?-1:-6)-System.Math.Max(0,seat);
-        static readonly string[] damageKeys78={"wreck31.coupe","wreck31.gt","wreck78.v8","wreck78.hatch"};
-        static long DamageKey78(int seat,int slot)=>slot<2?Wreck31Own(seat,slot==0):(slot==2?-51:-56)-System.Math.Max(0,seat);
-        static bool GarageKey78(long key)=>key<0&&key>=-10||key<=-51&&key>=-60;
+        static readonly string[] damageKeys78=DamageNames124();
+        static string[] DamageNames124(){
+            var keys=new string[4+Cars18.Count];
+            keys[0]="wreck31.coupe";keys[1]="wreck31.gt";keys[2]="wreck78.v8";keys[3]="wreck78.hatch";
+            for(int i=4;i<keys.Length;i++)keys[i]="wreck124."+(i-4);
+            return keys;
+        }
+        static long DamageKey78(int seat,int slot)=>slot>=4?-500-5*(slot-4)-System.Math.Max(0,seat):slot<2?Wreck31Own(seat,slot==0):(slot==2?-51:-56)-System.Math.Max(0,seat);
+        static bool GarageKey78(long key)=>key<0&&key>=-10||key<=-51&&key>=-60||key<=-500&&key>-500-5*Cars18.Count;
+        // A demonstration car has no save slot, even when it matches a title.
+        static long Dealer126LoanKey(int seat,int model)=>(model==0?-61:model==1?-66:-71)-seat;
+        static int Fix127GuestSlot(Coop16Guest g)=>g.shape78==Cars18.Muscle?2:g.shape78==Cars18.Hatchback?3:g.shape78>=0?4+g.shape78:(g.flags&F16Coupe)!=0?0:1;
         long Wreck31Own(int seat){
-            if(!coop16On||seat==Coop16Me)return DamageKey78(seat,OwnSlot78);
+            if(!coop16On||seat==Coop16Me)return loaned78?Dealer126LoanKey(seat,OwnModel78):DamageKey78(seat,OwnSlot78);
             var g=coop16Guests[seat];
-            return DamageKey78(seat,g.shape78==Cars18.Muscle?2:g.shape78==Cars18.Hatchback?3:(g.flags&F16Coupe)!=0?0:1);
+            if(g.dealer126Loan!=0)return g.dealer126Loan;
+            return DamageKey78(seat,Fix127GuestSlot(g));
         }
         static long Wreck31Rally(int seat)=>-41-seat;
         static long Wreck31Taken(int seat)=>-11-seat;
@@ -73,6 +83,7 @@ namespace Amherst
             internal bool burstShown;
             internal int flatsHeard122;
             public BoxCollider solid;
+            internal Deform124State deform124;
         }
         readonly Dictionary<long,Wreck31Record> wreck31=new Dictionary<long,Wreck31Record>(128);
         readonly List<Wreck31Record> wreck31Live=new List<Wreck31Record>(128);
@@ -88,11 +99,12 @@ namespace Amherst
             r=new Wreck31Record{car=car};wreck31.Add(car.key,r);wreck31Live.Add(r);
             return r;
         }
-        void Wreck31Forget(long key){
+        void Wreck31Forget(long key,int repair128Seat=-1){
             if(!wreck31.TryGetValue(key,out var r))return;
+            Deform124Release(r);
             if(r.solid)Destroy(r.solid.gameObject);
             wreck31.Remove(key);wreck31Live.Remove(r);
-            if(coop16On&&!coop16Client)Wreck31RemoveNet(key);
+            if(coop16On&&!coop16Client)Wreck31RemoveNet(key,repair128Seat);
         }
         void Wreck31Move(long key,long to){
             if(coop16Client||key==to)return;
@@ -107,12 +119,38 @@ namespace Amherst
                 }
                 wreck31[to]=r;
                 Wreck31Send(r);
+                Deform124SendSnapshot(r);
             }
+        }
+        long repair128Key;
+        int repair128Price,repair128Limit;
+        int Repair128Restored(int cash)=>Mathf.Min(repair128Limit,cash+repair128Price);
+        internal bool Repair128Pending=>repair128Key!=0;
+        internal void Repair128Order(int price){
+            // Keep the quote if the shop closes or the driver changes cars.
+            long key=repair128Key=Wreck31Active;
+            repair128Price=price;
+            // Older wallets may already exceed the current cash limit.
+            repair128Limit=Mathf.Max(Wallet.CashLimit,StreetCash+price);
+            bool accepted=Wreck31Repair();
+            if(!accepted||!coop16Client)Repair128Result(key,accepted);
+        }
+        void Repair128Result(long key,bool success){
+            if(key==0||key!=repair128Key)return;
+            int refund=Repair128Restored(StreetCash);
+            repair128Key=0;repair128Price=repair128Limit=0;
+            if(success)Save();
+            else{
+                if(refund>Wallet.CashLimit)StreetWallet.RestoreCash(refund);
+                else StreetPay(refund-StreetCash,"Garage refund");
+                Street13StageCash();U4Save.Flush();
+            }
+            Tell(success?"Panels set":"Repair canceled. Cash returned.");
         }
         internal bool Wreck31Repair(){
             var d=Wreck31Current;
             if(d!=null&&!d.Repairable)return false;
-            if(coop16Client){Wreck31RequestRepair();return true;}
+            if(coop16Client)return Wreck31RequestRepair();
             Wreck31Forget(Wreck31Active);
             Wreck31Mend();return true;
         }
@@ -121,22 +159,26 @@ namespace Amherst
             for(int i=0;i<damageKeys78.Length;i++){
                 long id=DamageKey78(Coop16Me,i);
                 Wreck31Forget(id);
-                if(i!=3&&!Owned78(i))continue;
+                int model=ModelOfSlot124(i);
                 string s=store.GetString(damageKeys78[i]);
+                if(Dealer126Stored(model) is Title124 away){away.dealer126Damage=s;continue;}
+                if(!Owned78(model))continue;
                 if(s.Length>0)Wreck31Get(new Wreck31Car(id,default,Quaternion.identity)).damage=Damage31.Load(s);
             }
         }
-        Damage31 GarageDamage85(int slot){
-            if(!coop16Client)return Wreck31At(DamageKey78(0,slot));
-            var current=Wreck31At(DamageKey78(wreck31GuestSeat,slot));
-            if(current!=null||(cleared85&(1<<slot))!=0)return current;
-            long key=DamageKey78(0,slot);
-            foreach(var saved in wreck31Private)if(saved.car.key==key)return saved.damage;
+        Damage31 GarageDamage85(int slot)=>Fix127GarageRecord(slot)?.damage;
+        Wreck31Record Fix127GarageRecord(int slot){
+            long key=DamageKey78(coop16Client?wreck31GuestSeat:0,slot);
+            if(wreck31.TryGetValue(key,out var current)||!coop16Client||(cleared85&(1<<slot))!=0)return current;
+            key=DamageKey78(0,slot);
+            foreach(var saved in wreck31Private)if(saved.car.key==key)return saved;
             return null;
         }
         void Wreck31Save(Valley.Store store){
+            // Quitting before confirmation cancels the repair.
+            if(Repair128Pending)store.SetInt(Street13CashKey,Repair128Restored(SavedCash78));
             for(int i=0;i<damageKeys78.Length;i++)
-                store.SetString(damageKeys78[i],GarageDamage85(i)?.Save()??"");
+                store.SetString(damageKeys78[i],Dealer126Stored(ModelOfSlot124(i))?.dealer126Damage??Fix127SaveDamage(Fix127GarageRecord(i))??"");
             store.Remove("wreck31.own");
         }
 
@@ -152,7 +194,7 @@ namespace Amherst
                 long key=Wreck31Park(DisplayAt78(i));
                 if(all||wreck31.ContainsKey(key))wreck31Moving[key]=DisplayTarget78(i);
             }
-            if(!coop16ServerOn&&car){
+            if(!coop16ServerOn&&car&&!Summon124Moving){
                 long own=Wreck31Own(Coop16Me);
                 if(street13Other){
                     wreck31Moving[own]=new Wreck31Car(own,data.World(street13OwnMap,0),data.Orientation(street13OwnMap,street13OwnHeading));
@@ -166,6 +208,7 @@ namespace Amherst
                 long k=b.size.y<1?Wreck31Own(b.seat):Wreck31Peer(b.seat);
                 wreck31Moving[k]=new Wreck31Car(k,b.at,b.turn,b.size.y<1?coop16Guests[b.seat].shape78:coop16Guests[b.seat].type);
             }
+            Summon124Targets();
             foreach(var n in traffic){
                 long k=Wreck31Traffic(n);
                 if(all||wreck31.ContainsKey(k))wreck31Moving[k]=Wreck31Lane(n);
@@ -193,15 +236,28 @@ namespace Amherst
             van=Wreck31Standing(factions28VanPose,Cars18.Van);
             return true;
         }
+        readonly HashSet<long> blast128Keys=new HashSet<long>(512);
         void Wreck31Collect(Vector2 eye,float range){
             Wreck31Mobile(true);
             wreck31Targets.Clear();
-            if(Wreck31Van(out var van)&&(van.Map-eye).sqrMagnitude<range*range)wreck31Targets.Add(van);
             foreach(var c in wreck31Moving.Values)wreck31Targets.Add(c);
+            int moving=wreck31Targets.Count;
+            // A guest can leave a car far beyond the host's parking radius.
+            if(coop16On)foreach(var s in street13Left)
+                if((s.map-eye).sqrMagnitude<range*range)wreck31Targets.Add(Wreck31Standing(s.pose,s.type));
+            if(Wreck31Van(out var van)&&(van.Map-eye).sqrMagnitude<range*range)wreck31Targets.Add(van);
             foreach(var s in parkedNear)if((s.map-eye).sqrMagnitude<range*range)wreck31Targets.Add(Wreck31Standing(s.pose,s.type));
             if(town.lots10!=null)foreach(var s in town.lots10Near)
                 if(!s.gone&&(s.map-eye).sqrMagnitude<range*range)wreck31Targets.Add(Wreck31Standing(s.pose,s.type));
             town.Wreck31Map(wreck31Targets,eye,range);
+            // The moving crash body wins over any copies of its parking spot.
+            blast128Keys.Clear();
+            int kept=moving;
+            for(int i=moving;i<wreck31Targets.Count;i++){
+                var car=wreck31Targets[i];
+                if(!wreck31Moving.ContainsKey(car.key)&&blast128Keys.Add(car.key))wreck31Targets[kept++]=car;
+            }
+            wreck31Targets.RemoveRange(kept,wreck31Targets.Count-kept);
         }
         void Wreck31Hit(Wreck31Car c,Vector3 point,float amount,int responsible,bool shot=false){
             if(coop16Client||amount<=0||c.key==0||c.length<=0||c.width<=0)return;
@@ -213,6 +269,14 @@ namespace Amherst
             if(coop16Client)return;
             var r=Wreck31Get(c);
             if(r.damage.Burning||r.damage.exploded)return;
+            if(zone==Damage31.Zone.Roof){
+                if(r.rolled)return;
+                r.rolled=true;
+                var box=Deform124Bounds(c);
+                float side=(c.turn*Vector3.right).y>0?-1:1;
+                var top=box.center+new Vector3(side*.25f,box.extents.y,.12f);
+                Deform124Impact(c,Deform124Patch.Single(top,Vector3.down,10),0,-1);
+            }
             int old=r.damage.Flats;
             r.damage.Impact(zone,corner,amount,shot);
             if(old!=r.damage.Flats)Wreck31Flat(r);
@@ -239,17 +303,26 @@ namespace Amherst
             }
         }
         const byte Wreck31Post=2; // 0 static contact, 1 moving body, 2 breakaway
-        void Wreck31Impact(Vector3 point,Vector3 normal,float dv,byte kind){
+        void Wreck31Impact(Vector3 point,Vector3 normal,float dv,byte kind,Deform124Patch patch=default){
             if(dv<2.5f||!car||walking||Wreck31NonCar)return;
-            if(coop16Client){Wreck31RequestImpact(point,dv,normal,kind);return;}
-            Wreck31Crash(Wreck31Here(),point,dv,Coop16Me,normal,kind);
+            dv=Mathf.Min(40,dv);
+            var mine=Wreck31Here();
+            if(chassis){mine.at=chassis.position;mine.turn=chassis.rotation;}
+            if(patch.count==0)patch=Deform124Local(mine,point,normal,dv);
+            if(coop16Client){Wreck31RequestImpact(point,dv,normal,kind,patch);return;}
+            Wreck31Crash(mine,point,dv,Coop16Me,normal,kind,patch);
         }
-        void Wreck31Crash(Wreck31Car mine,Vector3 point,float dv,int seat,Vector3 normal=default,int kind=0){
-            // The driver's Look carries cosmetic dents, including contacts below the mechanical threshold.
+        void Wreck31Crash(Wreck31Car mine,Vector3 point,float dv,int seat,Vector3 normal=default,int kind=0,Deform124Patch patch=default){
+            if(dv<2.5f||coop16Client)return;
+            if(patch.count==0)patch=Deform124Local(mine,point,normal,dv);
             float amount=Damage31.Energy(dv);
-            if(amount<=0)return;
-            Wreck31Hit(mine,point,amount,-1);
+            Deform124Impact(mine,patch,amount,-1);
             if(kind==Wreck31Post)return;
+            if(seat==Coop16Me&&kind==1&&deform124Other.key!=0){
+                Deform124Impact(deform124Other,deform124Opposite,Damage31.Energy(deform124OtherDv),seat);
+                return;
+            }
+            if(kind==0&&seat==Coop16Me&&crash8Other&&!crash8Other.attachedRigidbody)return;
             Wreck31Collect(Move10Map(point),7);
             float best=.8f;Wreck31Car other=default;
             foreach(var c in wreck31Targets){
@@ -265,11 +338,20 @@ namespace Amherst
                 float closing=Vector2.Dot(mine.Way,axis)*coop16Guests[seat].speed;
                 amount=Damage31.ContactEnergy(gap,closing,dv);
                 if(amount<=0)return;
-                var local=Quaternion.Inverse(other.turn)*(mine.at-other.at);
-                point=other.at+other.turn*new Vector3(Mathf.Clamp(local.x,-other.width*.5f,other.width*.5f),.7f,
-                    Mathf.Clamp(local.z,-other.length*.5f,other.length*.5f));
+                Deform124Scale(ref patch,Mathf.Min(closing,dv));
             }
-            Wreck31Hit(other,point,amount,seat);
+            // The second car gets the opposite contact in its own frame.
+            var back=Quaternion.Inverse(other.turn);
+            var reflected=patch;
+            for(int i=0;i<reflected.count;i++){
+                var p=patch[i];
+                var local=back*(mine.at+mine.turn*p.point-other.at);
+                local.x=Mathf.Clamp(local.x,-other.width*.5f,other.width*.5f);
+                local.z=Mathf.Clamp(local.z,-other.length*.5f,other.length*.5f);
+                p.point=local;p.inward=back*(mine.turn*-p.inward);
+                reflected[i]=p;
+            }
+            Deform124Impact(other,reflected,amount,seat);
         }
         void Wreck31Shoot(Guns27Hit hit,int row,int seat){
             if(coop16Client||hit.kind!=3)return;

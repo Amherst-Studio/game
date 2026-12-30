@@ -37,6 +37,7 @@ namespace Amherst
         sealed partial class Street13Officer {
             internal bool approach117;
             public bool on;
+            internal int door127Side;
             public CastRig rig;public Rag10Body rag;
             public Vector2 map;
             public float heading,phase,clock,arrest,cool,down,coop29Down;
@@ -281,7 +282,7 @@ namespace Amherst
                 c.motion.lean=Homecoming.Lean20Shape(Street13PoliceType);c.motion.Step(in pose,axles.z-axles.w,Valley.Dt);
                 c.motion.steer=c.steer79.wheel79*Mathf.Rad2Deg;
                 Neighborhood.Motion18Give(in pose,in c.motion);
-                town.passing.Add(new Neighborhood.PassingCar{type=Street13PoliceType,paint=0,travel=c.travel,pose=pose,reverse79=c.speed<0});
+                town.passing.Add(new Neighborhood.PassingCar{type=Street13PoliceType,paint=0,cars128Id=20000+i,travel=c.travel,pose=pose,reverse79=c.speed<0});
             }
         }
         // Changing seats on the authority never starts a new chase.
@@ -653,6 +654,7 @@ namespace Amherst
                 var side=new Vector2(-c.forward.y,c.forward.x);
                 var at=c.map-side*1.7f;
                 if(town.InBuilding(at))at=c.map+side*1.7f;
+                o.door127Side=escaping?0:Vector2.Dot(at-c.map,side)<0?-1:1;
                 o.approach117=c.report101;
                 o.rig.steps48.Clear48();
                 o.best65=o.stalled65=o.detour65=0;o.side65=index%2==0?1:-1;
@@ -677,7 +679,7 @@ namespace Amherst
             if(memory22!=null)TalkForget22(FolkCapacity+System.Array.IndexOf(street13Officers,o));
             if(o.rag!=null){Rag10End(o.rag);o.rag=null;}
             o.rig?.steps48.Clear48();
-            o.on=false;
+            o.on=false;o.door127Side=0;
             if(o.rig!=null&&o.rig.body!=null)o.rig.body.gameObject.SetActive(false);
             var c=street13Cops[o.cop];
             if(c!=null&&!Coop29Deployed(o.cop))c.sent=false;
@@ -761,7 +763,9 @@ namespace Amherst
         }
 
         void Street13Walk(Street13Officer o,float dt){
-            if(o.guns27Dead||o.coop29Down>0||o.rag!=null)o.rig.steps48.Clear48();
+            if(o.guns27Dead||o.coop29Down>0||o.rag!=null){
+                o.door127Side=0;o.rig.steps48.Clear48();
+            }
             if(o.guns27Dead)return;
             o.clock+=dt;o.cool-=dt;
             // Up again: the police look before the officer can be called off (Police30 sees nobody who lies).
@@ -776,7 +780,11 @@ namespace Amherst
                 else if(o.rag.rising&&Rag10Risen(o.rag)){o.heading=o.rag.yaw*Mathf.Deg2Rad;Rag10End(o.rag);o.rag=null;o.impact80=0;o.hits=0;street13Look_=0;}
                 return;
             }
-            if(Wreck31Escape(o,dt))return;
+            if(Wreck31Escape(o,dt)){o.door127Side=0;return;}
+            if(o.door127Side!=0){
+                if(o.clock<Door127Duration){Street13Stand(o,0,dt);return;}
+                o.door127Side=0;
+            }
             var to=player-o.map;
             float d=to.magnitude,moved=0;
             if(o.back94<=0&&!Feet13&&!Passenger86&&d<2.4f&&Mathf.Abs(Pace13)>4){

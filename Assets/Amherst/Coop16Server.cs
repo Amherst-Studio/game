@@ -7,7 +7,7 @@ using Amherst.Net16;
 using A13=Amherst.Activities;
 
 // Dedicated co-op server: -coop16Server (with -batchmode -nographics). Settings from AMHERST_PORT,
-// AMHERST_CODE, AMHERST_PLAYERS, AMHERST_NAME, and AMHERST_BIND (an address to listen on; all by
+// AMHERST_CODE_FILE (or AMHERST_CODE), AMHERST_PLAYERS, AMHERST_NAME, and AMHERST_BIND (an address to listen on; all by
 // default). The process hosts the session and is not a player: it runs its own small loop below
 // instead of the game's frame, so nothing is drawn or sounded and no player is saved.
 // -coop16ServerProbe runs for 60 s and logs PROBE PASS or FAIL.
@@ -20,7 +20,11 @@ namespace Amherst
         int coop16ServerPort,coop16ServerSlots,coop16ServerCentreId=-1,coop16ServerFaults,coop16ServerFrames;
         uint coop16Bind;
         Vector2 coop16ServerSpawn,coop16ServerFilled;float coop16ServerSpawnHeading;
-        float coop16ServerAlive,coop16ServerPoll,coop16ServerSave=60,coop16ServerLog=60,coop16ServerBadLog,coop16ServerSum,coop16ServerWorst;
+        float coop16ServerAlive,coop16ServerPoll,coop16ServerSave=60,coop16ServerLog=60,coop16ServerSum,coop16ServerWorst;
+        double server130BadLog,server130Clock,server130Busy,server130Peak;
+        long server130Allocated;
+        bool server130HeartbeatFailed;
+        readonly double[] server130JoinAt=new double[Net16Session.MaxPeers];
         long coop16ServerWasIn,coop16ServerWasOut;
         readonly Vector2[] coop16ServerAt=new Vector2[Net16Session.MaxPeers];
 
@@ -41,6 +45,17 @@ namespace Amherst
         static string Coop16ServerSavePath()=>Valley.Probe("-amherstTest")?Coop16ServerTemp("amherst-test-world.txt"):
             Path.Combine(Application.persistentDataPath,"amherst-world.txt");
 
+        static string Server130Code(string file){
+            // Read one short line. Never include file contents in a diagnostic.
+            using var input=new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.Read);
+            if(input.Length<6||input.Length>8)return "";
+            var code=new char[6];
+            for(int i=0;i<code.Length;i++)code[i]=(char)input.ReadByte();
+            int end=input.ReadByte();
+            if(end=='\r'&&(end=input.ReadByte())!='\n')return "";
+            return (end==-1||end=='\n')&&input.ReadByte()==-1?new string(code):"";
+        }
+
         // ------------------------------------------------------------ start and stop
         void Coop16ServerBoot(){
             coop16ServerProbe=Valley.Probe("-coop16ServerProbe");
@@ -50,7 +65,11 @@ namespace Amherst
             Valley.Quality=1;                       // full streets for the guests, whatever this machine would draw
             Application.targetFrameRate=5;
             string portText=Coop16ServerEnv("AMHERST_PORT",Net16Session.DefaultPort.ToString());
-            string code=Coop16ServerEnv("AMHERST_CODE",coop16ServerProbe?"ABC234":"").ToUpperInvariant();
+            string file=Coop16ServerEnv("AMHERST_CODE_FILE","");
+            string code;
+            try{
+                code=file.Length>0?Server130Code(file):Coop16ServerEnv("AMHERST_CODE",coop16ServerProbe?"ABC234":"").ToUpperInvariant();
+            }catch(Exception){Coop16ServerFail("AMHERST server: cannot read session code file",64);return;}
             string slotsText=Coop16ServerEnv("AMHERST_PLAYERS","4");
             string name=Net16Session.CleanName(Coop16ServerEnv("AMHERST_NAME","Amherst"));
             string bindText=Coop16ServerEnv("AMHERST_BIND","");
@@ -72,9 +91,19 @@ namespace Amherst
             }
             Application.logMessageReceived+=Coop16ServerHeard;
             Application.quitting+=Coop16ServerShutdown;
-            File.Delete(Coop16ServerTemp("amherst.stop"));
+            // The container clears the flag before launch. Keep a stop sent during loading.
+            if(file.Length==0)File.Delete(Coop16ServerTemp("amherst.stop"));
+            uint content;
+            try{content=Coop16Hash();}
+            catch(Exception){Coop16ServerFail("AMHERST server: missing or invalid build content",1);return;}
             coop16ServerSpawn=coop16ServerFilled=walking?parked:player;coop16ServerSpawnHeading=heading;
-            Coop16ServerLoad();
+            try{
+                Coop16ServerLoad();
+                world126Writable=true;
+            }catch(Exception e){
+                Coop16ServerFail("AMHERST server save unreadable, leaving world untouched: "+e.Message,1);
+                return;
+            }
             var args=Environment.GetCommandLineArgs();
             string Option(string name){
                 int i=Array.IndexOf(args,name);
@@ -98,11 +127,11 @@ namespace Amherst
             coop16MyName=name;
             var s=Coop16Session();
             s.Dedicated=true;s.Limit=coop16ServerSlots;
-            if(!s.Host(coop16ServerPort,name,Coop16Hash(),code,out string error)){
+            if(!s.Host(coop16ServerPort,name,content,code,out string error)){
                 Coop16ServerFail("AMHERST server: could not host: "+error,1);return;
             }
             Coop16Begin(false);
-            Debug.Log($"AMHERST server start port {coop16ServerPort} players {coop16ServerSlots} name {name}");
+            Debug.Log($"AMHERST server start port {coop16ServerPort} players {coop16ServerSlots} name {name} content {content:x8}");
 #if AMHERST_TESTS
             coop16ReportMission=Valley.Probe("-coop16Probe")&&!Coop29ProbeSelected;
             // Match the hosted pair's actor speed on the machine that moves them.
@@ -121,7 +150,7 @@ namespace Amherst
             try{Coop16ServerWrite();}
             finally{                                   // the guests are told even when the disk is full
                 Coop16Stop();
-                Debug.Log("AMHERST server stopped");
+                Debug.Log(coop16ServerSaved?"AMHERST server stopped":"AMHERST server stopped without a new save");
             }
         }
 
@@ -149,19 +178,34 @@ namespace Amherst
             return n;
         }
 
+        // Keep sub-frame time after the float clock can no longer advance by one tick.
+        static float Server130Advance(ref double clock,float current,float delta){
+            if((float)clock!=current)clock=current;
+            clock+=delta;
+            return (float)clock;
+        }
         // ------------------------------------------------------------ each frame, in place of the game's
         void Coop16ServerUpdate(float elapsed){
             if(coop16ServerFailed||coop16ServerStopped)return;
+            double started=Coop16Now;
+            long allocated=GC.GetAllocatedBytesForCurrentThread();
             if(coop16ServerOff<0)Coop16ServerBroke();        // what was off before the first step
             float dt=Mathf.Min(.066f,elapsed);
             Coop16Pre(dt);
             if(coop16==null){Coop16ServerFail("AMHERST server: the session ended",1);return;}
+            // Keepalives alone cannot hold a seat or keep the town running.
+            for(int id=1;id<coop16Guests.Length;id++){
+                if(!coop16.Peers[id].Live)continue;
+                var guest=coop16Guests[id];
+                if(guest.heard?started-guest.last>30:started-server130JoinAt[id]>15)coop16.Server130Expire(id);
+            }
             int players=Coop16ServerCentre();
-            Application.targetFrameRate=players>0?30:5;
+            int rate=players>0?30:5;
+            if(Application.targetFrameRate!=rate)Application.targetFrameRate=rate;
             Coop16ServerClock(players>0?dt:0);
             Valley.Paused=false;Valley.RealDt=elapsed;Valley.Dt=players>0?dt:0;
             if(players>0){
-                Valley.Time+=dt;Valley.Frame++;
+                Valley.Time=Server130Advance(ref server130Clock,Valley.Time,dt);Valley.Frame++;
                 Coop29Tick(dt);Wreck31Tick(dt);
                 FillClimate();
                 // TrafficReset filters by Coop29Keeps before refilling around the new centre.
@@ -179,8 +223,12 @@ namespace Amherst
             }
             if(Coop16ServerBroke())return;
             rain=Mathf.MoveTowards(rain,weather==2?1:0,dt*.66f);
-            town.Stream(player);
-            Coop16ServerSend();
+            // Warm the spawn once. Only connected players need streaming or snapshots.
+            if(coop16.Count>1||town.LiveCount==0)town.Stream(player);
+            if(coop16.Count>1)Coop16ServerSend();
+            double busy=Coop16Now-started;
+            server130Busy+=busy;server130Peak=Math.Max(server130Peak,busy);
+            server130Allocated+=GC.GetAllocatedBytesForCurrentThread()-allocated;
             Coop16ServerChores(elapsed);
         }
         // A system that throws is switched off for the rest of the run (Fault). Nobody watches a server, so it
@@ -239,7 +287,7 @@ namespace Amherst
         void Coop16ServerSend(){
             coop16SendClock-=Time.unscaledDeltaTime;
             if(coop16SendClock<=0){
-                coop16SendClock=Mathf.Max(0,coop16SendClock+.05f);coop16Tick++;
+                coop16SendClock=Mathf.Max(0,coop16SendClock+.05f);coop16Tick=unchecked(coop16Tick+1)&int.MaxValue;
                 Coop16SendRoster();Coop16SendWorld();Factions28Send();Coop16SendMission();
             }
             for(int id=1;id<coop16Guests.Length;id++){
@@ -254,6 +302,7 @@ namespace Amherst
         void Coop29ServerKick(){
             try{
                 if(File.Exists(coop29KickPath)){
+                    if(new FileInfo(coop29KickPath).Length>128)return;
                     coop29Kick=File.ReadAllText(coop29KickPath).Trim();
                     File.Delete(coop29KickPath);
                 }
@@ -267,28 +316,44 @@ namespace Amherst
         void Coop16ServerChores(float elapsed){
             coop16ServerFrames++;coop16ServerSum+=elapsed;coop16ServerWorst=Mathf.Max(coop16ServerWorst,elapsed);
             float real=Time.unscaledDeltaTime;
-            if((coop16ServerAlive-=real)<=0){coop16ServerAlive=5;File.WriteAllText(Coop16ServerTemp("amherst.alive"),DateTime.UtcNow.Ticks.ToString());}
+            if((coop16ServerAlive-=real)<=0){
+                coop16ServerAlive=5;
+                try{
+                    File.WriteAllText(Coop16ServerTemp("amherst.alive"),System.Diagnostics.Stopwatch.GetTimestamp().ToString());
+                    server130HeartbeatFailed=false;
+                }catch(Exception e)when(e is IOException||e is UnauthorizedAccessException){
+                    if(!server130HeartbeatFailed)Debug.LogWarning("AMHERST server cannot write health file");
+                    server130HeartbeatFailed=true;
+                }
+            }
             if((coop16ServerPoll-=real)<=0){
                 coop16ServerPoll=1;Coop29ServerKick();
-                if(File.Exists(Coop16ServerTemp("amherst.stop"))){File.Delete(Coop16ServerTemp("amherst.stop"));Application.Quit(0);}
+                if(File.Exists(Coop16ServerTemp("amherst.stop"))){
+                    Coop16ServerShutdown();Application.Quit(coop16ServerSaved?0:1);return;
+                }
             }
             if((coop16ServerSave-=real)<=0){coop16ServerSave=60;Coop16ServerWrite();}
             if((coop16ServerLog-=real)<=0){coop16ServerLog=60;Coop16ServerMinute();}
         }
         void Coop16ServerMinute(){
             long inn=coop16.TotalIn,outt=coop16.TotalOut;
+            double seconds=Math.Max(.001,coop16ServerSum);
+            int frames=Math.Max(1,coop16ServerFrames);
             Debug.Log($"AMHERST server players {coop16.Count-1} frame mean {coop16ServerSum/Mathf.Max(1,coop16ServerFrames)*1000:F1} worst {coop16ServerWorst*1000:F1} ms "+
+                $"tick {frames/seconds:F1} Hz work {server130Busy*1000/frames:F2} peak {server130Peak*1000:F2} ms allocated {server130Allocated/frames} B/tick "+
                 $"memory {UnityEngine.Profiling.Profiler.GetTotalReservedMemoryLong()>>20} MB "+
-                $"net in {(inn-coop16ServerWasIn)/60000f:F1} out {(outt-coop16ServerWasOut)/60000f:F1} kB/s");
+                $"net in {(inn-coop16ServerWasIn)/(seconds*1000):F1} out {(outt-coop16ServerWasOut)/(seconds*1000):F1} kB/s");
             coop16ServerWasIn=inn;coop16ServerWasOut=outt;
+            server130Busy=server130Peak=0;server130Allocated=0;
             coop16ServerFrames=0;coop16ServerSum=coop16ServerWorst=0;
         }
         void Coop16ServerBad(int from){
-            if(Time.unscaledTime<coop16ServerBadLog)return;
-            coop16ServerBadLog=Time.unscaledTime+60;
+            if(Coop16Now<server130BadLog)return;
+            server130BadLog=Coop16Now+60;
             Debug.Log("AMHERST server bad packets from "+Coop16ServerShort(coop16.Peers[from].Address));
         }
         void Coop16ServerJoined(int id){
+            server130JoinAt[id]=Coop16Now;
             var peer=coop16.Peers[id];
             Debug.Log($"AMHERST server join {peer.Name} {Coop16ServerShort(peer.Address)}");
         }
@@ -300,7 +365,25 @@ namespace Amherst
         }
 
         // ------------------------------------------------------------ the world on disk
+        bool world126Writable;
+        const int World130MaxBytes=1024*1024;
+        bool world130Recovered,world130WriteFailed;
         void Coop16ServerWrite(){
+            // Mission saves and shutdown can run outside the minute timer.
+            coop16ServerSaved=false;
+            if(!world126Writable)return;
+            try{
+                World130Commit();
+                coop16ServerSaved=true;
+                if(world130WriteFailed)Debug.Log("AMHERST server world saves resumed");
+                world130WriteFailed=false;
+            }catch(Exception e)when(e is IOException||e is UnauthorizedAccessException||e is InvalidDataException){
+                // A full disk must not stop the mission that earned a payout.
+                if(!world130WriteFailed)Debug.LogWarning("AMHERST server world save failed ("+e.GetType().Name+"). Check disk space and permissions.");
+                world130WriteFailed=true;
+            }
+        }
+        void World130Commit(){
             var store=new Valley.Store();
             store.SetFloat("hour",Valley.Hour);
             store.SetInt("weather",weather);
@@ -309,30 +392,111 @@ namespace Amherst
             store.SetBool("clear",clearDay);
             if(missions13!=null)store.SetString("missions",missions13.Save());
             Shelter28ServerWrite(store);
+            World130Check(store);
+            string json=store.ToJson();
+            if(System.Text.Encoding.UTF8.GetByteCount(json)>World130MaxBytes)
+                throw new InvalidDataException("World save too large");
             string path=Coop16ServerSavePath(),next=path+".tmp";
             Directory.CreateDirectory(Path.GetDirectoryName(path));
-            File.WriteAllText(next,store.ToJson());
-            if(File.Exists(path))File.Replace(next,path,null);else File.Move(next,path);
-            coop16ServerSaved=true;
+            using(var output=new FileStream(next,FileMode.Create,FileAccess.Write,FileShare.None)){
+                using(var writer=new StreamWriter(output,new System.Text.UTF8Encoding(false),4096,true))writer.Write(json);
+                output.Flush(true);
+            }
+            // The first save after recovery must keep the good backup.
+            if(File.Exists(path))File.Replace(next,path,path+(world130Recovered?".broken":".bak"));
+            else File.Move(next,path);
+            world130Recovered=false;
+        }
+        static void World130Check(Valley.Store store){
+            float hour=store.GetFloat("hour",float.NaN);
+            int sky=store.GetInt("weather",-1),day=store.GetInt("day",-1);
+            string clear=store.GetString("clear");
+            if(!float.IsFinite(hour)||hour<0||hour>24||sky<0||sky>3||day<0||day==int.MaxValue||(clear!="0"&&clear!="1"))
+                throw new InvalidDataException("Missing or invalid world settings");
+            // Older worlds have neither opening field.
+            if(!store.Has("first46")&&!store.Has("elapsed46"))return;
+            int stage=store.GetInt("first46",-1);
+            float elapsed=store.GetFloat("elapsed46",float.NaN);
+            if(stage<0||stage>(int)Start46.Free||!float.IsFinite(elapsed)||elapsed<0)
+                throw new InvalidDataException("Missing or invalid opening progress");
+        }
+        Valley.Store World130Read(string path){
+            FileStream input;
+            try{input=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read);}
+            catch(FileNotFoundException){return null;}
+            using var file=input;
+            long bytes=file.Length;
+            if(bytes<=0||bytes>World130MaxBytes)throw new InvalidDataException("Invalid world size");
+            using var reader=new BinaryReader(file);
+            var data=reader.ReadBytes((int)bytes);
+            if(data.Length!=bytes||file.Length!=bytes)throw new IOException("World changed during read");
+            // Store.FromJson accepts unequal lists. That can drop an entire mission page.
+            var store=new Valley.Store();
+            try{
+                var page=A13.Json.Read(new System.Text.UTF8Encoding(false,true).GetString(data),"world");
+                var keys=page["keys"]?.List;
+                var values=page["values"]?.List;
+                if(keys==null||values==null||keys.Count!=values.Count)throw new InvalidDataException("Incomplete world");
+                for(int i=0;i<keys.Count;i++){
+                    string key=keys[i].Text,value=values[i].Text;
+                    if(string.IsNullOrEmpty(key)||value==null||store.Has(key))throw new InvalidDataException("Invalid world entry");
+                    if(key is not ("hour" or "weather" or "day" or "first46" or "elapsed46" or "clear" or "missions" or "shelter28"))
+                        throw new NotSupportedException("Unsupported world entry");
+                    store.SetString(key,value);
+                }
+                // Check construction before its reader changes the town.
+                if(store.Has("shelter28")){
+                    var shelter=A13.Json.Read(store.GetString("shelter28"),"construction");
+                    if(shelter["placed"]?.List==null||shelter["crooked"]?.List==null||
+                        shelter["stumps"]?.List==null||shelter["logs"]?.List==null)
+                        throw new InvalidDataException("Incomplete construction");
+                }
+            }catch(Exception e)when(e is A13.BookError||e is System.Text.DecoderFallbackException){
+                throw new InvalidDataException("Invalid world document");
+            }
+            World130Check(store);
+            if(store.Has("missions")){
+                if(missions13==null)throw new InvalidOperationException("Missions unavailable");
+                string trouble=missions13.Load(store.GetString("missions"));
+                if(trouble!=null){
+                    // A changed activity may lose its checkpoint but keep the history.
+                    if(trouble.StartsWith("the save is of another version",StringComparison.Ordinal))
+                        throw new NotSupportedException("Unsupported mission version");
+                    if(!trouble.StartsWith("the running activity could not be taken up again",StringComparison.Ordinal))
+                        throw new InvalidDataException("Damaged mission progress");
+                    Debug.LogWarning("AMHERST server save: could not resume the active mission");
+                }
+            }
+            return store;
         }
         void Coop16ServerLoad(){
             string path=Coop16ServerSavePath();
-            if(!File.Exists(path)){Debug.Log("AMHERST server world new");return;}
-            var store=new Valley.Store();
-            try{store.FromJson(File.ReadAllText(path));}
-            catch(Exception e){Debug.LogWarning("AMHERST server save unreadable: "+e.Message);return;}
-            if(!store.Has("hour"))return;
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            Valley.Store store=null;
+            bool damaged=false;
+            // A transient read error must stop startup, never roll progress back.
+            try{store=World130Read(path);}
+            catch(InvalidDataException){damaged=true;}
+            if(store==null){
+                store=World130Read(path+".bak");
+                if(store==null){
+                    if(damaged)throw new InvalidDataException("Damaged world without a backup");
+                    Debug.Log("AMHERST server world new");return;
+                }
+                world130Recovered=true;
+                Debug.LogWarning("AMHERST server world recovered from backup");
+            }
             stage46=(Start46)store.GetInt("first46",0);elapsed46=store.GetFloat("elapsed46",0);
             if(stage46==Start46.Free)missions13?.Still(240);
-            Valley.RequestHour(store.GetFloat("hour",Valley.Hour),true);
-            weather=Mathf.Clamp(store.GetInt("weather",weather),0,3);
-            rain=weather==2?1:0;clearDay=store.GetBool("clear",clearDay);
-            missions13Day=store.GetInt("day",missions13Day);
+            Valley.RequestHour(store.GetFloat("hour"),true);
+            weather=store.GetInt("weather");
+            rain=weather==2?1:0;clearDay=store.GetBool("clear");
+            missions13Day=store.GetInt("day");
+            // The shelter reader can reject a page without throwing.
+            var previous=shelter28State;
             Shelter28ServerRead(store);
-            if(missions13!=null&&store.Has("missions")){
-                string trouble=missions13.Load(store.GetString("missions"));
-                if(trouble!=null)Debug.LogWarning("AMHERST server save: "+trouble);
-            }
+            if(store.Has("shelter28")&&ReferenceEquals(previous,shelter28State))
+                throw new InvalidDataException("Could not restore saved construction");
             Debug.Log($"AMHERST server world loaded hour {store.GetFloat("hour",0):F2} weather {weather} finished {Coop16ServerFinished()}");
         }
         string Coop16ServerFinished(){

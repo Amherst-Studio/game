@@ -23,10 +23,12 @@ namespace Amherst
         readonly float[] coop16ActorSpeed=new float[A13.Book.MaxActors];
         bool coop16MissionHeard;int coop16MissionStamp;string coop16OwnSave;int coop16OwnDay;
         Func<A13.Condition,bool> coop16Stays;
-        int coop16AirFrom;float coop16AirTime;
+        readonly float[] landing126Air=new float[Net16Session.MaxPeers];
+        bool cash126First;
 
         void Coop16MissionBegin(){
             coop29Starter=0;coop29CashDue=-1;
+            Array.Clear(landing126Air,0,landing126Air.Length);
             coop16Subject=0;coop16Talker=coop16Shooter=-1;coop28Answerer=0;coop16MissionHeard=false;
             Heist29Reset();
             for(int k=0;k<coop16Carrier.Length;k++){coop16Carrier[k]=0;if(coop16ActorTracks[k]==null)coop16ActorTracks[k]=new Coop16Track();coop16ActorTracks[k].Clear();coop16ActorFlags[k]=0;}
@@ -98,18 +100,19 @@ namespace Amherst
             }
             return true;
         }
-        // The player, not this one, who has borrowed an actor's vehicle.
+        // A parked loan still belongs to its driver. Only a moving car has a peer body.
+        bool Loan128Reserved(int k)=>coop16On&&(Coop16LoanHolder(k)>=0||
+            coop16Client&&(coop16ActorFlags[k]>>5)!=0);
         bool Coop16Loaned(int k){
             if(!coop16On)return false;
-            for(int id=0;id<coop16Guests.Length;id++){
-                var g=coop16Guests[id];
-                if(id!=Coop16Me&&g.here&&g.heard&&g.loan==k&&((g.flags&F16Walking)==0||g.bailKind70==32))return true;
-            }
-            return false;
+            int id=Coop16LoanHolder(k);
+            if(id<0||id==Coop16Me)return false;
+            var g=coop16Guests[id];
+            return (g.flags&F16Walking)==0||g.bailKind70==32;
         }
         int Coop16LoanHolder(int k){
-            if(missions13LoanActor==k||Bike29Loan==k&&!coop16Client)return 0;
-            for(int id=1;id<coop16Guests.Length;id++){var g=coop16Guests[id];if(g.here&&g.heard&&g.loan==k)return id;}
+            if(missions13LoanActor==k||Bike29Loan==k)return Coop16Me;
+            for(int id=0;id<coop16Guests.Length;id++){var g=coop16Guests[id];if(id!=Coop16Me&&g.here&&g.heard&&g.loan==k)return id;}
             return -1;
         }
 
@@ -162,7 +165,7 @@ namespace Amherst
             coop28Answerer=0;
             if(w.Shot){coop16Shooter=0;coop16ShotHeading=w.ShotHeading;coop16ShotWidth=w.ShotWidth;}
             if(w.Talk>=0){coop16Talker=0;coop16TalkActor=w.Talk;}
-            if(e.State!=A13.State.Running){coop16Subject=0;coop16Talker=coop16Shooter=-1;return;}
+            if(e.State!=A13.State.Running){Array.Clear(landing126Air,0,landing126Air.Length);coop16Subject=0;coop16Talker=coop16Shooter=-1;return;}
             var step=e.Now.Steps[e.StepIndex];
             Coop16Drivers();
             int best=0;float most=float.MinValue;
@@ -175,12 +178,14 @@ namespace Amherst
             if(coop16Talker>=0)best=coop16Talker;else if(coop16Shooter>=0)best=coop16Shooter;
             if(!Coop16Read(best,out var who))Coop16Read(best=0,out who);
             coop16Subject=best;
+            w.Travel126Driver=best;
+            for(int k=0;k<e.CastCount;k++)if(coop16Carrier[k]!=best)w.Travel126OtherCarriers|=1<<k;
             if(best>0){
                 w.X=who.map.x;w.Y=who.map.y;w.Heading=who.heading*Mathf.Rad2Deg;w.Speed=who.speed;
                 w.Vehicle=who.vehicle;w.Car=who.car;w.Driving=who.driving;
-                w.Air=0;
-            }
-            if(coop16AirFrom>0){if(coop16AirFrom==best||best==0)w.Air=coop16AirTime;coop16AirFrom=0;}
+                w.Air=who.driving?landing126Air[best]:0;
+            }else if(!who.driving){w.Driving=false;w.Air=0;}
+            Array.Clear(landing126Air,0,landing126Air.Length);
             w.Talk=coop16Talker>=0?coop16TalkActor:-1;
             w.Shot=coop16Shooter>=0;
             if(w.Shot){w.ShotHeading=coop16ShotHeading;w.ShotWidth=coop16ShotWidth;}
@@ -339,7 +344,9 @@ namespace Amherst
             e.Coop16Write(w);
             if(e.State!=A13.State.Idle)for(int k=0;k<e.CastCount;k++){
                 var a=missions13Actors[k];
-                w.Byte((a.here?1:0)|(a.aboard?2:0)|(a.arrived?4:0)|(a.down?8:0)|(a.fallen>0?16:0));
+                // The top three bits acknowledge the borrower, including a parked loan.
+                int owner=a.here&&a.kind==A13.Stuff.Vehicle?Coop16LoanHolder(k)+1:0;
+                w.Byte((a.here?1:0)|(a.aboard?2:0)|(a.arrived?4:0)|(a.down?8:0)|(a.fallen>0?16:0)|(owner<<5));
                 w.Fixed32(a.at.x,100);w.Fixed32(a.at.y,100);w.Fixed16(Coop16Wrap(a.facing),10000);
                 w.Byte(Mathf.Clamp(Mathf.RoundToInt(a.speed*10),0,255));
             }
@@ -357,6 +364,7 @@ namespace Amherst
             double now=Coop16Now;
             if(e.State!=A13.State.Idle)for(int k=0;k<e.CastCount;k++){
                 int flags=r.Byte();
+                if((flags>>5)>Net16Session.MaxPeers){r.Ok=false;return;}
                 float x=r.Fixed32(100,Coop16Edge),y=r.Fixed32(100,Coop16Edge),facing=r.Fixed16(10000),pace=r.Byte()*.1f;
                 if(!r.Ok)return;
                 coop16ActorFlags[k]=flags;coop16ActorSpeed[k]=pace;
@@ -368,6 +376,9 @@ namespace Amherst
             if(!r.Ok||phase>(int)Start46.Free||leader>=coop16Guests.Length){r.Ok=false;return;}
             remote46=(Start46)phase;leader46=leader;
             coop16MissionHeard=true;coop16MissionStamp=stamp;
+            int loan=missions13LoanActor;
+            if(loan>=0&&loan<e.CastCount&&(coop16ActorFlags[loan]&1)!=0)
+                Loan128Answer((coop16ActorFlags[loan]>>5)-1);
         }
         // Done and its optional Cash follow each other on the reliable channel.
         bool Coop29ReadResult(int activity,int index,int stars){
@@ -390,11 +401,13 @@ namespace Amherst
             if(!r.Ok||r.Left!=0||kind>(int)A13.EventKind.Quit||activity>=activities){r.Ok=false;return;}
             switch(e.Kind){
                 case A13.EventKind.Done:
-                    if(!Coop29ReadResult(activity,e.A,e.B)){r.Ok=false;return;}
+                    // The reliable result can arrive on either side of the count snapshot.
+                    if(e.C<1||!Coop29ReadResult(activity,e.A,e.B)){r.Ok=false;return;}
+                    cash126First=e.C==1;
                     break;
                 case A13.EventKind.Cash:
                     var job=missions13Book.Activities[activity];
-                    if(!Coop29ReadCash(activity,e.A,job.Cash,job.Tip)){r.Ok=false;return;}
+                    if(!Coop29ReadCash(activity,e.A,job.Cash+(cash126First?job.FirstPay:0),job.Tip)){r.Ok=false;return;}
                     break;
                 case A13.EventKind.Message:if(e.A<0||e.A>=activities){r.Ok=false;return;}break;
                 case A13.EventKind.Release:
@@ -430,6 +443,16 @@ namespace Amherst
         }
 
         // ------------------------------------------------------------ guest: each step
+        // The next pose may reach the host before the landing does.
+        bool Landing126Send(float time){
+            if(missions13.State!=A13.State.Running||walking||aboard14||Coop16Riding)return false;
+            bool landed=false;
+            foreach(var c in missions13.Now.Steps[missions13.StepIndex].Need){
+                if(c.Is==A13.Is.In&&((!street13Other&&missions13LoanActor==c.Actor)==c.Not))return false;
+                if(c.Is==A13.Is.Air)landed=missions13.Landing126Fits(c,time,player.x,player.y);
+            }
+            return landed;
+        }
         // In place of MissionsTick: nothing is decided here.
         void Coop16MissionTick(float dt){
             var e=missions13;
@@ -450,7 +473,7 @@ namespace Amherst
             missions13PrevSpeed=speed;missions13PrevHeading=heading;missions13Fresh=false;
             if(hit>0){var w=Coop16Begin16(C16Hit);w.F32(Mathf.Min(hit,100));Coop16Send(w);}
             float landed=Missions13AirSense(dt);
-            if(landed>0){var w=Coop16Begin16(C16Act);w.Byte(C16Air);w.F32(Mathf.Min(landed,20));Coop16Send(w);}
+            if(landed>0&&Landing126Send(landed)){var w=Coop16Begin16(C16Act);w.Byte(C16Air);w.F32(Mathf.Min(landed,20));Coop16Send(w);}
             if(cleanFrame&&!window16&&lens!=null){
                 var f=lens.transform.forward;
                 var w=Coop16Begin16(C16Act);w.Byte(C16Shot);
@@ -499,11 +522,22 @@ namespace Amherst
         void Coop28Sign(int to,string line){
             var o=Coop16Begin16(C16Event);o.Byte(C16Answered);Coop16Text(o,line);coop16.Send(to,o.Data,o.Length,true);
         }
+        bool Server130JobOwner(int from){
+            // A restored job may have no starter until its first guest arrives.
+            if(coop16ServerOn&&(coop29Starter<=0||!Coop29Present(coop29Starter)))coop29Starter=Coop16ServerFirst();
+            return from==coop29Starter;
+        }
         void Coop16HearAct(int from,Net16Reader r){
             if(missions13==null)return;
             int what=r.Byte();
             var g=coop16Guests[from];
             if(!g.heard)return;
+            // Photo samples can arrive every frame. Menu decisions cannot.
+            if(what!=C16Shot&&what!=C16Air&&what!=C16Paid&&!g.server130Mission.Take(Coop16Now))return;
+            if((what==C16Retry||what==C16Quit)&&r.Byte()!=0){r.Ok=false;return;}
+            if((what==C16Retry||what==C16Quit)&&!Server130JobOwner(from)){
+                Coop28Sign(from,"Only the player who started the job can end or retry it.");return;
+            }
             switch(what){
                 case C16Talk:{
                     int k=r.Byte();
@@ -530,7 +564,11 @@ namespace Amherst
                     if(!r.Ok||step!=(missions13.StepIndex&255)||missions13.Question==null||n>=missions13.Question.Options.Length)break;
                     if(missions13.In.Answer<0){missions13.In.Answer=n;coop28Answerer=from;}
                 }break;
-                case C16Air:{float time=r.F32(0,30);if(r.Ok){coop16AirFrom=from;coop16AirTime=time;}}break;
+                case C16Air:{
+                    float time=r.F32(0,30);
+                    if(r.Ok&&missions13.State==A13.State.Running&&Coop16Read(from,out var driver)&&driver.driving)
+                        landing126Air[from]=time;
+                }break;
                 case C16Retry:if(Heist29Fades())Coop28Sign(from,"ONE MOMENT");else Missions13Retry(from);break;
                 // From the pause menu while it runs, or from the card after it was lost.
                 case C16Quit:if(missions13.State!=A13.State.Idle){

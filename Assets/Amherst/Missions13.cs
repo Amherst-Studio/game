@@ -34,6 +34,13 @@ namespace Amherst
         int missions13Day,missions13ClockWait,missions13SkyAsked=-1,missions13SkyBefore=-1,missions13LastDone=-1;
         float missions13Hour,missions13AskedHour;
 
+        // Both hosts read this clock, even when the dedicated server skips MissionsTick.
+        internal void Sleep124Mission(float hour){
+            missions13Day++;
+            missions13Hour=missions13AskedHour=hour;
+            missions13ClockWait=1;
+        }
+
         partial void MissionsStart(){
             try{
                 string folder=Path.Combine(Application.streamingAssetsPath,"Activities");
@@ -109,10 +116,13 @@ namespace Amherst
             Missions13Buttons();
             Missions13Loaning(dt);
             // The clock: hours since the first midnight.
-            float hour=Valley.Hour;
-            if(missions13ClockWait>0){missions13ClockWait--;hour=missions13AskedHour;}
-            else{if(hour<missions13Hour-12)missions13Day++;}
-            missions13Hour=hour;
+            float hour=missions13Hour;
+            if(!Rally21.SkyHeld){
+                hour=Valley.Hour;
+                if(missions13ClockWait>0){missions13ClockWait--;hour=missions13AskedHour;}
+                else if(hour<missions13Hour-12)missions13Day++;
+                missions13Hour=hour;
+            }
 
             float hit=0;
             if(!walking&&!missions13Fresh&&dt>0){
@@ -208,6 +218,54 @@ namespace Amherst
             }
         }
         bool Missions13Digit(int n)=>!window16&&Tap(missions13Digits[n]);     // in a shop or home the keys are the window's
+        bool calls125Phone,calls125LaterPhone,calls125Release,calls125Client,calls125Resume;
+        float calls125Left;
+        int calls125Shown=-1;
+        bool Calls125Held()=>I1Held(Cmd.Answer1)||I1Held(Cmd.Answer2)||Pad16.On&&Pad16.Host.pad16Wheel;
+        bool Calls125Blocked()=>page!=0||typing||inspecting||Hoops21Host.Hoops21Owns||
+            QuestOn84||RaceBusy23||Events16First||Switch30Scene||InTalk36||window16||
+            openingOn||active72||Intro30Covers||CandidoTalking||up14||ride14.OnCall||
+            missions13SaidLeft>0||missions13DoneUp||Calls125Local();
+
+        void Calls125Park(int i,bool phone,float left,bool resume){
+            // Other calls are still in Messages. Keep the first caller in line.
+            if(missions13Later>=0)return;
+            missions13Later=i;calls125LaterPhone=phone;calls125Left=left;
+            calls125Client=coop16Client;calls125Resume=resume;
+        }
+
+        void Calls125Update(bool talking=false){
+            if(missions13Offer<0&&missions13Later<0)return;
+            var e=missions13;
+            if(e.State!=A13.State.Idle||coop16ServerOn){missions13Offer=missions13Later=-1;return;}
+            if(missions13Later>=0&&calls125Client!=coop16Client)missions13Later=-1;
+            if(missions13Offer>=0){
+                if(!calls125Phone&&Switch30Scene)missions13Offer=-1;
+                else if(calls125Phone?Calls125Blocked():Events16First||QuestOn84){
+                    Calls125Park(missions13Offer,calls125Phone,missions13OfferLeft,true);
+                    missions13Offer=-1;
+                    return;
+                }else return;
+            }
+            int i=missions13Later;
+            if(i<0)return;
+            if(!calls125LaterPhone&&Switch30Scene){missions13Later=-1;return;}
+            // The reliable ring can beat the guest's first snapshot of the offer.
+            if(coop16Client&&calls125LaterPhone&&!e.Offered[i])return;
+            if((coop16Client?!e.Open[i]:!e.CanStart(i))||calls125LaterPhone&&e.Times[i]>0){
+                missions13Later=-1;return;
+            }
+            if(calls125LaterPhone?talking||Calls125Blocked():Events16First||QuestOn84||RaceBusy23)return;
+            missions13Later=-1;
+            // A resumed line already has its text and voice. Ring only on first delivery.
+            if(!calls125Resume){
+                Missions13Ask(i);
+                if(calls125LaterPhone)QuestCue76("message");
+            }
+            missions13Offer=i;missions13OfferLeft=calls125Left;calls125Phone=calls125LaterPhone;
+            calls125Shown=Time.frameCount;calls125Release=Calls125Held();
+        }
+
         void Missions13Buttons(){
             var e=missions13;
             for(int i=missions13Declined.Count-1;i>=0;i--){
@@ -232,6 +290,7 @@ namespace Amherst
             }
             // E also turns the view on foot: give that turn back when E means talk.
             bool talkable=missions13Near>=0||Missions13Listener()>=0;
+            Calls125Update(missions13Later>=0&&talkable&&I1Tap(Cmd.Interact));
             if(QuestOn84){
                 if(talkable&&I1Tap(Cmd.Interact))RefuseOdd84(LaneOdd84.Mission);
                 missions13Near=-1;
@@ -243,19 +302,13 @@ namespace Amherst
                 else if(Missions13Digit(1)&&!Coop16Ask(C16Quit,0))e.Quit();
                 return;
             }
-            if(e.State!=A13.State.Idle)missions13Offer=missions13Later=-1;
-            // The phone rang during a stage or race: the card comes once the result is closed.
-            // The same key would answer both: 1 gave the mugger the wallet and took the mission, which ended the robbery.
-            if(Switch30Scene){
-                if(missions13Offer>=0&&missions13Book.Activities[missions13Offer].By=="person")missions13Offer=-1;
-                if(missions13Later>=0&&missions13Book.Activities[missions13Later].By=="person")missions13Later=-1;
-            }
-            if(missions13Offer>=0&&(Events16First||Switch30Scene)){missions13Later=missions13Offer;missions13Offer=-1;}
-            if(missions13Later>=0&&!BusyCall46()&&!RaceBusy23&&!Events16First&&!Switch30Scene&&missions13Offer<0){Missions13Ask(missions13Later);missions13OfferLeft=22;missions13Later=-1;QuestCue76("message");}
             if(missions13Offer>=0){
+                if(calls125Shown==Time.frameCount)return;
                 missions13OfferLeft-=Time.deltaTime;
-                if(Missions13Digit(0)){int i=missions13Offer;missions13Offer=-1;Missions13Begin(i);}
-                else if(Missions13Digit(1)||missions13OfferLeft<=0){Missions13Decline(missions13Offer);missions13Offer=-1;}
+                // The controller wheel sends its choice on release.
+                if(!calls125Release&&Missions13Digit(0)){int i=missions13Offer;missions13Offer=-1;Missions13Begin(i);}
+                else if(missions13OfferLeft<=0||!calls125Release&&Missions13Digit(1)){Missions13Decline(missions13Offer);missions13Offer=-1;}
+                else if(calls125Release)calls125Release=Calls125Held();
                 return;
             }
             if(e.Question!=null){
@@ -270,13 +323,15 @@ namespace Amherst
         bool Missions13Waiting(int i)=>missions13.State==A13.State.Idle&&missions13.Open[i];
         void Missions13Ask(int i){
             var a=missions13Book.Activities[i];
+            if(missions13Later==i)missions13Later=-1;
+            calls125Resume=calls125Phone=calls125Release=false;
             missions13Offer=i;missions13OfferLeft=30;
             Missions13OfferText(a.Texts[a.Message],missions13Book.People[a.Giver].Name,a.Texts[a.Yes],a.Texts[a.No]);
         }
         bool Missions13Begin(int i,int by=0){
             if(RefuseOdd84(LaneOdd84.Mission))return false;
             if(SharedOdd84(false)){Tell("Wait for the street encounter to end");return false;}
-            if(Coop16Ask(C16Begin,i)){missions13Offer=-1;return true;}
+            if(Coop16Ask(C16Begin,i)){missions13Offer=missions13Later=-1;return true;}
             if(!missions13.CanStart(i)){Tell("Not just now");return false;}
             // A borrowed vehicle still on loan goes back first.
             Missions13GiveBack();
@@ -284,7 +339,7 @@ namespace Amherst
             missions13RouteDirty=true;
             coop29Starter=missions13HotGuest=by;
             heist29Taken=false;
-            missions13Offer=-1;missions13Tracked=-1;missions13LastDone=-1;missions13SkyAsked=-1;
+            missions13Offer=missions13Later=-1;missions13Tracked=-1;missions13LastDone=-1;missions13SkyAsked=-1;
             System.Array.Clear(coop16Drove,0,coop16Drove.Length);
             Missions13ClearGivers();
             Missions13ClearCard();
@@ -301,9 +356,10 @@ namespace Amherst
             Coop16MissionEvent(in e);
             switch(e.Kind){
                 case A13.EventKind.Message:
-                    if(coop16ServerOn)break;
-                    if(BusyCall46()||RaceBusy23||Events16First||Switch30Scene)missions13Later=e.A;
-                    else if(missions13Offer<0){Missions13Ask(e.A);missions13OfferLeft=22;QuestCue76("message");}
+                    if(coop16ServerOn||missions13Later>=0||missions13Offer>=0&&(calls125Phone||missions13Offer==e.A))break;
+                    Calls125Park(e.A,true,22,false);
+                    // Guest packets can arrive before this frame's hand actions.
+                    if(!coop16Client)Calls125Update();
                     break;
                 case A13.EventKind.Say:Missions13Said(e.Who,e.Text,e.Seconds);break;
                 case A13.EventKind.Goal:Missions13GoalChanged();QuestCue76(e.A==0?"quest":"step");missions13RouteDirty=true;break;

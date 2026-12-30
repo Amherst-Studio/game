@@ -13,7 +13,7 @@ namespace Amherst
     // A frame's props belong to one producer. Reuse its renderers and hide the unused tail.
     internal sealed class Street20Props
     {
-        readonly List<(MeshFilter filter,MeshRenderer renderer,Material first,Material second)> slots=new();
+        readonly List<(MeshFilter filter,MeshRenderer renderer,Material first,Material second,Blur129.Slot blur129)> slots=new();
         readonly List<Material> materials77=new(2);
         int used,visible;
 
@@ -25,18 +25,21 @@ namespace Amherst
                 var renderer=go.AddComponent<MeshRenderer>().Unbounced();
                 // The probe changes layers between renders, after GPU culling has been prepared.
                 if(Valley.Probe("-grip77Probe"))renderer.sortingOrder=1;
-                slots.Add((filter,renderer,null,null));
+                slots.Add((filter,renderer,null,null,default));
             }
             var slot=slots[used];
-            if(slot.filter.sharedMesh!=mesh)slot.filter.sharedMesh=mesh;
+            bool same129=slot.filter.sharedMesh==mesh;
+            slot.blur129.Pose(slot.renderer,pose,used<visible&&same129&&slot.first==first);
+            if(!same129)slot.filter.sharedMesh=mesh;
             if(slot.first!=first||slot.second!=second){
                 // A changing draw order can swap slots every frame.
                 materials77.Clear();
                 materials77.Add(first);
                 if(second)materials77.Add(second);
                 slot.renderer.SetSharedMaterials(materials77);
-                slots[used]=(slot.filter,slot.renderer,first,second);
+                Blur129.MaterialPass(first);Blur129.MaterialPass(second);
             }
+            slots[used]=(slot.filter,slot.renderer,first,second,slot.blur129);
             slot.renderer.shadowCastingMode=cast?ShadowCastingMode.On:ShadowCastingMode.Off;
             slot.renderer.receiveShadows=receive;
             var tr=slot.filter.transform;
@@ -304,7 +307,7 @@ namespace Amherst
                 if(!f.alive||Guns27Dead(f)||f.rag!=null||f.state==FolkState.Sitting&&!Factions28Member(f))continue;
                 var rel=f.map-player;
                 float d=rel.sqrMagnitude;
-                if(d<best&&Vector2.Dot(rel.normalized,dir)>.15f){best=d;found=i;}
+                if(d<best&&Vector2.Dot(rel.normalized,dir)>.15f&&Fix126Reach(walker.position,data.World(f.map,f.lift),Knife20Reach)){best=d;found=i;}
             }
             return found;
         }
@@ -324,7 +327,8 @@ namespace Amherst
             foreach(var o in street13Officers){
                 if(o==null||!o.on||o.rag!=null)continue;
                 var rel=o.map-player;
-                if(rel.sqrMagnitude>Knife20Reach*Knife20Reach||Vector2.Dot(rel.normalized,dir)<.15f)continue;
+                if(o.guns27Dead||rel.sqrMagnitude>Knife20Reach*Knife20Reach||Vector2.Dot(rel.normalized,dir)<.15f||
+                    !Fix126Reach(walker.position,data.World(o.map,town.WalkLift(o.map)),Knife20Reach))continue;
                 if(coop16PoliceFor<=0)Knife20EmitPuffs(data.World(o.map,town.WalkLift(o.map)+1.15f),0,5);
                 if(Fight30ReportOfficer(o,3,dir))return;
                 Coop29StrikeOfficer(o,1,3,dir);

@@ -144,11 +144,12 @@ namespace Amherst
             Hoops21Host.hoops21Live?.Hoops21DrawHud(i4Layer);
             I4On("pond");Swim21Hud();DrawPondSkips();
             I4On("bike");TriumphHud();Lake27Hud();
+            arrest125Cue=Arrest125Cue.None;
             HudHooks();
             I4On("players");Coop16Hud();
             I4On("messages");
             if(memory22!=null)try{TalkPrompt22();}catch(System.Exception e){TalkFault22(e);}
-            string hint=BailHint70()??Hint14??(rooms19Room!=null?Pad16Hints.Either("{Phone} PHONE     {Camera} VIEW     {Map} MAP","{Wheel} + {Look}: VIEW     {Raise} PHONE     {OpenMap} MAP"):walking?live14?
+            string hint=BailHint70()??Hint14??(arrest125Cue!=Arrest125Cue.None?"":rooms19Room!=null?Pad16Hints.Either("{Phone} PHONE     {Camera} VIEW     {Map} MAP","{Wheel} + {Look}: VIEW     {Raise} PHONE     {OpenMap} MAP"):walking?live14?
                 Pad16Hints.Either("{EnterExit} CAR     {Phone} PHONE     {Traveler} SWITCH     {Inspect} INSPECT     {Camera} VIEW     {Map} MAP","{Wheel} + {Look}: SWITCH, INSPECT, VIEW     {Board} CAR     {Raise} PHONE     {OpenMap} MAP"):
                 Pad16Hints.Either("{EnterExit} CAR     {Traveler} SWITCH     {Inspect} INSPECT     {Camera} VIEW     {Map} MAP","{Wheel} + {Look}: SWITCH, INSPECT, VIEW     {Board} CAR     {OpenMap} MAP"):
                 !cruise&&Mathf.Abs(speed)<.2f?Pad16Hints.Either("{EnterExit} WALK     {Traveler} SWITCH     {SwapCar} CAR     {Paint} PAINT     {Inspect} INSPECT     {Map} MAP","{Wheel} + {Look}: SWITCH, CAR, PAINT, INSPECT     {Board} WALK     {OpenMap} MAP"):

@@ -54,26 +54,36 @@ namespace Amherst
             for(int p=0;p<Upgrades20.Parts;p++)Upgrades20.Set(car,p,Coop29Part(build,p));
             return car;
         }
+        // Garage IDs follow the car through title sales and reconnects.
+        int garage128Next;
         int Coop29Garage(Car20 c){
-            int index=Upgrades20Cars.IndexOf(c)+1;
-            return index>0&&index<=8191?(Coop16Me<<13)|index:0;
+            if(c==null||c.own>=0||!Upgrades20Cars.Contains(c))return 0;
+            if(c.garage128Id==0){
+                if(garage128Next>=8191)return 0;
+                c.garage128Id=++garage128Next;
+            }
+            return (Coop16Me<<13)|c.garage128Id;
         }
         void Coop29OfferCar(Car20 c,bool driving=false){
             int garage=Coop29Garage(c);
             if(garage==0)return;
-            Coop29QueueReturn(3,Coop29CarCode(c.type,c.paint,c.heading),new Vector2(c.x,c.y),garage|(Coop29Pack(c)<<16)|(driving?int.MinValue:0));
+            c.garage128Pending=coop16Client;
+            Coop29QueueReturn(3,Coop29CarCode(c.type,c.paint,c.heading),new Vector2(c.x,c.y),garage|(Coop29Pack(c)<<16)|(driving?int.MinValue:0),c.cars128Id);
+        }
+        Car20 Garage128Car(int garage){
+            int id=garage&8191;
+            if(id==0||garage>>13!=Coop16Me||upgrades20Book==null)return null;
+            foreach(var c in upgrades20Book.cars)if(c.own<0&&c.garage128Id==id)return c;
+            return null;
         }
         Car20 Coop29LocalCar(int garage,int appearance){
-            if(garage==0||garage>>13!=Coop16Me||upgrades20Book==null)return null;
-            int index=(garage&8191)-1;
-            if((uint)index>=upgrades20Book.cars.Count)return null;
-            var c=upgrades20Book.cars[index];
-            return c.own<0&&Coop29Paint(c.type,c.paint)==appearance?c:null;
+            var c=Garage128Car(garage);
+            return c!=null&&Coop29Paint(c.type,c.paint)==appearance?c:null;
         }
         void Coop29ParkBuild(in Coop29Item t){
             var c=Coop29LocalCar(t.garage,t.data);
             if(c==null)return;
-            c.x=t.x;c.y=t.y;c.heading=t.yaw;
+            c.x=t.x;c.y=t.y;c.heading=t.yaw;c.cars128Id=t.cars128Id;
         }
         internal bool Coop29CanFit(in Listed20 l){
             if(!coop16On||l.type<0)return true;
@@ -93,7 +103,7 @@ namespace Amherst
         internal void Upgrades20List(List<Listed20> into,Vector2 near){
             into.Clear();
             for(int row=0;row<OwnCount78;row++){
-                int model=ModelAt78(row),slot=model<0?3:model;
+                int model=ModelAt78(row),slot=Slot124(model);
                 into.Add(new Listed20{car=Upgrades20Own(slot),type=-1-slot});
             }
             // Rally cars are as entered: nothing sold here would be fitted to them.
@@ -112,16 +122,16 @@ namespace Amherst
         internal Car20 Upgrades20Keep(in Listed20 l,float heading0){
             if(l.car!=null)return l.car;
             var made=new Car20{type=l.type,paint=l.paint,x=l.at.x,y=l.at.y,heading=heading0};
-            foreach(var slot in street13Left)if((slot.map-l.at).sqrMagnitude<.01f)made.heading=Heading(slot.forward);
+            foreach(var slot in street13Left)if((slot.map-l.at).sqrMagnitude<.01f){made.heading=Heading(slot.forward);made.cars128Id=slot.cars128Id;}
             Upgrades20Cars.Add(made);return made;
         }
         internal VehicleTable Upgrades20Stock(Car20 c,int type){
             if(c!=null&&c.own>=0)return c.own==0?VehicleTables.Coupe:c.own==1?VehicleTables.Roadster:
-                Tune18Row(c.own==2?Cars18.Muscle:Cars18.Hatchback);
+                Tune18Row(ShapeOf78(ModelOfSlot124(c.own)));
             return type==-1?VehicleTables.Coupe:type==-2?VehicleTables.Roadster:Tune18Row(type);
         }
         internal static string Upgrades20Title(in Listed20 l){
-            if(l.type<0)return NameOf78(l.type==-4?-1:-1-l.type);
+            if(l.type<0)return NameOf78(ModelOfSlot124(-1-l.type));
             if(l.type==Cars18.Muscle){
                 int model78=RareModel78(l.type,l.paint);
                 return "Kept "+Models78[model78<0?2:model78];
@@ -143,32 +153,6 @@ namespace Amherst
                 Upgrades20Cars.Add(made);done=true;
                 Upgrades20Stand(made);Upgrades20Save();
             }catch(Exception e){Cars20Fail(e);}
-        }
-
-        // ---- manual cars for sale at the tuning shop ----
-        internal const int Manual20Price=420;
-        internal static void Manual20Stock(List<(int type,int paint)> into){
-            into.Clear();
-            var seen=new List<string>();
-            for(int type=0;type<tune18Kind.Length&&into.Count<4;type++){
-                var row=tune18Kind[type];
-                if(type==Cars18.Muscle||!Manual20.Trimmable(row)||seen.Contains(row.Name))continue;
-                for(int paint=0;paint<12;paint++)if(Manual20.Trim(type,paint)){into.Add((type,paint));seen.Add(row.Name);break;}
-            }
-        }
-        internal bool Manual20Deliver(int type,int paint,Vector2 near){
-            for(int i=0;i<24;i++){
-                var at=near+new Vector2((i%2==0?1:-1)*3.2f*((i/2)%3),((i/6)%2==0?1:-1)*6f*(1+i/12));
-                if(town.Blocked(at,1.2f)||town.InBuilding(at))continue;
-                bool taken=false;
-                foreach(var c in Upgrades20Cars)if(c.own<0&&(new Vector2(c.x,c.y)-at).sqrMagnitude<20)taken=true;
-                if(coop16On)foreach(var slot in street13Left)if((slot.map-at).sqrMagnitude<20)taken=true;
-                if(taken||(parked-at).sqrMagnitude<20)continue;
-                var car20=new Car20{type=type,paint=paint,x=at.x,y=at.y,heading=0};
-                Upgrades20Cars.Add(car20);Upgrades20Stand(car20);Upgrades20Save();
-                return true;
-            }
-            return false;
         }
 
         // ---- the numbers ----

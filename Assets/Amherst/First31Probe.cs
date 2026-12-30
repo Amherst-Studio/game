@@ -1,6 +1,8 @@
 #if AMHERST_TESTS
 using System.Collections;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using Amherst.Net16;
 using A13=Amherst.Activities;
 
 namespace Amherst
@@ -47,6 +49,111 @@ namespace Amherst
         IEnumerator Minute46(int minute){
             elapsed46=Mathf.Max(elapsed46,60*minute);
             yield return Shot("first31-"+minute);
+        }
+
+        // Cross the interruption and the first clear frame with the same answer held.
+        IEnumerator Calls125First(){
+            var yes=missions13Digits[0];
+            float left=missions13OfferLeft;
+            try{
+                fireNear46=true;
+                Missions13Hold(yes,true);castTaps.Add(yes);
+                Missions13Buttons();
+                Missions13Check(missions13Offer<0&&missions13Later==hattie46&&!Missions13OnJob&&calls125Left==left,
+                    "calls125 fire parks the open call before input");
+                fireNear46=false;
+                yield return null;
+                Missions13Check(missions13Offer==hattie46&&missions13Later<0&&missions13OfferLeft==left,
+                    $"calls125 first clear frame left={missions13OfferLeft:F3} expected={left:F3}");
+                yield return null;
+                Missions13Check(!Missions13OnJob&&missions13Offer==hattie46,"calls125 held answer ignored");
+            }finally{
+                fireNear46=false;castTaps.Remove(yes);Missions13Hold(yes,false);
+            }
+            yield return null;
+        }
+
+        // The host accepts while this guest is swinging. Exercise the actual mission snapshot.
+        void Calls125Friend(){
+            var saved=missions13;
+            float swing=street13Swing;
+            try{
+                var host=new A13.Engine(missions13Book,1);
+                var w=new Net16Writer(4096);
+                host.In.Request46=hattie46;host.Step(.01f);
+                missions13=new A13.Engine(missions13Book,1);coop16Client=true;
+                street13Swing=0;
+                Missions13Event(new A13.Event{Kind=A13.EventKind.Message,A=hattie46});
+                Calls125Update();
+                Missions13Check(missions13Later==hattie46&&missions13Offer<0,"calls125 ring waits for host eligibility");
+                host.Coop16Write(w);
+                bool read=missions13.Coop16Read(new Net16Reader().Set(w.Data,0,w.Length));
+                Calls125Update();
+                Missions13Check(read&&missions13Offer<0&&missions13Later==hattie46&&missions13.Offered[hattie46],
+                    "calls125 guest receives the ring before the snapshot and waits through a swing");
+                bool started=host.Start(hattie46);
+                w=new Net16Writer(4096);host.Coop16Write(w);
+                read=missions13.Coop16Read(new Net16Reader().Set(w.Data,0,w.Length));
+                Calls125Update();
+                missions13.Coop16Idle();street13Swing=-1;Calls125Update();
+                Missions13Check(started&&read&&missions13Offer<0&&missions13Later<0,
+                    $"calls125 accepted on host, no return after idle, snapshot bytes={w.Length}");
+            }finally{
+                missions13=saved;coop16Client=false;street13Swing=swing;
+                missions13Offer=missions13Later=-1;
+            }
+        }
+
+        IEnumerator Calls125Later(){
+            Missions13Check(!Calls125Pose(5,0)&&!Calls125Pose(5,128)&&Calls125Pose(5,255)&&Calls125Pose(24,100)&&
+                Calls125Pose(6,255)&&Calls125Pose(7,0)&&Calls125Pose(3,0),"calls125 guest hold phases");
+            var stage=life21Stage;var at=life21At;
+            life21Stage=Life21Stage.Call;life21At=player+Vector2.right*500;
+            bool distant=Calls125Crash();
+            life21Stage=stage;life21At=at;
+            Missions13Check(!distant,"calls125 bystander 500 m away is free");
+            Calls125Friend();
+            var e=missions13;
+            guns27Mouse=InputSystem.AddDevice<Mouse>();guns27Raw=true;
+            try{
+                Arms29Give(7,12);Arms29Draw(7);
+                Guns27Buttons(true,false);yield return Guns27Wait(.5f);
+                var eye=lens.transform;
+                HoldCamera(eye.position,eye.position+eye.forward,lens.fieldOfView);
+                e.In.Request46=board46;e.In.HoldCalls36=false;e.Step(.01f);Missions13Drain();
+                Missions13Event(new A13.Event{Kind=A13.EventKind.Message,A=dob46});
+                yield return Missions13Press(missions13Digits[0]);
+                Missions13Check(guns27Aiming&&e.Offered[board46]&&missions13Later==board46&&missions13Offer<0&&!Missions13OnJob,
+                    "calls125 aiming keeps the first incoming ID and ignores an answer");
+                yield return Shot("calls125-aim");
+                long before=System.GC.GetAllocatedBytesForCurrentThread();
+                for(int n=0;n<64;n++)Calls125Update();
+                long bytes=System.GC.GetAllocatedBytesForCurrentThread()-before;
+                Missions13Check(bytes==0,$"calls125 64 warm checks bytes={bytes}");
+                Missions13Ask(dob46);
+                yield return null;
+                Missions13Check(missions13Offer==dob46&&missions13Later==board46,"calls125 direct talk keeps priority");
+                yield return Missions13Press(missions13Digits[1]);
+                Guns27Buttons(false,false);
+                float clear=Time.realtimeSinceStartup;
+                while(missions13Offer<0&&Time.realtimeSinceStartup-clear<2)yield return null;
+                float delay=Time.realtimeSinceStartup-clear;
+                int shown=calls125Shown;
+                yield return Missions13Frames(3);
+                Missions13Check(delay<=2&&missions13Offer==board46&&missions13Later<0&&calls125Shown==shown,
+                    $"calls125 one return after aim seconds={delay:F3}");
+                yield return Shot("calls125-clear");
+                guns27Reload=.3f;arms29ReloadRow=arms29Held;
+                yield return null;
+                Missions13Check(missions13Offer<0&&missions13Later==board46,"calls125 reload interrupts the open card");
+                yield return Shot("calls125-reload");
+                yield return Guns27Wait(.5f);
+                Missions13Check(missions13Offer==board46&&missions13Later<0,"calls125 reload releases the card");
+                yield return Missions13Press(missions13Digits[1]);
+                Missions13Check(missions13Offer<0&&missions13Later<0&&Missed47(board46),"calls125 missed call stays in Messages");
+            }finally{
+                ReleaseCamera();guns27Raw=false;InputSystem.RemoveDevice(guns27Mouse);guns27Mouse=null;Guns27Holster();
+            }
         }
 
         IEnumerator FirstProbe46(){
@@ -105,6 +212,7 @@ namespace Amherst
                 while(sat46>=0&&ring46<0&&Time.realtimeSinceStartup-sat46<5)yield return null;
                 Missions13Check(sat46>=0&&ring46>=sat46&&ring46-sat46<=5&&missions13.Offered[hattie46],$"first31 fire clear seat={sat46:F3} ring={ring46:F3} delay={ring46-sat46:F3}");
                 yield return Minute46(1);
+                yield return Calls125First();
                 float yes=Time.realtimeSinceStartup;
                 yield return Missions13Press(missions13Digits[0]);
                 while(route46<0&&Time.realtimeSinceStartup-yes<1)yield return null;
@@ -142,6 +250,7 @@ namespace Amherst
                     Missions13Check(tips46[i]<=1,$"first31 {Mark31.Names[i]} hints={tips46[i]}");
                 }
                 Missions13Check(total>0,$"first31 total hints={total}");
+                yield return Calls125Later();
                 // Whoever says no to Hattie must still get events and calls.
                 stage46=Start46.Hattie;idle46=0;elapsed46=100;
                 float no=Time.realtimeSinceStartup;

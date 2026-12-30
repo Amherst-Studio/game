@@ -743,6 +743,15 @@ namespace Amherst
                 yield return Missions13Wait(.2f);yield break;
             }
             // The right seat first.
+            if(into>=0&&Bike29Loan==into&&e.Now.Id=="railtrail"){
+                // The bicycle keeps walking true. Wait for the whistle before pedaling.
+                if(list==null)yield return null;
+                else{
+                    var end=missions13Book.Places[missions13Book.FindPlace("trail_end")];
+                    yield return Blur131RideTrail(new Vector2(end.X,end.Y));
+                }
+                yield break;
+            }
             if(into>=0&&(walking||missions13LoanActor!=into)){yield return Missions13Board(into);yield break;}
             if(foot&&!walking){yield return Missions13Out();yield break;}
             if(drive&&walking){yield return Missions13Enter();yield break;}
@@ -940,6 +949,7 @@ namespace Amherst
         // Into the borrowed vehicle of the activity.
         IEnumerator Missions13Board(int k){
             var a=missions13Actors[k];
+            if(Bike29Loan==k)yield break;
             if(missions13LoanActor==k){yield return Missions13Enter();yield break;}
             if(!walking){
                 if(Vector2.Distance(player,a.at)>40)yield return Missions13Travel(a.at,false,14);
@@ -947,10 +957,12 @@ namespace Amherst
                 yield break;
             }
             // Up to its side, as somebody getting in does.
-            if(Vector2.Distance(player,a.at)>2)yield return Missions13Travel(a.at,true,2.1f);
+            float reach=a.model=="bicycle"?1.1f:2.1f;
+            if(Vector2.Distance(player,a.at)>2)yield return Missions13Travel(a.at,true,reach);
+            if(Bike29Loan==k)yield break;
             yield return Missions13Press(Key.F);
             yield return Missions13Frames(5);
-            if(missions13LoanActor!=k){
+            if(missions13LoanActor!=k&&Bike29Loan!=k){
                 Missions13Note($"F did not borrow actor {k}: distance {Vector2.Distance(player,a.at):F1} walking {walking} {toast}");
                 yield return Missions13Wait(2);
             }
@@ -1007,7 +1019,7 @@ namespace Amherst
             if(InParkedCar(p+Vector2.right*.25f)||InParkedCar(p-Vector2.right*.25f)||InParkedCar(p+Vector2.up*.25f)||InParkedCar(p-Vector2.up*.25f))return true;
             for(int k=0;k<missions13.CastCount;k++){
                 var a=missions13Actors[k];
-                if(!a.here||a.kind==A13.Stuff.Person||k==missions13LoanActor)continue;
+                if(!a.here||a.kind==A13.Stuff.Person||k==missions13LoanActor||a.model=="bicycle")continue;   // one steps right up to a bicycle
                 float r=a.kind==A13.Stuff.Vehicle?1.7f:a.model=="couch"||a.model=="giant_pumpkin"?1.05f:0;
                 if((p-a.at).sqrMagnitude<r*r)return true;
             }

@@ -1,0 +1,2055 @@
+{
+  "lines": [
+    {
+      "group": "lord.officer",
+      "voice": 380,
+      "female": false,
+      "text": "Where's my horse? I was in Montreal a moment ago.",
+      "file": "v127_lord00.ogg"
+    },
+    {
+      "group": "lord.officer",
+      "voice": 380,
+      "female": false,
+      "text": "You there. Stand to attention. Whose green is this?",
+      "file": "v127_lord01.ogg"
+    },
+    {
+      "group": "lord.neighbor",
+      "voice": 381,
+      "female": true,
+      "text": "It's the Common. We all use it.",
+      "file": "v127_lord02.ogg"
+    },
+    {
+      "group": "lord.officer",
+      "voice": 380,
+      "female": false,
+      "text": "Amherst! Well, that's settled. It belongs to me.",
+      "file": "v127_lord03.ogg"
+    },
+    {
+      "group": "lord.neighbor",
+      "voice": 381,
+      "female": true,
+      "text": "The meeting will come to order. First up, the sidewalks.",
+      "file": "v127_lord04.ogg"
+    },
+    {
+      "group": "lord.officer",
+      "voice": 380,
+      "female": false,
+      "text": "I call this meeting to order! Who's been sitting in my chair?",
+      "file": "v127_lord05.ogg"
+    },
+    {
+      "group": "lord.resident",
+      "voice": 382,
+      "female": false,
+      "text": "Sir, you get two minutes, same as everybody else.",
+      "file": "v127_lord06.ogg"
+    },
+    {
+      "group": "lord.officer",
+      "voice": 380,
+      "female": false,
+      "text": "Two minutes? I had an entire province.",
+      "file": "v127_lord07.ogg"
+    },
+    {
+      "group": "lord.neighbor",
+      "voice": 381,
+      "female": true,
+      "text": "Here's that book you wanted. The letters are in the back.",
+      "file": "v127_lord08.ogg"
+    },
+    {
+      "group": "lord.officer",
+      "voice": 380,
+      "female": false,
+      "text": "My biography! Read me the dedication.",
+      "file": "v127_lord09.ogg"
+    },
+    {
+      "group": "lord.resident",
+      "voice": 382,
+      "female": false,
+      "text": "It's a history of the people who lived here before you.",
+      "file": "v127_lord10.ogg"
+    },
+    {
+      "group": "lord.officer",
+      "voice": 380,
+      "female": false,
+      "text": "I see. Perhaps we'll skip the reading.",
+      "file": "v127_lord11.ogg"
+    },
+    {
+      "group": "lord.officer",
+      "voice": 380,
+      "female": false,
+      "text": "Lord Jeffery Amherst. General of His Majesty's forces. It's 1760.",
+      "file": "v127_lord12.ogg"
+    },
+    {
+      "group": "lord.neighbor",
+      "voice": 381,
+      "female": true,
+      "text": "I know who you are. I've read what you wrote.",
+      "file": "v127_lord13.ogg"
+    },
+    {
+      "group": "lord.neighbor",
+      "voice": 381,
+      "female": true,
+      "text": "In 1763, you urged the use of smallpox against Native people.",
+      "file": "v127_lord14.ogg"
+    },
+    {
+      "group": "lord.resident",
+      "voice": 382,
+      "female": false,
+      "text": "People here remember that. You don't speak for this town.",
+      "file": "v127_lord15.ogg"
+    },
+    {
+      "group": "lord.officer",
+      "voice": 380,
+      "female": false,
+      "text": "You. I'll require an aide.",
+      "file": "v127_lord16.ogg"
+    },
+    {
+      "group": "lord.officer",
+      "voice": 380,
+      "female": false,
+      "text": "First, fetch my tribute from the shop. I'll accept pies.",
+      "file": "v127_lord17.ogg"
+    },
+    {
+      "group": "lord.neighbor",
+      "voice": 381,
+      "female": true,
+      "text": "They'll give you a receipt. That's about it.",
+      "file": "v127_lord18.ogg"
+    },
+    {
+      "group": "lord.officer",
+      "voice": 380,
+      "female": false,
+      "text": "A bill? For me?",
+      "file": "v127_lord19.ogg"
+    },
+    {
+      "group": "lord.officer",
+      "voice": 380,
+      "female": false,
+      "text": "Second, arrest that iron fellow taking coins by the road.",
+      "file": "v127_lord20.ogg"
+    },
+    {
+      "group": "lord.officer",
+      "voice": 380,
+      "female": false,
+      "text": "Parking meter, I place you under arrest!",
+      "file": "v127_lord21.ogg"
+    },
+    {
+      "group": "lord.resident",
+      "voice": 382,
+      "female": false,
+      "text": "He's got another forty minutes on the clock.",
+      "file": "v127_lord22.ogg"
+    },
+    {
+      "group": "lord.officer",
+      "voice": 380,
+      "female": false,
+      "text": "Third, flag down the prison coach. The long one with all the windows.",
+      "file": "v127_lord23.ogg"
+    },
+    {
+      "group": "lord.neighbor",
+      "voice": 381,
+      "female": true,
+      "text": "That's the bus. It's free. You still have to wait in line.",
+      "file": "v127_lord24.ogg"
+    },
+    {
+      "group": "lord.officer",
+      "voice": 380,
+      "female": false,
+      "text": "The prisoners are getting off. Why is nobody stopping them?",
+      "file": "v127_lord25.ogg"
+    },
+    {
+      "group": "lord.resident",
+      "voice": 382,
+      "female": false,
+      "text": "They voted. You can be in charge of the lost and found.",
+      "file": "v127_lord26.ogg"
+    },
+    {
+      "group": "lord.officer",
+      "voice": 380,
+      "female": false,
+      "text": "My first appointment, and I've already lost my hat.",
+      "file": "v127_lord27.ogg"
+    },
+    {
+      "group": "lord.officer",
+      "voice": 380,
+      "female": false,
+      "text": "You dispute my title? I demand satisfaction.",
+      "file": "v127_lord28.ogg"
+    },
+    {
+      "group": "lord.officer",
+      "voice": 380,
+      "female": false,
+      "text": "Ten paces. Turn on my word.",
+      "file": "v127_lord29.ogg"
+    },
+    {
+      "group": "lord.officer",
+      "voice": 380,
+      "female": false,
+      "text": "Ready. Aim. Fire!",
+      "file": "v127_lord30.ogg"
+    },
+    {
+      "group": "lord.officer",
+      "voice": 380,
+      "female": false,
+      "text": "That was the flint.",
+      "file": "v127_lord31.ogg"
+    },
+    {
+      "group": "lord.officer",
+      "voice": 380,
+      "female": false,
+      "text": "I distinctly remember loading this in June.",
+      "file": "v127_lord32.ogg"
+    },
+    {
+      "group": "lord.neighbor",
+      "voice": 381,
+      "female": true,
+      "text": "Want me to stand here till next June?",
+      "file": "v127_lord33.ogg"
+    },
+    {
+      "group": "lord.officer",
+      "voice": 380,
+      "female": false,
+      "text": "Do they really know what I wrote?",
+      "file": "v127_lord34.ogg"
+    },
+    {
+      "group": "lord.neighbor",
+      "voice": 381,
+      "female": true,
+      "text": "Yes. We read your letters. We teach them.",
+      "file": "v127_lord35.ogg"
+    },
+    {
+      "group": "lord.officer",
+      "voice": 380,
+      "female": false,
+      "text": "Then where might I be welcome?",
+      "file": "v127_lord36.ogg"
+    },
+    {
+      "group": "lord.resident",
+      "voice": 382,
+      "female": false,
+      "text": "Nowhere.",
+      "file": "v127_lord37.ogg"
+    },
+    {
+      "group": "lord.officer",
+      "voice": 380,
+      "female": false,
+      "text": "I'll go.",
+      "file": "v127_lord38.ogg"
+    },
+    {
+      "group": "lord.officer",
+      "voice": 380,
+      "female": false,
+      "text": "Stand back! I'm leaving!",
+      "file": "v127_lord39.ogg"
+    },
+    {
+      "group": "lord.officer",
+      "voice": 380,
+      "female": false,
+      "text": "Where's that blasted circle?",
+      "file": "v127_lord40.ogg"
+    },
+    {
+      "group": "lord.resident",
+      "voice": 382,
+      "female": false,
+      "text": "There he goes. Give him room.",
+      "file": "v127_lord41.ogg"
+    },
+    {
+      "group": "lord.officer",
+      "voice": 380,
+      "female": false,
+      "text": "My machine came apart. Have you seen a gold watch?",
+      "file": "v127_lord42.ogg"
+    },
+    {
+      "group": "lord.neighbor",
+      "voice": 381,
+      "female": true,
+      "text": "Something landed over there. I heard it ticking.",
+      "file": "v127_lord43.ogg"
+    },
+    {
+      "group": "lord.officer",
+      "voice": 380,
+      "female": false,
+      "text": "Wind it backward, please. Just to 1760.",
+      "file": "v127_lord44.ogg"
+    },
+    {
+      "group": "lord.resident",
+      "voice": 382,
+      "female": false,
+      "text": "Hear that? It's ticking the other way.",
+      "file": "v127_lord45.ogg"
+    },
+    {
+      "group": "lord.officer",
+      "voice": 380,
+      "female": false,
+      "text": "Ah. There's Montreal.",
+      "file": "v127_lord46.ogg"
+    },
+    {
+      "group": "lord.neighbor",
+      "voice": 381,
+      "female": true,
+      "text": "Shut it behind you.",
+      "file": "v127_lord47.ogg"
+    },
+    {
+      "group": "lord.officer",
+      "voice": 380,
+      "female": false,
+      "text": "It's going without me!",
+      "file": "v127_lord48.ogg"
+    },
+    {
+      "group": "lord.neighbor",
+      "voice": 381,
+      "female": true,
+      "text": "He left a mark on the grass.",
+      "file": "v127_lord49.ogg"
+    },
+    {
+      "group": "lord.resident",
+      "voice": 382,
+      "female": false,
+      "text": "Let's get back to the meeting.",
+      "file": "v127_lord50.ogg"
+    },
+    {
+      "group": "lord.neighbor",
+      "voice": 381,
+      "female": true,
+      "text": "I'll put the book back.",
+      "file": "v127_lord51.ogg"
+    },
+    {
+      "group": "lord.officer",
+      "voice": 380,
+      "female": false,
+      "text": "I asked for a coach. What do you mean, out of service?",
+      "file": "v127_lord52.ogg"
+    },
+    {
+      "group": "lord.officer",
+      "voice": 380,
+      "female": false,
+      "text": "This is a most irregular town.",
+      "file": "v127_lord53.ogg"
+    },
+    {
+      "group": "lord.officer",
+      "voice": 380,
+      "female": false,
+      "text": "Never mind the meter. It seems to have escaped.",
+      "file": "v127_lord54.ogg"
+    },
+    {
+      "group": "civic.director",
+      "voice": 1270,
+      "female": false,
+      "text": "Quiet, please. We're auditioning altos.",
+      "file": "v127_civic00.ogg"
+    },
+    {
+      "group": "civic.farmhand",
+      "voice": 1271,
+      "female": true,
+      "text": "That one's chewing her program.",
+      "file": "v127_civic01.ogg"
+    },
+    {
+      "group": "civic.director",
+      "voice": 1270,
+      "female": false,
+      "text": "She's memorizing it.",
+      "file": "v127_civic02.ogg"
+    },
+    {
+      "group": "civic.farmhand",
+      "voice": 1271,
+      "female": true,
+      "text": "Cards up when the ears go up. Speakers are in the stand.",
+      "file": "v127_civic03.ogg"
+    },
+    {
+      "group": "civic.director",
+      "voice": 1270,
+      "female": false,
+      "text": "Such a small voice. Such a long note.",
+      "file": "v127_civic04.ogg"
+    },
+    {
+      "group": "civic.farmhand",
+      "voice": 1271,
+      "female": true,
+      "text": "That scarf used to be the rest of the choir.",
+      "file": "v127_civic05.ogg"
+    },
+    {
+      "group": "civic.farmhand",
+      "voice": 1271,
+      "female": true,
+      "text": "How's the bass?",
+      "file": "v127_civic06.ogg"
+    },
+    {
+      "group": "civic.director",
+      "voice": 1270,
+      "female": false,
+      "text": "I can feel it in a tooth I don't have.",
+      "file": "v127_civic07.ogg"
+    },
+    {
+      "group": "civic.editor",
+      "voice": 1272,
+      "female": false,
+      "text": "Stop fanning. I'm halfway down the good side.",
+      "file": "v127_civic08.ogg"
+    },
+    {
+      "group": "civic.baker",
+      "voice": 1273,
+      "female": true,
+      "text": "The good side tells you when to add the butter.",
+      "file": "v127_civic09.ogg"
+    },
+    {
+      "group": "civic.editor",
+      "voice": 1272,
+      "female": false,
+      "text": "The other side just made me miss my old apartment.",
+      "file": "v127_civic10.ogg"
+    },
+    {
+      "group": "civic.baker",
+      "voice": 1273,
+      "female": true,
+      "text": "Recipe gets my name. Poem goes out alone.",
+      "file": "v127_civic11.ogg"
+    },
+    {
+      "group": "civic.editor",
+      "voice": 1272,
+      "female": false,
+      "text": "Our first review is in.",
+      "file": "v127_civic12.ogg"
+    },
+    {
+      "group": "civic.baker",
+      "voice": 1273,
+      "female": true,
+      "text": "One thumb, mostly vanilla. I'll take it.",
+      "file": "v127_civic13.ogg"
+    },
+    {
+      "group": "civic.buyer",
+      "voice": 1274,
+      "female": true,
+      "text": "Can I get another wrapper?",
+      "file": "v127_civic14.ogg"
+    },
+    {
+      "group": "civic.baker",
+      "voice": 1273,
+      "female": true,
+      "text": "For the cake this time?",
+      "file": "v127_civic15.ogg"
+    },
+    {
+      "group": "civic.moderator",
+      "voice": 1275,
+      "female": true,
+      "text": "Whoever just said ribbit, please stand.",
+      "file": "v127_civic16.ogg"
+    },
+    {
+      "group": "civic.recorder",
+      "voice": 1276,
+      "female": false,
+      "text": "That came from the old pond section.",
+      "file": "v127_civic17.ogg"
+    },
+    {
+      "group": "civic.moderator",
+      "voice": 1275,
+      "female": true,
+      "text": "We haven't had a pond here in ages.",
+      "file": "v127_civic18.ogg"
+    },
+    {
+      "group": "civic.recorder",
+      "voice": 1276,
+      "female": false,
+      "text": "We haven't had Town Meeting lately either. Here you are.",
+      "file": "v127_civic19.ogg"
+    },
+    {
+      "group": "civic.moderator",
+      "voice": 1275,
+      "female": true,
+      "text": "The chair recognizes the smaller chair.",
+      "file": "v127_civic20.ogg"
+    },
+    {
+      "group": "civic.recorder",
+      "voice": 1276,
+      "female": false,
+      "text": "Motion to move six inches closer to home. Carried.",
+      "file": "v127_civic21.ogg"
+    },
+    {
+      "group": "civic.moderator",
+      "voice": 1275,
+      "female": true,
+      "text": "We stand adjourned.",
+      "file": "v127_civic22.ogg"
+    },
+    {
+      "group": "civic.recorder",
+      "voice": 1276,
+      "female": false,
+      "text": "They've broken into subcommittees.",
+      "file": "v127_civic23.ogg"
+    },
+    {
+      "group": "routes.umpire",
+      "voice": 1277,
+      "female": false,
+      "text": "Three! I saw three little rear ends!",
+      "file": "v127_routes00.ogg"
+    },
+    {
+      "group": "routes.volunteer",
+      "voice": 1278,
+      "female": true,
+      "text": "I'm counting animals. You're counting exits.",
+      "file": "v127_routes01.ogg"
+    },
+    {
+      "group": "routes.umpire",
+      "voice": 1277,
+      "female": false,
+      "text": "I have never seen a more individual rear end.",
+      "file": "v127_routes02.ogg"
+    },
+    {
+      "group": "routes.volunteer",
+      "voice": 1278,
+      "female": true,
+      "text": "There. That little fork in the spots. Watch it come back.",
+      "file": "v127_routes03.ogg"
+    },
+    {
+      "group": "routes.umpire",
+      "voice": 1277,
+      "female": false,
+      "text": "I owe that fellow an apology.",
+      "file": "v127_routes04.ogg"
+    },
+    {
+      "group": "routes.volunteer",
+      "voice": 1278,
+      "female": true,
+      "text": "Write it small. He travels light.",
+      "file": "v127_routes05.ogg"
+    },
+    {
+      "group": "routes.volunteer",
+      "voice": 1278,
+      "female": true,
+      "text": "Three trips. Two animals. Fine.",
+      "file": "v127_routes06.ogg"
+    },
+    {
+      "group": "routes.umpire",
+      "voice": 1277,
+      "female": false,
+      "text": "Next spring we validate parking.",
+      "file": "v127_routes07.ogg"
+    },
+    {
+      "group": "routes.conductor",
+      "voice": 1279,
+      "female": false,
+      "text": "Last call! Eleven miles of very little train!",
+      "file": "v127_routes08.ogg"
+    },
+    {
+      "group": "routes.tailor",
+      "voice": 1280,
+      "female": true,
+      "text": "He wanted a sleeper. I had drapes.",
+      "file": "v127_routes09.ogg"
+    },
+    {
+      "group": "routes.conductor",
+      "voice": 1279,
+      "female": false,
+      "text": "Get those two posts tight. We're losing a window.",
+      "file": "v127_routes10.ogg"
+    },
+    {
+      "group": "routes.tailor",
+      "voice": 1280,
+      "female": true,
+      "text": "Local or express? My elbow's getting tired.",
+      "file": "v127_routes11.ogg"
+    },
+    {
+      "group": "routes.conductor",
+      "voice": 1279,
+      "female": false,
+      "text": "Hadley! All change!",
+      "file": "v127_routes12.ogg"
+    },
+    {
+      "group": "routes.tailor",
+      "voice": 1280,
+      "female": true,
+      "text": "That's my third jacket getting off here.",
+      "file": "v127_routes13.ogg"
+    },
+    {
+      "group": "routes.tailor",
+      "voice": 1280,
+      "female": true,
+      "text": "You stood too close to the roller.",
+      "file": "v127_routes14.ogg"
+    },
+    {
+      "group": "routes.conductor",
+      "voice": 1279,
+      "female": false,
+      "text": "Is that a table for two on my knee?",
+      "file": "v127_routes15.ogg"
+    },
+    {
+      "group": "routes.trainee",
+      "voice": 1281,
+      "female": true,
+      "text": "He's been making change for zero since lunch.",
+      "file": "v127_routes16.ogg"
+    },
+    {
+      "group": "routes.magician",
+      "voice": 1282,
+      "female": false,
+      "text": "Pick an ear. Any ear.",
+      "file": "v127_routes17.ogg"
+    },
+    {
+      "group": "routes.trainee",
+      "voice": 1281,
+      "female": true,
+      "text": "Turn the tray around. He hasn't seen the fare.",
+      "file": "v127_routes18.ogg"
+    },
+    {
+      "group": "routes.magician",
+      "voice": 1282,
+      "female": false,
+      "text": "You mean I've been doing this for free?",
+      "file": "v127_routes19.ogg"
+    },
+    {
+      "group": "routes.trainee",
+      "voice": 1281,
+      "female": true,
+      "text": "Sir, your shoes are jingling.",
+      "file": "v127_routes20.ogg"
+    },
+    {
+      "group": "routes.magician",
+      "voice": 1282,
+      "female": false,
+      "text": "I've got enough in the left one for a sandwich.",
+      "file": "v127_routes21.ogg"
+    },
+    {
+      "group": "routes.trainee",
+      "voice": 1281,
+      "female": true,
+      "text": "Did he just go through the fare?",
+      "file": "v127_routes22.ogg"
+    },
+    {
+      "group": "routes.magician",
+      "voice": 1282,
+      "female": false,
+      "text": "I've been trying to get out of this act for years.",
+      "file": "v127_routes23.ogg"
+    },
+    {
+      "group": "campus.clerk",
+      "voice": 1283,
+      "female": true,
+      "text": "Pick that up before it costs another ounce!",
+      "file": "v127_campus00.ogg"
+    },
+    {
+      "group": "campus.administrator",
+      "voice": 1284,
+      "female": false,
+      "text": "I left a very short message.",
+      "file": "v127_campus01.ogg"
+    },
+    {
+      "group": "campus.clerk",
+      "voice": 1283,
+      "female": true,
+      "text": "You breathed for eleven inches.",
+      "file": "v127_campus02.ogg"
+    },
+    {
+      "group": "campus.administrator",
+      "voice": 1284,
+      "female": false,
+      "text": "I was finding a considerate way to say shut up.",
+      "file": "v127_campus03.ogg"
+    },
+    {
+      "group": "campus.clerk",
+      "voice": 1283,
+      "female": true,
+      "text": "Return address is your pants.",
+      "file": "v127_campus04.ogg"
+    },
+    {
+      "group": "campus.administrator",
+      "voice": 1284,
+      "female": false,
+      "text": "Can you tell them I'm in a meeting?",
+      "file": "v127_campus05.ogg"
+    },
+    {
+      "group": "campus.clerk",
+      "voice": 1283,
+      "female": true,
+      "text": "Hear that? That's the part we sent.",
+      "file": "v127_campus06.ogg"
+    },
+    {
+      "group": "campus.administrator",
+      "voice": 1284,
+      "female": false,
+      "text": "Can I get a roll of those for the office?",
+      "file": "v127_campus07.ogg"
+    },
+    {
+      "group": "campus.clerk",
+      "voice": 1283,
+      "female": true,
+      "text": "Fine. I'll put it in lost and found.",
+      "file": "v127_campus08.ogg"
+    },
+    {
+      "group": "campus.administrator",
+      "voice": 1284,
+      "female": false,
+      "text": "Quiet, please. This is a quiet floor.",
+      "file": "v127_campus09.ogg"
+    },
+    {
+      "group": "campus.clerk",
+      "voice": 1283,
+      "female": true,
+      "text": "Other end of the desk. Print his call.",
+      "file": "v127_campus10.ogg"
+    },
+    {
+      "group": "campus.marshal",
+      "voice": 1285,
+      "female": true,
+      "text": "The guest of honor is in one of these.",
+      "file": "v127_campus11.ogg"
+    },
+    {
+      "group": "campus.living_statue",
+      "voice": 1286,
+      "female": false,
+      "text": "I'm standing right here.",
+      "file": "v127_campus12.ogg"
+    },
+    {
+      "group": "campus.marshal",
+      "voice": 1285,
+      "female": true,
+      "text": "The other guest. The one with a base.",
+      "file": "v127_campus13.ogg"
+    },
+    {
+      "group": "campus.living_statue",
+      "voice": 1286,
+      "female": false,
+      "text": "Look for the square. My feet do curves.",
+      "file": "v127_campus14.ogg"
+    },
+    {
+      "group": "campus.living_statue",
+      "voice": 1286,
+      "female": false,
+      "text": "Oh, that's good. Who taught it to bow?",
+      "file": "v127_campus15.ogg"
+    },
+    {
+      "group": "campus.marshal",
+      "voice": 1285,
+      "female": true,
+      "text": "Loose bolt. We've decided to keep it.",
+      "file": "v127_campus16.ogg"
+    },
+    {
+      "group": "campus.marshal",
+      "voice": 1285,
+      "female": true,
+      "text": "Hold it. Hold it. Beautiful.",
+      "file": "v127_campus17.ogg"
+    },
+    {
+      "group": "campus.living_statue",
+      "voice": 1286,
+      "female": false,
+      "text": "I told you I can do bronze or hay fever. Pick one.",
+      "file": "v127_campus18.ogg"
+    },
+    {
+      "group": "campus.marshal",
+      "voice": 1285,
+      "female": true,
+      "text": "That's a wrap. Someone water the talent.",
+      "file": "v127_campus19.ogg"
+    },
+    {
+      "group": "campus.marshal",
+      "voice": 1285,
+      "female": true,
+      "text": "That's just hay. Quite a range, though.",
+      "file": "v127_campus20.ogg"
+    },
+    {
+      "group": "campus.living_statue",
+      "voice": 1286,
+      "female": false,
+      "text": "Are those my good leaves?",
+      "file": "v127_campus21.ogg"
+    },
+    {
+      "group": "campus.marshal",
+      "voice": 1285,
+      "female": true,
+      "text": "Presenting the bronze turnip of Amherst.",
+      "file": "v127_campus22.ogg"
+    },
+    {
+      "group": "campus.guide",
+      "voice": 1287,
+      "female": false,
+      "text": "Watch the roof when I add chapter six.",
+      "file": "v127_campus23.ogg"
+    },
+    {
+      "group": "campus.alum",
+      "voice": 1288,
+      "female": true,
+      "text": "Watch his left foot.",
+      "file": "v127_campus24.ogg"
+    },
+    {
+      "group": "campus.guide",
+      "voice": 1287,
+      "female": false,
+      "text": "This is a very sensitive scientific instrument.",
+      "file": "v127_campus25.ogg"
+    },
+    {
+      "group": "campus.alum",
+      "voice": 1288,
+      "female": true,
+      "text": "It's got your sock caught in it.",
+      "file": "v127_campus26.ogg"
+    },
+    {
+      "group": "campus.guide",
+      "voice": 1287,
+      "female": false,
+      "text": "Remarkable. The whole thing has stabilized.",
+      "file": "v127_campus27.ogg"
+    },
+    {
+      "group": "campus.alum",
+      "voice": 1288,
+      "female": true,
+      "text": "Put that dictionary down as a structural expense.",
+      "file": "v127_campus28.ogg"
+    },
+    {
+      "group": "campus.guide",
+      "voice": 1287,
+      "female": false,
+      "text": "We seem to have acquired a floor.",
+      "file": "v127_campus29.ogg"
+    },
+    {
+      "group": "campus.alum",
+      "voice": 1288,
+      "female": true,
+      "text": "Keep reading. I want an apartment with a view.",
+      "file": "v127_campus30.ogg"
+    },
+    {
+      "group": "campus.guide",
+      "voice": 1287,
+      "female": false,
+      "text": "The tour will now skip the science.",
+      "file": "v127_campus31.ogg"
+    },
+    {
+      "group": "campus.guide",
+      "voice": 1287,
+      "female": false,
+      "text": "It's a souvenir. The sinking part's a campus legend.",
+      "file": "v127_campus32.ogg"
+    },
+    {
+      "group": "campus.alum",
+      "voice": 1288,
+      "female": true,
+      "text": "Round the back. See the red lace?",
+      "file": "v127_campus33.ogg"
+    },
+    {
+      "group": "exhibits.grower",
+      "voice": 1289,
+      "female": true,
+      "text": "Quick. He's about to propose to a scoop.",
+      "file": "v127_exhibits00.ogg"
+    },
+    {
+      "group": "exhibits.critic",
+      "voice": 1290,
+      "female": false,
+      "text": "Pistachio. I can hear the little shells opening.",
+      "file": "v127_exhibits01.ogg"
+    },
+    {
+      "group": "exhibits.grower",
+      "voice": 1289,
+      "female": true,
+      "text": "Around back. Fourteen seconds till it's soup.",
+      "file": "v127_exhibits02.ogg"
+    },
+    {
+      "group": "exhibits.critic",
+      "voice": 1290,
+      "female": false,
+      "text": "There's a second flavor. Somebody just mowed it.",
+      "file": "v127_exhibits03.ogg"
+    },
+    {
+      "group": "exhibits.grower",
+      "voice": 1289,
+      "female": true,
+      "text": "Hadley grass. You still giving asparagus a ten?",
+      "file": "v127_exhibits04.ogg"
+    },
+    {
+      "group": "exhibits.critic",
+      "voice": 1290,
+      "female": false,
+      "text": "Ten. Is the rest of this ballot edible?",
+      "file": "v127_exhibits05.ogg"
+    },
+    {
+      "group": "exhibits.critic",
+      "voice": 1290,
+      "female": false,
+      "text": "My sash has instructions for steaming.",
+      "file": "v127_exhibits06.ogg"
+    },
+    {
+      "group": "exhibits.grower",
+      "voice": 1289,
+      "female": true,
+      "text": "Our first champion who pairs well with butter.",
+      "file": "v127_exhibits07.ogg"
+    },
+    {
+      "group": "exhibits.bellhop",
+      "voice": 1291,
+      "female": false,
+      "text": "Going up! Puffer's Pond! Next stop, nineteen twelve!",
+      "file": "v127_exhibits08.ogg"
+    },
+    {
+      "group": "exhibits.historian",
+      "voice": 1292,
+      "female": true,
+      "text": "The original elevator moved ice. No uniforms.",
+      "file": "v127_exhibits09.ogg"
+    },
+    {
+      "group": "exhibits.bellhop",
+      "voice": 1291,
+      "female": false,
+      "text": "One passenger. No luggage. Very little time.",
+      "file": "v127_exhibits10.ogg"
+    },
+    {
+      "group": "exhibits.historian",
+      "voice": 1292,
+      "female": true,
+      "text": "Third floor. Is anybody getting off?",
+      "file": "v127_exhibits11.ogg"
+    },
+    {
+      "group": "exhibits.historian",
+      "voice": 1292,
+      "female": true,
+      "text": "Is that a bed in the icehouse?",
+      "file": "v127_exhibits12.ogg"
+    },
+    {
+      "group": "exhibits.bellhop",
+      "voice": 1291,
+      "female": false,
+      "text": "It's a studio. Heat's extra.",
+      "file": "v127_exhibits13.ogg"
+    },
+    {
+      "group": "exhibits.bellhop",
+      "voice": 1291,
+      "female": false,
+      "text": "Room service. Your cube, madam.",
+      "file": "v127_exhibits14.ogg"
+    },
+    {
+      "group": "exhibits.historian",
+      "voice": 1292,
+      "female": true,
+      "text": "Perfect. I'll take the rest of my drink outside.",
+      "file": "v127_exhibits15.ogg"
+    },
+    {
+      "group": "exhibits.fitter",
+      "voice": 1293,
+      "female": true,
+      "text": "Hold up! I need a second opinion on a toe!",
+      "file": "v127_exhibits16.ogg"
+    },
+    {
+      "group": "exhibits.technician",
+      "voice": 1294,
+      "female": false,
+      "text": "I'm just turning around. Started Tuesday.",
+      "file": "v127_exhibits17.ogg"
+    },
+    {
+      "group": "exhibits.fitter",
+      "voice": 1293,
+      "female": true,
+      "text": "Heel first. Three toes. Save the middle one for steering.",
+      "file": "v127_exhibits18.ogg"
+    },
+    {
+      "group": "exhibits.technician",
+      "voice": 1294,
+      "female": false,
+      "text": "You got anything in a smaller dinosaur?",
+      "file": "v127_exhibits19.ogg"
+    },
+    {
+      "group": "exhibits.fitter",
+      "voice": 1293,
+      "female": true,
+      "text": "Every print. And she didn't even try them on.",
+      "file": "v127_exhibits20.ogg"
+    },
+    {
+      "group": "exhibits.technician",
+      "voice": 1294,
+      "female": false,
+      "text": "Give her my shift. I'm keeping the socks.",
+      "file": "v127_exhibits21.ogg"
+    },
+    {
+      "group": "exhibits.technician",
+      "voice": 1294,
+      "female": false,
+      "text": "Did those boots just curtsy?",
+      "file": "v127_exhibits22.ogg"
+    },
+    {
+      "group": "exhibits.fitter",
+      "voice": 1293,
+      "female": true,
+      "text": "Window display. Front and center. Sorry, loafers.",
+      "file": "v127_exhibits23.ogg"
+    },
+    {
+      "group": "dealer.max",
+      "voice": 320,
+      "female": false,
+      "text": "The windows are free. Everything behind them costs extra.",
+      "file": "v127_dealer320_0.ogg"
+    },
+    {
+      "group": "dealer.kit",
+      "voice": 321,
+      "female": true,
+      "text": "The third pedal is free. Lessons cost a sandwich.",
+      "file": "v127_dealer321_0.ogg"
+    },
+    {
+      "group": "dealer.june",
+      "voice": 322,
+      "female": true,
+      "text": "The last owner was a little old lady with a very heavy foot.",
+      "file": "v127_dealer322_0.ogg"
+    },
+    {
+      "group": "dealer.otis",
+      "voice": 323,
+      "female": false,
+      "text": "The paint has seen better days. So have I.",
+      "file": "v127_dealer323_0.ogg"
+    },
+    {
+      "group": "dealer.fern",
+      "voice": 324,
+      "female": true,
+      "text": "Bring a tape measure. Everyone lies about their couch.",
+      "file": "v127_dealer324_0.ogg"
+    },
+    {
+      "group": "dealer.bo",
+      "voice": 325,
+      "female": false,
+      "text": "That bed takes a ton of mulch or half a dorm room.",
+      "file": "v127_dealer325_0.ogg"
+    },
+    {
+      "group": "dealer.sal",
+      "voice": 326,
+      "female": false,
+      "text": "The dent was there when I met it.",
+      "file": "v127_dealer326_0.ogg"
+    },
+    {
+      "group": "dealer.pip",
+      "voice": 327,
+      "female": true,
+      "text": "We wash the mud off. You get to put it back.",
+      "file": "v127_dealer327_0.ogg"
+    },
+    {
+      "group": "dealer.flo",
+      "voice": 328,
+      "female": true,
+      "text": "That new car smell lasts until your first drive through.",
+      "file": "v127_dealer328_0.ogg"
+    },
+    {
+      "group": "dealer.lou",
+      "voice": 329,
+      "female": false,
+      "text": "One careful owner. We have no idea about the other two.",
+      "file": "v127_dealer329_0.ogg"
+    },
+    {
+      "group": "dealer.dex",
+      "voice": 330,
+      "female": false,
+      "text": "If you hear gravel, you picked the right road.",
+      "file": "v127_dealer330_0.ogg"
+    },
+    {
+      "group": "dealer.cal",
+      "voice": 332,
+      "female": false,
+      "text": "We include a spare. The tire, not the car.",
+      "file": "v127_dealer332_0.ogg"
+    },
+    {
+      "group": "dealer.jo",
+      "voice": 333,
+      "female": true,
+      "text": "You buy a truck, your friends all move the same week.",
+      "file": "v127_dealer333_0.ogg"
+    },
+    {
+      "group": "dealer.rae",
+      "voice": 334,
+      "female": true,
+      "text": "Our cup holders passed the big iced coffee test.",
+      "file": "v127_dealer334_0.ogg"
+    },
+    {
+      "group": "dealer.gus",
+      "voice": 335,
+      "female": false,
+      "text": "Go ahead and kick a tire. The tires know the drill.",
+      "file": "v127_dealer335_0.ogg"
+    },
+    {
+      "group": "dealer.nell",
+      "voice": 336,
+      "female": true,
+      "text": "The radio works. That covers most of the squeaks.",
+      "file": "v127_dealer336_0.ogg"
+    },
+    {
+      "group": "dealer.vic",
+      "voice": 337,
+      "female": false,
+      "text": "That color used to be two shades more confident.",
+      "file": "v127_dealer337_0.ogg"
+    },
+    {
+      "group": "dealer.max",
+      "voice": 320,
+      "female": false,
+      "text": "We take cash. We stopped taking promises.",
+      "file": "v127_dealer320_1.ogg"
+    },
+    {
+      "group": "dealer.kit",
+      "voice": 321,
+      "female": true,
+      "text": "Let me find you a smaller payment. Try first gear.",
+      "file": "v127_dealer321_1.ogg"
+    },
+    {
+      "group": "dealer.june",
+      "voice": 322,
+      "female": true,
+      "text": "My calculator says walk. It can be blunt.",
+      "file": "v127_dealer322_1.ogg"
+    },
+    {
+      "group": "dealer.otis",
+      "voice": 323,
+      "female": false,
+      "text": "I can knock off the pine tree air freshener.",
+      "file": "v127_dealer323_1.ogg"
+    },
+    {
+      "group": "dealer.fern",
+      "voice": 324,
+      "female": true,
+      "text": "That budget gets you the tailgate.",
+      "file": "v127_dealer324_1.ogg"
+    },
+    {
+      "group": "dealer.bo",
+      "voice": 325,
+      "female": false,
+      "text": "Even the short bed comes up short.",
+      "file": "v127_dealer325_1.ogg"
+    },
+    {
+      "group": "dealer.sal",
+      "voice": 326,
+      "female": false,
+      "text": "We take cash. Apples are out of season.",
+      "file": "v127_dealer326_1.ogg"
+    },
+    {
+      "group": "dealer.pip",
+      "voice": 327,
+      "female": true,
+      "text": "Your wallet's still back at the starting line.",
+      "file": "v127_dealer327_1.ogg"
+    },
+    {
+      "group": "dealer.flo",
+      "voice": 328,
+      "female": true,
+      "text": "Want to check under the couch cushions?",
+      "file": "v127_dealer328_1.ogg"
+    },
+    {
+      "group": "dealer.lou",
+      "voice": 329,
+      "female": false,
+      "text": "That offer needs a little more zero.",
+      "file": "v127_dealer329_1.ogg"
+    },
+    {
+      "group": "dealer.dex",
+      "voice": 330,
+      "female": false,
+      "text": "The gravel is free. The rest adds up.",
+      "file": "v127_dealer330_1.ogg"
+    },
+    {
+      "group": "dealer.bea",
+      "voice": 331,
+      "female": true,
+      "text": "At that price I can lend you a wheelbarrow.",
+      "file": "v127_dealer331_1.ogg"
+    },
+    {
+      "group": "dealer.cal",
+      "voice": 332,
+      "female": false,
+      "text": "My pencil is sharp. It cannot print money.",
+      "file": "v127_dealer332_1.ogg"
+    },
+    {
+      "group": "dealer.jo",
+      "voice": 333,
+      "female": true,
+      "text": "Have the friends with the couch chip in.",
+      "file": "v127_dealer333_1.ogg"
+    },
+    {
+      "group": "dealer.rae",
+      "voice": 334,
+      "female": true,
+      "text": "We can skip the coffee. Still a little short.",
+      "file": "v127_dealer334_1.ogg"
+    },
+    {
+      "group": "dealer.gus",
+      "voice": 335,
+      "female": false,
+      "text": "A tire kick is free. The second one too.",
+      "file": "v127_dealer335_1.ogg"
+    },
+    {
+      "group": "dealer.nell",
+      "voice": 336,
+      "female": true,
+      "text": "That covers the radio and one speaker.",
+      "file": "v127_dealer336_1.ogg"
+    },
+    {
+      "group": "dealer.vic",
+      "voice": 337,
+      "female": false,
+      "text": "We should try something with more miles.",
+      "file": "v127_dealer337_1.ogg"
+    },
+    {
+      "group": "dealer.max",
+      "voice": 320,
+      "female": false,
+      "text": "Sold. You did take your lunch out of it, right?",
+      "file": "v127_dealer320_5.ogg"
+    },
+    {
+      "group": "dealer.kit",
+      "voice": 321,
+      "female": true,
+      "text": "You left it in first. I raised you right.",
+      "file": "v127_dealer321_5.ogg"
+    },
+    {
+      "group": "dealer.june",
+      "voice": 322,
+      "female": true,
+      "text": "I'll put you down as the quiet owner.",
+      "file": "v127_dealer322_5.ogg"
+    },
+    {
+      "group": "dealer.otis",
+      "voice": 323,
+      "female": false,
+      "text": "I know a guy who can buff that right out. It's me.",
+      "file": "v127_dealer323_5.ogg"
+    },
+    {
+      "group": "dealer.fern",
+      "voice": 324,
+      "female": true,
+      "text": "I'll take it. I know what fits in there.",
+      "file": "v127_dealer324_5.ogg"
+    },
+    {
+      "group": "dealer.bo",
+      "voice": 325,
+      "female": false,
+      "text": "Just in time. My nephew's moving out. Again.",
+      "file": "v127_dealer325_5.ogg"
+    },
+    {
+      "group": "dealer.sal",
+      "voice": 326,
+      "female": false,
+      "text": "I'll park it under a shorter tree.",
+      "file": "v127_dealer326_5.ogg"
+    },
+    {
+      "group": "dealer.pip",
+      "voice": 327,
+      "female": true,
+      "text": "I'll wash it tomorrow. I want to see where you've been.",
+      "file": "v127_dealer327_5.ogg"
+    },
+    {
+      "group": "dealer.flo",
+      "voice": 328,
+      "female": true,
+      "text": "I'll get the long nozzle.",
+      "file": "v127_dealer328_5.ogg"
+    },
+    {
+      "group": "dealer.lou",
+      "voice": 329,
+      "female": false,
+      "text": "That makes five owners. We're almost a club.",
+      "file": "v127_dealer329_5.ogg"
+    },
+    {
+      "group": "dealer.dex",
+      "voice": 330,
+      "female": false,
+      "text": "Leave the gravel. It fills the holes out back.",
+      "file": "v127_dealer330_5.ogg"
+    },
+    {
+      "group": "dealer.bea",
+      "voice": 331,
+      "female": true,
+      "text": "I'll tell the drummer he's back in.",
+      "file": "v127_dealer331_5.ogg"
+    },
+    {
+      "group": "dealer.cal",
+      "voice": 332,
+      "female": false,
+      "text": "Do I get both keys or are we checking coat pockets?",
+      "file": "v127_dealer332_5.ogg"
+    },
+    {
+      "group": "dealer.jo",
+      "voice": 333,
+      "female": true,
+      "text": "Smart move. Now you can be the friend who holds the door.",
+      "file": "v127_dealer333_5.ogg"
+    },
+    {
+      "group": "dealer.rae",
+      "voice": 334,
+      "female": true,
+      "text": "Wait. That is my travel mug.",
+      "file": "v127_dealer334_5.ogg"
+    },
+    {
+      "group": "dealer.gus",
+      "voice": 335,
+      "female": false,
+      "text": "I'll take it. You can kick the next one on the house.",
+      "file": "v127_dealer335_5.ogg"
+    },
+    {
+      "group": "dealer.nell",
+      "voice": 336,
+      "female": true,
+      "text": "I'll put it in the front row. Great acoustics.",
+      "file": "v127_dealer336_5.ogg"
+    },
+    {
+      "group": "dealer.vic",
+      "voice": 337,
+      "female": false,
+      "text": "I'll get the chart. We have six names for gray.",
+      "file": "v127_dealer337_5.ogg"
+    },
+    {
+      "group": "dealer.max",
+      "voice": 320,
+      "female": false,
+      "text": "Keys are yours. I'll tell the floor it can stop shining.",
+      "file": "v127_dealer320_3.ogg"
+    },
+    {
+      "group": "dealer.kit",
+      "voice": 321,
+      "female": true,
+      "text": "You bought a stick. Now nobody can borrow your car.",
+      "file": "v127_dealer321_3.ogg"
+    },
+    {
+      "group": "dealer.june",
+      "voice": 322,
+      "female": true,
+      "text": "Check the visor. She used to stash toll money up there.",
+      "file": "v127_dealer322_3.ogg"
+    },
+    {
+      "group": "dealer.otis",
+      "voice": 323,
+      "female": false,
+      "text": "It's yours. Park in the shade for both of us.",
+      "file": "v127_dealer323_3.ogg"
+    },
+    {
+      "group": "dealer.fern",
+      "voice": 324,
+      "female": true,
+      "text": "Keys are in. Measure the stairwell this time.",
+      "file": "v127_dealer324_3.ogg"
+    },
+    {
+      "group": "dealer.bo",
+      "voice": 325,
+      "female": false,
+      "text": "Keep a tarp handy. Mulch gets into your soul.",
+      "file": "v127_dealer325_3.ogg"
+    },
+    {
+      "group": "dealer.sal",
+      "voice": 326,
+      "female": false,
+      "text": "Keys are yours. The apple in the console is lunch.",
+      "file": "v127_dealer326_3.ogg"
+    },
+    {
+      "group": "dealer.pip",
+      "voice": 327,
+      "female": true,
+      "text": "Here you go. Keep the shiny side mostly up.",
+      "file": "v127_dealer327_3.ogg"
+    },
+    {
+      "group": "dealer.flo",
+      "voice": 328,
+      "female": true,
+      "text": "Go on. Be the first person to lose a fry in there.",
+      "file": "v127_dealer328_3.ogg"
+    },
+    {
+      "group": "dealer.lou",
+      "voice": 329,
+      "female": false,
+      "text": "Keys are yours. Make some history I can repeat.",
+      "file": "v127_dealer329_3.ogg"
+    },
+    {
+      "group": "dealer.dex",
+      "voice": 330,
+      "female": false,
+      "text": "It's yours. The county will be sending you a broom.",
+      "file": "v127_dealer330_3.ogg"
+    },
+    {
+      "group": "dealer.bea",
+      "voice": 331,
+      "female": true,
+      "text": "There's your key. You'll have to book your own gigs.",
+      "file": "v127_dealer331_3.ogg"
+    },
+    {
+      "group": "dealer.cal",
+      "voice": 332,
+      "female": false,
+      "text": "Here are both keys. Hide one somewhere you'll forget.",
+      "file": "v127_dealer332_3.ogg"
+    },
+    {
+      "group": "dealer.jo",
+      "voice": 333,
+      "female": true,
+      "text": "Keys are yours. Tell your friends it's a rental.",
+      "file": "v127_dealer333_3.ogg"
+    },
+    {
+      "group": "dealer.rae",
+      "voice": 334,
+      "female": true,
+      "text": "You get the keys. I get my travel mug back.",
+      "file": "v127_dealer334_3.ogg"
+    },
+    {
+      "group": "dealer.gus",
+      "voice": 335,
+      "female": false,
+      "text": "It's yours. I'll get my footprint off the side.",
+      "file": "v127_dealer335_3.ogg"
+    },
+    {
+      "group": "dealer.nell",
+      "voice": 336,
+      "female": true,
+      "text": "Here's the key. I saved the good stations for you.",
+      "file": "v127_dealer336_3.ogg"
+    },
+    {
+      "group": "dealer.vic",
+      "voice": 337,
+      "female": false,
+      "text": "It's yours. I wrote blue on the form. Back me up.",
+      "file": "v127_dealer337_3.ogg"
+    },
+    {
+      "group": "dealer.max",
+      "voice": 320,
+      "female": false,
+      "text": "Three minutes. Try to look bored when you pull back in.",
+      "file": "v127_dealer320_2.ogg"
+    },
+    {
+      "group": "dealer.kit",
+      "voice": 321,
+      "female": true,
+      "text": "Three minutes. Find second before you go looking for love.",
+      "file": "v127_dealer321_2.ogg"
+    },
+    {
+      "group": "dealer.june",
+      "voice": 322,
+      "female": true,
+      "text": "Take three minutes. See if you can beat her time.",
+      "file": "v127_dealer322_2.ogg"
+    },
+    {
+      "group": "dealer.otis",
+      "voice": 323,
+      "female": false,
+      "text": "Three minutes. Give the paint a little sun.",
+      "file": "v127_dealer323_2.ogg"
+    },
+    {
+      "group": "dealer.fern",
+      "voice": 324,
+      "female": true,
+      "text": "Three minutes. No stopping to pick up a sofa.",
+      "file": "v127_dealer324_2.ogg"
+    },
+    {
+      "group": "dealer.bo",
+      "voice": 325,
+      "female": false,
+      "text": "Three minutes. That's two trips if you skip the stairs.",
+      "file": "v127_dealer325_2.ogg"
+    },
+    {
+      "group": "dealer.sal",
+      "voice": 326,
+      "female": false,
+      "text": "Take it for three minutes. Mind the windfalls.",
+      "file": "v127_dealer326_2.ogg"
+    },
+    {
+      "group": "dealer.pip",
+      "voice": 327,
+      "female": true,
+      "text": "Three minutes. Bring back a decent sample of the county.",
+      "file": "v127_dealer327_2.ogg"
+    },
+    {
+      "group": "dealer.flo",
+      "voice": 328,
+      "female": true,
+      "text": "Three minutes. No fries. I just vacuumed.",
+      "file": "v127_dealer328_2.ogg"
+    },
+    {
+      "group": "dealer.lou",
+      "voice": 329,
+      "female": false,
+      "text": "Take three minutes. You're our fourth opinion.",
+      "file": "v127_dealer329_2.ogg"
+    },
+    {
+      "group": "dealer.dex",
+      "voice": 330,
+      "female": false,
+      "text": "Three minutes. Listen for the little stones clapping.",
+      "file": "v127_dealer330_2.ogg"
+    },
+    {
+      "group": "dealer.bea",
+      "voice": 331,
+      "female": true,
+      "text": "Three minutes. Try the horn. It's in tune.",
+      "file": "v127_dealer331_2.ogg"
+    },
+    {
+      "group": "dealer.cal",
+      "voice": 332,
+      "female": false,
+      "text": "Three minutes. The spare stays in the trunk.",
+      "file": "v127_dealer332_2.ogg"
+    },
+    {
+      "group": "dealer.jo",
+      "voice": 333,
+      "female": true,
+      "text": "Three minutes. Don't answer any calls about couches.",
+      "file": "v127_dealer333_2.ogg"
+    },
+    {
+      "group": "dealer.gus",
+      "voice": 335,
+      "female": false,
+      "text": "Take three minutes. Try the other three tires.",
+      "file": "v127_dealer335_2.ogg"
+    },
+    {
+      "group": "dealer.nell",
+      "voice": 336,
+      "female": true,
+      "text": "Three minutes. Turn the radio down for the honest tour.",
+      "file": "v127_dealer336_2.ogg"
+    },
+    {
+      "group": "dealer.vic",
+      "voice": 337,
+      "female": false,
+      "text": "Three minutes. See what color it is in the sun.",
+      "file": "v127_dealer337_2.ogg"
+    },
+    {
+      "group": "dealer.max",
+      "voice": 320,
+      "female": false,
+      "text": "I saw that grin in the side mirror.",
+      "file": "v127_dealer320_4.ogg"
+    },
+    {
+      "group": "dealer.kit",
+      "voice": 321,
+      "female": true,
+      "text": "Hear that? The clutch stopped praying.",
+      "file": "v127_dealer321_4.ogg"
+    },
+    {
+      "group": "dealer.june",
+      "voice": 322,
+      "female": true,
+      "text": "She would've taken that corner wider.",
+      "file": "v127_dealer322_4.ogg"
+    },
+    {
+      "group": "dealer.otis",
+      "voice": 323,
+      "female": false,
+      "text": "Well? Did anybody whistle?",
+      "file": "v127_dealer323_4.ogg"
+    },
+    {
+      "group": "dealer.fern",
+      "voice": 324,
+      "female": true,
+      "text": "So, are we moving the couch or selling it?",
+      "file": "v127_dealer324_4.ogg"
+    },
+    {
+      "group": "dealer.bo",
+      "voice": 325,
+      "female": false,
+      "text": "Smells like pine. You went the long way.",
+      "file": "v127_dealer325_4.ogg"
+    },
+    {
+      "group": "dealer.sal",
+      "voice": 326,
+      "female": false,
+      "text": "Did that rattle roll out from under the seat?",
+      "file": "v127_dealer326_4.ogg"
+    },
+    {
+      "group": "dealer.pip",
+      "voice": 327,
+      "female": true,
+      "text": "Now I know which road you took.",
+      "file": "v127_dealer327_4.ogg"
+    },
+    {
+      "group": "dealer.flo",
+      "voice": 328,
+      "female": true,
+      "text": "Hang on. Is that onion I smell?",
+      "file": "v127_dealer328_4.ogg"
+    },
+    {
+      "group": "dealer.lou",
+      "voice": 329,
+      "female": false,
+      "text": "You got a second? I need a quote for the ad.",
+      "file": "v127_dealer329_4.ogg"
+    },
+    {
+      "group": "dealer.dex",
+      "voice": 330,
+      "female": false,
+      "text": "I heard you coming. So did the pines.",
+      "file": "v127_dealer330_4.ogg"
+    },
+    {
+      "group": "dealer.bea",
+      "voice": 331,
+      "female": true,
+      "text": "Good timing. Ever played bass?",
+      "file": "v127_dealer331_4.ogg"
+    },
+    {
+      "group": "dealer.cal",
+      "voice": 332,
+      "female": false,
+      "text": "See? You didn't even need the spare.",
+      "file": "v127_dealer332_4.ogg"
+    },
+    {
+      "group": "dealer.jo",
+      "voice": 333,
+      "female": true,
+      "text": "Was that your phone or the backup beeper?",
+      "file": "v127_dealer333_4.ogg"
+    },
+    {
+      "group": "dealer.rae",
+      "voice": 334,
+      "female": true,
+      "text": "You found the hill. I can tell by the lid.",
+      "file": "v127_dealer334_4.ogg"
+    },
+    {
+      "group": "dealer.gus",
+      "voice": 335,
+      "female": false,
+      "text": "How'd it feel with both feet inside?",
+      "file": "v127_dealer335_4.ogg"
+    },
+    {
+      "group": "dealer.nell",
+      "voice": 336,
+      "female": true,
+      "text": "Catch that high note? Rear seat spring.",
+      "file": "v127_dealer336_4.ogg"
+    },
+    {
+      "group": "dealer.vic",
+      "voice": 337,
+      "female": false,
+      "text": "Blue, right? Please say blue.",
+      "file": "v127_dealer337_4.ogg"
+    },
+    {
+      "group": "dealer.bea",
+      "voice": 331,
+      "female": true,
+      "text": "The van fits a whole band if the drummer walks.",
+      "file": "v127_dealer331_0b.ogg"
+    },
+    {
+      "group": "dealer.rae",
+      "voice": 334,
+      "female": true,
+      "text": "Three minutes. That's about how long the ice lasts.",
+      "file": "v127_dealer334_2.ogg"
+    },
+    {
+      "group": "season.captain",
+      "voice": 1300,
+      "female": false,
+      "text": "Quick. How wide is a standard door?",
+      "file": "v128_53_0.ogg"
+    },
+    {
+      "group": "season.captain",
+      "voice": 1300,
+      "female": false,
+      "text": "They were the same size in the catalog.",
+      "file": "v128_53_2.ogg"
+    },
+    {
+      "group": "season.captain",
+      "voice": 1300,
+      "female": false,
+      "text": "One small bag. Two changes of clothes.",
+      "file": "v128_53_4.ogg"
+    },
+    {
+      "group": "season.costumer",
+      "voice": 1301,
+      "female": true,
+      "text": "And an entire change of season.",
+      "file": "v128_53_5.ogg"
+    },
+    {
+      "group": "season.costumer",
+      "voice": 1301,
+      "female": true,
+      "text": "How about now?",
+      "file": "v128_53_6.ogg"
+    },
+    {
+      "group": "season.captain",
+      "voice": 1300,
+      "female": false,
+      "text": "I'll go apologize to the door.",
+      "file": "v128_53_7.ogg"
+    },
+    {
+      "group": "season.costumer",
+      "voice": 1301,
+      "female": true,
+      "text": "You've got a handle. I've got shoulder straps.",
+      "file": "v128_53_8.ogg"
+    },
+    {
+      "group": "season.librarian",
+      "voice": 1302,
+      "female": true,
+      "text": "Could you keep the cookbooks from rattling?",
+      "file": "v128_54_0.ogg"
+    },
+    {
+      "group": "season.roadie",
+      "voice": 1303,
+      "female": false,
+      "text": "Northampton had a bookmobile in the sixties. I had a van.",
+      "file": "v128_54_1.ogg"
+    },
+    {
+      "group": "season.librarian",
+      "voice": 1302,
+      "female": true,
+      "text": "We both did two shows a day.",
+      "file": "v128_54_2.ogg"
+    },
+    {
+      "group": "season.roadie",
+      "voice": 1303,
+      "female": false,
+      "text": "That's a reading room. Listen to the quiet.",
+      "file": "v128_54_3.ogg"
+    },
+    {
+      "group": "season.roadie",
+      "voice": 1303,
+      "female": false,
+      "text": "That was one page?",
+      "file": "v128_54_4.ogg"
+    },
+    {
+      "group": "season.librarian",
+      "voice": 1302,
+      "female": true,
+      "text": "Paperback. Hardcovers are outdoor venues only.",
+      "file": "v128_54_5.ogg"
+    },
+    {
+      "group": "season.librarian",
+      "voice": 1302,
+      "female": true,
+      "text": "Oh. My lunch was due at noon.",
+      "file": "v128_54_6.ogg"
+    },
+    {
+      "group": "season.roadie",
+      "voice": 1303,
+      "female": false,
+      "text": "You can renew a sandwich once.",
+      "file": "v128_54_7.ogg"
+    },
+    {
+      "group": "season.roadie",
+      "voice": 1303,
+      "female": false,
+      "text": "Want to hear a page turn? Or try the returns?",
+      "file": "v128_54_8.ogg"
+    },
+    {
+      "group": "season.presenter",
+      "voice": 1304,
+      "female": false,
+      "text": "Can the back row see my good side?",
+      "file": "v128_55_0.ogg"
+    },
+    {
+      "group": "season.presenter",
+      "voice": 1304,
+      "female": false,
+      "text": "The pointer measures the space I need for my remarks.",
+      "file": "v128_55_3.ogg"
+    },
+    {
+      "group": "season.presenter",
+      "voice": 1304,
+      "female": false,
+      "text": "From here I can see everybody's face.",
+      "file": "v128_55_4.ogg"
+    },
+    {
+      "group": "season.carpenter",
+      "voice": 1305,
+      "female": true,
+      "text": "Good. Now talk to them.",
+      "file": "v128_55_5.ogg"
+    },
+    {
+      "group": "season.presenter",
+      "voice": 1304,
+      "female": false,
+      "text": "My lectern has a handle?",
+      "file": "v128_55_6.ogg"
+    },
+    {
+      "group": "season.carpenter",
+      "voice": 1305,
+      "female": true,
+      "text": "And a much shorter speech. Milk or sugar?",
+      "file": "v128_55_7.ogg"
+    },
+    {
+      "group": "season.carpenter",
+      "voice": 1305,
+      "female": true,
+      "text": "You've used up half the county on your introduction.",
+      "file": "v128_55_8.ogg"
+    },
+    {
+      "group": "valley.salesman",
+      "voice": 1311,
+      "female": false,
+      "text": "One of us has dressed this window for sixteen years.",
+      "file": "v128_58_1.ogg"
+    }
+  ]
+}

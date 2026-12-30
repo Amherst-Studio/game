@@ -111,7 +111,7 @@ namespace Amherst
             if(host==null)return;
             for(int i=0;host.Events16Car(i,out bool car,out bool stranded,out var at,out float face,out float travel);i++)
                 // Fleet lights the brake texture only on powered cars. Travel stays fixed.
-                if(car)town.passing.Add(new Neighborhood.PassingCar{type=stranded?1:3,paint=stranded?7:2,braking=stranded&&Breakdown45(at,face),travel=travel,
+                if(car)town.passing.Add(new Neighborhood.PassingCar{type=stranded?1:3,cars128Id=22000+i,paint=stranded?7:2,braking=stranded&&Breakdown45(at,face),travel=travel,
                     pose=Matrix4x4.TRS(data.spans.Position(at,null,.012f),data.spans.Rotation(at,face,null),Vector3.one)});
             Events20SubmitCars();
         }
@@ -192,6 +192,7 @@ namespace Amherst
         }
 
         internal void Events16CastDispose(){
+            Lord124Dispose();
             Events16CastHide();
             if(events16Cast!=null){
                 for(int i=0;i<events16Cast.Length;i++)Events16CastDrop(events16Cast[i]);
@@ -366,6 +367,7 @@ namespace Amherst
             events16Live.events16Probe=probe;
 #if AMHERST_TESTS
             if(Valley.Has("-odd84Probe")&&!Valley.Has("-coop16Probe"))events16Live.StartCoroutine(events16Live.RunOdd84());
+            if(Valley.Has("-lord124Probe"))events16Live.StartCoroutine(events16Live.RunLord124());
             if(Valley.Has("-town84Probe")&&!Valley.Has("-coop16Probe"))events16Live.StartCoroutine(events16Live.RunTown84());
             if(Valley.Has("-scene31Probe")){
                 events16Live.probing42=true;
@@ -394,6 +396,7 @@ namespace Amherst
             if(events16Fault||!events16Ready)return;
             try{
                 Events16DrawWorld();
+                events16Game?.Lord124Wardrobe();
 #if AMHERST_TESTS
                 if(probing42)World42();
 #endif
@@ -452,12 +455,13 @@ namespace Amherst
             if(Valley.Failed("events"))return;
             if(coop29Mirror>=0){
                 if(!Valley.Paused)Coop29Input(game,Valley.Dt);
+                else if(Scene124OnFoot){events16HoldArmed=false;events16Hold=0;events16Near="";}
                 return;
             }
             Events16WatchPlace(game);
             float dt=Valley.Paused?0:Valley.Dt;
             if(events16SayLeft>0&&dt>0)events16SayLeft-=dt;
-            if(Pad16.Lost||!game.GameOwnsInput){events16HoldArmed=false;events16Hold=0;}      // an unplugged pad did not finish the press
+            if(Pad16.Lost||!game.GameOwnsInput||Valley.Paused){events16HoldArmed=false;events16Hold=0;}      // an unplugged pad did not finish the press
             bool muggerPreempted=false;
             if(Mugger20IsAsking()&&Valley.Page==0&&!game.Events16PhoneUp&&!game.Events16Aboard&&!game.Events16PhoneOver){
                 if(game.Mugger20WindowJustOpened){game.Mugger20ShutWindow();muggerPreempted=true;}
@@ -509,7 +513,7 @@ namespace Amherst
             return Valley.Paused||!game.GameOwnsInput;
         }
 
-        internal static bool Events16NeedsPeople(int kind)=>kind!=Events16Wallet;
+        internal static bool Events16NeedsPeople(int kind)=>kind!=Events16Wallet&&kind!=26;
 
         void Events16Director(Homecoming game,float dt){
             if(dt<=0||!game.Calm31||game.WaitScene46||Echo17Host.Running||Events16Busy(game)||Events16Menu(game)){
@@ -908,7 +912,25 @@ namespace Amherst
         }
 
         internal bool Events16TakesKeys=>Events16Asking||Events16TakesPart;
+        internal static bool Scene128OnFoot(int kind)=>kind>=40&&Quest84Of(kind)!=null;
+        // Routes and Exhibits lend their speakers to other shows.
+        internal bool Scene128Ambience(int speaker)=>speaker switch {
+            124043=>Now84 is Season127Story or ShowWild127,
+            124490 or 124491=>Now84 is ShowVerse127,
+            127056=>true,
+            _=>false
+        };
+        bool Scene124OnFoot=>Scene128OnFoot(events16Kind);
+        internal static int Scene128Radius(int kind)=>Quest84Of(kind) switch {
+            Civic124Story or ShowValley127=>32,
+            ShowExhibits124=>28,
+            _=>0
+        };
+        bool Scene124Blocked(Homecoming game)=>Scene124OnFoot&&!game.coop29Helper.HasValue&&
+            (!game.RacingPond84||Events16Menu(game)||Pad16.Lost||Valley.Page!=0||
+             coop29Mirror>=0&&!game.Scene124LeaderNear(coop29Mirror,events16Kind,events16At));
         bool Events16KeyTaken(Homecoming game){
+            if(Scene124Blocked(game))return true;
             if(events16Joined||Mugger20IsAsking())return false;
             if(game.Events16MissionWantsE)return true;
             if(Shops15Host.Events16ShopWantsE)return true;
@@ -950,8 +972,10 @@ namespace Amherst
         }
 
         void Events16ReadKeys(Homecoming game,float dt){
+            if(Scene124Blocked(game)){events16HoldArmed=false;events16Hold=0;return;}
             if(!game.GameOwnsInput||game.Events16Aboard)return;
             if(!events16LiveOn)return;
+            if(events16Kind==Lord124Kind&&events20Asking&&lord124Shown!=Lord124Page)return;
             if(events16Kind==Events20Mugger&&Mugger20IsAsking()&&Mugger20ReadInput(game,dt))return;
             if(events20Asking&&!Shops15Host.Pad16MenuUp&&!game.Mugger20InConversation&&Events20ReadSpecial(game,dt))return;
             if(Events16KeyTaken(game)){events16HoldArmed=false;events16Hold=0;return;}
@@ -997,11 +1021,12 @@ namespace Amherst
             if(game.Coop16Runs){
                 if(events16LiveOn||pending49)return false;
                 return game.Coop29Encounter(kind,at,(yes,n)=>{
-                    if(!yes)return;
-                    if(!game.Events16Alive||!force&&!game.Calm31||events16LiveOn||pending49||kind!=26&&Events16Busy(game)||(game.Events16Player-at).sqrMagnitude>240*240){
-                        game.Coop29ReleaseScene(n);return;
-                    }
-                    Coop29BeginLocal(game,kind,at,face,force,n);
+                    bool ready=yes&&game.Events16Alive&&!events16LiveOn&&!pending49&&
+                        (game.Events16Player-at).sqrMagnitude<=240*240&&
+                        (kind==26?SlipTown84&&game.Order126Ready():(force||game.Calm31)&&!Events16Busy(game));
+                    if(yes&&!ready)game.Coop29ReleaseScene(n);
+                    bool began=ready&&Coop29BeginLocal(game,kind,at,face,force,n);
+                    if(kind==26)Shops15Host.Order126Reply(began);
                 });
             }
             return Coop29BeginLocal(game,kind,at,face,force,0,resume);
@@ -1064,6 +1089,7 @@ namespace Amherst
                 if(events16Age>=Mathf.Min(90,Events20IgnoreSeconds())||idle42>=150||far>=320){Events20Ignored(game);Events16Clear("ignored");return;}
             }else if(far>=Events16Leave+40f){Events16FailKind(game,"left");return;}
             Events16KindTick(game,dt);
+            if(!events16LiveOn)return; // A close here must not rebuild the prompt for kind -1.
             Events16FolkTick(game,dt);
             Events16PropTick(game,dt);
             Events20LiveTick(game,dt);
@@ -1151,7 +1177,7 @@ namespace Amherst
                 if(pace<=.05f){
                     if(events16Kind==27&&events16Folk[i].act84==4||events16Kind==28&&i==0||events16Kind==25&&i==0&&events16Folk[i].act84==1||
                        events16Kind>=Quest84First&&events16Folk[i].act84>=20)continue;
-                    var v=player-events16Folk[i].at;
+                    var v=Events128Focus(i,player)-events16Folk[i].at;
                     if(v.sqrMagnitude<64f&&v.sqrMagnitude>.2f)
                         events16Folk[i].face+=Mathf.Clamp(Events16Angle(events16Folk[i].face,WorldData.Heading(v)),-3f*dt,3f*dt);
                     continue;
@@ -1204,6 +1230,7 @@ namespace Amherst
         static float Events16Angle(float from,float to)=>Mathf.DeltaAngle(from*Mathf.Rad2Deg,to*Mathf.Rad2Deg)*Mathf.Deg2Rad;
 
         internal void Events16Clear(string why){
+            Face127EventEnd();
             search49=default;
             if(pending49){
                 pending49=false;
@@ -1227,6 +1254,7 @@ namespace Amherst
             events16LiveOn=false;events16Joined=false;events16MarkOn=false;
             events16Kind=-1;events16Phase=0;events16Near="";events16GoalLine="";
             events16AskQ="";events16Ask0=events16Ask1=events16Ask2="";
+            lord124Shown=0;
             events16Marks.Clear();
             // The closing line outlives the encounter. It goes only when the scene it was said in does.
             if(why=="unload"||why=="server"||why=="fault"||why=="fresh"||why=="left the place"){events16Say="";events16Who="";events16SayLeft=0;}
@@ -1270,6 +1298,8 @@ namespace Amherst
         internal Vector2 Events16CornerNow=>events16Corner;
         internal void Events16SetRep(int v){events16Rep=Mathf.Clamp(v,-100,100);}
         internal void Events16ProbePress(){events16ProbeTap=true;}
+        // For another system's test: end what is running and start nothing more.
+        internal void Events16ProbeHush(){events16Wait=1e9f;if(events16LiveOn)Events16Clear("test");}
         internal void Events16ProbeHold(bool on){events16ProbeHold=on;}
         internal int Events16BodiesShown=>events16Game!=null?events16Game.Events16CastShown:0;
         internal Mesh Events16CrateMesh=>events16Crate;
@@ -1300,7 +1330,10 @@ namespace Amherst
 
         void Events16DrawWorld(){
             if(!events16Ready||events16Game==null||Valley.Failed("events"))return;
-            if(events16Game.Events16Server||events16Game.Events16Clean&&!events16Game.exposingOdd84){events16Game.Events16CastHide();return;}
+            // Lord's hand props and cast must share the same postcard frame.
+            if(events16Game.Events16Server||events16Game.Events16Clean&&!events16Game.exposingOdd84&&events16Kind!=Lord124Kind){
+                events16Game.Events16CastHide();return;
+            }
             if(!events16LiveOn){events16Game.Events16CastHide();return;}
             var data=events16Game.TownData;
             if(data==null)return;
@@ -1308,6 +1341,7 @@ namespace Amherst
             Events16BindCast();
             events16Game.Events16CastEnd();
             Events20DrawWorld(data);
+            Face127EventLine();
             for(int i=0;i<Events16FolkMax;i++){
                 if(!events16Folk[i].on||events16Folk[i].aboard)continue;
                 if(events16Folk[i].role==4)Events16DrawDog(data,events16Folk[i]);
@@ -1341,6 +1375,7 @@ namespace Amherst
             for(int n=0;n<got;n++){
                 int i=events16CastFolk[n];
                 var f=events16Folk[i];
+                if(events16Kind==Lord124Kind&&i==0&&f.act84==5)continue;
                 int hash=i*17+f.role*31+events16Kind*13;
                 int body84=Now84?.Body(events16Game,i,f.role)??-1;
                 bool woman=f.role==0||f.role==3||f.role==10||f.role==11||f.role==13?(hash&1)==0:f.role==5||f.role==16;
@@ -1440,8 +1475,13 @@ namespace Amherst
             return show?line+"   "+(feet?distance+" ft ":(far/1609.344f).ToString("0.00",CultureInfo.InvariantCulture)+" mi ")+direction:line;
         }
 
+        int lord124Shown;
+        int Lord124Page=>events16Ask2==Lord124.Lord124More?1:2;
         void Events16DrawPlay(){
-            bool asking=Events16Asking&&events16AskQ.Length>0;
+            bool show128=events16Kind is >=40 and <=51 or >=53 and <=63;
+            bool asking=Events16Asking&&events16AskQ.Length>0&&!Scene124Blocked(events16Game);
+            // A remote reply can change the menu before this frame reads local input.
+            lord124Shown=asking&&events16Kind==Lord124Kind?Lord124Page:0;
             bool task=events16LiveOn&&(events16Joined||events16Game.SideTask46&&!Side15Host.Events16SideBusy);
             if(task&&Now84 is StreetTown84 street&&street.Remaining.Length>0){
                 Events16Fill(452,228,54,36,Events16Shade);
@@ -1449,20 +1489,20 @@ namespace Amherst
             }
             if(task&&events16Near.Length>0){
                 events16Game.Task46();
-                float x=26,y=228,w=420;
+                float x=26,y=show128?112:228,w=420;
                 Events16Fill(x,y,w,36,Events16Shade);
                 Events16Fill(x,y,3,36,Events16Gold);
                 Events16Text(Events16Prompt(events16Near),x+12,y+4,w-20,28,14,Events16Milk,true);
             }
             else if(task&&events16Joined&&events16GoalLine.Length>0){
                 events16Game.Task46();
-                float x=26,y=268,w=420;
+                float x=26,y=show128?112:268,w=420;
                 Events16Fill(x,y,w,28,Events16Shade);
                 events16GoalShown=Events16GoalText();
                 Events16Text(events16GoalShown,x+12,y+2,w-20,24,13,Events16Mint,false);
             }
             if(!asking&&events16SayLeft>0&&events16Say.Length>0){
-                float low=Hud.H-168;
+                float low=Hud.H-(show128?108:168);
                 Events16Fill(Hud.W*.5f-290,low-78,580,72,Events16Shade);
                 Events16Text(events16Who,Hud.W*.5f-274,low-74,548,20,13,Events16Mint,true);
                 Events16Text(Pad16.Text(events16Say),Hud.W*.5f-274,low-52,548,40,16,Events16Milk,false);

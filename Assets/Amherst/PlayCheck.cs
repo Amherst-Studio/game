@@ -179,14 +179,29 @@ namespace Amherst
         // Self-tests that bring their own driver. The standard test must not move the player while one of them plays.
         // One a line, in alphabetical order, so that two branches can each add one.
         static readonly string[] ownTests={
+            "-blur129Probe",
+            "-cars128Probe",
+            "-fronts128Probe",
             "-gore80Probe",
             "-ground96Probe",
             "-odd84Probe",
+            "-lord124Probe",
+            "-season127Probe",
+            "-sounds128Probe",
+            "-valley127Probe",
+            "-verse127Probe",
+            "-wild127Probe",
+            "-woods128Probe",
+            "-campus124Probe",
+            "-civic124Probe",
+            "-exhibits124Probe",
+            "-routes124Probe",
             "-pond84Probe","-park100Probe",
             "-road84Probe",
             "-town84Probe",
             "-voices76PeopleProbe",
-            "-dealer78Probe",
+            "-dealer78Probe","-dealers124Probe",
+            "-deform124Probe",
             "-steer79Probe",
             "-start72Probe",
             "-drive83Probe",
@@ -206,7 +221,9 @@ namespace Amherst
             "-coop28Extra",
             "-scene31Probe",
             "-events16Probe",
+            "-events128Coop",
             "-events20Probe",
+            "-face127Probe",
             "-fight30Probe",
             "-factions28Probe",
             "-front22Probe","-houses68Probe",
@@ -240,6 +257,7 @@ namespace Amherst
             "-rage27Probe",
             "-routine22Probe",
             "-rooms19Probe",
+            "-rooms128Probe",
             "-score17Probe",
             "-season22Probe",
             "-shelter28Probe",
@@ -424,6 +442,11 @@ namespace Amherst
                 yield return ShotGuard(Probe80());
                 Application.Quit(passed80?0:3);yield break;
             }
+            if(Valley.Has("-sounds128Probe")){
+                Directory.CreateDirectory(TestFolder);
+                yield return ShotGuard(Sounds128Probe());
+                Application.Quit(sounds128Passed?0:3);yield break;
+            }
             if(Valley.Has("-sounds76Probe")){
                 Directory.CreateDirectory(TestFolder);
                 yield return ShotGuard(SoundsProbe76());
@@ -500,6 +523,11 @@ namespace Amherst
                 yield return ShotGuard(StepsProbe48());
                 Application.Quit(passed48?0:3);yield break;
             }
+            if(Valley.Has("-face127Probe")){
+                Directory.CreateDirectory(TestFolder);
+                yield return ShotGuard(Face127Probe());
+                Application.Quit(face127Passed?0:3);yield break;
+            }
             if(Valley.Has("-voices76PeopleProbe")){
                 Directory.CreateDirectory(TestFolder);
                 yield return ShotGuard(PeopleProbe76());
@@ -524,8 +552,15 @@ namespace Amherst
             if(Valley.Has("-bus30Probe")){yield return ShotGuard(Bus30Probe());Application.Quit(bus30Failures==0?0:3);yield break;}
             if(Valley.Has("-bike29Probe")){yield return Bike29Probe();yield break;}
             if(Valley.Has("-umass23Probe")){Directory.CreateDirectory(TestFolder);yield return ShotGuard(Umass23Probe());Application.Quit();yield break;}
+            if(Valley.Has("-dealers124Probe")){Directory.CreateDirectory(TestFolder);yield return ShotGuard(Dealers124Probe());Application.Quit(failed78==0?0:3);yield break;}
             if(Valley.Has("-dealer78Probe")){Directory.CreateDirectory(TestFolder);yield return ShotGuard(DealerProbe78());Application.Quit(failed78==0?0:3);yield break;}
             if(Valley.Has("-gore80Probe")){yield return ShotGuard(GoreProbe80());Application.Quit();yield break;}
+            if(Valley.Has("-blur129Probe")){
+                yield return ShotGuard(Blur129Probe());
+                Application.Quit(blur129Finished&&blur129Failures==0?0:3);yield break;
+            }
+            if(Valley.Has("-cars128Probe")){yield return ShotGuard(Cars128Probe());Application.Quit(cars128Passed?0:3);yield break;}
+            if(Valley.Has("-fronts128Probe")){yield return ShotGuard(Fronts128Probe());Application.Quit();yield break;}
             foreach(var own in ownTests)if(Valley.Has(own)){Directory.CreateDirectory(TestFolder);yield break;}
             Directory.CreateDirectory(TestFolder);
             if(Valley.Has("-pace17Probe")){yield return ShotGuard(Pace17Probe());yield break;}
@@ -542,15 +577,18 @@ namespace Amherst
             if(Valley.Has("-props32PeopleProbe")){yield return ShotGuard(Props32PeopleProbe());Application.Quit();yield break;}
             if(Valley.Has("-props32WheelsProbe")){yield return ShotGuard(Props32WheelsProbe());Application.Quit(wheels32Failures==0?0:3);yield break;}
             if(Valley.Has("-props32TownProbe")){yield return ShotGuard(Props32TownProbe());Application.Quit(props32TownFailures==0?0:3);yield break;}
+            if(Valley.Has("-props124Probe")){yield return ShotGuard(Props124Probe());Application.Quit(props124Passed?0:3);yield break;}
             if(Valley.Has("-steer30Probe")){yield return ShotGuard(Steer30Probe());Application.Quit();yield break;}
             if(Valley.Has("-pieces33Probe")){yield return ShotGuard(Pieces33Probe());Application.Quit();yield break;}
             if(Valley.Has("-cars20Probe")){yield return ShotGuard(Cars20Probe());Application.Quit();yield break;}
+            if(Valley.Has("-cars124Probe")){yield return ShotGuard(Cars124Probe());Application.Quit();yield break;}
             if(Valley.Has("-course18Probe")){yield return ShotGuard(Course18Probe());Application.Quit();yield break;}
             if(Valley.Has("-crashFirst")){yield return ShotGuard(Crash16First());Application.Quit();yield break;}
             if(Valley.Has("-crashProbe")){yield return ShotGuard(Crash8Probe());Application.Quit();yield break;}
             if(Valley.Has("-lots10Probe")){yield return ShotGuard(Lots10Probe());Application.Quit();yield break;}
             if(Valley.Has("-moveProbe")){yield return ShotGuard(Move10Probe());Application.Quit();yield break;}
             if(Valley.Has("-ragProbe")){yield return ShotGuard(Rag10Probe());Application.Quit();yield break;}
+            if(Valley.Has("-summon124Probe")){yield return ShotGuard(Summon124Probe());Application.Quit(summon124Fails==0?0:3);yield break;}
             if(Valley.Has("-phoneProbe")||Valley.Has("-phoneShots")){yield return ShotGuard(PhoneProbe14());Application.Quit();yield break;}
             if(Valley.Has("-threads21Probe")){yield return ShotGuard(Threads21Probe());Application.Quit();yield break;}
             if(Valley.Has("-streamProbe")){yield return ShotGuard(StreamProbe13());Application.Quit();yield break;}
@@ -562,7 +600,6 @@ namespace Amherst
             if(Valley.Has("-shakeTest")){yield return ShotGuard(Shake19Test());Application.Quit();yield break;}
             if(Valley.Has("-groundEdges")){yield return ShotGuard(GroundEdgeProbe());Application.Quit();yield break;}
             if(Valley.Has("-rideTest")){yield return ShotGuard(Ride18Test());Application.Quit();yield break;}
-            if(Valley.Has("-blurProbe")){yield return ShotGuard(Gfx15BlurProbe());Application.Quit();yield break;}
             if(Valley.Has("-gfxBench")||Valley.Has("-gfxDrive")){yield return ShotGuard(Valley.Has("-gfxDrive")?Gfx15Drive():Gfx15Bench());Application.Quit();yield break;}
             if(Array.IndexOf(Environment.GetCommandLineArgs(),"-shotTour")>=0){yield return ShotTour();Application.Quit();yield break;}
 #if DEVELOPMENT_BUILD
@@ -570,8 +607,8 @@ namespace Amherst
 #endif
             Debug.Log("AMHERST -amherstTest requires one of " + string.Join(" ",ownTests) +
                 " -lightCheck -pace17Probe -dayProbe -feelProbe -audioProbe -trafficProbe -folkProbe9 -folkProbe -solidProbe -driveProbe -steer30Probe" +
-                " -course18Probe -crashFirst -crashProbe -lots10Probe -moveProbe -ragProbe -phoneProbe -phoneShots" +
-                " -streamProbe -measure32 -live18 -menuTour -shakeTest -rideTest -groundEdges -gfxBench -gfxDrive -blurProbe -shotTour"
+                " -cars124Probe -course18Probe -crashFirst -crashProbe -lots10Probe -moveProbe -ragProbe -summon124Probe -phoneProbe -phoneShots" +
+                " -streamProbe -measure32 -live18 -menuTour -shakeTest -rideTest -groundEdges -gfxBench -gfxDrive -shotTour"
 #if DEVELOPMENT_BUILD
                 + " -traceAmherst"
 #endif

@@ -600,6 +600,7 @@ namespace Amherst
             if(gone.give==Give30Lamp)wide+=2*town.WalkLift(gone.map);             // a meter that thick would not tip
             box.center=new Vector3(0,height*.5f,0);box.size=new Vector3(wide,Mathf.Max(.2f,height-.04f),wide);
             var body=go.AddComponent<Rigidbody>();
+            Blur129.Track(go.transform,body);
             body.mass=Give30Mass[gone.give];
             Life82.Attach82(body,Post82(gone.give),height);
             body.interpolation=RigidbodyInterpolation.Interpolate;

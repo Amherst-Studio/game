@@ -60,7 +60,7 @@
 
 #upgrades { left: 28px; top: 450px; width: 200px; height: 44px; }
 #for-sale { left: 244px; top: 450px; width: 200px; height: 44px; }
-#tune-back, #sales-back { top: auto; right: 184px; bottom: 18px; width: 140px; height: 40px; }
+#tune-back { top: auto; right: 184px; bottom: 18px; width: 140px; height: 40px; }
 #tune-prev, #tune-next { left: 28px; top: 116px; width: 40px; height: 30px; }
 #tune-next { left: auto; right: 28px; }
 #tune-car { left: 80px; top: 116px; height: 30px; font-size: var(--copy); -unity-font: var(--heavy); }
@@ -79,9 +79,3 @@
 #tune-figures Label { top: 0; height: 19px; font-size: var(--credit); left: 12px; }
 #tune-figures .now { left: 186px; -unity-font: var(--heavy); }
 #tune-figures .then { left: 312px; color: var(--mint); -unity-font: var(--heavy); }
-#sales .intro { left: 28px; }
-#sale-rows { position: absolute; left: 28px; right: 28px; top: 156px; }
-.sale { height: 52px; margin-bottom: 6px; background-color: rgba(20,31,41,0.9); }
-#sale-rows Label { left: 16px; top: 0; height: 52px; font-size: var(--copy); -unity-font: var(--heavy); }
-#sale-rows .price { left: auto; right: 102px; color: var(--gold); font-size: 18px; }
-#sale-rows Button { top: 8px; right: 16px; width: 74px; height: 36px; }

@@ -29,7 +29,7 @@ namespace Amherst
             return false;
         }
 
-        LaneOdd84 ActiveOdd84(){
+        LaneOdd84 ActiveOdd84(bool counter=false){
             if(Heist29Running)return LaneOdd84.Heist;
             if(Events16MissionBusy)return LaneOdd84.Mission;
             if(missions13Offer>=0||missions13Later>=0||missions13DoneUp)return LaneOdd84.Offer;
@@ -49,7 +49,8 @@ namespace Amherst
             if(life21Busy[1]||life21Busy[2]||life21Busy[3])return LaneOdd84.Accident;
             if(rage27Car!=null&&rage27Guest==null||coop16Client&&Life21Mirroring&&rage27Mirror>=0)return LaneOdd84.Driver;
             if(DealerUp78)return LaneOdd84.Dealer;
-            if(Rooms19Inside||Rooms19Host.Live!=null&&Rooms19Host.Live.Fading||window16||Shops15Host.Pad16MenuUp||Homes16Host.Pad16MenuUp)return LaneOdd84.Shop;
+            if(Rooms19Host.Live!=null&&Rooms19Host.Live.Fading||Homes16Host.Pad16MenuUp||
+                !counter&&(Rooms19Inside||window16||Shops15Host.Pad16MenuUp))return LaneOdd84.Shop;
             if(PondAiming||stone.phase==SkipPhase.Flight)return LaneOdd84.Stones;
             if(StreetStars>0||street13Outcome!=0)return LaneOdd84.Police;
             if(Coop16Riding)return LaneOdd84.Passenger;
@@ -89,12 +90,32 @@ namespace Amherst
             }
             return false;
         }
-        bool GuestBusyOdd84(int seat,Vector2 at){
-            if(seat==Coop16Me)return !Calm31||OccupiedOdd84();
+        static bool Order126Counter(Vector2 at){
+            var rooms=Rooms19Host.Live;
+            if(rooms==null)return false;
+            for(int i=0;i<rooms.Count;i++){
+                var room=rooms.Room(i);
+                if(room.name!=Store30.Room)continue;
+                var p=room.Local(at);
+                if(p.x>-6&&p.x<3&&p.y>12.6f&&p.y<15)return true;
+                foreach(var action in room.actions)
+                    if(action.service=="guns"&&(p-new Vector2(action.x,action.y)).sqrMagnitude<1)return true;
+                break;
+            }
+            return false;
+        }
+        internal bool Order126Ready()=>Shops15Host.Store30Up&&Rooms19Host.Live?.RoomTown84!=null&&
+            Order126Counter(player)&&Store30Refuses()==null&&ActiveOdd84(true)==LaneOdd84.Count&&
+            Stage46!=Start46.Hattie&&!Events16First&&sayTime14>=sayLong14&&
+            (Talk16Host.Instance==null||!Talk16Host.Instance.Active);
+
+        bool GuestBusyOdd84(int seat,Vector2 at,bool counter){
+            if(seat==Coop16Me)return counter?!Order126Ready():!Calm31||OccupiedOdd84();
             var guest=coop16Guests[seat];
+            if(counter&&((guest.flags&F16Walking)==0||!Order126Counter(at)))return true;
             if(stage46==Start46.Hattie||missions13Offer>=0||missions13Later>=0||(missions13?.Speaking46??false)||
                guest.stars>0||guest.loan>=0||guest.race>=0||YardOdd84(seat)||
-               (guest.flags&(F16Riding|F16Down|F16Indoors|Rage27Occupied))!=0)return true;
+               (guest.flags&(F16Riding|F16Down|Rage27Occupied))!=0||((guest.flags&F16Indoors)!=0)!=counter)return true;
             if(rage27Car!=null&&(rage27Guest==guest||(Rage27Target-at).sqrMagnitude<400*400))return true;
             if(life21Busy[1]||life21Busy[2]||life21Busy[3])
                 for(int i=0;i<life21Spots.Length&&i<life21History;i++)

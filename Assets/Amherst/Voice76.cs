@@ -9,7 +9,7 @@ namespace Amherst
     // Recorded voices and short effects at a place in the world. One player for police, townspeople and everything else.
     // A pack is StreamingAssets/Sound/voices/<pack>/pack.json with its .ogg files beside it.
     // Everybody has the same packs, so a line that travels as text finds its recording by that text.
-    public sealed class Voice76 : MonoBehaviour
+    public sealed partial class Voice76 : MonoBehaviour
     {
         [Serializable] public sealed class Line76
         {
@@ -26,7 +26,12 @@ namespace Amherst
             [NonSerialized] internal Line76 reply76;
         }
         [Serializable] internal sealed class Pack76 { public Line76[] lines; }
-        sealed class Mouth76 { public AudioSource source;public AudioLowPassFilter filter76;public Transform follow;public Line76 line;public int speaker,rank;public float until; }
+        sealed class Mouth76 {
+            public AudioSource source;public AudioLowPassFilter filter76;public Transform follow;public Line76 line;public int speaker,rank;public float until;
+            internal bool scene128Ambience;
+            internal float Scene128Gain=>line.gain*(rank<0?MixBus.AmbienceVolume*(Duck80?.58f:1):
+                scene128Ambience?MixBus.AmbienceVolume:Mathf.Max(.25f,MixBus.AmbienceVolume));
+        }
         static readonly Dictionary<(string,int),Line76> cast76=new Dictionary<(string,int),Line76>();
         static readonly Dictionary<string,float> heard76=new Dictionary<string,float>();
         static bool People76(Line76 l)=>l!=null&&l.voice>=200&&l.voice<340;
@@ -74,6 +79,7 @@ namespace Amherst
             }
             string root=Path.Combine(Application.streamingAssetsPath,"Sound","voices");
             if(!Directory.Exists(root))return;
+            Homecoming.Face127LoadSpeech();
             var folders=Directory.GetDirectories(root);
             Array.Sort(folders,StringComparer.Ordinal);
             foreach(string folder in folders){
@@ -97,7 +103,7 @@ namespace Amherst
                         heard76[line.text]=-999;
                     }
                     if(!line.loop80&&line.world80&&line.voice==500)Homecoming.Register80(line.group);
-                    waiting76.Enqueue(line);Lines76++;
+                    if(!Sounds128Line(line)){waiting76.Enqueue(line);Lines76++;}
                 }
             }
         }
@@ -144,7 +150,7 @@ namespace Amherst
                 bool dull=closed||range>225;
                 if(dull)m.filter76.cutoffFrequency=closed?1550:Mathf.Lerp(9500,2400,Mathf.InverseLerp(225,2500,range));
                 if(m.filter76.enabled!=dull)m.filter76.enabled=dull;
-                m.source.volume=m.line.gain*(m.rank<0?MixBus.AmbienceVolume*(Duck80?.58f:1):Mathf.Max(.25f,MixBus.AmbienceVolume))*(closed?.38f:1)*(street&&loud&&m.rank==0?.28f:1);
+                m.source.volume=m.Scene128Gain*(closed?.38f:1)*(street&&loud&&m.rank==0?.28f:1);
             }
 #if AMHERST_TESTS
             ticks76+=System.Diagnostics.Stopwatch.GetTimestamp()-start76;frames76++;
@@ -170,6 +176,7 @@ namespace Amherst
                 // Decode the short impact takes up front. Long recordings stay compressed in memory.
                 ((DownloadHandlerAudioClip)request.downloadHandler).compressed=line.voice!=820&&line.voice!=821;
                 request.SendWebRequest();loading76.Add((line,request));
+                if(Sounds128Line(line))break;
             }
         }
         static void Shut76(Mouth76 m){m.source.Stop();m.source.clip=null;m.follow=null;m.line=null;m.speaker=0;}
@@ -195,7 +202,7 @@ namespace Amherst
 
         // speaker: any number of its own per person or car, 0 for effects. A person says one thing at a time;
         // a higher rank cuts in (0 chatter, 1 warning, 2 shout, 3 pain). False: nothing is heard.
-        internal static bool Play76(Line76 line,int speaker,int rank,Vector3 at,float reach=45,Transform follow=null,bool radio76=false,bool breaking=false){
+        internal static bool Play76(Line76 line,int speaker,int rank,Vector3 at,float reach=45,Transform follow=null,bool radio76=false,bool breaking=false,int face127Actor=0){
             if(!live76||line==null||!line.clip||Valley.Muted||line.world80&&Homecoming.Game&&Homecoming.Game.InterfaceMuted76)return false;
             var ear=Valley.CamPos;
             float gap=(at-ear).sqrMagnitude;
@@ -220,14 +227,17 @@ namespace Amherst
             if(free==null)return false;
             Shut76(free);
             free.line=line;free.speaker=speaker;free.rank=rank;free.follow=follow;
+            free.scene128Ambience=Events16Host.Live?.Scene128Ambience(speaker)==true;
             free.until=Time.unscaledTime+.25f;
             var s=free.source;
             s.spatialBlend=radio76?0:1;
             free.filter76.enabled=crowd&&!radio76&&Homecoming.Game!=null&&Homecoming.Game.ClosedCar76;
             if(crowd)heard76[line.text]=Time.unscaledTime;
             s.transform.position=at;s.clip=line.clip;s.minDistance=line.near;s.maxDistance=reach;
-            s.volume=line.gain*(rank<0?MixBus.AmbienceVolume*(Duck80?.58f:1):Mathf.Max(.25f,MixBus.AmbienceVolume))*(free.filter76.enabled?.38f:1);
+            s.volume=free.Scene128Gain*(free.filter76.enabled?.38f:1);
             s.pitch=1;s.Play();
+            if(line.voice<400&&speaker!=0&&speaker is not (>=2100 and <3000)&&(!radio76||follow||speaker is 1 or 200300 or 200301))
+                Homecoming.Game?.Face127Say(face127Actor!=0?face127Actor:speaker,follow,at,line.text,line.group,s,take:line);
             line.last=Time.unscaledTime;
             Spoken76++;Last76=line.group;
             return true;

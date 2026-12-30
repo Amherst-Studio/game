@@ -189,11 +189,22 @@ namespace Amherst
                 float y=GroundPoint(spot).y;bool clear=true;
                 for(float x=-2.4f;clear&&x<=2.4f;x+=.6f)for(float z=-1.2f;clear&&z<=1.2f;z+=.6f){
                     var q=spot+new Vector2(x,z);
-                    clear=!town.Blocked(q,.5f)&&Mathf.Abs(GroundPoint(q).y-y)<.06f;
+                    clear=!town.Blocked(q,.5f)&&!ParkedAt(q,.5f)&&Mathf.Abs(GroundPoint(q).y-y)<.06f;
                 }
                 var chest=GroundPoint(spot)+Vector3.up;
-                foreach(var way in new[]{Vector3.forward*7,Vector3.back*3,Vector3.left*3,(Vector3.right+Vector3.forward).normalized*3})
-                    clear=clear&&!Physics.CheckCapsule(chest,chest+way,.35f,~0,QueryTriggerInteraction.Ignore);
+                // Parked cars can be drawn without a collider. Check each sight line through the lens position.
+                bool Open124Police(Vector3 way){
+                    if(Physics.CheckCapsule(chest,chest+way,.35f,~0,QueryTriggerInteraction.Ignore))return false;
+                    int steps=Mathf.CeilToInt(way.magnitude*2);
+                    for(int i=0;i<=steps;i++){
+                        var p=chest+way*((float)i/steps);
+                        var q=new Vector2(p.x,-p.z);
+                        if(ParkedAt(q,.6f)||(q-parked).sqrMagnitude<3.5f*3.5f)return false;
+                    }
+                    return true;
+                }
+                clear=clear&&Open124Police(Vector3.forward*7)&&Open124Police(Vector3.back*3)&&
+                    Open124Police(Vector3.left*3)&&Open124Police((Vector3.right+Vector3.forward).normalized*3);
                 if(clear)return true;
             }
             spot=lamp;return false;

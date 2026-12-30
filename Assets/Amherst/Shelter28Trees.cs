@@ -1,11 +1,42 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// The trees round the woods shelter: which stand in the way of it, which can be felled, and taking them out for good.
-// A grove may only lose trees after its cell is attached (Neighborhood.cs), and a tree also has a footprint in
-// tile.houses, so both go together.
+// The trees around the shelter and their footprints belong to the current world.
 namespace Amherst {
     public sealed partial class Neighborhood {
+        // Blocks retire independently. Never restore into a reused grove list.
+        sealed class Fix126Grove {
+            internal readonly List<Tree> trees=new List<Tree>();
+            internal readonly List<WorldData.Footprint> feet=new List<WorldData.Footprint>();
+        }
+        readonly System.Runtime.CompilerServices.ConditionalWeakTable<Block,Fix126Grove> fix126Groves=new();
+
+        // Solid8Hide removes the live cut and every footprint at its base.
+        internal void Fix126RememberCut(Solid8Shape stem){
+            if(!active.TryGetValue(stem.cell,out var block))return;
+            foreach(var tree in block.grove){
+                if(tree.pose.m03!=stem.pose.m03||tree.pose.m23!=stem.pose.m23)continue;
+                var saved=fix126Groves.GetOrCreateValue(block);
+                saved.trees.Add(tree);
+                foreach(var f in block.tile.houses)if((f.center-stem.c).sqrMagnitude<.01f)saved.feet.Add(f);
+                return;
+            }
+        }
+        internal void Fix126RestoreGrove(){
+            Patches21Stop();
+            foreach(var pair in active){
+                var block=pair.Value;
+                if(!fix126Groves.TryGetValue(block,out var saved))continue;
+                block.grove.AddRange(saved.trees);
+                block.tile.houses.AddRange(saved.feet);
+                fix126Groves.Remove(block);
+                // Two worlds can have the same count but different trees.
+                block.grove21?.Drop();block.grove21=null;
+                trunkGrids.Remove(pair.Key);
+                host.solid8?.Drop(pair.Key);
+            }
+            shelter28Nearest=null;
+        }
         // Takes out every tree 'gone' says so, from a cell that has just been attached or one already standing.
         int Shelter28Clear(Block block,System.Func<Vector2,bool> gone){
             int n=0;
@@ -14,14 +45,22 @@ namespace Amherst {
                 var m=block.grove[i].pose;
                 var p=new Vector2(m.m03,-m.m23);
                 if(!gone(p))continue;
+                var saved=fix126Groves.GetOrCreateValue(block);
+                saved.trees.Add(block.grove[i]);
                 Tree18Fell(block.grove[i],out _);                // its standing object, if it has one
                 block.grove.RemoveAt(i);
-                block.tile.houses.RemoveAll(f=>(f.center-p).sqrMagnitude<.01f&&f.half.x<1.5f&&f.half.y<1.5f);
+                var houses=block.tile.houses;
+                for(int j=houses.Count-1;j>=0;j--){
+                    var f=houses[j];
+                    if((f.center-p).sqrMagnitude>=.01f||f.half.x>=1.5f||f.half.y>=1.5f)continue;
+                    saved.feet.Add(f);houses.RemoveAt(j);
+                }
                 n++;
             }
             return n;
         }
         internal int Shelter28ClearAll(System.Func<Vector2,bool> gone){
+            Patches21Stop();
             int n=0;
             foreach(var block in active.Values)n+=Shelter28Clear(block,gone);
             return n;

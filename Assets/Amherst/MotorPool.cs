@@ -12,7 +12,6 @@ namespace Amherst {
         Transform coupe,concept,parkedModel,parkedGT,steeringRim,gtRim,gtLamps;
         bool touring;
         int enamel;
-        readonly int[] selectedColors={0,1,3,3};
         readonly Dictionary<int,Material> coachwork=new Dictionary<int,Material>();
         // Coordinates in metres in the common local space of body and chassis.
         static readonly Vector3[] sockets={
@@ -27,7 +26,11 @@ namespace Amherst {
         static readonly float[] flakes18={0,.35f,0,.5f,0,.3f};
         static void Flaked18(Material m,int finish){m.SetFloat("_Metallic",flakes18[finish]);m.SetFloat("_Smoothness",flakes18[finish]>0?.62f:.22f);}
         static readonly string[] paintNames={"Garnet","Midnight blue","Pearl","Graphite","Amber","Pine"};
-        float CabinSteer=>-Mathf.Clamp((motoring?steerDegrees:steering*22f)*2.2f,-66f,66f);
+        float CabinSteer=>
+#if AMHERST_TESTS
+            height124Angle?? // A parked car normally stops at 48.4 degrees.
+#endif
+            -Mathf.Clamp((motoring?steerDegrees:steering*22f)*2.2f,-66f,66f);
         void TravelerCabin(out Vector3 pelvis,out Vector3 wheel,out float radius,out float scale){
             if(Taken18){Cabin18(out pelvis,out wheel,out radius,out scale);return;}
             pelvis=touring?new Vector3(-.355f,.386f,.111f):new Vector3(0,.266f,.499f);
@@ -36,7 +39,7 @@ namespace Amherst {
             scale=touring?.90f:.85f;
         }
         void Coat(){
-            if(!loaned78)selectedColors[OwnSlot78]=enamel;
+            RecordPaint124();
             if(FleetOwn78)return;
             ColorUtility.TryParseHtmlString("#"+finishes[enamel],out var c);
             var m=touring?coachwork[14]:finish[11];
@@ -77,9 +80,63 @@ namespace Amherst {
         static Transform GarageNode(string label, Transform parent){
             var t=new GameObject(label){layer=8}.transform;t.SetParent(parent,false);return t;
         }
+        // Measure the tire opening and the outermost spoke while the mesh is still readable.
+        readonly Vector2[] blur129Rims=new Vector2[8];
+        List<Vector3> blur129Points;
+        internal const int Blur131Grid=96;
+        Color[][] blur131Samples;
+        // Only the garage wheels come as separate finishes. Sample one face before upload.
+        void Blur131Face(Mesh mesh,int model,Color color,Quaternion turn,Vector3 center){
+            var samples=blur131Samples[model];
+            for(int i=0;i<blur129Points.Count;i++){
+                var p=turn*(blur129Points[i]-center);
+                blur129Points[i]=new Vector3((p.y+.36f)*Blur131Grid/.72f,(p.z+.36f)*Blur131Grid/.72f,p.x+.36f);
+            }
+            var indices=mesh.triangles;
+            for(int i=0;i<indices.Length;i+=3){
+                var a=blur129Points[indices[i]];var b=blur129Points[indices[i+1]];var c=blur129Points[indices[i+2]];
+                var lo=Vector3.Min(a,Vector3.Min(b,c));var hi=Vector3.Max(a,Vector3.Max(b,c));
+                b-=a;c-=a;
+                float det=b.x*c.y-b.y*c.x;
+                if(Mathf.Abs(det)<1e-5f)continue;
+                for(int y=Mathf.Max(0,(int)lo.y);y<Blur131Grid&&y<hi.y;y++)
+                for(int x=Mathf.Max(0,(int)lo.x);x<Blur131Grid&&x<hi.x;x++){
+                    float dx=x+.5f-a.x,dy=y+.5f-a.y;
+                    float u=(dx*c.y-dy*c.x)/det,v=(dy*b.x-dx*b.y)/det;
+                    if(u<0||v<0||u+v>1)continue;
+                    // Alpha holds depth so the brake shows only through the spokes.
+                    color.a=a.z+u*b.z+v*c.z;
+                    ref var sample=ref samples[y*Blur131Grid+x];
+                    if(color.a>sample.a)sample=color;
+                }
+            }
+        }
+        void Blur129Fit(Mesh mesh,int assembly,int key,int model){
+            if(assembly<1||assembly>4)return;
+            int i=assembly-1;
+            ref var fit=ref blur129Rims[model*4+i];
+            var center=model==0?sockets[i]:Original(i);
+            var turn=model==1&&i<2?Quaternion.Euler(0,30,0):Quaternion.identity;
+            bool rubber=model==0?key==8:key==18||key==19;
+            mesh.GetVertices(blur129Points);
+            foreach(var point in blur129Points){
+                var p=turn*(point-center);
+                float r2=p.y*p.y+p.z*p.z;
+                if(r2<.04f||r2>.09f)continue;
+                if(rubber){
+                    if(fit.y==0||r2<fit.y*fit.y)fit.y=Mathf.Sqrt(r2);
+                }else fit.x=Mathf.Max(fit.x,(i%2==0?p.x:-p.x)+.001f);
+            }
+            if(i==0&&blur131Samples!=null){
+                var material=model==0?CoupeFinish(key):CarFinish(key);
+                Blur131Face(mesh,model,material.GetColor("_BaseColor").linear,turn,center);
+            }
+        }
+
         void GarageBody(Transform body,string file,bool classic=false){
             foreach(var part in ImportMesh.Read("Afterhours/Cars/"+file)){
                 int assembly=part.id/100, key=part.id%100;
+                if(file=="Coupe")Blur129Fit(part.mesh,assembly,key,0);
                 var t=GarageNode(part.mesh.name,body);
                 t.gameObject.AddComponent<MeshFilter>().sharedMesh=part.mesh;
                 var finish=classic?CarFinish(key):CoupeFinish(key);
@@ -87,12 +144,6 @@ namespace Amherst {
                     CarSurface(part.mesh,assembly,key,false,finish):finish;
                 Doors18.Keep(part.mesh);part.mesh.UploadMeshData(true);fascia.Add(part.mesh);
                 if(assembly!=0)t.SetParent(assembly==5?steeringRim:coupeWheels[assembly-1],true);
-            }
-            town.Plate(body);
-            if(!classic){
-                var plate=body.GetChild(body.childCount-1);
-                plate.localPosition=new Vector3(0,.565f,-2.102f);
-                plate.localRotation=Quaternion.Euler(8.8f,0,0);
             }
         }
         // Adapt the Car Concept front caliper (Eric Chadwick / Darmstadt
@@ -147,6 +198,8 @@ namespace Amherst {
             foreach(var part in ImportMesh.Read("Afterhours/Cars/GTTrim"))yield return part;
         }
         void BuildGarage(){
+            blur129Points=new List<Vector3>();
+            if(!Valley.Headless)blur131Samples=new[]{new Color[Blur131Grid*Blur131Grid],new Color[Blur131Grid*Blur131Grid]};
             car=new GameObject("Motor pool").transform;
             gtRim=GarageNode("Center steering rim",car);
             gtRim.localPosition=new Vector3(.001f,.653f,.934f);
@@ -165,8 +218,14 @@ namespace Amherst {
             }
             steeringRim=GarageNode("Steering rim",coupe);steeringRim.localPosition=coupeColumn;
             GarageBody(coupe,"Coupe");
+            if(blur131Samples!=null){
+                for(int model=0;model<2;model++)town.Blur131Garage(model,blur129Rims[model*4].y,blur131Samples[model]);
+                blur131Samples=null;
+            }
             GarageBody(parkedModel,"Parked");
             GarageBody(parkedGT,"ParkedGT",true);
+            blur129Points=null;
+            Blur129.Track(concept);Blur129.Track(coupe);
             CreateChassis();SelectOwn78(-1);
         }
 #if AMHERST_TESTS
@@ -174,7 +233,8 @@ namespace Amherst {
         void SelectVehicle(bool useCoupe)=>SelectOwn78(useCoupe?0:1);
 #endif
         void SelectOwn78(int model,int paint=-1){
-            ParkPhysics();wheelAngle=0;steering=0;spray78=0;OwnModel78=model;touring=model==0;
+            ParkPhysics();wheelAngle=0;steering=0;OwnModel78=model;touring=model==0;
+            spray78=Mathf.Clamp((Dealer126Parts(GarageSlot78)?.coat78??0)&255,0,Shops15Places.Paints);
             gtLamps.gameObject.SetActive(model==1);
             concept.gameObject.SetActive(model==1);coupe.gameObject.SetActive(touring);
             parkedModel.gameObject.SetActive(false);parkedGT.gameObject.SetActive(false);
@@ -188,7 +248,7 @@ namespace Amherst {
                 shell.size=new Vector3(b.width*2,.76f,b.length*2);
                 shell.center=new Vector3(0,.64f,0);
             }
-            enamel=paint<0?selectedColors[OwnSlot78]:Mathf.Clamp(paint,0,finishes.Length-1);Coat();
+            enamel=paint<0?Paint124(model):Mathf.Clamp(paint,0,finishes.Length-1);Coat();
         }
         void GarageControls(){
             GarageChange74(I1Tap(Cmd.SwapCar),I1Tap(Cmd.Paint));
@@ -207,7 +267,7 @@ namespace Amherst {
             }
             if(paint){Clean80();enamel=(enamel+1)%finishes.Length;Coat();Tell(paintNames[enamel]);}
         }
-        void MotorPose(float dt){
+        void MotorPose(float dt,Wreck31Damage damage){
             var distant=touring?parkedModel:parkedGT;
             bool far=walking&&(parked-player).sqrMagnitude>(distant.gameObject.activeSelf?49f*49f:57f*57f);
             if(distant.gameObject.activeSelf!=far){
@@ -233,6 +293,7 @@ namespace Amherst {
                     hub.localPosition=sockets[i];hub.localRotation=steer*Quaternion.AngleAxis(wheelAngle,Vector3.right);
                     if(coupeCarriers[i])coupeCarriers[i].SetLocalPositionAndRotation(sockets[i],steer);
                 }
+                Deform124Hub(damage,i,hub,coupeCarriers[i]);
             }
             steeringRim.localRotation=Quaternion.AngleAxis(CabinSteer,columnAxis);
             LitGlow.Set(coachwork[20],braking?new Color(11200,86,8):new Color(810,8,2));

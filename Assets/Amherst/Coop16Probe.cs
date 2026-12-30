@@ -84,11 +84,13 @@ namespace Amherst
             if(coop16Duo>0)coop16MyName+=coop16Duo;
         }
         partial void Coop16ProbeStart(){
+            if(testing&&Valley.Has("-events128Coop"))StartCoroutine(Events128Deadline());
             coop16OnlyIds=Missions13Value("-coop16Only");
             coop16PeerStage=-1;
             coop29Testing=testing&&Coop29ProbeSelected;
             coop16Probing=testing&&(Valley.Has("-coop16Probe")||coop29Testing);
             if(testing&&Valley.Has("-wreck31Probe")&&!coop16Probing)StartCoroutine(Wreck31Probe());
+            if(testing&&Valley.Has("-deform124Probe")&&!coop16Probing)StartCoroutine(Deform124Probe());
             if(coop16Probing)StartCoroutine(Coop16ProbeTake());
         }
         IEnumerator Coop16ProbeTake(){
@@ -105,7 +107,7 @@ namespace Amherst
             StartCoroutine(Missions13Clock());
             bool host=Valley.Has("-coop16Host");
             if(Valley.Has("-pull94Probe")){yield return Pair94(host);yield break;}
-            if(Valley.Has("-mailPairProbe")){yield return MailPair22(host);yield break;}
+            if(Valley.Has("-mailPairProbe")||Valley.Has("-mailFar124Probe")){yield return MailPair22(host);yield break;}
             if(Valley.Has("-odd84Probe")){yield return PairOdd84(host);yield break;}
             if(Valley.Has("-wreck31Probe")){yield return Wreck31Pair(host);yield break;}
             StartCoroutine(coop16Duo>0?Coop16ProbeDuo():host?Coop16ProbeHost():Coop16ProbeGuest());
@@ -178,7 +180,13 @@ namespace Amherst
             int what=r.Byte();
             if(!coop16Probing)return;
             switch(what){
-                case C16AtStage:{int part=r.Byte(),stage=r.Byte();if(r.Ok)coop29Stages[from]=Mathf.Max(coop29Stages[from],part*256+stage);}break;
+                case C16AtStage:{
+                    int part=r.Byte(),stage=r.Byte();
+                    if(!r.Ok)break;
+                    coop29Stages[from]=Mathf.Max(coop29Stages[from],part*256+stage);
+                    if(events128Peer!=null)events128Peer[part]=stage+1;
+                    break;
+                }
                 case C16Where:{
                     int stamp=r.I32();var p=new Vector2(r.F32(),r.F32());
                     if(r.Ok&&coop16ClaimAt<0){coop16ClaimAt=stamp*.001;coop16ClaimPoint=p;}
@@ -589,8 +597,8 @@ namespace Amherst
             Coop16Check(coop16Waited&&!coop16On&&!coop16Client&&traffic.Count>0,"server gone, back in single player","cars "+traffic.Count+" "+coop16Why);
             Coop16Done();
         }
-        bool Coop29ProbeSelected=>PairRoad84Selected||Valley.Has("-town84Probe")||Valley.Has("-friends85Probe")||Valley.Has("-coop29Base")||Valley.Has("-shotsCoop")||Valley.Has("-lawCoop")||
-            Valley.Has("-seenCoop")||Valley.Has("-sceneCoop")||Valley.Has("-guns30Coop");
+        bool Coop29ProbeSelected=>Valley.Has("-coop16Probe")&&Valley.Has("-summon124Probe")||PairRoad84Selected||Valley.Has("-town84Probe")||Valley.Has("-friends85Probe")||Valley.Has("-coop29Base")||Valley.Has("-shotsCoop")||Valley.Has("-lawCoop")||
+            Valley.Has("-seenCoop")||Valley.Has("-sceneCoop")||Valley.Has("-guns30Coop")||Valley.Has("-events128Coop");
         int Coop29Expected=>coop16ServerOn||coop16Duo>0||Valley.Has("-coop29Trio")?3:2;
         bool Coop29Lead=>!coop16ServerOn&&(Missions13Value("-coop16Lead")=="guest"?
             (coop16Duo>0?coop16Duo==2:Coop16Me==1):(coop16Duo>0?coop16Duo==1:!coop16Client));
@@ -629,9 +637,11 @@ namespace Amherst
             Debug.Log($"AMHERST coop29 seat {Coop16Me} lead {lead}");
             yield return Coop16Stage(1);
             if(!coop16On){Coop16Check(false,"connected at start");Coop16Done();yield break;}
+            if(events128Peer!=null){yield return Events128Pair();Coop16Done();yield break;}
             var bytes=new long[Net16Session.MaxPeers];
             for(int i=1;i<bytes.Length;i++)bytes[i]=coop16.Peers[i].BytesOut;
             double start=Coop16Now;float played=Time.time;
+            if(Valley.Has("-summon124Probe")){yield return Summon124Pair(lead);Coop16Done();yield break;}
             if(PairRoad84Selected){yield return PairRoad84(lead);Coop16Done();yield break;}
             if(Valley.Has("-town84Probe")){yield return PairTown84(lead);Coop16Done();yield break;}
             if(Valley.Has("-coop29Base")){coop29Part=1;yield return Coop29BaseProbe(lead);}
@@ -877,7 +887,7 @@ namespace Amherst
                     if(!Missions13Offered(i))continue;
                     bool guest=at++%2==1;                 // counted over all, so a short run keeps its leader
                     if(!Coop16Plays(id))continue;
-                    yield return Coop28Play(id,id=="change_job"||guest);
+                    yield return Coop28Play(id,id!="railtrail"&&(id=="change_job"||guest));
                 }
                 Debug.Log($"AMHERST coop28 finished {coop28Done} of {coop28Tried}");
             }
@@ -959,6 +969,13 @@ namespace Amherst
                 Coop28Aside();
                 yield return Coop16Until(()=>e.State!=A13.State.Idle&&e.Now.Index==at,900);   // the leader may have a long walk there
                 Coop16Check(coop16Waited,"sees "+id+" begin");
+                if(coop16Waited&&id=="railtrail"){
+                    // One bicycle. Follow the host's loan through the halfway checkpoint.
+                    var host=coop16Guests[Coop16Other()];
+                    yield return Coop16Until(()=>e.State==A13.State.Idle||coop16PeerStage>coop28Stage||
+                        e.StepIndex==3&&Bike29Peer(host)&&host.loan>=0,600);
+                    Coop16Check(e.StepIndex==3&&Bike29Peer(host)&&host.loan>=0,"sees the host riding west");
+                }
                 if(coop16Waited&&id=="change_job"){
                     // Join the guest at the other post. Leave all driving and dialogue to the guest.
                     yield return Coop16Until(()=>e.State!=A13.State.Running||e.Now.Steps[e.StepIndex].Id=="rock",900);

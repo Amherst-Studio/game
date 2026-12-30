@@ -118,6 +118,7 @@ namespace Amherst
             public Mesh mesh;public Material first,second,hasFirst,hasSecond;
             public readonly Material[] one=new Material[1],two=new Material[2];
             public Matrix4x4 pose;
+            internal Blur129.Slot blur129;
         }
         readonly List<Slot> slots=new List<Slot>();
         int used;
@@ -132,19 +133,21 @@ namespace Amherst
         // A part above 0 of the mesh just put, at the same pose, is that object's next material.
         // Without a mesh the place stays empty, so that the puts after it keep their objects.
         public MeshRenderer Put(Mesh mesh,Material material,in Matrix4x4 pose,int part=0,
-            ShadowCastingMode shadows=ShadowCastingMode.On,MotionVectorGenerationMode motion=MotionVectorGenerationMode.Camera){
+            ShadowCastingMode shadows=ShadowCastingMode.On,MotionVectorGenerationMode motion=MotionVectorGenerationMode.Object){
             if(part>0){
                 if(used==0||slots[used-1].mesh!=mesh)return null;
                 var last=slots[used-1];
+                if(last.hasSecond!=material&&motion==MotionVectorGenerationMode.Object)Blur129.MaterialPass(material);
                 last.second=material;
                 return last.view;
             }
-            if(used==slots.Count)slots.Add(Make(shadows,motion));
+            if(used==slots.Count)slots.Add(Make(shadows));
             var slot=slots[used++];
+            if(slot.first!=material&&motion==MotionVectorGenerationMode.Object)Blur129.MaterialPass(material);
+            slot.blur129.Pose(slot.view,pose,motion==MotionVectorGenerationMode.Object&&mesh&&slot.mesh==mesh&&slot.view.enabled&&slot.first==material);
             slot.mesh=mesh;slot.first=material;slot.second=null;
             var view=slot.view;
             if(view.shadowCastingMode!=shadows)view.shadowCastingMode=shadows;
-            if(view.motionVectorGenerationMode!=motion)view.motionVectorGenerationMode=motion;
             if(slot.pose!=pose){
                 slot.pose=pose;
                 var t=view.transform;
@@ -153,12 +156,12 @@ namespace Amherst
             return view;
         }
 
-        Slot Make(ShadowCastingMode shadows,MotionVectorGenerationMode motion){
+        Slot Make(ShadowCastingMode shadows){
             var go=new GameObject(name);
             go.transform.SetParent(transform,false);
             var slot=new Slot{form=go.AddComponent<MeshFilter>(),view=go.AddComponent<MeshRenderer>()};
             var view=slot.view;
-            view.enabled=false;view.shadowCastingMode=shadows;view.motionVectorGenerationMode=motion;
+            view.enabled=false;view.shadowCastingMode=shadows;view.motionVectorGenerationMode=MotionVectorGenerationMode.Camera;
             view.lightProbeUsage=LightProbeUsage.Off;view.reflectionProbeUsage=ReflectionProbeUsage.Off;
             view.Unbounced();
             return slot;

@@ -210,7 +210,7 @@ namespace Amherst
         internal static void Turn(Transform part,Vector3 pins,Quaternion turn){part.localRotation=turn;part.localPosition=pins-turn*pins;}
         // An object that has just appeared was nowhere a frame ago: only from its second frame does its own movement count.
         internal static void Moves(MeshRenderer view,bool own){
-            var mode=own?MotionVectorGenerationMode.Object:MotionVectorGenerationMode.Camera;
+            var mode=own&&!Blur129.cut?MotionVectorGenerationMode.Object:MotionVectorGenerationMode.Camera;
             if(view.motionVectorGenerationMode!=mode)view.motionVectorGenerationMode=mode;
         }
 
@@ -233,7 +233,8 @@ namespace Amherst
                 if(open<=0||!body||!body.gameObject.activeInHierarchy)return;
                 bool first=root==null;
                 if(first)Start(body);
-                foreach(var v in views)Moves(v,!first);
+                bool same129=!first&&(stand.position-body.position).sqrMagnitude<16;
+                foreach(var v in views)Moves(v,same129);
                 if(side==0)hinge.x=-hinge.x;
                 stand.SetPositionAndRotation(body.position,body.rotation);stand.localScale=body.lossyScale;
                 for(int s=0;s<2;s++)Turn(doors[s],hinge,s==side?Quaternion.AngleAxis((side==0?angle:-angle)*open,Vector3.up):Quaternion.identity);

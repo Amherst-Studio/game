@@ -500,7 +500,13 @@ namespace Amherst
             t13=Load13.Begin();if(On(Valley.Sys.Traffic))try{TrafficTick(dt);}catch(Exception e){Fault(Valley.Sys.Traffic,e);}Load13.End(Load13.SysTick+3,t13);
             t13=Load13.Begin();if(On(Valley.Sys.CarFeel))try{CarFeelTick(dt);}catch(Exception e){Fault(Valley.Sys.CarFeel,e);}Load13.End(Load13.SysTick+4,t13);
             t13=Load13.Begin();if(On(Valley.Sys.Play))try{PlayTick(dt);}catch(Exception e){Fault(Valley.Sys.Play,e);}Load13.End(Load13.SysTick+9,t13);
+#if AMHERST_TESTS
+            if(Load13.Hitch130Active)Hitch130LifeBegin();
+#endif
             if(Life21On)try{Life21Tick(dt);}catch(Exception e){Life21Fault(e);}
+#if AMHERST_TESTS
+            if(Load13.Hitch130Active)Hitch130LifeEnd();
+#endif
             t13=Load13.Begin();if(On(Valley.Sys.Errands))try{ErrandsTick(dt);}catch(Exception e){Fault(Valley.Sys.Errands,e);}Load13.End(Load13.SysTick+10,t13);
             t13=Load13.Begin();if(On(Valley.Sys.Missions))try{MissionsTick(dt);}catch(Exception e){Fault(Valley.Sys.Missions,e);}Load13.End(Load13.SysTick+11,t13);
             if(On(Valley.Sys.Traffic))try{Drivers23Tick(dt);}catch(Exception e){Fault(Valley.Sys.Traffic,e);}      // after every car has moved
@@ -509,6 +515,7 @@ namespace Amherst
         // Homecoming.Update, every frame, after the play block and before streaming and drawing.
         void LateHooks(float dt){
             if(shotCamera&&lens!=null){lens.transform.SetPositionAndRotation(shotEye,shotRotation);lens.fieldOfView=shotFov;}
+            Blur129Frame(dt);
             FillPlayer();
             Shader.SetGlobalVector(Valley.TimeId,new Vector4(Valley.Time,Valley.Dt,Time.unscaledTime,Valley.Quality));
             Shader.SetGlobalVector(Valley.WindId,new Vector4(Valley.Wind.x,Valley.Wind.y,Valley.Wind.z,Valley.Gust));
@@ -535,6 +542,7 @@ namespace Amherst
         // Homecoming.Place, after the new position is streamed and posed.
         void ResetHooks(bool switch30Shared=false){
             long part44=Load13.Begin();
+            blur129Frame=-2;
             WildReset22();
             lastPlayerKnown=false;safeStamp=-9;surfaceAt=new Vector2(1e9f,1e9f);regionClock=0;
             season22?.Reset();

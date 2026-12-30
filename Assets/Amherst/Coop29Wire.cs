@@ -75,6 +75,9 @@ namespace Amherst
             public int seat,stamp,flags,person,finish,type,paint,loan,ride,pace,run,stride,lean,race,gate;
             public float x,y,z,mapX,mapY,yaw,pitch,roll,speed,steer,parkX,parkY,parkYaw;
             public Coop29Pose pose;
+            internal int? generation124;
+            internal bool parkDeck124;
+            internal int cars128Id;
             public void Write(Net16Writer w){
                 w.Byte(seat);w.I32(stamp);w.U16(flags);w.Byte(person);w.Byte(finish);w.Byte(type);w.Byte(paint);
                 w.Byte(loan);w.Byte(ride);
@@ -82,6 +85,10 @@ namespace Amherst
                 w.Fixed16(Coop29Yaw(yaw),10000);w.Fixed16(pitch,100);w.Fixed16(roll,100);w.Fixed16(speed,200);w.Fixed16(steer,100);
                 w.Byte(pace);w.Byte(run);w.Byte(stride);w.Fixed32(parkX,200);w.Fixed32(parkY,200);w.Fixed16(parkYaw,10000);
                 w.Byte(lean);w.Byte(race);w.Byte(gate);Coop29LocalSight();pose.Write(w);
+                if(generation124.HasValue||parkDeck124){
+                    w.Byte(124);w.Byte(generation124??0);w.Bool(parkDeck124);
+                }
+                if(cars128Id!=0){w.Byte(128);w.I32(cars128Id);}
                 if(!echo85&&count85==0)return;
                 w.Byte(85);w.Byte(count85|(echo85?8:0));
                 if(echo85){
@@ -102,6 +109,14 @@ namespace Amherst
                 parkYaw=Coop29Angle(r);lean=r.Byte();race=r.Byte();gate=r.Byte();
                 pose=default;echo85=false;count85=0;
                 if(r.Left>0&&!pose.Read(r,true))return false;
+                generation124=null;parkDeck124=false;
+                if(r.Left>0&&r.Data[r.At]==124){
+                    r.Byte();generation124=r.Byte();
+                    int deck=r.Byte();if(deck>1)return r.Ok=false;
+                    parkDeck124=deck!=0;
+                }
+                cars128Id=0;
+                if(r.Left>0&&r.Data[r.At]==128){r.Byte();cars128Id=r.I32();}
                 if(r.Left>0){
                     if(r.Byte()!=85)return r.Ok=false;
                     int kinds=r.Byte();
@@ -151,12 +166,15 @@ namespace Amherst
             public int stamp,n,keeper,serial,group;
             public bool local;
             public Coop29Person[] people;
-            public void Write(Net16Writer w){
+            internal int hostStamp124;
+            public void Write(Net16Writer w)=>Write(w,-1);
+            internal void Write(Net16Writer w,int relayStamp124){
                 if((uint)n>Coop29FolkLimit){w.Ok=false;return;}
                 w.I32(stamp);w.Bool(local);w.Byte(n);
                 for(int i=0;i<n;i++)people[i].Write(w);
                 w.Byte(keeper);w.Byte(serial);
-                if(group!=0){w.Byte(29);w.Byte(group);}
+                if(relayStamp124>=0){w.Byte(124);w.Byte(group);w.I32(relayStamp124);}
+                else if(group!=0){w.Byte(29);w.Byte(group);}
             }
             public bool Read(Net16Reader r){
                 stamp=r.I32();int flag=r.Byte();local=flag==1;n=r.Byte();
@@ -171,8 +189,13 @@ namespace Amherst
                 }
                 keeper=255;serial=0;
                 if(r.Left>0){keeper=r.Byte();serial=r.Byte();}
-                group=0;if(r.Left>0){if(r.Byte()!=29)return r.Ok=false;group=r.Byte();}
-                return Coop29Done(r,stamp>=0&&Coop29Optional(keeper)&&group<32);
+                group=0;hostStamp124=stamp;
+                if(r.Left>0){
+                    int tag=r.Byte();group=r.Byte();
+                    if(tag==124)hostStamp124=r.I32();
+                    else if(tag!=29)return r.Ok=false;
+                }
+                return Coop29Done(r,stamp>=0&&hostStamp124>=0&&Coop29Optional(keeper)&&group<32);
             }
         }
         struct Coop29Heat {
@@ -343,7 +366,8 @@ namespace Amherst
             }
             public void Read(Net16Reader r){
                 what=r.Byte();index=r.U16();distance=r.U16();yaw=r.I16();pitch=r.I16();seen=r.I32();
-                if(what>=32||!((what&7)==7?index<2:Coop29Target(what&7,index))||seen<0)r.Ok=false;
+                int target=what&~8; // Only the head flag can accompany a target.
+                if(seen<0||!(target==16?index<12:target==7?index<2:Coop29Target(target,index)))r.Ok=false;
             }
         }
         struct Coop29Shot {
@@ -424,6 +448,7 @@ namespace Amherst
         static bool Coop29CrowdAsk(int sub)=>sub==Coop29Call||sub>=Coop29Hold&&sub<=Coop29Insult;
         struct Coop29Request {
             public int seat,sub,seq,serial,kind,index,value;
+            internal int cars128Id;
             public bool answer,yes;
             public float x,y;
             public void Write(Net16Writer w){
@@ -431,19 +456,21 @@ namespace Amherst
                 if(answer)w.Bool(yes);
                 else{w.Byte(kind);w.U16(index);w.Fixed32(Coop29Coord(x),100);w.Fixed32(Coop29Coord(y),100);}
                 w.I32(value);
+                if(!answer&&sub==Coop29LeaveCar&&kind==3&&cars128Id!=0)w.I32(cars128Id);
             }
             public bool Read(Net16Reader r){
                 this=default;int op=r.Byte();answer=op==1;seat=r.Byte();sub=r.Byte();seq=r.Byte();serial=r.Byte();
                 if(answer){int b=r.Byte();if(b>1)return r.Ok=false;yes=b!=0;}
                 else{kind=r.Byte();index=r.U16();x=Coop29Coord(r);y=Coop29Coord(r);}
                 value=r.I32();
+                if(!answer&&sub==Coop29LeaveCar&&kind==3&&r.Left==4)cars128Id=r.I32();
                 if(answer&&yes){
                     if(sub==Coop29Sleep85&&value!=0||sub==Coop29Bay85&&(uint)value>=3||sub==Coop29Skip85&&(uint)value>=256||sub>=Coop29Stock85&&sub<Coop29Skip85&&value!=0)return r.Ok=false;
                     if(sub==Coop29TakeCar&&(!Coop29Fleet(value&65535)||(uint)value>>16>=Coop29Item.BuildCount)||sub==Coop29Pickup&&(uint)value>65535)return r.Ok=false;
                     if(sub==Coop29StartScene&&((value&255)==0||value>255&&
                         (!Coop29Seat((value>>8)&15)||(value>>12)<2||(value>>12)>5)||value<0))return r.Ok=false;
                 }else if(!answer){
-                    if(sub==Coop29Sleep85&&(kind>1||(uint)value>=24)||sub==Coop29Bay85&&(kind>=3||index>=6||(uint)value>1)||sub==Coop29Stock85&&(kind>=3||index>=6||value!=0)||
+                    if(sub==Coop29Sleep85&&(kind>1||(uint)value>=24)||sub==Coop29Bay85&&(kind>=180||index>=6||(uint)value>1)||sub==Coop29Stock85&&(kind>=3||index>=6||value!=0)||
                         sub==Coop29Study85&&value!=0||sub==Coop29Skip85&&(kind!=0||value!=0))return r.Ok=false;
                     if(sub==Coop29Tyre&&(value<=0||value>255)||sub==Coop29Break&&(uint)value>(int)Solid8Source.Transit||
                         sub==Coop29LeaveCar&&kind==1&&!Coop29Fleet(value&65535))return r.Ok=false;
@@ -536,15 +563,16 @@ namespace Amherst
             bool active;
             int leader,stamp;
             double lastPicture,endedUntil;
+            public bool Scene128Closed=>!active&&endedUntil>0;
             public bool LedBy(int seat,double now)=>active&&leader==seat&&now-lastPicture<5;
             public void Leave(int seat,double now){
                 if(active&&leader==seat)End(now);
             }
             void End(double now){active=false;endedUntil=now+60;}
             public bool Accept(in Coop29Scene scene,double now){
-                if(active&&now-lastPicture>=5)End(lastPicture+5);
                 if(now<endedUntil||active&&leader!=scene.leader)return false;
                 if(scene.part==5){End(now);return true;}
+                endedUntil=0;
                 // A helper's stamp belongs to another clock. Reliable text and
                 // rewards must also survive overtaking by unreliable pictures.
                 if(scene.part!=1&&scene.part!=6)return true;
@@ -570,6 +598,7 @@ namespace Amherst
             // Only numbered cars carry these words. No cash, prices or progress on the wire.
             public const int BuildCount=4*2*2*3*2*2*2*5*3;
             public int kind,number,data,build,garage;
+            internal int cars128Id;
             public int Tyres=>data&15;
             public int Windows=>(data>>4)&15;
             public int Rounds=>data&255;
@@ -584,7 +613,7 @@ namespace Amherst
             }
             public void Read(Net16Reader r){
                 kind=r.Byte();number=r.U16();x=Coop29Coord(r);y=Coop29Coord(r);lift=r.Fixed16(100);yaw=Coop29Angle(r);data=r.U16();
-                build=garage=0;
+                build=garage=cars128Id=0;
                 if(Coop29Car(this)){
                     build=r.U16();garage=r.U16();
                     if(build>=BuildCount||garage!=0&&garage!=65535&&(!Coop29Seat(garage>>13)||(garage&8191)==0))r.Ok=false;
@@ -601,10 +630,22 @@ namespace Amherst
             public void Write(Net16Writer w){
                 if((uint)n>58){w.Ok=false;return;}
                 w.Byte(op);w.Byte(n);for(int i=0;i<n;i++)items[i].Write(w);
+                // Leave old records intact. Only cars that moved need their original number.
+                for(int i=0;i<n;i++)if(Coop29Car(items[i])&&items[i].cars128Id!=0){
+                    w.Byte(128);
+                    for(int j=0;j<n;j++)if(Coop29Car(items[j]))w.I32(items[j].cars128Id);
+                    break;
+                }
             }
             public bool Read(Net16Reader r){
                 op=r.Byte();n=r.Byte();if(n>58)return r.Ok=false;
                 for(int i=0;i<n;i++)items[i].Read(r);
+                if(r.Left>0){
+                    if(r.Byte()!=128)return r.Ok=false;
+                    int cars=0;
+                    for(int i=0;i<n;i++)if(Coop29Car(items[i])){items[i].cars128Id=r.I32();cars++;}
+                    if(cars==0)return r.Ok=false;
+                }
                 return Coop29Done(r,op<=3);
             }
         }
@@ -664,6 +705,7 @@ namespace Amherst
         readonly Coop29Grant[] coop29Grants=new Coop29Grant[Net16Session.MaxPeers*Coop29AskCount];
         readonly byte[] coop29Seq=new byte[Coop29AskCount+1];
         partial void Decide85(in Coop29Request request,ref bool yes,ref int value);
+        partial void Dealer126RemoteProp(Vector2 at,ref Solid8Shape prop);
         partial void Coop29RemoteBin(in Coop29Request q,Vector2 at,float distance,ref bool yes);
         partial void Coop29AskSeen(in Coop29Request request,ref bool yes,ref int value);
         partial void Coop29AskLaw(in Coop29Request request,ref bool yes,ref int value);
@@ -672,12 +714,12 @@ namespace Amherst
         // (13 for cars, replacement Thing otherwise).
         partial void Coop29ReturnSeen(in Coop29Request request,int value);
         bool Coop29Waiting(int sub)=>coop29Pending[sub].open&&Coop16Now-coop29Pending[sub].sent<2;
-        bool Coop29Ask(int sub,int kind,int index,Vector2 at,int value,Action<bool,int> done){
+        bool Coop29Ask(int sub,int kind,int index,Vector2 at,int value,Action<bool,int> done,int cars128Id=0){
             if(!coop16On||coop16ServerOn||sub<1||sub>Coop29AskCount||Coop29Waiting(sub))return false;
             if(!Coop29Host&&!coop29Asking.Take(Coop16Now))return false;
             ref var p=ref coop29Pending[sub];
             if(!p.open){
-                p.request=new Coop29Request{seat=Coop16Me,sub=sub,seq=unchecked(++coop29Seq[sub]),
+                p.request=new Coop29Request{cars128Id=cars128Id,seat=Coop16Me,sub=sub,seq=unchecked(++coop29Seq[sub]),
                     serial=Coop29CrowdAsk(sub)?coop29Serial:0,kind=kind,index=index,x=at.x,y=at.y,value=value};
                 p.open=true;p.done=done;
             }else if(done!=null&&p.request.kind==kind&&p.request.index==index&&p.request.value==value&&

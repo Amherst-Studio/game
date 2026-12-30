@@ -1,0 +1,208 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using UnityEngine;
+
+namespace Amherst {
+    static class Fronts129 {
+        // Only stock behind the pane gets a second swatch. The same colors occur on awnings.
+        internal static readonly Color32[] Stock={
+            new(119,71,50,255),new(238,216,172,255),new(188,149,95,255),new(169,88,54,255),
+            new(53,81,106,255),new(55,102,92,255),new(153,99,46,255),new(145,63,57,255)
+        };
+    }
+
+    public sealed partial class Neighborhood {
+        Texture2D fronts129Base,fronts129Goods;
+        Material fronts129Paint;
+        float fronts129Level=-1;
+
+        void Fronts129Daylight(){
+            if(!fronts129Paint)return;
+            float level=.54f*(1-Mathf.Clamp01(NightRig.Lamps));
+            if(Mathf.Abs(fronts129Level-level)<.004f)return;
+            fronts129Level=level;
+            LitGlow.Shown(fronts129Paint,new Color(level,level,level));
+        }
+
+        // The shared palette stays untouched on pages without fitted displays.
+        void Fronts129Finish(){
+            Texture2D Map(Color32[] pixels){
+                var map=new Texture2D(256,128,TextureFormat.RGBA32,false,false){filterMode=FilterMode.Point,wrapMode=TextureWrapMode.Clamp};
+                map.SetPixels32(pixels);map.Apply(false,true);
+                return map;
+            }
+            var pixels=new Color32[256*128];
+            int count=fabric.palette.Length;
+            int colors=Fronts129.Stock.Length;
+            for(int i=0;i<colors*4;i++){
+                Color tint=Fronts129.Stock[i%colors];
+                pixels[count+i]=(tint.linear*(.25f+.25f*(i/colors))).gamma;
+            }
+            fronts129Goods=Map(pixels);
+            for(int i=0;i<4;i++)Array.Copy(Fronts129.Stock,0,pixels,count+i*colors,colors);
+            Array.Copy(fabric.palette,pixels,count);
+            fronts129Base=Map(pixels);
+            fronts129Paint=Valley.NewMaterial("FabricGlow");
+            fronts129Paint.name="Fronts129 display paint";
+            fronts129Paint.SetTexture("_BaseMap",fronts129Base);
+            fronts129Paint.SetTexture("_EmissionMap",fronts129Goods);
+            fronts129Paint.SetColor("_BaseColor",Color.white);
+            fronts129Paint.SetFloat("_Smoothness",FabricSmooth("paint"));
+            fronts129Level=-1;
+            Fronts129Daylight();
+            int slot=Shops12Book.First+Shops12Book.Fronts129Paint;
+            fabricMats[slot]=fabricDayMats[slot]=fronts129Paint;
+        }
+
+        // Created in the budgeted paint pass. Both page distances share this pane.
+        void Fronts128Glazing(int slot){
+            if(fabricMats[slot]||fabric.slots[slot]!=Shops12Book.Fronts128Slot)return;
+            Fronts129Finish();
+            var pane=Valley.NewMaterial("LitTransparent");
+            pane.name="Fronts128 display glass";
+            pane.SetColor("_BaseColor",new Color(.28f,.39f,.43f,.045f));
+            pane.SetFloat("_Smoothness",.91f);
+            pane.SetFloat("_Cull",(float)UnityEngine.Rendering.CullMode.Back);
+            fabricMats[slot]=fabricDayMats[slot]=pane;
+        }
+    }
+
+    sealed partial class FabricReader {
+        byte[] fronts128Data;
+
+        // Only the surveyed Fabric cells have displays. Never infer a shop from a wall.
+        void Fronts128Fit(FabricBuilt built,int building,Shops12Building shop,List<Shops12Pane> panes,
+            Vector3 shift,List<FabricVertex> vertices,List<uint> paint,List<uint> glass){
+            var cell=built.cell;
+            if(!(cell.y==7&&(cell.x==-3||cell.x==-2)||cell.x==0&&cell.y==11))return;
+            if(Skip68(set.buildings[set.cells[cell].first+building]))return;
+            fronts128Data??=File.ReadAllBytes(Path.Combine(Path.GetDirectoryName(set.path),"Fronts128.bin"));
+            using var r=new BinaryReader(new MemoryStream(fronts128Data,false));
+            if(r.ReadUInt32()!=0x38323146)throw new InvalidDataException("Fronts128 header");
+            int count=r.ReadUInt16();
+            bool pottery=false;
+            for(int i=0;i<count;i++){
+                var key=new Vector2(r.ReadSingle(),r.ReadSingle());
+                var mid=new Vector2(r.ReadSingle()-shop.origin.x,r.ReadSingle()+shop.origin.y);
+                var outward=new Vector2(r.ReadSingle(),r.ReadSingle());
+                float baseY=r.ReadSingle(),width=r.ReadSingle(),height=r.ReadSingle();
+                int faces=r.ReadUInt16(),bytes=r.ReadInt32();
+                long next=r.BaseStream.Position+bytes;
+                if((key-shop.key).sqrMagnitude<.001f){
+                    foreach(var pane in panes){
+                        // Doors, inward faces and different revisions of this opening stay clear.
+                        if(pane.fronts128Fitted||pane.tris!=2||Vector2.Dot(pane.n,outward)<.999f||
+                            Mathf.Abs(pane.low-baseY)>.012f||Mathf.Abs(pane.high-pane.low-height)>.015f||
+                            Mathf.Abs(pane.b-pane.a-width)>.015f)continue;
+                        var center=pane.t*((pane.a+pane.b)*.5f)+pane.n*pane.o;
+                        if((center-mid).sqrMagnitude>.0009f)continue;
+                        var origin=new Vector3(center.x,pane.low,center.y)-shift;
+                        var normal=new Vector3(pane.n.x,0,pane.n.y);
+                        Fronts128Append(r,faces,origin,normal,built.vertexCount,vertices,paint,glass,width,height);
+                        if((key-new Vector2(117.24f,1601.51f)).sqrMagnitude<.001f)Fronts129Base(built,origin,pane.t,width,vertices,paint);
+                        if((key-new Vector2(-337.63f,1025.66f)).sqrMagnitude<.001f)pottery=true;
+                        pane.fronts128Fitted=true;
+                        break;
+                    }
+                }
+                r.BaseStream.Position=next;
+            }
+            if(pottery)Fronts129Block(built,building);
+        }
+
+        // Both block paints peak above .8 red after the wall texture gain. Keep the UVs and finish.
+        void Fronts129Block(FabricBuilt built,int building){
+            int buff=Shops12Colour(new Color32(143,128,98,255)),ochre=Shops12Colour(new Color32(130,111,72,255));
+            var verts=built.vertices;
+            foreach(var run in shops12Runs){
+                if(run.building!=building||set.slots[built.slots[run.sub]]!=(built.near?"block":"paint"))continue;
+                for(int i=run.from;i<run.from+run.count;i++){
+                    int at=(int)built.indices[i];
+                    var v=verts[at];
+                    var c=set.palette[FabricVertex.Colour(v.at)];
+                    int tone=c.r==211&&c.g==193&&c.b==141?buff:c.r==216&&c.g==189&&c.b==112?ochre:-1;
+                    if(tone<0)continue;
+                    v.at=new Vector2(((tone&255)+.5f)/256f,((tone>>8)+.5f)/128f);
+                    verts[at]=v;
+                }
+            }
+        }
+
+        // The foundation follows the slope. Carry the skirt below the lowest exposed course.
+        void Fronts129Base(FabricBuilt built,Vector3 sill,Vector2 along,float width,List<FabricVertex> vertices,List<uint> paint){
+            var right=new Vector3(along.x,0,along.y);
+            var front=new Vector3(along.y,0,-along.x);
+            int rail=Shops12Colour(new Color32(51,89,81,255)),field=Shops12Colour(new Color32(33,62,58,255));
+            int stone=Shops12Colour(new Color32(150,139,120,255));
+            float span=width+.15f;
+            void Board(float x,float y,float depth,float w,float h,float thick,int color){
+                Shops12AddBox(vertices,paint,built.vertexCount,built.cell,sill+right*x+Vector3.up*y+front*depth,
+                    along,new Vector3(w,h,thick)*.5f,color);
+            }
+            Board(0,-.96f,.065f,span,1.84f,.17f,field);
+            Board(0,-.050f,.128f,span,.10f,.24f,stone);
+            Board(0,-.151f,.171f,span,.102f,.048f,rail);
+            Board(0,-.846f,.171f,span,.128f,.048f,rail);
+            Board(0,-.93f,.182f,span,.04f,.078f,stone);
+            int panels=Mathf.RoundToInt(width/.90f);
+            for(int j=0;j<=panels;j++){
+                float x=(span-.10f)*(j/(float)panels-.5f);
+                Board(x,-.492f,.171f,.10f,.58f,.048f,rail);
+            }
+        }
+
+        // F128 stores flat faces in millimeters from the sill. Black marks clear glass.
+        void Fronts128Append(BinaryReader r,int faces,Vector3 origin,Vector3 normal,int first,
+            List<FabricVertex> vertices,List<uint> paint,List<uint> glass,float width,float height){
+            Vector3 right=Vector3.Cross(normal,Vector3.up);
+            Vector3 Point()=>new Vector3(r.ReadInt16(),r.ReadInt16(),r.ReadInt16());
+            float edge=width*500-71;
+            // Leave the high cabinet below the awning displays in the shade.
+            float shelf=height>3?780:128;
+            bool Stock(Vector3 v)=>Mathf.Abs(v.x)<=edge&&v.y>=shelf&&v.z>0&&v.z<253;
+            Vector3 World(Vector3 v)=>right*v.x+Vector3.up*v.y+normal*v.z;
+            for(int f=0;f<faces;f++){
+                int count=r.ReadByte();
+                var rgb=new Color32(r.ReadByte(),r.ReadByte(),r.ReadByte(),255);
+                bool clear=(rgb.r|rgb.g|rgb.b)==0;
+                // The two mortar beds start the final brick courses. Replace the whole surround.
+                if(rgb.r==140&&rgb.g==119&&rgb.b==101){
+                    int stone=Shops12Colour(new Color32(147,134,117,255));
+                    var along=new Vector2(right.x,right.z);
+                    for(int side=-1;side<=1;side+=2){
+                        var at=origin+right*(side*(width*.5f+.237f))+Vector3.up*(height*.5f-.007f);
+                        Shops12AddBox(vertices,paint,first,default,at+normal*.035f,along,new Vector3(.161f,height*.5f+.017f,.083f),stone);
+                        Shops12AddBox(vertices,paint,first,default,at+normal*.131f,along,new Vector3(.115f,height*.5f+.017f,.013f),stone);
+                    }
+                    break;
+                }
+                int color=clear?0:Shops12Colour(rgb);
+                var indices=clear?glass:paint;
+                var a=Point();var b=Point();var c=Point();var d=count==4?Point():c;
+                // The outward axis reverses the model's winding.
+                var local=Vector3.Cross(b-a,c-a).normalized;
+                var n=World(local)*127;
+                if(!clear&&Stock(a)&&Stock(b)&&Stock(c)&&Stock(d)){
+                    int swatch=Array.IndexOf(Fronts129.Stock,rgb);
+                    if(swatch>=0){
+                        // Keep the turn of a vase visible under the awning.
+                        int step=Mathf.RoundToInt(3*Mathf.Clamp01(local.z*.84f+local.y*.54f));
+                        color=set.palette.Length+swatch+step*Fronts129.Stock.Length;
+                    }
+                }
+                uint start=(uint)(first+vertices.Count);
+                void Add(Vector3 v){
+                    vertices.Add(FabricVertex.Make(origin+World(v)*.001f,(sbyte)Mathf.RoundToInt(n.x),
+                        (sbyte)Mathf.RoundToInt(n.y),(sbyte)Mathf.RoundToInt(n.z),color,Vector2.zero));
+                }
+                Add(a);Add(b);Add(c);
+                indices.Add(start);indices.Add(start+2);indices.Add(start+1);
+                if(count==4){
+                    Add(d);
+                    indices.Add(start);indices.Add(start+3);indices.Add(start+2);
+                }
+            }
+        }
+    }
+}

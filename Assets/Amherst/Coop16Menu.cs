@@ -27,16 +27,30 @@ namespace Amherst
             }
             Coop16ProbeStart();
         }
-        void Coop16JoinTyped(){
-            if(!Net16Address.TryParse(coop16JoinAddress.Trim(),Net16Session.DefaultPort,out var address)){coop16Why="Type an address like 192.168.1.20";return;}
-            Coop16Join(address,coop16JoinCode);
+        Net16Session resolving126;
+        async void Coop16JoinTyped(){
+            var lookup=Net16Address.Resolve126(coop16JoinAddress,Net16Session.DefaultPort);
+            if(lookup==null){coop16Why="Type an address like 192.168.1.20";return;}
+            string code=coop16JoinCode;
+            bool menu=page==Coop16PageId;
+            // Cancel, Back and a new session all retire the old lookup.
+            var pending=resolving126=lookup.IsCompleted?null:Coop16Session();
+            if(pending!=null)coop16Why="Looking up "+coop16JoinAddress+" ...";
+            var address=await lookup;
+            if(this==null||pending!=null&&pending!=coop16)return;
+            resolving126=null;
+            if(menu&&page!=Coop16PageId){Coop16Stop();return;}
+            if(address.Port==0){Coop16Stop();coop16Why="Could not find that host";return;}
+            bool startup=joining72;
+            if(Coop16Join(address,code)&&startup)joining72=true;
         }
         void Coop16Open(){
             page=Coop16PageId;coop16Why="";
         }
         void Coop16ClosePage(int to){
             page=to;
-            if(coop16!=null&&coop16.State==Net16State.Searching)Coop16Stop();
+            if(coop16!=null&&(coop16.State==Net16State.Searching||coop16==resolving126))Coop16Stop();
+            resolving126=null;
         }
         TextField i5aName,i5aAddress,i5aCode;
         VisualElement i5aLobby,i5aHosting,i5aPlayers,i5aFound;
@@ -81,7 +95,8 @@ namespace Amherst
                 var state=coop16.State;
                 Coop16Stop();
                 if(state==Net16State.Joined)Coop16Say("You left the game");
-                if(state==Net16State.Joining)coop16Why="";
+                if(state==Net16State.Joining||resolving126!=null)coop16Why="";
+                resolving126=null;
             });
             i5aPlay=I2Bind("play",()=>Coop16ClosePage(0));
             i5aBack=I2Bind("coop-back",I4Back);
@@ -108,7 +123,7 @@ namespace Amherst
         void I5aJoinFound(int index){
             if(coop16==null||index>=coop16.Found.Count)return;
             var f=coop16.Found[index];
-            if(!f.SameContent||f.Players>=4)return;
+            if(!f.CanJoin126)return;
             coop16JoinAddress=f.Address.ToString();
             i5aAddress.SetValueWithoutNotify(coop16JoinAddress);
             Coop16Keep();
@@ -117,7 +132,7 @@ namespace Amherst
             i5aCode.Focus();
         }
         void I5aCoopUpdate(){
-            var state=coop16==null?Net16State.Off:coop16.State;
+            var state=coop16==null?Net16State.Off:coop16==resolving126?Net16State.Joining:coop16.State;
             bool host=state==Net16State.Hosting,joined=state==Net16State.Joined,joining=state==Net16State.Joining;
             bool lobby=!host&&!joined&&!joining,searching=state==Net16State.Searching;
             if(!lobby&&i5aEditing!=null)I5aKey("OK");
@@ -149,8 +164,8 @@ namespace Amherst
                 I5aShow(row,i<coop16.Found.Count);
                 if(i>=coop16.Found.Count)continue;
                 var f=coop16.Found[i];
-                I5aText((Label)row[0],$"{f.Name}   {f.Address.Host}   {f.Players} / 4{(f.SameContent?"":"   different version")}");
-                I5aShow(row[1],f.SameContent&&f.Players<4);
+                I5aText((Label)row[0],f.Listing126);
+                I5aShow(row[1],f.CanJoin126);
             }
         }
         void Coop16Keep(){

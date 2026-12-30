@@ -51,7 +51,7 @@ namespace Amherst
 
         partial void ClearManners22();
         partial void Roadside22(Neighbor c,int slot,float dt,bool sample,float junction);
-        partial void Shift22(Neighbor c,ref float metres);
+        partial void Shift22(Neighbor c,ref float metres,float dt);
         partial void ReleaseManners22();
 
         void ResetManners22(){
@@ -278,11 +278,12 @@ namespace Amherst
                 int side=Signal22(c);
                 if(side==0&&m.move==Move22.Lane)side=m.laneSignal71;
                 float lead=m.driver==Driver22.Hurried?1.3f:m.driver==Driver22.Visitor?1.65f:m.driver==Driver22.Careful?3.5f:2.5f;
-                if((side==0 || c.curving) && c.planned && c.exit!=null && c.turnKind!=0 && (c.curving || junction<=TurnEntry(c)+Mathf.Max(9,c.speed*lead) ||
-                    m.blink==c.turnKind))side=c.turnKind;
+                bool turn=c.planned&&c.exit!=null&&c.turnKind!=0&&(c.curving||
+                    junction<=TurnEntry(c)+Mathf.Max(9,c.speed*lead)||m.blink==c.turnKind);
+                if(turn&&(c.curving||m.move==Move22.Lane&&c.crash8Past==0||side==0))side=c.turnKind;
                 if(side==0)side=LaneSignal22(c,at);
                 if(c.crash8Past==0&&c.crash8Swerve==0&&m.move!=Move22.Pass&&m.move!=Move22.Return&&
-                    side!=3&&(m.forget71||m.reckless71&&m.laneSignal71!=0))side=0;
+                    side!=3&&(m.forget71||!turn&&m.reckless71&&m.laneSignal71!=0))side=0;
                 Indicate22(ref m,c.meeting.Hazards92?3:side,dt);
             }
             EndCost22(mark);
@@ -332,10 +333,10 @@ namespace Amherst
                     m.driver==Driver22.Student?"Driver  “I’ve got class!”":m.driver==Driver22.Visitor?
                     "Driver  “Is this the way to campus?”":"Driver  “Can I get by?”",2.3f);
         }
-        void AdvanceManners22(Neighbor c,ref float metres){
+        void AdvanceManners22(Neighbor c,ref float metres,float dt){
             if(!mannersLive22 || c.manners22.move==Move22.Lane)return;
             long mark=StartCost22();
-            Shift22(c,ref metres);
+            Shift22(c,ref metres,dt);
             EndCost22(mark);
         }
         void FinishManners22(Neighbor c,float dt){
@@ -368,7 +369,7 @@ namespace Amherst
         // a bus with doors opening. No packet size or version change.
         static int Flags22(Neighbor c){
             if(!mannersLive22)return 0;
-            if(c.crash8!=0)return c.manners22.Special?(int)c.manners22.job<<4:0;
+            if(c.crash8!=0)return Wreck124Body(c)?3<<2:c.manners22.Special?(int)c.manners22.job<<4:0;
             ref var m=ref c.manners22;
             int role=m.job==Job22.Bus && m.move==Move22.Dwell && m.dwell>0 && m.dwell<11.2f?7:(int)m.job;
             return (m.blink<<2) | (role<<4) | (m.flash>0?128:0);

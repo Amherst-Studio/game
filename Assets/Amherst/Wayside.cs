@@ -5,6 +5,12 @@ using UnityEngine;
 using UnityEngine.Rendering;
 
 namespace Amherst {
+#if AMHERST_TESTS
+    public sealed partial class Homecoming {
+        internal bool Wayside126Control=>ready&&!preparingPlace31&&!coop16ServerOn&&!active72&&!openingOn&&
+            !Intro30Covers&&!Switch30Mask&&!World16Frozen&&(page==0||Coop16Runs);
+    }
+#endif
     public sealed partial class Neighborhood {
         // Keep one compact directory and shared model kit. Build transforms
         // only for requested blocks, on the same worker as their terrain.
@@ -17,34 +23,82 @@ namespace Amherst {
             public readonly int kind;
             public WaysidePart(int slot,Matrix4x4 m){kind=slot;pose=m;}
         }
-        void LoadWayside(){
+        // Map and building reads have finished. Only the fixture meshes need model slots.
+        byte[][] Wayside126Read(){
             var file=Resources.Load<TextAsset>("Wayside");
-            using(var r=new BinaryReader(new MemoryStream(file.bytes))){
+            var fixtures=new byte[10][];
+            try{
+                using var r=new BinaryReader(new MemoryStream(file.bytes));
                 if(r.ReadUInt32()!=0x31594157||r.ReadInt32()!=10)throw new InvalidDataException("Expected WAY1");
-                firstPole=models.Count;
-                for(int i=0;i<10;i++){
+                for(int i=0;i<fixtures.Length;i++){
                     int n=r.ReadInt32();
                     if(n<=0||n%72!=0||n>200000)throw new InvalidDataException("Invalid fixture geometry");
-                    models.Add(ToMesh(r.ReadBytes(n)));
+                    fixtures[i]=r.ReadBytes(n);
+                    if(fixtures[i].Length!=n)throw new EndOfStreamException("Incomplete fixture geometry");
                 }
                 int size=r.ReadInt32();
                 waysideData=r.ReadBytes(checked((int)(r.BaseStream.Length-r.BaseStream.Position)));
                 int at=0;
+                if(size<0||size>waysideData.Length/8)throw new InvalidDataException("Invalid roadside directory");
                 for(int i=0;i<size;i++){
+                    if(at>waysideData.Length-8)throw new InvalidDataException("Incomplete roadside cell");
                     var cell=new Vector2Int(BitConverter.ToInt16(waysideData,at),BitConverter.ToInt16(waysideData,at+2));
                     int n=BitConverter.ToUInt16(waysideData,at+4),w=BitConverter.ToUInt16(waysideData,at+6);
-                    waysideIndex.Add(cell,(at+8,n,w));at+=8+n*16+w*24;
+                    int length=8+n*16+w*24;
+                    if(length>waysideData.Length-at)throw new InvalidDataException("Incomplete roadside records");
+                    waysideIndex.Add(cell,(at+8,n,w));at+=length;
                 }
                 if(at!=waysideData.Length)throw new InvalidDataException("Incomplete roadside records");
+            }finally{Resources.UnloadAsset(file);}
+            Street20Begin();
+#if AMHERST_TESTS
+            if(Valley.Testing){
+                wayside126Start=Time.realtimeSinceStartupAsDouble;
+                foreach(var fixture in fixtures)wayside126Bytes+=fixture.Length;
             }
-            Resources.UnloadAsset(file);
-            Street20Begin();   // overlap the plan with the remaining model setup
+#endif
+            return fixtures;
+        }
+        void LoadWayside(byte[][] fixtures){
+            firstPole=models.Count;
+            foreach(var fixture in fixtures)models.Add(ToMesh(fixture));
             streetLens=Valley.NewMaterial("LitEmissive");
             streetLens.SetTexture("_BaseMap",Texture2D.whiteTexture);
             streetLens.SetFloat("_Metallic",.03f);streetLens.SetFloat("_Smoothness",.46f);
             streetLens.SetColor("_BaseColor",new Color(.66f,.625f,.526f));
             streetLens.SetTexture("_EmissionMap",Texture2D.whiteTexture);
         }
+#if AMHERST_TESTS
+        double wayside126Start;
+        int wayside126Bytes;
+        System.Collections.IEnumerator Wayside126Probe(){
+            // Observe the existing barrier from the last town slice, without holding up publication.
+            double end=Time.realtimeSinceStartupAsDouble;
+            bool pending=street20Plan!=null&&!street20Plan.IsCompleted;
+            while(street20Plan!=null&&!street20Plan.IsCompleted)yield return null;
+            double wait=pending?Time.realtimeSinceStartupAsDouble-end:0;
+            Debug.Log(FormattableString.Invariant($"AMHERST wayside126 start={wayside126Start*1000:F1}ms overlapWindow={(end-wayside126Start)*1000:F1}ms exposedWait={wait*1000:F1}ms peakFixtureBytes={wayside126Bytes} firstPole={firstPole} models={models.Count}"));
+            var game=GetComponent<Homecoming>();
+            if(!game||Valley.Headless)yield break;
+            while(!game.Wayside126Control)yield return null;
+            Debug.Log(FormattableString.Invariant($"AMHERST wayside126 firstControl={Time.realtimeSinceStartupAsDouble*1000:F1}ms"));
+            if(!Valley.Has("-pieces33Probe"))yield break;
+            yield return null;
+            int posts=0,wires=0;
+            uint order=2166136261;
+            void Mix(int value)=>order=unchecked((order^(uint)value)*16777619);
+            foreach(var pair in waysideIndex){
+                var page=pair.Value;
+                posts+=page.posts;wires+=page.wires;
+                Mix(pair.Key.x);Mix(pair.Key.y);Mix(page.start);Mix(page.posts);Mix(page.wires);
+            }
+            for(int i=0;i<waysideData.Length;i++){
+                Mix(waysideData[i]);
+                if((i&65535)==65535)yield return null;
+            }
+            Debug.Log($"AMHERST wayside126 cells={waysideIndex.Count} posts={posts} wires={wires} ordered={order:X8}");
+        }
+#endif
         // Extra cobra heads: a plain wooden pole on a residential street gets the arm and lamp the other poles
         // already have, unless one is within 45 m. Houses must stand near, so none go in woods or fields.
         void AddStreetLamps(){
@@ -171,9 +225,6 @@ namespace Amherst {
             return output;
         }
         void PlaceWayside(Block b){
-            TrimRightOfWay(b);
-            StandSignals18(b);
-            Posts30Stand(b);
             var parts=b.tile.roadside;
             if(parts==null)return;
             if(Solid18.New)b.wayside18=StandWayside18(b,parts);

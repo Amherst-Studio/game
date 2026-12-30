@@ -63,10 +63,13 @@ namespace Amherst
                 return;
             }
             var bus=bus30Seat;
-            if(Wreck31At(Wreck31Traffic(bus)) is Wreck31Damage d&&d.Dead){Bus30Evacuate(d.Burning);return;}
-            if(!aboard14||!walking||bus.uid!=bus30Uid||bus.crash8!=0||!traffic.Contains(bus)||
-               bus.manners22.job!=Job22.Bus||(!skipping14&&(bus.lane-player).sqrMagnitude>30*30)){
+            if(!aboard14||!walking||bus.uid!=bus30Uid||bus.manners22.job!=Job22.Bus||
+               (!skipping14&&(bus.lane-player).sqrMagnitude>30*30)){
                 Bus30Leave(false);return;
+            }
+            var damage=Wreck31At(Wreck31Traffic(bus));
+            if(bus.crash8!=0||damage?.Dead==true||!traffic.Contains(bus)){
+                Bus30Evacuate(damage?.Burning==true);return;
             }
             look14+=Angle(headingWas14,heading);
             Bus30Follow();
@@ -134,18 +137,38 @@ namespace Amherst
             Lower14();
             Tell(fire?"Bus on fire! Get clear now!":"Bus out of service. Move away.",fire?Wreck31Damage.Fuse:5);
         }
+        void Bus126ExitPose(Neighbor bus,out Vector2 at,out Vector2 forward){
+            at=bus.lane;forward=bus.forward;
+            if(bus.crash8!=0){
+                var body=crash8Cars[bus.crash8-1].body;
+                at=Move10Map(body.position);
+                var dir=Move10Map(body.rotation*Vector3.forward);
+                if(dir.sqrMagnitude>.05f)forward=dir.normalized;
+            }else if(coop16Client){
+                // Loose buses leave the guest's lane list but keep their traffic ID.
+                for(int i=0;i<coop16CarCount;i++){
+                    var c=coop16Cars[i];
+                    if(c.uid!=(bus30Uid&65535)||(c.flags&2)==0)continue;
+                    at=Move10Map(c.at);
+                    var dir=Move10Map(c.turn*Vector3.forward);
+                    if(dir.sqrMagnitude>.05f)forward=dir.normalized;
+                    break;
+                }
+            }
+        }
         void Bus30Leave(bool normal,bool emergency=false){
             var bus=bus30Seat;
             if(normal){
-                var curb=Right22(bus.forward);
-                var origin=bus.lane+bus.forward*1.3f;
+                Bus126ExitPose(bus,out var at,out var forward);
+                var curb=Right22(forward);
+                var origin=at+forward*1.3f;
                 bool found=false;
                 for(int i=0;i<(emergency?72:36);i++){
-                    var p=origin+curb*(i<36?1:-1)*(2.05f+(i%36/3)*.4f)+bus.forward*(i%3-1)*1.18f;
+                    var p=origin+curb*(i<36?1:-1)*(2.05f+(i%36/3)*.4f)+forward*(i%3-1)*1.18f;
                     if(town.Blocked(p,.32f)||BridgeBarrier(p,.32f)||InParkedCar(p)||ParkedAt(p,.4f)||
                        town.KerbsideBarrier(p,.32f)||town.InBuilding(p)||FolkOnRoad(p))continue;
                     bool blocked=false;
-                    foreach(var c in traffic)if(c!=bus&&Overlap(p,bus.forward,.7f,.7f,c.lane,c.Facing,BodyLength(c),BodyWidth(c))){blocked=true;break;}
+                    foreach(var c in traffic)if(c!=bus&&Overlap(p,forward,.7f,.7f,c.lane,c.Facing,BodyLength(c),BodyWidth(c))){blocked=true;break;}
                     if(blocked)continue;
                     player=lastPose=p;found=true;break;
                 }

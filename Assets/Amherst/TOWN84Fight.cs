@@ -19,6 +19,8 @@ namespace Amherst
         }
         internal bool TownSight84(Vector2 at)=>Guns27Sight(Guns27Chest(player,1),Guns27Chest(at,1));
 
+        // Quest hits use scene assists. Shot target 7 belongs to police dogs.
+        const int Net124QuestHit=8;
         void TownTrace84(Vector3 from,Vector3 dir,float least,ref float best,ref Guns27Hit hit){
             var h=Events16Host.Live;
             if(h==null)return;
@@ -26,7 +28,7 @@ namespace Amherst
                 var foot=data.World(at,town.WalkLift(at));
                 bool head=!down&&Guns27Ball(from,dir,foot+Vector3.up*1.61f,.18f,least,ref best);
                 if(head||(down?Guns27Ball(from,dir,foot+Vector3.up*.22f,.46f,least,ref best):
-                    Guns27Post(from,dir,foot,.28f,1.5f,least,ref best)))hit=new Guns27Hit{kind=7,index=i,head=head};
+                    Guns27Post(from,dir,foot,.28f,1.5f,least,ref best)))hit=new Guns27Hit{kind=Net124QuestHit,index=i,head=head};
             }
         }
 
@@ -76,7 +78,7 @@ namespace Amherst
             for(int i=0;TownFoot84(i,out var at,out bool down);i++){
                 var delta=at-g.Events16Player;
                 if(events16Folk[i].aboard||down!=stomp||delta.sqrMagnitude>best||
-                   !stomp&&Vector2.Dot(delta.normalized,dir)<.2f||!g.TownSight84(at))continue;
+                   !stomp&&Vector2.Dot(delta.normalized,dir)<.2f||!g.Fix126SceneReach(at,Mathf.Sqrt(best)))continue;
                 best=delta.sqrMagnitude;who=i;point=at;
             }
             return who>=0;
@@ -87,7 +89,9 @@ namespace Amherst
             if(!TownFoot84(i,out var at,out bool down)||move<0||move>=Arms29.Count&&move!=14&&move!=15)return;
             ref readonly var r=ref Arms29.Rows[move>=14?0:move];
             float distance=(at-g.Events16Player).magnitude;
-            if(distance>(move==15?1.2f:r.range)+(g.coop29Helper.HasValue?.55f:0)||move==15&&!down)return;
+            if(move<Arms29.FirstGun||move==14||move==15){
+                if(move==15&&!down||!g.Fix126SceneReach(at,move==15?1.2f:r.range))return;
+            }else if(distance>r.range+(g.coop29Helper.HasValue?.55f:0))return;
             if(coop29Mirror>=0){g.Coop29Assist(coop29Mirror,5,move*16+i);return;}
             float harm=move==0||move>=14?Homecoming.DamageTown84(move):move>=Arms29.FirstGun?Arms29.Harm(move,distance,head):r.harm;
             Harm84(g,i,harm);
@@ -95,6 +99,7 @@ namespace Amherst
 
         internal void Harm84(Homecoming g,int folk,float harm){
             if((uint)folk>=Events16FolkMax||!events16Folk[folk].on||health84[folk]<=0||!(harm>0))return;
+            if(folk==0&&Now84 is Lord124 lord){lord.Hit(g,folk,harm);return;}
             HurtTown84(folk,harm);
             if(health84[folk]<=0&&events16Kind!=38)g.Events20CallPolice(3);     // nobody calls about a title fight
             Now84?.Hit(g,folk,harm);

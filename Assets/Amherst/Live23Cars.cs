@@ -89,6 +89,7 @@ namespace Amherst
                     helmet.transform.localPosition=new Vector3(body.seat[0],Mathf.Min(body.seat[1]+.62f,body.roofInside-.2f),body.seat[2]+.02f);
                 }
                 Number(c,mesh);
+                Blur129.Track(c.root);
                 c.lamps=new GameObject("Headlamps").AddComponent<Light>();
                 c.lamps.transform.SetParent(c.shell,false);
                 c.lamps.transform.localPosition=new Vector3(0,.72f,c.axles.z+.75f);c.lamps.transform.localRotation=Quaternion.Euler(5,0,0);

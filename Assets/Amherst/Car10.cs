@@ -15,43 +15,56 @@ namespace Amherst {
         sealed partial class StreetFleet {
             // The probe can request one detail level.
             public int car10Level=-1;
-            struct Car10Seen { public int shape,color;public float travel;public bool taken;public Matrix4x4 pose;public Motion18 motion; }
+            struct Car10Seen {
+                internal int key,shape,lod;
+                internal float blur129Travel;
+                internal bool taken;
+                internal Matrix4x4 pose,body;
+                internal Motion18 motion;
+            }
+            Matrix4x4[] blur129Old=new Matrix4x4[192*4],blur129New=new Matrix4x4[192*4];
             Car10Seen[] car10Was=new Car10Seen[192],car10Now=new Car10Seen[192];
             int car10Before,car10Count,car10Frame=-1;
             public int car10Draws,car10Triangles;
             public long car10Ticks;
-            void Car10Count(Mesh mesh,int instances){car10Draws++;car10Triangles+=(int)(mesh.GetIndexCount(0)/3)*instances;}
+            void Car10Count(Mesh mesh,int instances,int part=0){car10Draws++;car10Triangles+=(int)(mesh.GetIndexCount(part)/3)*instances;}
             void Car10Turn(){
                 car10Draws=car10Triangles=0;car10Ticks=0;
                 if(Time.frameCount!=car10Frame){
                     // Cars unseen for a frame must not be matched with a stale pose.
                     bool next=Time.frameCount==car10Frame+1;
+                    (blur129Old,blur129New)=(blur129New,blur129Old);
                     var spare=car10Was;car10Was=car10Now;car10Now=spare;car10Before=next?car10Count:0;
                     car10Frame=Time.frameCount;
                 }
                 for(int i=0;i<car10Before;i++)car10Was[i].taken=false;
                 car10Count=0;
             }
-            // The fleet list carries no identity: the nearest car of the same body and colour a moment ago is the same car.
-            void Car10Previous(int shape,int color,Matrix4x4 pose,float travel,ref Matrix4x4 was,ref float rolled,ref Motion18 before,ref Motion18 motion,float? rack79){
+            // Follow the vehicle ID through sorting, braking and paint changes.
+            int Car10Previous(int shape,int key,int lod,in Matrix4x4 pose,ref Motion18 motion,float? rack79,out int slot,bool loose129){
                 long began=System.Diagnostics.Stopwatch.GetTimestamp();
-                int best=-1;float nearest=9;
-                for(int i=0;i<car10Before;i++){
-                    if(car10Was[i].taken||car10Was[i].shape!=shape||car10Was[i].color!=color)continue;
-                    float x=car10Was[i].pose.m03-pose.m03,y=car10Was[i].pose.m13-pose.m13,z=car10Was[i].pose.m23-pose.m23;
-                    float d=x*x+y*y+z*z;
-                    if(d<nearest){nearest=d;best=i;}
+                int best=-1;
+                if(key!=0)for(int i=0;i<car10Before;i++){
+                    ref var old=ref car10Was[i];
+                    if(old.key!=key||old.taken||old.shape!=shape)continue;
+                    if((pose.GetPosition()-old.pose.GetPosition()).sqrMagnitude<16){
+                        old.taken=true;
+                        if(!loose129)motion=old.motion;
+                        if(!Blur129.cut&&old.lod==lod)best=i;
+                    }
+                    break;
                 }
-                if(best>=0){car10Was[best].taken=true;was=car10Was[best].pose;rolled=car10Was[best].travel;before=motion=car10Was[best].motion;}
-                Motion18Now(shape,in pose,ref motion);
+                if(!loose129)Motion18Now(shape,in pose,ref motion);
                 if(rack79.HasValue)motion.steer=rack79.Value*Mathf.Rad2Deg;
-                if(best<0)before=motion;
-                if(car10Count<car10Now.Length)car10Now[car10Count++]=new Car10Seen{shape=shape,color=color,pose=pose,travel=travel,motion=motion};
+                slot=car10Count<car10Now.Length?car10Count++:-1;
+                if(slot>=0)car10Now[slot]=new Car10Seen{shape=shape,key=key,lod=lod,pose=pose,motion=motion};
                 car10Ticks+=System.Diagnostics.Stopwatch.GetTimestamp()-began;
+                return best;
             }
             // The paint material ships with its motion vector pass switched off.
             void Car10Motion(){
-                foreach(var paint in colors)paint.SetShaderPassEnabled("MOTIONVECTORS",true);
+                foreach(var paint in colors)Blur129.MaterialPass(paint);
+                foreach(var trim in trims)Blur129.MaterialPass(trim);
             }
         }
     }

@@ -79,7 +79,7 @@ namespace Amherst
             street13Health=Street13MaxHealth;            // the hits of the last car are not this one's
             if(id<0){SelectVehicle(id==-2);return;}
             ParkPhysics();walking=false;
-            street13Other=true;street13Type=id;street13Paint=id;street13Travel=0;
+            street13Other=true;street13Type=id;street13Paint=id%12;street13Travel=0;
             Street13BoxFit();
         }
         GameObject Course18Box(Vector3 at,Vector3 size,bool round=false){
@@ -422,17 +422,19 @@ namespace Amherst
         }
         // Out of every car with the F key and in again, in steps of a thirtieth of a second: does the door open and shut,
         // does the figure move without a jump, and is the player where the key should have put them?
-        IEnumerator Course18Doors(bool pictures){
+        IEnumerator Course18Doors(bool pictures,int first=-2){
             string folder=Path.Combine(TestFolder,"doors18");
             if(pictures)Directory.CreateDirectory(folder);
             if(auditTarget==null){auditTarget=TestPicture(1920,1080);lens.targetTexture=auditTarget;}
             trafficNone=true;ResetTraffic();SolidClear();
             crash8Scripted=false;board18Shown=true;
-            for(int id=-2;id<Neighborhood.Shapes18;id++){
+            for(int id=first;id<Neighborhood.Shapes18;id++){
+                if(first==Cars18.Juniper124)Street13CarsDispose();
                 string key=id==-2?"coupe":id==-1?"gt":"street"+id;
                 Course18Take(id);
                 Place(Crash8At(20,0),Heading(crash8Along));town.Stream(player,true);
                 yield return Settle(20);
+                if(first==Cars18.Juniper124){street13OwnMap=player+crash8Along*30;street13OwnHeading=heading;street13OwnDeck=null;}
                 speed=0;hood=cockpit=false;
                 float before=Time.captureDeltaTime;Time.captureDeltaTime=1/30f;
                 for(int i=0;i<30;i++)yield return null;
@@ -532,7 +534,7 @@ namespace Amherst
             yield return Settle(60);
             float dt=1/60f;Time.captureDeltaTime=dt;
             var seen=new Dictionary<int,Course18Seen>();
-            int shapes=Cars18.Town,told=0;                    // the rally cars are never in traffic
+            int shapes=Cars18.Count,told=0;                    // the rally cars are never in traffic
             var samples=new int[shapes];var jumps=new int[shapes];var spins=new int[shapes];var rolls=new int[shapes];var crabs=new int[shapes];
             var jump=new float[shapes];var tight=new float[shapes];var jerk=new int[shapes];
             for(int i=0;i<shapes;i++)tight[i]=99;
@@ -567,6 +569,7 @@ namespace Amherst
             }
             Time.captureDeltaTime=0;Cars18.Every=false;
             for(int k=0;k<shapes;k++){
+                if(Rally21.Is(k))continue;
                 float all=Mathf.Max(1,samples[k]);
                 Course18Want(jumps[k]/all<.0005f,"jumps");Course18Want(spins[k]/all<.002f,"turns on the spot");
                 Course18Want(crabs[k]/all<.01f,"moves sideways");Course18Want(rolls[k]/all<.002f,"wheels not at road speed");Course18Want(jerk[k]/all<.002f,"stops dead");

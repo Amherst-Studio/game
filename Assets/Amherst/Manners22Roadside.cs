@@ -31,12 +31,27 @@ namespace Amherst
         bool Passing22(Neighbor c,int id)=>mannersLive22 && (id!=PlayerPass22 || !walking) && c.manners22.move==Move22.Pass &&
             c.manners22.passing==id && c.manners22.delay<=0;
 
-        // Reject stale blocks, drop-offs, unpaved edges, buildings and parked
-        // bodies. The spatial hash includes poles, transit shelters and trees.
-        bool Surface22(Neighbor c,Vector2 p,Vector2 f,bool apron){
+        // Only an existing flank contact may slide, and only without closing the gap.
+        bool Stops126Parked(Neighbor c,Vector2 p,Vector2 f,float length,float width){
+            foreach(var s in parkedNear){
+                if(!Overlap(p,f,length+.35f,width+.18f,s.map,s.forward,s.length,s.width))continue;
+                float before=BoxGap(c.lane,f,length,width,s.map,s.forward,s.length,s.width,out var normal);
+                float after=BoxGap(p,f,length,width,s.map,s.forward,s.length,s.width,out _);
+                if(before>0 || after<-.2f || after<before-.0001f || Mathf.Abs(Vector2.Dot(f,normal))>.05f ||
+                   Mathf.Abs(Vector2.Dot(f,s.forward))<.99f)return true;
+            }
+            return false;
+        }
+        // Reject stale blocks, drop-offs, unpaved edges, buildings and parked bodies.
+        bool Surface22(Neighbor c,Vector2 p,Vector2 f,bool apron,bool squeeze=false){
+            float length=BodyLength(c),width=BodyWidth(c);
+            if(squeeze?Stops126Parked(c,p,f,length,width):ParkedHitsCar(p,f,length+.35f,width+.18f))return false;
+#if AMHERST_TESTS
+            if(c==stops126Car)return Stops126Surface(p,f,length,width);
+#endif
             var r=Right22(f);
-            float w=BodyWidth(c)*.5f,l=BodyLength(c)*.5f,h=data.Height(p);
-            if(ParkedHitsCar(p,f,l*2+.35f,w*2+.18f) || data.spans.At(p)!=null)return false;
+            float w=width*.5f,l=length*.5f,h=data.Height(p);
+            if(data.spans.At(p)!=null)return false;
             for(int i=-1;i<=1;i+=2)for(int j=-1;j<=1;j+=2){
                 var corner=p+f*(l*i*.92f)+r*(w*j*.92f);
                 if(town.Paving(corner)!=1 && !(apron && town.KerbsideDriveway(corner)))return false;
@@ -55,10 +70,11 @@ namespace Amherst
             }
             return true;
         }
-        bool Obstacle22(Neighbor c,Vector2 p,Vector2 dir,bool rolling62=false){
+        bool Obstacle22(Neighbor c,Vector2 p,Vector2 dir,bool rolling62=false,bool close=false,bool backing88=false){
             // A null driver is the guided player checking its own next step.
             var level=c==null?floor:c.deck;
-            float length=(c==null?shellLength:BodyLength(c))+.32f,width=(c==null?shellWidth:BodyWidth(c))+.28f;
+            float length=(c==null?shellLength:BodyLength(c))+(close?.1f:.32f),width=(c==null?shellWidth:BodyWidth(c))+(close?.1f:.28f);
+            float person=close?.6f:.95f;
             if(c!=null && !coop16ServerOn && level==(walking?parkFloor:floor) && (shellMap-p).sqrMagnitude<144 &&
                 Overlap(p,dir,length,width,shellMap,shellForward,shellLength,shellWidth))return true;
             if(!coop16ServerOn && walking && floor==level && !aboard14 &&
@@ -74,6 +90,9 @@ namespace Amherst
                 var o=traffic[i];
                 if(o!=c && o.deck==level && (o.lane-p).sqrMagnitude<144 &&
                     Overlap(p,dir,length,width,o.lane,o.Facing,BodyLength(o),BodyWidth(o))){
+                    // Bumper to bumper after a crash: backing off from the car in front is the way out.
+                    // The step starts at the body. A crash can leave that ahead of its place on the lane.
+                    if(backing88&&Vector2.Dot(o.lane-c.at18,c.forward)>0&&(o.lane-p).sqrMagnitude>(o.lane-c.at18).sqrMagnitude)continue;
                     // A follower can enter the safety margin while we pass.
                     // Let the lead car open the gap without cutting back into it.
                     if(rolling62&&Vector2.Dot(c.lane-o.lane,c.forward)>0&&Vector2.Dot(c.forward,o.forward)>.9f){
@@ -82,6 +101,9 @@ namespace Amherst
                         if(next>=.05f&&next>=gap)continue;
                     }
                     if(rolling62){c.waitUid62=o.uid;c.waitReason62="merge clearance";}
+#if AMHERST_TESTS
+                    if(backing88)c.stops129Rear=o.uid;
+#endif
                     return true;
                 }
             }
@@ -91,7 +113,19 @@ namespace Amherst
                     Overlap(p,dir,length,width,map,forward,l,w))return true;
             for(int i=0;i<Valley.WalkerCount && i<Valley.Walkers.Length;i++){
                 var q=Valley.Walkers[i].map;
-                if((q-p).sqrMagnitude<25 && Overlap(p,dir,length,width,q,dir,.95f,.95f))return true;
+                if((q-p).sqrMagnitude>=25 || !Overlap(p,dir,length,width,q,dir,person,person))continue;
+#if AMHERST_TESTS
+                if(backing88)c.stops129Rear=-1-i;
+#endif
+                // The rear and corners are outside the forward crossing check.
+                if(backing88&&c.stuck>=3&&Valley.Walkers[i].crossing){
+                    var walker=published100[i];
+                    if(walker!=null&&walker.alive&&walker.rag==null&&walker.life21!=1&&walker.vel.sqrMagnitude<.0625f){
+                        var right=Right22(dir);
+                        walker.curb100=right*Mathf.Sign(Vector2.Dot(q-p,right));
+                    }
+                }
+                return true;
             }
             return false;
         }
@@ -338,7 +372,7 @@ namespace Amherst
             m.retry-=dt;m.relief-=dt;
             int at=slot*PathSteps;
             bool available=!c.curving && c.deck==null && (c.holding<0 || c.holding==c.planNode && junction>15) && c.crash8Past==0 &&
-                c.crash8Swerve==0 && c.crash8Blend==default && c.holdFor<=0 && c.walk12Hit<=0;
+                c.crash8Swerve==0 && c.crash8Blend==default && c.holdFor<=0 && c.stops128Wait<=0 && c.walk12Hit<=0;
             if(m.move==Move22.Lane){
                 if(!available || Mathf.Abs(c.shift71)>.5f || (c.lane-player).sqrMagnitude>145*145 && !coop16On)return;
                 if(c.bus30Leg>=0 && m.job==Job22.Bus){
@@ -419,7 +453,7 @@ namespace Amherst
                 for(int k=1;k<PathSteps;k++)pathPoint[at+k]+=Right22(pathDir[at+k])*m.shift;
             }
         }
-        partial void Shift22(Neighbor c,ref float metres){
+        partial void Shift22(Neighbor c,ref float metres,float dt){
             ref var m=ref c.manners22;
             if(metres<=0)return;
             float aim=m.target;
@@ -458,6 +492,17 @@ namespace Amherst
                 }
                 if(m.move==Move22.Approach || m.move==Move22.GiveWay || m.move==Move22.Pass && Mathf.Abs(m.shift)<.6f){
                     Back22(ref m);m.retry=2;m.next=c.traveled+24;
+                }
+                // The speed limit must also shorten this tick's clearance test.
+                if(m.job!=Job22.Bus && m.shift!=0 && c.waitUid62==0){
+                    c.speed=Mathf.Min(c.speed,1.4f);
+                    metres=Mathf.Min(metres,c.speed*dt);
+                    var by=c.lane+c.forward*metres;
+                    if(Obstacle22(c,by,c.Facing,close:true))c.waitReason62="roadside person or car";
+                    else if(!Surface22(c,by,c.Facing,m.driveway,true))c.waitReason62="roadside surface";
+                    else{
+                        c.waitReason62="roadside squeeze";m.rate=0;c.lane-=m.offset;return;
+                    }
                 }
                 metres=c.speed=0;c.braking=true;m.rate=0;return;
             }

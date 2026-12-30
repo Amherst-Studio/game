@@ -33,9 +33,16 @@ namespace Amherst
         }
         // Where the robot is, now and then, for a run that stops half way.
         IEnumerator CandidoWatch(){
+            float clock=-1;
             while(true){
                 yield return new WaitForSecondsRealtime(20);
                 Debug.Log($"PROBE NOTE candido at {missions13ProbeClock:F0} s: {candidoBeat} walking {walking} player {player} car {parked} ride {candidoRide?.at} man {candidoMan?.at} stars {StreetStars}");
+                // A menu stops the clock and with it every wait in this run. Say which one, then give the slot back.
+                if(missions13ProbeClock==clock){
+                    Missions13Check(false,"the world keeps running",$"page {page} typing {typing} frozen {World16Frozen} scale {Time.timeScale} pad lost {Pad16.Lost} dealer {DealerUp78} beat {candidoBeat}");
+                    Application.Quit(3);yield break;
+                }
+                clock=missions13ProbeClock;
             }
         }
         IEnumerator CandidoProbeTake(){
@@ -71,9 +78,18 @@ namespace Amherst
                 // Once, in the middle: walk away. It has to start again and he stays locked.
                 if(!walkedOff&&candidoBeat==CandidoBeat.Bag){
                     walkedOff=true;
-                    yield return Missions13Travel(CandidoSpot+new Vector2(0,300),false,15);
+                    // Stay on the west sidewalk. Driving through the square can start a pursuit.
+                    var near124Candido=new Vector2(-414.5f,1411);
+                    var mid124Candido=new Vector2(-414.4f,1301);
+                    yield return Missions13WalkTo(near124Candido,3);
+                    yield return Missions13WalkTo(mid124Candido,4);
+                    yield return Missions13WalkTo(new Vector2(-408,1212),5);
                     yield return Missions13Wait(1);
-                    Missions13Check(candidoLocked&&candidoBeat==CandidoBeat.Waiting,"walking off early starts the scene again",candidoBeat+" "+candidoLocked+" "+Vector2.Distance(player,CandidoSpot));
+                    float distance124Candido=Vector2.Distance(player,CandidoSpot);
+                    Missions13Check(distance124Candido>220&&candidoLocked&&candidoBeat==CandidoBeat.Waiting,"walking off early starts the scene again",candidoBeat+" "+candidoLocked+" "+distance124Candido);
+                    // Get back within walking range before the travel helper tries to fetch the car.
+                    yield return Missions13WalkTo(mid124Candido,4);
+                    yield return Missions13WalkTo(near124Candido,3);
                     continue;
                 }
                 var beat=candidoBeat;

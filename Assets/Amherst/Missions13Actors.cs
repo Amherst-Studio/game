@@ -715,7 +715,7 @@ namespace Amherst
             }
             foreach(var a in missions13Leaving)if(a.kind==A13.Stuff.Vehicle)Missions13Car(a);
             if(missions13LoanActor>=0&&!MissionBus56&&car!=null)
-                list.Add(new Neighborhood.PassingCar{type=missions13LoanShape,paint=12000+3,parked=true,
+                list.Add(new Neighborhood.PassingCar{type=missions13LoanShape,cars128Id=21000+missions13LoanActor,paint=12000+3,parked=true,
                     pose=LoanPose58()});
         }
         // The lent vehicle is where the own car would be: under the player, or waiting while they drive a street car.
@@ -724,7 +724,7 @@ namespace Amherst
             :Matrix4x4.TRS(car.position,car.rotation,Vector3.one);
         void Missions13Car(Missions13Actor a){
             if(a.model=="bus"||(a.at-player).sqrMagnitude>500*500)return;
-            town.passing.Add(new Neighborhood.PassingCar{type=a.shape,paint=12000+a.paint,parked=Mathf.Abs(a.speed)<.01f,travel=a.travel,
+            town.passing.Add(new Neighborhood.PassingCar{type=a.shape,cars128Id=21000+a.id,paint=12000+a.paint,parked=Mathf.Abs(a.speed)<.01f,travel=a.travel,
                 reverse79=a.speed<0,rack79=a.steer79.wheel79,
                 pose=Matrix4x4.TRS(data.World(a.at,-.012f),Quaternion.Euler(0,a.facing*Mathf.Rad2Deg,0),Vector3.one)});
         }
@@ -747,8 +747,19 @@ namespace Amherst
             foreach(var step in missions13.Now.Steps)foreach(var c in step.Need)if(c.Is==A13.Is.In&&c.Actor==k)return true;
             return false;
         }
+        double loan128Until;
+        void Loan128Answer(int owner){
+            if(owner==Coop16Me){loan128Until=0;return;}
+            // An older snapshot can cross the first few boarding poses.
+            if(owner<0&&Coop16Now<loan128Until)return;
+            if(!walking&&!street13Other&&!aboard14&&!Coop16Riding)Missions13StepOut();
+            Missions13DropLoan();
+            Tell("That vehicle is unavailable.");
+        }
         // The player's car becomes the borrowed one, where that one stands. Only on foot.
         void Missions13LendAt(int k){
+            if(!coop16Client&&Loan128Reserved(k)&&missions13LoanActor!=k)return;
+            if(coop16Client)loan128Until=Coop16Now+1;
             var a=missions13Actors[k];
             if(!missions13Lent){missions13Own=parked;missions13OwnHeading=parkedHeading;}
             missions13Lent=true;missions13LoanDone=false;
@@ -760,7 +771,7 @@ namespace Amherst
         }
         // Put the player behind its wheel after a retry.
         void Missions13TakeWheel(int k){
-            if(!Missions13Borrowable(k))return;
+            if(!Missions13Borrowable(k)||!coop16Client&&Loan128Reserved(k)&&missions13LoanActor!=k)return;
             var a=missions13Actors[k];
             a.at=player;a.facing=heading;
             Missions13LendAt(k);
@@ -781,7 +792,7 @@ namespace Amherst
         bool Missions13Claims(){
             if(missions13==null||missions13.State!=A13.State.Running||missions13LoanActor>=0||aboard14)return false;
             for(int k=0;k<missions13.CastCount;k++)
-                if(Missions13Borrowable(k)&&!Coop16Loaned(k)&&Vector2.Distance(player,missions13Actors[k].at)<=5)return true;
+                if(Missions13Borrowable(k)&&!Loan128Reserved(k)&&Vector2.Distance(player,missions13Actors[k].at)<=5)return true;
             return false;
         }
         void Missions13Loaning(float dt){
@@ -789,7 +800,7 @@ namespace Amherst
             // F beside a borrowable vehicle gets into it.
             if(!Bike29Claim&&!Bike29Riding&&missions13.State==A13.State.Running&&missions13LoanActor<0&&Tap(missions13CarKey)){
                 for(int k=0;k<missions13.CastCount;k++){
-                    if(!Missions13Borrowable(k)||Coop16Loaned(k))continue;
+                    if(!Missions13Borrowable(k)||Loan128Reserved(k))continue;
                     var at=missions13Actors[k].at;
                     // Measured from where F was pressed, not from the seat the coupe may have put them in.
                     var from=!walking&&missions13WasWalking?missions13Stood:player;
@@ -825,7 +836,7 @@ namespace Amherst
             if(missions13LoanActor<0)return;
             Missions13StepOut();
             var a=missions13Actors[missions13LoanActor];
-            var left=new Missions13Actor{kind=A13.Stuff.Vehicle,model=a.model,at=parked,facing=parkedHeading,shape=a.shape,paint=a.paint,travel=a.travel};
+            var left=new Missions13Actor{id=a.id,kind=A13.Stuff.Vehicle,model=a.model,at=parked,facing=parkedHeading,shape=a.shape,paint=a.paint,travel=a.travel};
             a.here=false;
             if(!Wreck31Dead(Wreck31Job(missions13LoanActor)))missions13Leaving.Add(left);
             Missions13DropLoan();

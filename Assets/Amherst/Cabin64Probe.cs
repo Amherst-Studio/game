@@ -171,8 +171,9 @@ namespace Amherst
             var spot=Crash8At(20,0);
             var end=new WaitForEndOfFrame();
             Time.captureFramerate=60;
-            bool all=Cars18.Loaded==Cars18.Count;
+            bool all=Cars18.Rally21Head!=null;
             for(int id=0;id<Cars18.Loaded;id++){
+                if(Cars18.Have21(id)!=id)continue;
                 Street13CarsDispose();Course18Take(id);Place(spot,Heading(crash8Along));
                 street13OwnMap=spot+crash8Along*30;street13OwnHeading=heading;street13OwnDeck=null;
                 speed=0;cockpit=hood=false;
@@ -182,7 +183,7 @@ namespace Amherst
                 float joints=DriverGap64(cabin,town.Labels67(id),town.Split67(id,out var pads),pads,out string nearest,out int triangles);
                 var body=town.Street13Shell(id);
                 float packed=Face64.Gap64(cabin,body);
-                float shell=Face64.Gap64(cabin,body,b.sheet?0:id<Cars18.Town?106:Cars18.Rally21Head.cells);
+                float shell=Face64.Gap64(cabin,body,b.sheet?0:Rally21.Is(id)?Cars18.Rally21Head.cells:106);
                 float glass=Face64.Gap64(cabin,town.CabinGlass64(id));
                 Texture2D sheet=null;
                 double ms=0;

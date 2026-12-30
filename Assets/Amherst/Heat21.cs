@@ -74,7 +74,11 @@ namespace Amherst
             if(!Valley.Testing&&!coop16ServerOn)Heat21Load();
             Debug.Log("AMHERST heat21 ready: callers, clues, the circle and giving up");
 #if AMHERST_TESTS
-            if(heat21Probing)gameObject.AddComponent<Heat21Runner>().Begin(this);
+            if(heat21Probing){
+                // The swap check needs a second title in a fresh garage.
+                if(OwnCount78==1&&!Owned78(0))Grant124(0,0,0);
+                gameObject.AddComponent<Heat21Runner>().Begin(this);
+            }
 #endif
         }
         void Heat21Dispose(){
@@ -133,7 +137,7 @@ namespace Amherst
         int Heat21Fine(int full)=>heat21Gave?full/2:full;
 
         // ------------------------------------------------------------ the two clues
-        static readonly string[] heat21TypeNames={"sedan","wagon","hatchback","pickup","muscle car","SUV","van","taxi","police car","sedan","ambulance","box truck","sedan"};
+        static readonly string[] heat21TypeNames={"sedan","wagon","hatchback","pickup","muscle car","SUV","van","taxi","police car","sedan","ambulance","box truck","sedan","rally car","rally car","pickup","crossover","crew cab","station wagon"};
         static readonly string[] heat21PaintNames={"white","dark green","blue","silver","black","red","silver","navy","gray","white","maroon","charcoal"};
         // Taxi, police car, ambulance and the white sedan are drawn in their own colours whatever the paint says.
         static bool Heat21Livery(int type)=>type==7||type==8||type==10||type==12;
@@ -164,20 +168,36 @@ namespace Amherst
                 string paint=street13Paint>=0&&street13Paint<heat21PaintNames.Length?heat21PaintNames[street13Paint]:"loud";
                 return "a "+paint+" "+type;
             }
-            if(coop29Away)return Coop29Guest.shape78>=0?Coop29Guest.shape78==Cars18.Muscle?"a Pioneer V8":"a Club hatch":touring?"a coupe":"a GT";
+            if(coop29Away){
+                int slot=Fix127GuestSlot(Coop29Guest);
+                if(slot<2)return slot==0?"a coupe":"a GT";
+                return "a "+NameOf78(ModelOfSlot124(slot));
+            }
             if(FleetOwn78)return "a "+OwnName78;
             var sprayed=Shops15Host.Heat21Sprayed();
             return "a "+(sprayed??paintNames[enamel]).ToLowerInvariant()+(touring?" coupe":" GT");
         }
-        // Respray at a garage (Shops15Menu.cs). The garage only paints the player's own car. What it returns
-        // is what to say when the police still know something; null: they do not, and the old rule applies.
-        internal string Heat21Resprayed(){
-            if(!Heat21Live)return null;
-            if(heat21PendCar<3000)heat21PendCar=0;
+        // The host runs this with the buyer's police record loaded.
+        internal int Respray124Apply(){
+            int clue=Heat21Resprayed();
+            if(clue!=0||street13Stars==0||street13Seen)return clue;
+            StreetSetStars(0);
+            return 3;
+        }
+        internal static string Respray124Text(int result)=>result switch{
+            1=>"New paint, same face. They noticed.",
+            2=>"Nice paint. They want the other car.",
+            3=>"New color, and they lost you",
+            _=>null
+        };
+        int Heat21Resprayed(){
+            if(!Heat21Live)return 0;
+            int car=Heat21CarNow();
+            if(car<3000&&heat21PendCar==car)heat21PendCar=0;
             if(heat21Tracked)Heat21Clues();
-            if(heat21CarWas<3000)heat21CarKnown=heat21CarTrue=false;
-            if(!heat21Tracked)return null;
-            return heat21LookTrue?"New paint, same face. They noticed.":heat21CarTrue?"Nice paint. They want the other car.":null;
+            if(car<3000&&heat21CarWas==car)heat21CarKnown=heat21CarTrue=false;
+            if(!heat21Tracked)return 0;
+            return heat21LookTrue?1:heat21CarTrue?2:0;
         }
         readonly int[] coop29Description=new int[Net16.Net16Session.MaxPeers];
         bool Coop29Description(int who,out int look){
@@ -649,6 +669,7 @@ namespace Amherst
             return true;
         }
         // The colour a garage put on the player's own car, if one did.
-        internal static string Heat21Sprayed()=>shops15Live!=null&&shops15Live.shops15Painted?Shops15Places.PaintName[shops15Live.shops15Paint]:null;
+        internal static string Heat21Sprayed()=>shops15Live!=null&&shops15Live.shops15Game!=null&&shops15Live.shops15Game.spray78>0?
+            Shops15Places.PaintName[shops15Live.shops15Game.spray78-1]:null;
     }
 }

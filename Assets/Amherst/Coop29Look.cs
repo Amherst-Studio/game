@@ -20,17 +20,18 @@ namespace Amherst
 #if AMHERST_TESTS
             if(coop29ProbeOutfit>=0){outfit=coop29ProbeOutfit;styled=true;}
 #endif
-            uint dents=coop29Dents[touring?1:0];
             // Look's two spare bytes carry independent signed centimetres: the parked
             // personal car and the street car currently driven can both be visible.
             int own=styled?128:0;      // bit 7: somebody has dressed this traveler
-            if(Upgrades20.On&&upgrades20Book!=null)foreach(var c in upgrades20Book.cars)
-                if(c.own==OwnSlot78){own|=Mathf.RoundToInt(Upgrades20.Lift(c)*100)&127;break;}
+            if(Summon124Moving)paint=dealer126Coat;
+            else if(loaned78)paint=0;
+            float lift=Summon124Moving?dealer126Lift:Upgrades20.On?Upgrades20.Lift(Dealer126Parts(GarageSlot78)):0;
+            own|=Mathf.RoundToInt(lift*100)&127;
             int taken=Taken18?Mathf.RoundToInt(Upgrades20Lift*100)&255:0;
-            if(prev.spare0==own&&prev.spare1==taken&&Coop29LookOf(seat,out int now)&&now==outfit&&prev.dents==dents&&
+            if(prev.spare0==own&&prev.spare1==taken&&Coop29LookOf(seat,out int now)&&now==outfit&&
                 (prev.paint|prev.finish<<8|prev.glass<<16|prev.wheels<<24)==paint)return;
             prev=new Coop29Look{seat=seat,hair=outfit&63,coat=outfit>>6&63,trousers=outfit>>12&63,band=outfit>>18&63,
-                pin=outfit>>24&255,paint=paint&255,finish=paint>>8&255,glass=paint>>16&255,wheels=paint>>24&255,spare0=own,spare1=taken,dents=dents};
+                pin=outfit>>24&255,paint=paint&255,finish=paint>>8&255,glass=paint>>16&255,wheels=paint>>24&255,spare0=own,spare1=taken};
             coop29Dressed[seat]=true;Coop29SendLook(prev);
         }
 #if AMHERST_TESTS
@@ -49,8 +50,11 @@ namespace Amherst
             var old=coop29Looks[id];var g=coop16Guests[id];
             g.lift=Mathf.Clamp((sbyte)(look.spare0<<1)>>1,-5,8)*.01f;
             g.takenLift=Mathf.Clamp((sbyte)look.spare1,-5,8)*.01f;
-            if(old.paint!=look.paint||old.finish!=look.finish||old.glass!=look.glass||old.wheels!=look.wheels||old.dents!=look.dents)
+            if(old.paint!=look.paint||old.finish!=look.finish||old.glass!=look.glass||old.wheels!=look.wheels)
+            {
                 g.shellFinish=-1;
+                if(summon124Peers[id]!=null)summon124Peers[id].view.shellFinish=-1;
+            }
             if(old.hair!=look.hair||old.coat!=look.coat||old.trousers!=look.trousers||old.pin!=look.pin||old.band!=look.band||((old.spare0^look.spare0)&128)!=0)
             {
                 g.coop29Style=false;
@@ -61,8 +65,8 @@ namespace Amherst
             if(coop16On&&Coop29Host)Coop29SendLook(look);
         }
         void Coop29ReleaseShell(Coop16Guest g){
-            foreach(var m in g.coop29Meshes)if(m)Destroy(m);
-            g.coop29Meshes.Clear();
+            if(g.deform124Model)Deform124DropFriend(g.deform124Model);
+            g.deform124Model=null;
             if(g.coop29Glass)Destroy(g.coop29Glass);
             if(g.coop29Wheel)Destroy(g.coop29Wheel);
         }
@@ -80,6 +84,10 @@ namespace Amherst
         }
         void Coop29FinishCar(Coop16Guest g,Transform model,bool coupeNow){
             var look=coop29Dressed[g.coop29Id]?coop29Looks[g.coop29Id]:default;
+            if(g.coop29Id==Coop16Me&&Summon124Moving){
+                look.paint=dealer126Coat&255;look.finish=(dealer126Coat>>8)&255;
+                look.glass=(dealer126Coat>>16)&255;look.wheels=(dealer126Coat>>24)&255;
+            }
             if(look.paint>0){
                 g.coat.SetColor("_BaseColor",Shops15Places.Paint[look.paint-1]);
                 g.coat.SetFloat("_Smoothness",look.finish==0?.3f:.5f);
@@ -96,37 +104,28 @@ namespace Amherst
                     renderer.sharedMaterials=mats;
                 }
             }
-            if(look.paint>0)foreach(var hub in g.hubs)if(hub)foreach(var r in hub.GetComponentsInChildren<MeshRenderer>(true)){
+            if(look.paint>0||look.wheels>0)foreach(var hub in g.hubs)if(hub)foreach(var r in hub.GetComponentsInChildren<MeshRenderer>(true)){
                 if(!r.sharedMaterial)continue;
                 if(!g.coop29Wheel){
                     g.coop29Wheel=new Material(r.sharedMaterial);
                     g.coop29Wheel.SetColor("_BaseColor",Shops15Places.Cloth[look.wheels]);
+                    Blur129.MaterialPass(g.coop29Wheel);
                 }
                 r.sharedMaterial=g.coop29Wheel;
             }
-            // Replace local damage copies before applying the four remote zone depths.
-            var shape=crash8Bodies[coupeNow?1:0];
-            if(shape==null&&look.dents!=0){Crash8Prepare(coupeNow?1:0);shape=crash8Bodies[coupeNow?1:0];}
-            if(shape==null)return;
-            foreach(var filter in model.GetComponentsInChildren<MeshFilter>(true)){
-                foreach(var part in shape.parts){
-                    if(filter.sharedMesh!=part.stock&&filter.sharedMesh!=part.copy)continue;
-                    filter.sharedMesh=part.stock;
-                    if(look.dents==0)break;
-                    var clone=Instantiate(part.copy);g.coop29Meshes.Add(clone);
-                    var points=(Vector3[])part.rest.Clone();
-                    var m=model.worldToLocalMatrix*filter.transform.localToWorldMatrix;var inverse=m.inverse;
-                    for(int i=0;i<points.Length;i++){
-                        var p=m.MultiplyPoint3x4(points[i]);
-                        int zone=Mathf.Abs(p.z)>1.35f?(p.z>0?0:1):p.x<0?2:3;
-                        float depth=((look.dents>>(zone*8))&255)*(.23f/255);
-                        if(zone<2)p.z-=Mathf.Sign(p.z)*depth*Mathf.InverseLerp(1.35f,2.2f,Mathf.Abs(p.z));
-                        else p.x-=Mathf.Sign(p.x)*depth*.45f*Mathf.InverseLerp(.6f,1,Mathf.Abs(p.x));
-                        points[i]=inverse.MultiplyPoint3x4(p);
-                    }
-                    clone.vertices=points;clone.RecalculateBounds();filter.sharedMesh=clone;break;
-                }
+            // A local delivery already cloned the owner's current panels and cut layers.
+            if(g.coop29Id==Coop16Me){
+                if(summon124Repair)Deform127Stock(model,coupeNow?1:0);
+                return;
             }
+            var delivery=summon124Peers[g.coop29Id];
+            if(delivery?.view==g){
+                if(delivery.packet.repair){Deform127Stock(model,coupeNow?1:0);return;}
+                // Rebind the parked shell when the driver hands the car back.
+                coop16Guests[g.coop29Id].shellFinish=-1;
+            }
+            g.deform124Model=model;
+            Deform124Friend(g.dealer126Loan!=0?g.dealer126Loan:Wreck31Own(g.coop29Id,coupeNow),model,coupeNow?1:0);
         }
         void Coop29Driver(Coop16Guest g,bool visible,Quaternion turn,float dt){
             if(!visible){if(g.coop29Driver!=null)g.coop29Driver.body.gameObject.SetActive(false);return;}
@@ -139,9 +138,15 @@ namespace Amherst
                 g.coop29DriverId=id;
             }
             var rig=g.coop29Driver;
+            var seat=g.at+turn*new Vector3(-.36f,.39f,.11f);
+            // A seat correction can reuse the same driver without a disable.
+            float reach=Mathf.Max(1f,Mathf.Abs(g.speed)*dt+.5f);
+            if(rig.body.gameObject.activeSelf&&((rig.pelvis.position-seat).sqrMagnitude>reach*reach||
+                Quaternion.Angle(rig.body.rotation,turn)>45)&&rig.body.TryGetComponent<Blur129>(out var history))
+                history.Blur129Restart();
             rig.body.gameObject.SetActive(true);rig.body.SetPositionAndRotation(g.at,turn);
             rig.body.localScale=Vector3.one*.9f;rig.seat.Apply(g.seatClock/rig.seat.duration,1,.32f);
-            rig.body.position+=g.at+turn*new Vector3(-.36f,.39f,.11f)-rig.pelvis.position;
+            rig.body.position+=seat-rig.pelvis.position;
         }
         static int Coop29Phase(float f)=>Mathf.RoundToInt(Mathf.Clamp01(f)*255);
         partial void Coop29SendPose(ref Coop29Pose p){

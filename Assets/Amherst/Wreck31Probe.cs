@@ -41,8 +41,9 @@ namespace Amherst
                 var d=Wreck31Current;
                 Wreck31Check(d!=null&&(int)d.Stage==(i==4?5:i),$"frontal impacts {i} at 16 m/s, {d?.Stage}");
                 if(i==3){
-                    Wreck31Save(store);string before=d.Save();Wreck31Load(store);
-                    Wreck31Check(Wreck31Current?.Save()==before,"save and load");
+                    // The save already holds the dents that are still being worked out.
+                    Wreck31Save(store);string before=store.GetString(damageKeys78[OwnSlot78]);Wreck31Load(store);
+                    Wreck31Check(before.Length>0&&Wreck31Current?.Save()==before&&Wreck31Current.Stage==d.Stage,"save and load");
                 }
                 if(i<5){yield return Guns27Wait(.75f);yield return Wreck31Picture("crash-"+i);}
             }

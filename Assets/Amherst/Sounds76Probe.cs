@@ -84,14 +84,16 @@ namespace Amherst
                 yield return new WaitForSecondsRealtime(.13f);
                 Voice76.Hush76(9999);
             }
+            int due=0;
             foreach(var pair in cues76){
                 var cue=pair.Value;
                 if(Voice76.Loop80(cue.group,0)?.world80==true)continue;
+                due+=cue.count;
                 AudioClip last=null;
                 for(int i=0;i<cue.count;i++){
                     if(Time.realtimeSinceStartupAsDouble>deadline){Debug.Log("PROBE FAIL sounds76 timeout=420");yield break;}
                     var line=Voice76.Pick76(cue.group,500+cue.next);
-                    if(line==null||!line.clip||line.clip.channels!=1||line.clip.frequency!=44100){bad++;continue;}
+                    if(line==null||!line.clip||line.clip.channels!=1||line.clip.frequency!=44100){bad++;Debug.Log($"PROBE INFO sounds76 no clip for {pair.Key}");continue;}
                     memory+=UnityEngine.Profiling.Profiler.GetRuntimeMemorySizeLong(line.clip);
                     if(last==line.clip)repeats++;
                     last=line.clip;
@@ -99,7 +101,7 @@ namespace Amherst
                     long t=Clock76.GetTimestamp();
                     bool ok=Effect76(pair.Key,Valley.CamPos,1,ui);
                     ticks+=Clock76.GetTimestamp()-t;
-                    if(!ok||(ui?!voice14||!voice14.Interface76.isPlaying:!Playing76(sources,line.clip)))bad++;
+                    if(!ok||(ui?!voice14||!voice14.Interface76.isPlaying:!Playing76(sources,line.clip))){bad++;Debug.Log($"PROBE INFO sounds76 {pair.Key} {i}: started={ok}, not heard as {line.clip.name}");}
                     plays++;
                     int active=0;
                     foreach(var s in sources)if(s.isPlaying)active++;
@@ -109,7 +111,7 @@ namespace Amherst
                 }
             }
             double cost=ticks*1000.0/Clock76.Frequency/Math.Max(1,plays);
-            soundsPassed76=bad==0&&contacts>=2&&pictures==2&&voices==256&&plays==344&&Voice76.Failed76==0&&repeats==0&&peak<=24&&cost<.2;
+            soundsPassed76=bad==0&&contacts>=2&&pictures==2&&voices==256&&plays==due&&Voice76.Failed76==0&&repeats==0&&peak<=24&&cost<.2;
             Debug.Log($"PROBE {(soundsPassed76?"PASS":"FAIL")} sounds76 bad={bad} contacts={contacts} maxContactMs={worst:F2} genderMood={voices}/256 effects={plays} missing={Voice76.Failed76} repeats={repeats} peak={peak} dispatchMs={cost:F4} clipBytes={memory}");
         }
     }

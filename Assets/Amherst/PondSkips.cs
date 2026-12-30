@@ -2,6 +2,13 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 namespace Amherst {
+    public sealed partial class Events16Host {
+        // A helper can be on the other beach while the leader chooses a stake.
+        internal static bool Woods128RaceOffer(Homecoming game)=>
+            Events16Offers&&Live.events16Phase==0&&Live.Now84 is SwimPond84 race&&
+            (race.Reach(game)||Live.Events16Asking&&(game.Events16Player-Live.events16At).sqrMagnitude<=64);
+    }
+
     public sealed partial class Homecoming {
         // Optional beach game. The two records never consume a chapter, route,
         // postcard or map flag. Test players never read or write this slot.
@@ -265,8 +272,9 @@ namespace Amherst {
         }
         (int count,bool both,bool record) skipResultKey;
         string skipResultCaption;
+        bool Woods128YieldLesson=>stone.phase==SkipPhase.Idle&&Events16Host.Woods128RaceOffer(this);
         void DrawPondSkips(){
-            if(QuestOn84||shoreSide==0||!walking||inspecting||Echo17Host.Staged)return;
+            if(QuestOn84||shoreSide==0||!walking||inspecting||Echo17Host.Staged||Woods128YieldLesson)return;
             int best=RecordAt(skipRecords,shoreSide-1);
             string side=shoreSide==1?"SOUTH BEACH":"NORTH BEACH";
             bool aim=stone.phase==SkipPhase.Aim;
