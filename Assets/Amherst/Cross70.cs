@@ -22,7 +22,7 @@ namespace Amherst
             ref readonly var gun=ref Arms29.Rows[arms29Held];
             float baseAngle=guns27Aiming?gun.spread:gun.hip;
             // The extra kick falls away with the weapon, bloom settles more slowly.
-            return (baseAngle+crossMove70*(guns27Aiming?1.1f:2))*(1-.25f*crossLow70)
+            return (baseAngle+crossMove70*(guns27Aiming?.4f:1))*(1-.25f*crossLow70)
                 +arms29Bloom+arms29Kick*gun.kick*.1f;
         }
         void CrossRay70(Vector3 muzzle,out Vector3 from,out Vector3 dir,out float least){
