@@ -10,7 +10,7 @@ namespace Amherst
         bool Mouse132Pointer=>!ready||preparingPlace31||active72||Intro30Covers||openingOn||cleanFrame||
             page!=0||window16||typing||I5aKeyboardOpen||Actions.Blocked||up14||DealerUp78||Pad16.OverMenu||
             Switch30Mask||inspecting||Pad16.Lost||Echo17Host.Live!=null&&Echo17Host.Live.Asking||
-            InTalk36||missions13DoneUp||heist29Job>=0&&missions13Offer==heist29Job||
+            InTalk36||heist29Job>=0&&missions13Offer==heist29Job||
             missions13!=null&&(missions13.State==Activities.State.Stopped||missions13.Question!=null)||
             event21!=null&&(event21.Now==Rally21Event.State.Card||event21.Now==Rally21Event.State.Results)||
             live23!=null&&(live23.Now==Live23.State.Card||live23.Now==Live23.State.Results)||
