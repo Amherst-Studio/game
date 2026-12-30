@@ -34,7 +34,10 @@ namespace Amherst
 
         void LoadTrees18(){
             string[] names={"StreetTreeGreen","WhitePineTree","HemlockTree",
-                "HedgePlant","EvergreenPlant","EvergreenPlant","EvergreenPlant","EvergreenPlant","BareShrubPlant"};   // Hedge13..Bare13
+                "HedgePlant","EvergreenPlant","RhododendronPlant","BurningBushPlant","HydrangeaPlant","BareShrubPlant"};   // Hedge13..Bare13
+            // Servers need the existing tree dimensions for collision, but no extra shrub prefabs.
+            if(Valley.Headless||Homecoming.Plants145Server)
+                names[5]=names[6]=names[7]=names[4];
             kinds18=new Kind18[names.Length];
             for(int i=0;i<names.Length;i++){
                 var k=kinds18[i]=new Kind18{prefab=Resources.Load<GameObject>("Trees18/"+names[i])};
