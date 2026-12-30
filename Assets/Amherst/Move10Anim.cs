@@ -48,8 +48,15 @@ namespace Amherst
             float Step131Advance(float time)=>entryInterval>0?.045f*(1-Mathf.Exp(-time/.045f))/entryInterval:0;
             internal byte Apply(Folk9Body body,int key,float seconds,float dt,byte contact=0,bool step131Settle=false){
                 var joints=body.joints;
+                // A clip may already have replaced the bones. Keep both velocity samples intact.
+                if(dt<=0&&source==body){
+                    for(int i=0;i<joints.Length;i++)
+                        if(joints[i]!=body.rig.transform)joints[i].localRotation=history[i].shown;
+                    body.pelvis.localPosition=shownHip;
+                    return support;
+                }
                 if(history==null||history.Length<joints.Length)history=new Joint[joints.Length];
-                bool cut=source!=body||dt<=0||dt>.25f;
+                bool cut=source!=body||dt>.25f;
                 bool change=!cut&&last!=key;
                 // Air clips already cross-fade in the mixer. Placed moves have their own keys.
                 bool ground=key>=100;

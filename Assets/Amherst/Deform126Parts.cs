@@ -93,7 +93,7 @@ namespace Amherst
         }
         static void Deform127Stream(Deform124Worker w,Mesh mesh,GameObject go,NativeList<Deform126Vertex> vertices,int loose=0){
             int n=vertices.Length,at=w.deform127Sent;
-            const MeshUpdateFlags quiet=MeshUpdateFlags.DontRecalculateBounds|MeshUpdateFlags.DontValidateIndices;
+            const MeshUpdateFlags quiet=MeshUpdateFlags.DontRecalculateBounds|MeshUpdateFlags.DontValidateIndices|MeshUpdateFlags.DontNotifyMeshUsers;
             if(at==0){
                 if(n>4096&&go)go.SetActive(false);
                 mesh.SetVertexBufferParams(n,deform124Layout);
@@ -190,6 +190,7 @@ namespace Amherst
                 piece.rigid=go.AddComponent<Rigidbody>();
                 piece.rigid.interpolation=RigidbodyInterpolation.Interpolate;
                 piece.rigid.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;
+                if(piece.view)Blur129.Track(go.transform,piece.rigid);
             }
             return piece;
         }
@@ -205,10 +206,13 @@ namespace Amherst
                 piece.rigid.gameObject.SetActive(false);
                 piece.life=0;
             }
-            if(piece.view){
+            // Check the shared budget between the final mesh upload and waking the body.
+            if(piece.view&&worker.deform127Sent>=0){
                 Deform127Stream(worker,piece.mesh,null,worker.cut126.Loose(bit),bit);
-                if(worker.deform127Sent!=0)return;
+                if(worker.deform127Sent==0)worker.deform127Sent=-1;
+                return;
             }
+            worker.deform127Sent=0;
             piece.deform129Reserved=false;worker.deform129Piece=null;
             var rigid=piece.rigid;
             var car=worker.record.car;
@@ -222,7 +226,6 @@ namespace Amherst
             if(piece.view){
                 piece.view.sharedMaterial=mirror?crash8DeadLamp:deform126Metal;
                 Blur129.MaterialPass(piece.view.sharedMaterial);
-                Blur129.Track(rigid.transform,rigid);
             }
             var center=piece.mesh?piece.mesh.bounds.center:mount;
             piece.box.center=center;

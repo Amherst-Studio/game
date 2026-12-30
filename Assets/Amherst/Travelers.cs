@@ -183,6 +183,8 @@ namespace Amherst {
             folk9Metres+=amount;
         }
         void PosePerson(float dt){
+            // A new traveler still needs a first pose before becoming visible.
+            if(dt<=0&&activePerson.body.parent==(walking?walker:driver)&&activePerson.body.gameObject.activeInHierarchy)return;
             RestoreShoulders79();
             skipPoseWeight=0;
             CandidoGreet(dt);

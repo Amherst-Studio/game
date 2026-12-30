@@ -13,7 +13,9 @@ namespace Amherst
     {
         const int Batch=512;
         const MeshUpdateFlags Flags=MeshUpdateFlags.DontRecalculateBounds|MeshUpdateFlags.DontValidateIndices;
-        const int Deform129Batch=8192;
+        // Notify renderers once with the final bounds, not for each partial stream.
+        const MeshUpdateFlags Fix132Stream=Flags|MeshUpdateFlags.DontNotifyMeshUsers;
+        const int Deform129Batch=4096;
         // Only positions have a deadline. Keep the static UVs out of every dent upload.
         static readonly VertexAttributeDescriptor[] deform129Street={
             new VertexAttributeDescriptor(VertexAttribute.Position),
@@ -271,22 +273,19 @@ namespace Amherst
             if(boxes.Length!=0)b.SetMinMax(boxes[0].lo,boxes[0].hi);
             return b;
         }
-        internal bool Deform129Reveal(Mesh target,ref int at){
+        internal void Deform129Reveal(Mesh target){
             pending.Complete();
-            int n=math.min(Deform129Batch*2,work.Length-at);
-            target.SetVertexBufferData(work,at,at,n,0,Flags);
-            at+=n;
-            if(at<work.Length)return false;
-            at=0;target.bounds=Deform129Box();
-            return true;
+            // A partial lead panel splits seams and dirties the same buffer again next frame.
+            target.SetVertexBufferData(work,0,0,work.Length,0,Fix132Stream);
+            target.bounds=Deform129Box();
         }
 
         internal bool Deform129Upload(Mesh target,ref int channel,ref int at){
             pending.Complete();
             if(channel<3){
                 int n=math.min(Deform129Batch,work.Length-at);
-                if(channel==2)target.SetVertexBufferData(tangents,at,at,n,2,Flags);
-                else target.SetVertexBufferData(channel==0?work:normals,at,at,n,channel,Flags);
+                if(channel==2)target.SetVertexBufferData(tangents,at,at,n,2,Fix132Stream);
+                else target.SetVertexBufferData(channel==0?work:normals,at,at,n,channel,Fix132Stream);
                 at+=n;
                 if(at==work.Length){at=0;channel++;}
                 return false;
@@ -294,7 +293,7 @@ namespace Amherst
             var box=Deform129Box();
             if(deform129Cut){
                 int n=math.min(Deform129Batch*3,visible126.Length-at);
-                target.SetIndexBufferData(visible126,at,at,n,Flags);
+                target.SetIndexBufferData(visible126,at,at,n,Fix132Stream);
                 at+=n;
                 if(at<visible126.Length)return false;
                 Deform129Ranges(target,Deform127Broken?deform127Split[0]:coat126,box);
