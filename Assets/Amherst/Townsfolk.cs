@@ -157,6 +157,7 @@ namespace Amherst
             var uvs=tiers?new List<Vector2>(20000):null;
             for(int rig=0;rig<FolkLooks.Rigs;rig++){
                 var person=folkPool[rig*folkRigsPerPerson];
+                if(tiers)Collar175Fit(rig,person);
                 var reduced=tiers&&wardrobe105!=null?new Pose105[Shapes105]:null;
                 if(reduced!=null)foreach(var step in Sew105(person,rig,reduced)){
                     if(Time.realtimeSinceStartupAsDouble<until)continue;
@@ -221,7 +222,7 @@ namespace Amherst
                     if(f<0){
                         var uv=uvs.ToArray();
                         fine=new FolkLooks.Reduction(v,uv,subs,coarse);
-                        far=new FolkLooks.Reduction(v,uv,subs,rough);
+                        far=new FolkLooks.Reduction(v,uv,subs,rough,collar175:Collar175Pins(v,uv));
                         continue;
                     }
                     if(reduced!=null)Bake105(rig,f,skin,reduced,baked);
