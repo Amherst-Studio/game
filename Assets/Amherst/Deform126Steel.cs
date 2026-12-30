@@ -13,10 +13,16 @@ namespace Amherst
         internal float dent152Axle,dent152Radius,dent156InnerTread;
         internal int flags;
         internal bool dent214Sport;
+        float dent220Front,dent220Rear,dent220Left,dent220Right;
         // The first panel can start as soon as the solver finishes.
         internal void Deform129Finish(S.Result result){
             bend=result;
             flags|=result.parts;
+            // The saved millimeter cage gives late joiners the same crease pattern.
+            dent220Front=Dent220Seed(bend.nose126.x,bend.front);
+            dent220Rear=Dent220Seed(bend.tail126.x,bend.rear);
+            dent220Left=Dent220Seed(bend.doorL126.z,bend.left);
+            dent220Right=Dent220Seed(bend.doorR126.z,bend.right);
             if(bend.front>.45f){
                 flags|=S.Glass;
                 bend.crack=new Vector3(bend.nose126.x,Math.Min(height*.76f,Cap+.27f),jamb);
@@ -39,7 +45,15 @@ namespace Amherst
             float corner=front?Dent152Ramp(Abs(bend.nose126.x)/width):0;
             return Math.Min(.46f,end*(1.31f-.68f*Dent152Ramp(end/.25f)+.35f*corner));
         }
-        internal Vector3 Dent152Shift(Vector3 p,float dent208Edge=0){
+        static float Dent220Seed(float along,float depth){
+            uint bits=unchecked((uint)(Mathf.RoundToInt(along*100)*397^Mathf.RoundToInt(depth*1000))*2654435761u);
+            return (bits>>16)*(2f/65535)-1;
+        }
+        static float Dent220Fold(float offset,float radius){
+            float t=Unit(1-Abs(offset)/radius);
+            return t*t;
+        }
+        internal Vector3 Dent152Shift(Vector3 p,float dent208Edge=0,float dent220Sheet=0){
             Vector3 d=default;
             float sign=p.z<0?-1:1;
             bool front=sign>0;
@@ -68,6 +82,15 @@ namespace Amherst
                 d.z=-sign*depth*press*(1-.16f*belt);
                 d.y=depth*(belt*(crown-.115f*returnFold+.11f*corner*press)-.09f*(1-belt)*press);
                 d.y+=depth*shoulder*(.32f*ridge-.22f*returnFold);
+                if(dent220Sheet>0&&press>0){
+                    float seed=front?dent220Front:dent220Rear;
+                    float line=seam+seed*(.052f+.13f*p.x)+.09f*Abs(p.x-at);
+                    float fade=Dent152Ramp((.98f-x/width)*4)*Dent152Ramp((z-Hinge)*6)*
+                        Dent152Ramp((run-.04f)*6)*Dent152Ramp((p.y-lamp.y+.06f)*5);
+                    float lift=Dent220Fold(line,.185f)-.68f*Dent220Fold(line+.16f,.14f)
+                        +.77f*Dent220Fold(line+.315f-.09f*p.x,.155f)-.48f*Dent220Fold(line-.19f,.16f);
+                    d.y+=Math.Min(.047f,.15f*depth)*press*fade*lift*dent220Sheet*(1-arch);
+                }
                 // Leave room across the tread, including the inner shoulder.
                 if(front&&p.y<dent152Radius*2+.08f&&z>dent152Axle){
                     float overlap=Dent152Ramp((x-dent156InnerTread+.22f)/.22f)*Dent152Ramp((dent152Radius*2+.08f-p.y)*6);
@@ -89,6 +112,16 @@ namespace Amherst
                 float belt=1-.87f*Dent152Ramp((p.y/height-.56f)/.42f);
                 // Carry the lining through the full stroke before tapering toward the tunnel.
                 d.x=-side*Math.Min(.246f,load*1.12f)*Dent152Ramp(x/(width*.68f))*span*belt;
+                if(dent220Sheet>0&&span>0){
+                    float seed=side<0?dent220Left:dent220Right;
+                    float along=p.z-center.z;
+                    float line=p.y-center.y+.055f*seed+(.13f*seed-.08f)*along+.105f*Abs(along);
+                    float fade=Dent152Ramp((x/width-.68f)*4)*Dent152Ramp((p.y-.27f)*6)*
+                        Dent152Ramp((height*.72f-p.y)*6)*Dent152Ramp((jamb-p.z)*7)*Dent152Ramp((p.z-latch)*7);
+                    // Roll the shoulders outward so the deepest point keeps its original stroke.
+                    float fold=Dent220Fold(line-.125f,.15f)+.72f*Dent220Fold(line+.16f,.18f);
+                    d.x*=1-.19f*fade*fold*dent220Sheet;
+                }
                 d.y-=.033f*span*Dent152Ramp((p.y/height-.73f)*4)*Unit(load/.21f)*Unit(x/width);
             }
             if(bend.top>0)d.y-=Math.Min(.21f,bend.top)*Dent152Ramp(p.y/height)*Dent152Ramp(1-z/2.45f);
