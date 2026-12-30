@@ -11,7 +11,29 @@ namespace Amherst
     {
         bool skin157Passed;
         bool heads160Audit,heads160Missing,heads160Passed;
-        int heads160Baked;
+        int heads160Baked,still163Dressed,still163Split;
+        bool still163Reported;
+
+        bool Still163OnScreen(Vector3 head){
+            var v=lens.WorldToViewportPoint(head);
+            return v.z>=lens.nearClipPlane&&v.z<=lens.farClipPlane&&v.x>=0&&v.x<=1&&v.y>=0&&v.y<=1;
+        }
+
+        void Still163Baked(Folk f,int frame,Vector3 head,bool dressed,bool split,Mesh body,Mesh face,bool drawn){
+            if(!Still163OnScreen(head))return;
+            heads160Baked++;
+            if(split)still163Split++;
+            else if(dressed)still163Dressed++;
+            if(!drawn)Still163Miss(f,split?"split":dressed?"dressed":"baked",head,body,face,frame);
+        }
+
+        void Still163Miss(Folk f,string kind,Vector3 head,Mesh body,Mesh face,int pose=-1){
+            heads160Missing=true;
+            if(still163Reported)return;
+            still163Reported=true;
+            string Describe(Mesh m)=>m?$"{m.name} ({m.vertexCount} vertices, {m.subMeshCount} submeshes)":"none";
+            Debug.Log($"heads160 missing person {f.id} rig {f.rig} kind {kind} pose {pose} distance {Vector3.Distance(head,lens.transform.position):F2} m body {Describe(body)} head {Describe(face)}");
+        }
 
         IEnumerator Heads160Probe(){
             double limit=Time.realtimeSinceStartupAsDouble+120;
@@ -24,23 +46,8 @@ namespace Amherst
             Talk16ProbeStand(center,0);
             var end=new WaitForEndOfFrame();
             int frames=0,missing=0,near=0,baked=0,minimum=int.MaxValue;
-            var bakedSkin=new Mesh();
-            var vertices=new System.Collections.Generic.List<Vector3>(16384);
-            bool Skull(CastRig rig){
-                var skin=rig.person.skin;
-                skin.BakeMesh(bakedSkin,false);
-                bakedSkin.GetVertices(vertices);
-                var matrix=skin.transform.localToWorldMatrix;
-                var center=rig.head.position+Vector3.up*(.065f*rig.WorldSize);
-                int hits=0;
-                for(int i=0;i<vertices.Count;i++){
-                    var point=matrix.MultiplyPoint3x4(vertices[i])-center;
-                    if(point.y>0&&point.sqrMagnitude<.04f&&++hits>=12)return true;
-                }
-                return false;
-            }
-            bool Drawn(SkinnedMeshRenderer r)=>r&&r.enabled&&!r.forceRenderingOff&&r.gameObject.activeInHierarchy&&
-                r.isVisible&&r.shadowCastingMode!=UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
+            still163Reported=false;
+            still163Dressed=still163Split=0;
             try{
                 var eye=data.World(center,1.7f+town.WalkLift(center));
                 HoldCamera(eye,eye+Vector3.forward,78);
@@ -56,25 +63,39 @@ namespace Amherst
                     yield return end;
                     minimum=Mathf.Min(minimum,folkAlive);
                     for(int i=0;i<folkPool.Length;i++){
-                        if(folkPoolUser[i]<0)continue;
+                        int slot=folkPoolUser[i];
+                        if(slot<0)continue;
+                        var f=folks[slot];
                         var rig=folkPool[i];
-                        if((rig.body.position-lens.transform.position).sqrMagnitude>625)continue;
-                        var skin=rig.person.skin;
-                        if(!Drawn(rig.person.mid)&&!Drawn(skin))continue;
+                        // Hidden drivers belong to figures23, outside the pedestrian pool.
+                        if(!f.alive||f.near!=i||!Still163OnScreen(rig.head.position))continue;
                         near++;
-                        if(!Drawn(skin)||!skin.sharedMesh||skin.sharedMesh.vertexCount==0||!skin.sharedMaterial||
-                            !skin.bounds.Contains(rig.head.position)||!Skull(rig))
-                            heads160Missing=true;
+                        var skin=rig.person.skin;
+                        var mesh=skin?skin.sharedMesh:null;
+                        var material=skin?skin.sharedMaterial:null;
+                        if(!skin||!skin.enabled||skin.forceRenderingOff||!skin.gameObject.activeInHierarchy||
+                            skin.shadowCastingMode==UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly||
+                            !mesh||mesh.vertexCount==0||mesh.subMeshCount==0||mesh.GetIndexCount(0)==0||
+                            !material||!material.shader||!material.shader.isSupported||
+                            skin.bounds.SqrDistance(rig.head.position)>.04f){
+                            var mid=rig.person.mid;
+                            Still163Miss(f,"near",rig.head.position,mid&&mid.enabled?mid.sharedMesh:mesh,mesh);
+                        }
                     }
                     baked+=heads160Baked;
-                    if(heads160Missing)missing++;
+                    if(heads160Missing&&missing++==0){
+                        string folder=Environment.GetEnvironmentVariable("AMHERST_SHOTS_DIR");
+                        if(string.IsNullOrWhiteSpace(folder))folder=TestFolder;
+                        Directory.CreateDirectory(folder);
+                        Course18Save(folder,"heads160-missing");
+                    }
                     frames++;
                 }while(Time.timeAsDouble-start<20);
-                Debug.Log($"heads160 20 s minimum crowd {minimum}, near {near}, baked {baked}, missing frames {missing}/{frames}");
+                Debug.Log($"heads160 20 s minimum crowd {minimum}, near {near}, baked {baked}, missing frames {missing}/{frames}, plain {baked-still163Dressed-still163Split}, dressed {still163Dressed}, split {still163Split}");
                 Require(minimum>=40&&near>0&&baked>0&&missing==0,"heads160 crowd coverage or missing head");
                 heads160Passed=true;
                 Debug.Log("PROBE PASS heads160");
-            }finally{heads160Audit=false;Destroy(bakedSkin);ReleaseCamera();}
+            }finally{heads160Audit=false;ReleaseCamera();}
         }
 
         // Read the imported maps through the GPU. Compression and streaming affect the samples.
@@ -122,6 +143,19 @@ namespace Amherst
             var coat=Find("coat");
             Log("cloth",Skin157Sample(coat,"_BaseMap",.5f,.5f)*coat.GetColor("_BaseColor").linear,
                 Skin157Sample(coat,"_MetallicGlossMap",.5f,.5f).a*coat.GetFloat("_Smoothness"));
+        }
+
+        // Look past the subject to pavement, with room for the edges of the shot.
+        bool Still163Street(Vector2 p,Vector2 front,float width){
+            var behind=new Vector3(-front.x,0,front.y);
+            var face=data.World(p,1.65f+town.WalkLift(p));
+            var edge=Vector3.Cross(Vector3.up,behind)*width;
+            for(int meters=12;meters>=6;meters-=2){
+                if(!FolkOnRoad(p-front*meters))continue;
+                var far=face+behind*meters;
+                return ClearTalk32(face,far)&&ClearTalk32(face-edge,far-edge)&&ClearTalk32(face+edge,far+edge);
+            }
+            return false;
         }
 
         IEnumerator Skin157Probe(){
@@ -177,7 +211,7 @@ namespace Amherst
                     return ClearTalk32(a,b)&&ClearTalk32(a-edge,b-edge)&&ClearTalk32(a+edge,b+edge);
                 }
                 bool Lane(Vector2 p,Vector2 d,bool group){
-                    if(!Walk(p+d*1.6f)||!Walk(p+d*4))return false;
+                    if(town.InBuilding(p+d*4)||!Still163Street(p,d,group?1.2f:.65f))return false;
                     var face=data.World(p,1.65f+town.WalkLift(p));
                     if(!Clear(face,face+Axis(d)*4.25f))return false;
                     if(!group)return true;
@@ -185,7 +219,8 @@ namespace Amherst
                     for(int sign=-1;sign<=1;sign+=2){
                         var mark=p+side*sign;
                         var at=face+Axis(side)*sign;
-                        if(!Walk(mark)||!Clear(at,face+Axis(d)*2)||town.Guns27Built(at,sun,0,60)<60)return false;
+                        if(!Walk(mark)||!Clear(at,face+Axis(d)*2)||town.Guns27Built(at,sun,0,60)<60||
+                            !ClearTalk32(at,at+(at-face-Axis(d)*2).normalized*7))return false;
                     }
                     return true;
                 }

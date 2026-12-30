@@ -1088,15 +1088,22 @@ namespace Amherst
                 float fade=RoutineOn22?Range22(d2):1;
                 // Submesh 1 omits the head. Keep the complete pose until the split draw is ready.
                 bool close=dressed&&d2<=25*25&&wardrobe105.face[f.rig]&&
-                    wardrobe105.face[f.rig].vertexCount>0&&set.Length>=3&&set[1]&&set[2]&&
+                    wardrobe105.face[f.rig].vertexCount>0&&set!=null&&set.Length>=3&&set[1]&&set[2]&&
                     wardrobe105.cards[f.rig,cut==Cut104.Knit?1:cut==Cut104.Rain?2:0]&&
                     wardrobe105.headPose[f.rig,Folk9Share(frame)].m33==1;
-#if AMHERST_TESTS
-                bool heads160Drawn=false;
-#endif
                 int detail129=tier+(close?4:dressed?2:0)+8*(int)cut;
                 var pose=Gfx15Step(f,Matrix4x4.TRS(at,facing,new Vector3(f.wide,f.scale,f.wide)*fade),
                     detail129,frame,out int old129);
+#if AMHERST_TESTS
+                var still163Body=mesh;
+                var still163Head=close?wardrobe105.face[f.rig]:mesh;
+                bool still163Drawn=false;
+                if(heads160Audit&&(!mesh||set==null||set.Length==0)){
+                    if(fade>0)Still163Baked(f,frame,pose.objectToWorld.MultiplyPoint3x4(wearHead[f.rig,frame]),
+                        dressed,close,still163Body,still163Head,false);
+                    continue;
+                }
+#endif
                 int parts=dressed?(close?3:1):Mathf.Min(set.Length,mesh.subMeshCount);
                 for(int s=0;s<parts;s++){
                     int sub=dressed?(close&&s==0?1:0):s;
@@ -1112,19 +1119,23 @@ namespace Amherst
                     }
                     caster.motionVectorMode=folkOne[0].objectToWorld.Equals(folkOne[0].prevObjectToWorld)
                         ?MotionVectorGenerationMode.Camera:MotionVectorGenerationMode.Object;
+#if AMHERST_TESTS
+                    if(heads160Audit&&(!mesh||!caster.material||!caster.material.enableInstancing||
+                        sub>=mesh.subMeshCount||mesh.vertexCount==0||mesh.GetIndexCount(sub)==0))continue;
+#endif
                     Graphics.RenderMeshInstanced(caster,mesh,sub,folkOne,1);
 #if AMHERST_TESTS
-                    if(heads160Audit&&d2<=625&&s==(close?1:0)&&mesh&&caster.material&&mesh.GetIndexCount(sub)>0){
-                        var center=folkOne[0].objectToWorld.MultiplyPoint3x4(mesh.bounds.center);
-                        heads160Drawn=!close||(center-at).sqrMagnitude<9&&(center.y>at.y+.4f);
+                    if(heads160Audit&&(!close||s==1)){
+                        var local=wearHead[f.rig,frame];
+                        if(close)local=folkOne[0].objectToWorld.inverse.MultiplyPoint3x4(pose.objectToWorld.MultiplyPoint3x4(local));
+                        still163Drawn|=mesh.bounds.SqrDistance(local)<.0625f;
                     }
 #endif
                 }
 #if AMHERST_TESTS
-                if(heads160Audit&&d2<=625){
-                    heads160Baked++;
-                    if(!heads160Drawn)heads160Missing=true;
-                }
+                if(heads160Audit&&fade>0)
+                    Still163Baked(f,frame,pose.objectToWorld.MultiplyPoint3x4(wearHead[f.rig,frame]),
+                        dressed,close,still163Body,still163Head,still163Drawn);
 #endif
             }
             FolkMark105(10);

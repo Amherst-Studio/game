@@ -132,15 +132,28 @@ namespace Amherst
             var near=new Vector2(-389.5f,1575);
             Talk16ProbeStand(near,0);
             for(int i=0;i<360&&(i<40||Talk16ProbeQueued);i++)yield return null;
-            if(!Check(ProbePavement22(near,out var spot,out var bearing),"clear sidewalk"))yield break;
-            Talk16ProbeStand(spot,bearing);
+            bool StreetPortrait(out Vector2 mark,out Vector2 facing){
+                for(int r=0;r<=45;r+=2)for(int k=0;k<24;k++){
+                    var p=near+WorldData.Direction(k*Mathf.PI/12)*r;
+                    if(folkWalks.Kind(p)!=FolkWalks.Walk||!StreetClear(p)||town.InBuilding(p))continue;
+                    var aim=data.World(p,1.65f+town.WalkLift(p));
+                    for(int j=0;j<24;j++){
+                        var d=WorldData.Direction(j*Mathf.PI/12);
+                        if(!Still163Street(p,d,1)||!ClearTalk32(aim,aim+new Vector3(d.x,0,-d.y)*6))continue;
+                        mark=p;facing=d;return true;
+                    }
+                }
+                mark=facing=default;return false;
+            }
+            if(!Check(StreetPortrait(out var spot,out var bearing),"clear street portrait"))yield break;
+            Talk16ProbeStand(spot+bearing*4,WorldData.Heading(-bearing));
             FolkClear();
             Events20ProbeOfferDrop();
             mute=false;
             var stage=new GameObject("Face127 probe");
             var cast=new CastRig[9];
-            var center=data.World(spot+WorldData.Direction(bearing)*4,0);
-            var front=Vector3.ProjectOnPlane(data.World(spot,0)-center,Vector3.up).normalized;
+            var center=data.World(spot,town.WalkLift(spot));
+            var front=new Vector3(bearing.x,0,-bearing.y);
             var right=Vector3.Cross(Vector3.up,front);
             var frame=new WaitForEndOfFrame();
             var old=auditTarget;
