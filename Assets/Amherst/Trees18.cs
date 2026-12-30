@@ -213,10 +213,19 @@ namespace Amherst
             kind.far.Add(pose);
         }
         void Trees18Sweep(Vector3 eye){
-            if(stand18.Count==0||Time.unscaledTime<sweep18)return;
-            sweep18=Time.unscaledTime+2;gone18.Clear();
-            foreach(var s in stand18){float x=s.Key.x-eye.x,z=s.Key.y-eye.z,k=s.Value.keep;if(x*x+z*z>k*k)gone18.Add(s.Key);}
-            foreach(var at in gone18){Destroy(stand18[at].go);stand18.Remove(at);}
+            if(gone18.Count==0){
+                if(stand18.Count==0||Time.unscaledTime<sweep18)return;
+                sweep18=Time.unscaledTime+2;
+                foreach(var s in stand18)if(Far(s.Key,s.Value))gone18.Add(s.Key);
+            }
+            // A flight across town leaves a thousand trees behind. Freeing them all took 10 ms in one frame.
+            for(int n=0;n<16&&gone18.Count>0;n++){
+                var at=gone18[^1];gone18.RemoveAt(gone18.Count-1);
+                // The camera can be back, or the tree knocked over, before its turn.
+                if(!stand18.TryGetValue(at,out var s)||!Far(at,s))continue;
+                Destroy(s.go);stand18.Remove(at);
+            }
+            bool Far(Vector2 at,in Stand18 s){float x=at.x-eye.x,z=at.y-eye.z;return x*x+z*z>s.keep*s.keep;}
         }
         void Trees18Draw(){
             if(kinds18==null)return;
