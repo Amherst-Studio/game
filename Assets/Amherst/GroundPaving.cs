@@ -486,6 +486,9 @@ namespace Amherst
                     float mat=litter*open;
                     // Overlapping, differently oriented stands break up the half-meter survey grid.
                     float damp=Noise(.19f*mx+.13f*mz,.19f*mz-.13f*mx);
+                    bool woods156=wood>=.99f&&!water&&!path&&!rally&&bed==0&&kept==0&&yard==0&&verge<.04f&&
+                        (s.loose==null||s.loose[k]==0)&&
+                        (new Vector2(mx,mz)-new Vector2(Shelter28Site.MapX,Shelter28Site.MapY)).sqrMagnitude>324;
                     float moss=.66f*Step(.49f,.71f,damp+.36f*(detail-.5f));
                     if(s.plants147Tile!=null&&!water&&!path&&bed==0&&mat>0){
                         int col=Math.Min(35,x>>3),rowIndex=Math.Min(35,z>>3);
@@ -501,10 +504,12 @@ namespace Amherst
                         float depth=line.z+line.x*(x*.5f-col*4-2)+line.y*(z*.5f-rowIndex*4-2);
                         moss=Mathf.Lerp(moss,.84f,Plants147Band(depth)*Plants147Drift(broad,detail)*.83f);
                     }
+                    if(woods156)moss=Mathf.Lerp(moss,.87f,Step(.36f,.65f,.68f*damp+.32f*detail));
                     float humus=.63f*Step(.44f,.68f,broad+.44f*(detail-.5f))*(1-moss);
                     float turf=open-mat;
                     // Terrain Lit restores the sum of the weights after lighting. Keep the leaf detail in deep shade.
                     float shade=1-mat*(.14f*wood+.33f*Step(.32f,.68f,.7f*broad+.3f*damp));
+                    if(woods156)shade*=1-mat*(.13f+.16f*broad);
                     var mix=new Color(turf*(1-hayish)+mat*moss,turf*hayish,mat*(1-moss-humus),plantSoil+mat*humus);
                     weights=Color.LerpUnclamped(weights,mix*shade,s.forms);
                 }
