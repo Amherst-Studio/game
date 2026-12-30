@@ -15,6 +15,9 @@ namespace Amherst
         Transform anchor;
         Vector3 previous;
         bool first,reporting;
+#if AMHERST_TESTS
+        internal bool smear203First;
+#endif
         Rigidbody debris;
         Still163Bone[] still163Bones;
         Still163Skin[] still163Skins;
@@ -106,6 +109,9 @@ namespace Amherst
                 still163Frame=frame;first=false;
                 // A new face buffer invalidates the whole pose, including the shirt.
                 for(int i=0;i<still163Skins.Length;i++)continuous&=still163Skins[i].Smear180Ready();
+#if AMHERST_TESTS
+                smear203First=!continuous;
+#endif
                 bool valid=continuous&&changed;
                 var mode=valid?MotionVectorGenerationMode.Object:MotionVectorGenerationMode.Camera;
                 if(smear180HatFrame==frame&&smear180Hat)smear180Hat.motionVectorGenerationMode=mode;

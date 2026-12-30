@@ -562,6 +562,7 @@ namespace Amherst
             switch(what){
                 case C16Talk:{
                     int k=r.Byte();
+                    if((g.flags&F16Indoors)!=0)break;
                     if(r.Ok&&k<missions13.CastCount&&missions13Actors[k].here&&(missions13Actors[k].at-g.map).sqrMagnitude<6*6){coop16Talker=from;coop16TalkActor=k;}
                 }break;
                 case C16Shot:{

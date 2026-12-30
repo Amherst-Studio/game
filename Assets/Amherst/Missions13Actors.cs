@@ -392,7 +392,7 @@ namespace Amherst
         }
         // The person close enough to speak to.
         int Missions13Listener(){
-            if(missions13.State!=A13.State.Running||aboard14)return -1;
+            if(missions13.State!=A13.State.Running||aboard14||rooms19Room!=null)return -1;
             // Only a requested conversation can consume the talk button.
             foreach(var c in missions13.Now.Steps[missions13.StepIndex].Need){
                 if(c.Is!=A13.Is.Talk)continue;
@@ -487,6 +487,11 @@ namespace Amherst
                     break;
                 case A13.Order.Push:Missions13Pushed(a,dt);break;
                 case A13.Order.Follow:{
+                    // Wait outside instead of letting stuck recovery walk through the wall.
+                    if(coop16Acting?(coop16Guests[coop16Subject].flags&F16Indoors)!=0:rooms19Room!=null){
+                        a.stuck=0;
+                        break;
+                    }
                     float behind=Vector2.Distance(a.at,player);
                     if(a.kind==A13.Stuff.Person){if(behind>2.5f)Missions13Walk(a,player,behind>12?3.5f:1.6f,dt);break;}
                     a.trailAt=Mathf.Clamp(a.trailAt,Mathf.Max(0,missions13TrailCount-255),Mathf.Max(0,missions13TrailCount-1));
