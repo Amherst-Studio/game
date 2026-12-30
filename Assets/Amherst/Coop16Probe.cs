@@ -98,6 +98,8 @@ namespace Amherst
             while(!ready)yield return null;
             yield return null;
             testThrottle=false;
+            // The video call test places its players itself. The trio script asks for the base test too, which had one arrested.
+            if(Valley.Has("-selfie132Coop"))yield break;
             if(coop29Testing){
                 if(!coop16ServerOn)StartCoroutine(Missions13Clock());
                 yield return Coop29ProbeRun();yield break;
