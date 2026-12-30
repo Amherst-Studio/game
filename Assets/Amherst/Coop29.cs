@@ -641,6 +641,7 @@ namespace Amherst
         void Server130Down(int seat,Coop16Guest g,double now){
             if(now>=g.server130DownUntil){g.server130Outcome=0;return;}
             if(g.server130Outcome<=0||now-g.last>1||(g.flags&F16Down)==0)return;
+            if(talk132Board!=null&&talk132Board.Leave(seat))Talk132Publish();
             if(g.server130Outcome==1)Coop16Taken(seat);
             else coop29OutUntil[seat]=now+Street13OutcomeTime;
             g.server130Outcome=-1;

@@ -38,6 +38,7 @@ namespace Amherst
         }
         System.Collections.Generic.Dictionary<int,I5aScreen> i5aPages;
         System.Collections.Generic.Dictionary<int,I5aScreen> I5aPages=>i5aPages??=new System.Collections.Generic.Dictionary<int,I5aScreen>{
+            [Talk132Page]=new I5aScreen("I5aActivities",Talk132Options,Talk132OptionsUpdate),
             [Options74]=new I5aScreen("I5aActivities",OptionsOpen74,OptionsUpdate74),
             [Coop16PageId]=new I5aScreen("I5aCoop",I5aCoopOpen,I5aCoopUpdate),
             [1]=new I5aScreen("I5aMap",I5aMapOpen,I5aMapUpdate),

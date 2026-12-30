@@ -25,6 +25,7 @@ namespace Amherst
                 page=0;fromPhoneMap74=false;returnFrame74=Time.frameCount;
                 if(CanHold14){up14=true;Go14(Screen14.Home,true);focus14[0]=2;}
             }
+            else if(page==Talk132Page)page=Options74;
             else if(page==Coop16PageId)Coop16ClosePage(fromOptions74?Options74:3);
             else if(page==I4KeysPage&&Pad16.On)page=I4PadPage;
             else if(page==I4PadPage||page==I4KeysPage||page==Gfx15Page)page=fromOptions74?Options74:3;
@@ -131,6 +132,9 @@ namespace Amherst
         static string I4KeyTitle(InputAction action){
             string device=Actions.Device(action),context=action.actionMap.name;
             string title=System.Text.RegularExpressions.Regex.Replace(action.name,"([a-z])([A-Z])","$1 $2");
+            if(action.name=="Talk132")title="Push to talk";
+            if(action.name=="PadTalk132")title="Push to talk / first button";
+            if(action.name=="PadTalk132Hold")title="Push to talk / second button";
             if(device=="Mouse")context="Gameplay";
             if(device=="Keyboard"){
                 switch(action.name){

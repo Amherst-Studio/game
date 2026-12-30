@@ -518,6 +518,9 @@ namespace Amherst
             Save();
         }
 
+        internal void Talk132ChangeDevice(){
+            if(!Valley.Testing&&listening)Release();
+        }
         void Release(){
             // Whatever the reason: the sentence it was in the middle of does not stay behind.
             if(listening){mic?.Stop();ears?.Drop();}

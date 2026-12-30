@@ -164,6 +164,9 @@ namespace Amherst
                 row.Add(new Label());
                 row[2].AddToClassList("ping");
                 row.Add(new UiButton(()=>coop16.Kick(i5aPeerIds[slot])){text="KICK"});
+                row.Add(new UiButton(()=>Talk132ToggleMute(i5aPeerIds[slot])){text="MUTE"});
+                row[1].style.width=275;row[2].style.left=311;
+                row[4].style.left=434;
                 i5aPlayers.Add(row);
                 if(i>=4)continue;
                 var found=new VisualElement();
@@ -351,11 +354,13 @@ namespace Amherst
                 }
                 row++;
                 I5aShow(item[3],host&&id!=0);
+                I5aShow(item[4],id!=Coop16Me);
+                I5aText((UiButton)item[4],(talk132Muted&(1<<id))!=0?"UNMUTE":"MUTE");
             }
             for(;row<i5aPlayers.childCount;row++)I5aShow(i5aPlayers[row],false);
         }
         void Coop16Hud(){
-            Coop16Names();
+            Coop16Names();Talk132Hud();
             if(Time.unscaledTime<coop16LineUntil&&coop16Line.Length>0){
                 Fill(W-386,96,362,34,new Color(.018f,.03f,.044f,.85f));
                 Center(coop16Line,W-386,96,362,34,15,Milk,bold);

@@ -52,7 +52,7 @@ namespace Amherst
         // After the body has been posed for this frame.
         void Hold14(CastRig rig,float dt){
             if(!live14||slab14==null)return;
-            hold14=Mathf.MoveTowards(hold14,up14&&!aboard14&&!Move10Limp&&!Move10Busy?1:0,dt*3.4f);
+            hold14=Mathf.MoveTowards(hold14,(up14||Talk132EarPose)&&!Coop16Riding&&!aboard14&&!Move10Limp&&!Move10Busy?1:0,dt*3.4f);
             bool show=hold14>.35f;
             if(slab14.gameObject.activeSelf!=show)slab14.gameObject.SetActive(show);
             if(hold14<=0)return;
@@ -60,20 +60,24 @@ namespace Amherst
                 glassPaper14=paper14;slabGlass14.SetTexture("_EmissionMap",Icons14.Papers[paper14]);
             }
             if(show)LitGlow.Set(slabGlass14,Color.white*Mathf.Lerp(1500,700,Valley.Night));
-            Coop29HoldPhone(rig,walker,slab14,hold14,show);
+            Coop29HoldPhone(rig,walker,slab14,hold14,show,Talk132EarPose);
         }
-        static void Coop29HoldPhone(CastRig rig,Transform frame,Transform slab,float weight,bool show){
+        static void Coop29HoldPhone(CastRig rig,Transform frame,Transform slab,float weight,bool show,bool ear=false){
             float w=weight*weight*(3-2*weight);
             var arm=rig.right;
             Vector3 right=frame.right,up=Vector3.up,ahead=frame.forward;
             Quaternion a=arm.upper.rotation,b=arm.lower.rotation,c=arm.wrist.rotation;
             float size=rig.WorldSize;
             // The face first, so that the phone lies on the line of sight.
-            rig.head.rotation=Quaternion.AngleAxis(20*w,right)*rig.head.rotation;
+            rig.head.rotation=Quaternion.AngleAxis(ear?0:20*w,right)*rig.head.rotation;
             var goal=rig.head.position+(ahead*.30f-up*.36f+right*.055f)*Mathf.Clamp(size,.8f,1.2f);
             // Fingers up and across behind the back of the phone, the palm to the face.
             var tilt=Quaternion.AngleAxis(32,right);
             Vector3 fingers=tilt*(up*.88f-right*.47f),index=tilt*(right*.88f+up*.47f);
+            if(ear){
+                goal=rig.head.position+(right*.128f+ahead*.035f+up*.055f)*size;
+                fingers=up*.94f-ahead*.34f;index=-ahead*.94f-up*.34f;
+            }
             var digits=arm.digits;
             var palm=Quaternion.LookRotation(digits[2,0].position-arm.wrist.position,digits[1,0].position-digits[4,0].position);
             var flat=Quaternion.LookRotation(fingers,index)*Quaternion.Inverse(palm)*c;

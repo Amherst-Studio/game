@@ -12,7 +12,7 @@ namespace Amherst
         const float SheetWide14=PhoneWide14-2*Rim14,SheetHigh14=PhoneHigh14-2*Rim14;
         static readonly Color Ground14=new Color(.045f,.055f,.075f),Card14=new Color(.115f,.135f,.17f),Lit14=new Color(.20f,.235f,.29f),
             White14=new Color(.965f,.97f,.98f),Dim14=new Color(.62f,.67f,.74f),Green14=new Color(.20f,.74f,.42f),Red14=new Color(.90f,.27f,.25f),Blue14=new Color(.25f,.52f,.93f);
-        static readonly string[] AppName14={"Contacts","Messages","Map","Camera","Vehicles","Settings","Market","Travelers","Quad","Quests"};
+        static readonly string[] AppName14={"Contacts","Messages","Map","Camera","Vehicles","Settings","Market","Travelers","Quad","Quests","Friends"};
         static readonly Color[] AppColor14={new Color(.20f,.66f,.42f),new Color(.24f,.50f,.92f),new Color(.93f,.60f,.17f),new Color(.40f,.43f,.50f),new Color(.62f,.17f,.24f),new Color(.36f,.40f,.62f),new Color(.18f,.42f,.34f),new Color(.10f,.53f,.52f),new Color(.42f,.22f,.64f),new Color(.20f,.28f,.38f)};
         static readonly string[] RingName14={"Single","Double","Triple"};
         Rect glass14;
@@ -42,6 +42,8 @@ namespace Amherst
             else if(show==Screen14.Call)Call14();
             else{
                 switch(show){
+                    case Screen14.Friends132:Talk132List();break;
+                    case Screen14.Talk132:Talk132Screen();break;
                     case Screen14.Contacts:People14(false);break;
                     case Screen14.Messages:People14(true);break;
                     case Screen14.Friend:FriendCard14();break;
@@ -134,12 +136,12 @@ namespace Amherst
             }
             else Bus30Card();
             int f=focus14[0];
-            for(int i=0;i<Apps14;i++){
+            for(int i=0;i<Rows14();i++){
                 var A=Phone14ComputeAppLayout(i);
                 Block14(A.focus.x,A.focus.y,A.focus.width,A.focus.height,19,f==i?new Color(1,1,1,.92f):Color.clear,null,2.4f);
-                Block14(A.tile.x,A.tile.y,A.tile.width,A.tile.height,14.5f,AppColor14[i],Icons14.Shade);
+                Block14(A.tile.x,A.tile.y,A.tile.width,A.tile.height,14.5f,i==10?Green14:AppColor14[i],Icons14.Shade);
                 var icon=i==0?Icons14.Call:i==1?Icons14.Chat:i==2?Icons14.Pin:i==3?Icons14.Camera:i==4?Icons14.Car:i==5?Icons14.Gear:i==6?Icons14.Market:i==7?Icons14.Wheel:Icons14.Quad;
-                Mark14(i==9?Icons14.Quests74:icon,A.icon.x,A.icon.y,A.icon.width,Color.white);
+                Mark14(i==10?Icons14.Chat:i==9?Icons14.Quests74:icon,A.icon.x,A.icon.y,A.icon.width,Color.white);
                 Word14(AppName14[i],A.label.x,A.label.y,A.label.width,A.label.height,f==i?11.5f:10.5f,White14,f==i,TextAnchor.MiddleCenter,ellipsis:true);
                 int fresh=i==1?Unread14(-1):i==9?MissedCount47():0;
                 if(fresh>0){Block14(A.badge.x,A.badge.y,A.badge.width,A.badge.height,9,Red14);Word14(Digit14(fresh),A.badge.x,A.badge.y,A.badge.width,A.badge.height,10.5f,White14,true,TextAnchor.MiddleCenter);}
@@ -167,11 +169,17 @@ namespace Amherst
         void People14(bool threads){
             Head14(threads?"Messages":"Contacts");
             int f=focus14[(int)Showing14];
-            int calls=threads?Calls47():0,count=calls+Friends14.All.Count;
+            int calls=threads?Calls47():coop16On?1:0,count=calls+Friends14.All.Count;
             int top=Mathf.Clamp(f-3,0,Mathf.Max(0,count-7));
             for(int row=top;row<count&&row<top+7;row++){
                 float y=74+(row-top)*60;
                 Row14(row,y,54,f==row);
+                if(!threads&&row<calls){
+                    Mark14(Icons14.Chat,25,y+14,26,Green14);
+                    Word14("Friends",68,y+6,144,22,15,White14,true);
+                    Word14("Call or video call",68,y+27,144,18,12,Mint);
+                    continue;
+                }
                 if(row<calls){CallRow47(CallAt47(row),y);continue;}
                 int i=row-calls;
                 var p=Friends14.All[i];

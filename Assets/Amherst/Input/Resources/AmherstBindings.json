@@ -185,6 +185,9 @@
     },
     { "name": "Phone", "id": "bd8a5ee9-218d-413b-af6c-1d21d4d15431",
       "actions": [
+        {"name":"Talk132","type":"Button","id":"a810bb37-7fe7-4e84-b230-838163d0f130","expectedControlType":"Button"},
+        {"name":"PadTalk132","type":"Button","id":"a810bb37-7fe7-4e84-b230-838163d0f131","expectedControlType":"Button"},
+        {"name":"PadTalk132Hold","type":"Button","id":"a810bb37-7fe7-4e84-b230-838163d0f132","expectedControlType":"Button"},
         {"name":"Summon124","type":"Button","id":"eb653a27-456f-4943-9f0d-f189df103120","expectedControlType":"Button"},
         {"name":"PadSummon124","type":"Button","id":"eb653a27-456f-4943-9f0d-f189df103121","expectedControlType":"Button"},
         {"name":"Phone","type":"Button","id":"c0e8e45b-db76-422a-98ac-9f6e809733af","expectedControlType":"Button"},
@@ -203,6 +206,9 @@
         {"name":"RightStep","type":"Button","id":"3078e674-6eea-427b-8dd4-12e389d4c574","expectedControlType":"Button"}
       ],
       "bindings": [
+        {"name":"","id":"b610725f-2423-48a2-91ed-16ec8f88f130","path":"<Keyboard>/capsLock","groups":"KeyboardMouse","action":"Talk132"},
+        {"name":"","id":"b610725f-2423-48a2-91ed-16ec8f88f131","path":"<Gamepad>/dpad/down","groups":"Gamepad","action":"PadTalk132"},
+        {"name":"","id":"b610725f-2423-48a2-91ed-16ec8f88f132","path":"<Gamepad>/rightStickPress","groups":"Gamepad","action":"PadTalk132Hold"},
         {"name":"Backslash","id":"78c5f130-928c-4c46-855f-fdfcf2700ba1","path":"<Keyboard>/backslash","groups":"KeyboardMouse","action":"Summon124"},
         {"name":"","id":"78c5f130-928c-4c46-855f-fdfcf2700ba2","path":"<Gamepad>/dpad/up","groups":"Gamepad","action":"PadSummon124"},
         {"name":"O","id":"ed70dd59-2d0c-4c5a-8873-f270245c8fc6","path":"<Keyboard>/o","groups":"KeyboardMouse","action":"Phone"},
