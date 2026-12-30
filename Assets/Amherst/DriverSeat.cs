@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -6,6 +8,30 @@ namespace Amherst {
     public sealed partial class Homecoming {
 #if ENABLE_MONO
         delegate void Hitch131Slide(float dt,float range,bool onFoot,ref Vector2 pivot,ref Vector2 offset,out float tight);
+        delegate void Hitch226Aim(Vector3 feet,float range,ref Vector3 eye,ref Vector3 aim);
+        delegate void Hitch226Shoulder(float dt,float range,float tight,ref Vector3 eye);
+        delegate void Hitch226Porch(Vector2 at,float deck,float range,ref Vector3 eye,ref Vector3 aim);
+
+        // Prepare the lens queries without seeding the slide or moving the camera.
+        void Hitch226View(){
+            Move10Compile56((Action<Vector2,float,List<WorldData.Footprint>,List<Vector3>>)town.NearObstacles);
+            Move10Compile56((Func<WorldData.Footprint,Vector2,Vector2,float,bool,float>)town.CameraHit);
+            Move10Compile56((Func<Vector2,Vector2,float,float>)Room);
+            Move10Compile56((Func<Vector2,Vector2,float,bool>)Screened);
+            Move10Compile56((Func<float,Vector2,Vector2,float,float,float>)ShoulderWish32);
+            Move10Compile56((Func<Vector2,Vector2,float,float,bool>)ShoulderOpen32);
+            Move10Compile56((Func<Vector2,bool>)ShoulderFree);
+            Move10Compile56((Hitch226Shoulder)OverShoulder);
+            Move10Compile56((Func<float,Vector3,Vector3>)Shelter28Eye);
+            Move10Compile56((Func<Vector2,Vector2,float,float,float>)GalleryRange);
+            Move10Compile56((Func<Vector2,Vector2,float,float,float>)Neighborhood.RidgeRange);
+            Move10Compile56((Func<Vector2,Vector2,float,float,float>)Neighborhood.EastRange);
+            Move10Compile56((Func<Vector2,Vector2,float,float>)Store30.CameraRange);
+            Move10Compile56((Hitch226Aim)GalleryAim);
+            Move10Compile56((Hitch226Aim)Neighborhood.RidgeAim);
+            Move10Compile56((Hitch226Aim)Neighborhood.EastAim);
+            Move10Compile56((Hitch226Porch)HawthornAim);
+        }
 #endif
         // Prepare both sides of the door without changing vehicles or generating input.
         internal System.Collections.IEnumerator Hitch131Door(){
@@ -20,6 +46,14 @@ namespace Amherst {
             Move10Compile56((System.Func<Vector3,float>)FootSurface);
             Move10Compile56((System.Action<float>)Folk9Turn);
             yield return null;
+            // Mono compiles the foot solver's callees separately on the first exit.
+            typeof(FootTarget).GetConstructor(new[]{typeof(Homecoming),typeof(BodySide),typeof(CastRig),typeof(float)})
+                ?.MethodHandle.GetFunctionPointer();
+            Move10Compile56((Action<BodySide,FootTarget,Transform>)SetFoot);
+            Move10Compile56((Action<CastRig>)FootHooks);
+            Move10Compile56((Action<CastRig>)SkipGesture);
+            Move10Compile56((Action<CastRig,float>)Hold14);
+            yield return null;
             Move10Compile56((System.Action)Board18Start);
             Move10Compile56((System.Action<CastRig,float>)Board18Pose);
             Move10Compile56((System.Action<bool,Cars18Body,bool,Transform,Vector3,Quaternion,Vector3>)motion52.Begin);
@@ -27,6 +61,10 @@ namespace Amherst {
             Move10Compile56((System.Action<float>)motion52.Limit);
             Move10Compile56((System.Action)Board18Camera);
             if(townAudio!=null)Move10Compile56((System.Action<Vector3,string,float,float>)townAudio.CarDoor23);
+            yield return null;
+            motion52.Hitch226Door();
+            yield return null;
+            Hitch226View();
             yield return null;
             Move10Compile56((Hitch131Slide)SlideCamera);
             Move10Compile56((System.Func<Vector2,Vector2,float,bool,float>)town.CameraRange);

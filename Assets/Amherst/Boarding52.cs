@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -8,6 +9,23 @@ namespace Amherst
         // All landmarks stay in the car frame. Only loaded shoes stay in world space.
         sealed class Boarding52
         {
+#if ENABLE_MONO
+            delegate void Hitch226Grip(BodySide arm,Vector3 point,float weight,float progress,float dt,ref Arm55 state);
+
+            // Pose returns at time zero. The next frame first needs the grip and footwell solves.
+            internal void Hitch226Door(){
+                Move10Compile56((Func<Transform,int,Doors18.Panel52>)Doors18.PanelFor52);
+                Move10Compile56((Func<Folk9Library.Set,float,float>)Folk9Gait.Cycle);
+                Move10Compile56((Action<Doors18.Swing>)ReadPanel);
+                Move10Compile56((Action<Neighborhood.Open18>)ReadPanel);
+                Move10Compile56((Func<bool,float,Vector3>)Handle);
+                Move10Compile56((Func<bool,Vector3>)GripPoint);
+                Move10Compile56((Func<Vector3,Vector3,float,BodySide,float,Vector3>)Foot);
+                Move10Compile56((Action<BodySide,Vector3,float,float,Quaternion,float>)Leg);
+                Move10Compile56((Action<CastRig,BodySide,Vector3,float,bool>)Lean94);
+                Move10Compile56((Hitch226Grip)Grip55);
+            }
+#endif
             internal CastRig rig;
             internal bool entering,forced94,bike94;
             internal void Forced94(bool bike){
