@@ -65,6 +65,35 @@ namespace Amherst
                     Quaternion.Euler(0,t[5],0),new Vector3(t[3],(t[2]+.145f)/Canopy.Heights[id],t[3])));
             }
         }
+        // The survey marks the pond walks as concrete. Keep the joints continuous through forks.
+        void View133CollegeWalks(SurfaceBuffers b){
+            var concrete=b.groups[6];
+            var scored=b.groups[12];
+#if AMHERST_TESTS
+            var target=Campus124Library+new Vector2(34,0);
+#endif
+            int keep=0;
+            for(int i=0;i<concrete.Count;i+=3){
+                bool walk=b.normals[concrete[i]].y>.95f;
+#if AMHERST_TESTS
+                if(walk){
+                    var p=(b.vertices[concrete[i]]+b.vertices[concrete[i+1]]+b.vertices[concrete[i+2]])/3;
+                    var at=new Vector2(p.x,-p.z);
+                    if((at-target).sqrMagnitude<(view133Walk-target).sqrMagnitude)view133Walk=at;
+                    view133Walks++;
+                }
+#endif
+                for(int j=i;j<i+3;j++){
+                    int v=concrete[j];
+                    if(!walk){concrete[keep++]=v;continue;}
+                    var p=b.vertices[v];
+                    b.uv[v]=new Vector2(p.x,-p.z)/3.6f;
+                    scored.Add(v);
+                }
+            }
+            concrete.RemoveRange(keep,concrete.Count-keep);
+            if(scored.Count!=0)b.groupCount=Math.Max(b.groupCount,13);
+        }
         void LoadCollege(){
             var garden=Resources.Load<TextAsset>("CollegeTrees");
             var plan=Newtonsoft.Json.Linq.JObject.Parse(garden.text);
@@ -77,6 +106,7 @@ namespace Amherst
             using(var input=new BinaryReader(new MemoryStream(asset.bytes))){
                 for(int i=0;i<names.Length;i++){
                     var buffers=DecodeSurface(input.ReadBytes(input.ReadInt32()),-3);
+                    if(i==2)View133CollegeWalks(buffers);
                     collegeLayers[i]=MakeLandmark(transform,names[i],buffers,out collegeMeshes[i],out _);
                 }
                 if(input.BaseStream.Position!=input.BaseStream.Length)throw new InvalidDataException("College model length");

@@ -90,6 +90,17 @@ namespace Amherst
             }else{
                 strength=Mathf.Min(1,strength*(.52f+.84f*age));
                 scars*=.44f+(highway?1.58f:.56f)*age;
+                // The walk survey's red channel follows the gutter, including divider islands.
+                if(tile.walkField!=null&&Mathf.Abs(road.distance-road.width)<1.6f){
+                    var local=(p-WorldData.Origin(tile.cell))*2;
+                    int x=Mathf.Clamp(Mathf.RoundToInt(local.x),0,Side-1);
+                    int y=Mathf.Clamp(Mathf.RoundToInt(local.y),0,Side-1);
+                    float curb=Mean(tile.walkField,4*(y*Aprons.Side+x),4*Aprons.Side,4)/255;
+#if AMHERST_TESTS
+                    if(curb>.1f)view132Survey.view133Gutter++;
+#endif
+                    scars+=(1-scars)*curb*(.34f+.56f*age);
+                }
             }
 #if AMHERST_TESTS
             view132Survey.Lane(p,stripe,strength-initial);
@@ -163,6 +174,8 @@ namespace Amherst
             internal Neighborhood roadside125Town;
             internal byte[] pixels,survey,lots,walks,mown,shoulder,trails,beds,fields,loose;
             internal Vector2[] bank;
+            internal Vector2[] view133Approach;
+            internal WorldData.Footprint[] view133Rails;
         }
         internal void Build(in Sources s,WorldData.Tile tile,Vector2 origin,Neighborhood.StreetPoint[] from,Neighborhood town){
             long clock=System.Diagnostics.Stopwatch.GetTimestamp();
@@ -212,6 +225,26 @@ namespace Amherst
             int take=Mathf.RoundToInt(w.r*.48f*wear);
             int soil=Mathf.RoundToInt(take*(.12f+.77f*Mathf.Max(lip,Step(width,0,gap))));
             return new Color32((byte)(w.r-take),(byte)(w.g+take-soil),w.b,(byte)(w.a+soil));
+        }
+
+        // The ramp ends on sand. Traffic fans out toward the swim and skipping spots.
+        static float View133Traffic(in Sources s,Vector2 p){
+            float gap=4;
+            var line=s.view133Approach;
+            if(line!=null)for(int i=1;i<line.Length;i++)
+                gap=Mathf.Min(gap,Kerb17.Away(p,line[i-1],line[i],out _));
+            if(s.view133Rails!=null)foreach(var rail in s.view133Rails){
+                var d=p-rail.center;
+                if(d.sqrMagnitude>100||Mathf.Min(rail.half.x,rail.half.y)>.24f)continue;
+                float x=Mathf.Max(0,Mathf.Abs(d.x*rail.cos+d.y*rail.sin)-rail.half.x);
+                float y=Mathf.Max(0,Mathf.Abs(d.y*rail.cos-d.x*rail.sin)-rail.half.y);
+                gap=Mathf.Min(gap,Mathf.Sqrt(x*x+y*y));
+            }
+            var shore=new Vector2(-179,-2921);
+            var run=new Vector2(.43f,.903f);
+            float traffic=Kerb17.Away(p,shore-run*2,shore+run*13,out float t);
+            float scatter=Noise(p.x*.57f,p.y*.57f);
+            return Mathf.Max(Step(1.9f+scatter,.18f,gap),Step(3.6f-2*t+scatter,.3f,traffic))*(.68f+.32f*scatter);
         }
 
         // Signed distances in metres, above zero inside the paving; and the weights of the open ground.
@@ -335,7 +368,7 @@ namespace Amherst
                     int m=4*((int)((mz+1176)*4)*864+(int)((mx-552)*4));
                     leaves=Mathf.Max(leaves,s.beds[m+1]/255f);
                 }
-                bool sand=false;
+                bool sand=false,view133Beach=false;
                 if(lakeside&&!own){
                     // Beach, lake bed and trodden earth have codes of their own (Lake27Data.Paint).
                     int land=s.pixels[4*(Mathf.Min(z,287)*288+Mathf.Min(x,287))+3];
@@ -359,6 +392,7 @@ namespace Amherst
                     gravel=Mathf.Max(gravel,s.trails[m]/255f-.45f);
                     asphalt=Mathf.Max(asphalt,s.trails[m+2]/255f-.5f);
                     float dune=Step(.09f,.83f,s.trails[m+1]/255f);
+                    view133Beach=s.trails[m+1]>=128&&mx> -202&&mx< -143&&mz> -2940&&mz< -2890;
                     if(dune>.5f){sand=true;asphalt=gravel=concrete=-1;}
                     soil=Mathf.Max(soil,Mathf.Max(dune,s.trails[m+3]/255f));
                 }
@@ -448,6 +482,17 @@ namespace Amherst
                     weights=Color.LerpUnclamped(weights,mix*shade,s.forms);
                 }
                 cover[k]=weights;
+                if(view133Beach&&openCover&&!water){
+                    float traffic=View133Traffic(s,new Vector2(mx,mz));
+                    // A little fine dry cover breaks up the coarse stone. Keep blade placement independent.
+                    float compact=traffic*weights.a;
+                    weights.a-=.38f*compact;
+                    weights.g+=.22f*compact;
+                    cover[k]=weights;
+#if AMHERST_TESTS
+                    if(compact>.45f)view132Survey.view133Sand++;
+#endif
+                }
                 if(roads125!=null&&gap>0&&gap<1.75f&&sure>.75f&&surface32[k]==(byte)Kind.Open&&
                    green&&!water&&!sand&&!field&&!path&&plantSoil==0&&mapped==0&&lot<=.55f&&bed==0&&yard==0&&!Sport(mx,mz)&&
                    (s.loose==null||s.loose[k]==0)&&(s.walks==null||verge<.3f&&black<-.55f&&walk<-.55f&&Mean(s.walks,q,row,4)==0)){
@@ -867,7 +912,8 @@ namespace Amherst
             shoulders.TryGetValue(tile.cell,out var shoulder);
             return new GroundCut.Sources{forms=floorForms43,roadside125Town=this,pixels=FitBendEdge(tile),fields=tile.fields,loose=tile.loose,survey=tile.ground,lots=tile.aprons,walks=tile.walkField,
                 // The Mill Street square has never shown its garden beds.
-                mown=tile.cell==millBridge?null:tile.garden?.bed,shoulder=shoulder,trails=trailMap,beds=yardBeds,bank=tile.bank};
+                mown=tile.cell==millBridge?null:tile.garden?.bed,shoulder=shoulder,trails=trailMap,beds=yardBeds,bank=tile.bank,
+                view133Approach=cutoff,view133Rails=shoreProps};
         }
         // On a reading thread, once the pages of the square are in.
         void CutGround(WorldData.Tile tile,Vector2 origin,ReadBuffers packet){
@@ -908,7 +954,7 @@ namespace Amherst
             var view=Make(block.root.transform,"Ground",mesh,looks[0]).GetComponent<MeshRenderer>();
             view.sharedMaterials=looks;view.shadowCastingMode=ShadowCastingMode.Off;
 #if AMHERST_TESTS
-            View132Upload(cut,block.tile.cell);
+            View132Upload(cut,block);
 #endif
 
             Load13.Next(Load13.GroundMesh,ref start);
@@ -943,7 +989,7 @@ namespace Amherst
         }
         Texture2D scars39;
         Shader walkShader39;
-        static readonly int[] walks39={12,22,30};
+        static readonly int[] walks39={12,19,22,30};
         int level39=-1;
 
         void Finish39(Material material,Shader graph,string label){
@@ -958,7 +1004,10 @@ namespace Amherst
             if(Valley.Headless)return;
             int level=QualitySettings.GetQualityLevel();
             if(level39==level)return;
-            if(level39<0)foreach(int k in walks39)Finish39(fronts[k],walkShader39,"Walk"+k);
+            if(level39<0){
+                foreach(int k in walks39)Finish39(fronts[k],walkShader39,"Walk"+k);
+                fronts[19].SetFloat("_View133Curb",1);
+            }
             level39=level;
             float visible=level==0?0:1;
             paving32[1].SetFloat("_Visible",visible);

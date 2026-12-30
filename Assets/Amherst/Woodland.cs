@@ -307,7 +307,12 @@ namespace Amherst
                 }
             }
             // Home blocks get their authored footprints later. Leave their beds alone.
-            if(tile.scratch.planted)Woods128Groups(tile,origin,items);
+            if(tile.scratch.planted){
+                if(tile.bank!=null&&tile.bank[0].y>0||Data.lake27!=null&&Data.lake27.Strip(tile.cell)||
+                   origin.x>=-576&&origin.x<0&&origin.y>=-3312&&origin.y< -2736)return;
+                Woods128Groups(tile,origin,items);
+                View133Verge(tile,origin,items);
+            }
         }
         static Vector2 Woods128Root(in Tree t)=>new Vector2(t.pose.m03,-t.pose.m23);
         // Keep the local slope, heading and planting depth at each root.
@@ -331,10 +336,67 @@ namespace Amherst
                 if(t.brushRange==0&&(Woods128Root(t)-p).sqrMagnitude<9)return false;
             return true;
         }
+        // Borrow two low shrubs from the back of the stand for a gap between surveyed roots.
+        void View133Verge(WorldData.Tile tile,Vector2 origin,List<Tree> items){
+            int back=items.Count,groups=0,remaining=32;
+            for(int i=0;i+1<back&&groups<6&&remaining>0;i++){
+                var a=items[i];
+                if(a.model13!=Evergreen13||a.species<18)continue;
+                var p=Woods128Root(a);
+                var road=Data.Nearest(tile,p);
+                float depth=road.distance-road.width;
+                if(depth<3||depth>13)continue;
+                for(int j=i+1;j<back&&j<=i+6;j++){
+                    var b=items[j];
+                    if(b.model13!=Evergreen13||b.species<18)continue;
+                    var q=Woods128Root(b);
+                    float span=(p-q).sqrMagnitude;
+                    if(span<8||span>26)continue;
+                    if(--remaining<0)return;
+                    var mid=(p+q)*.5f+(road.point-p).normalized*.62f;
+                    var off=(p-q)*.095f;
+                    if(!Fits(mid+off)||!Fits(mid-off))continue;
+                    int first=Donor(j),second=Donor(j);
+                    if(second<0)return;
+                    Plant(first,mid+off,.68f);
+                    Plant(second,mid-off,.46f);
+#if AMHERST_TESTS
+                    ref var survey=ref tile.scratch.cut.view132Survey;
+                    survey.view133Root=mid+off;
+                    survey.view133Mate=mid-off;
+#endif
+                    groups++;
+                    i=j;
+                    break;
+                }
+            }
+            bool Fits(Vector2 p){
+                if(WorldData.Cell(p)!=tile.cell)return false;
+                var c=tile.At(p);
+                if(c.r!=146||c.g!=155||c.a is not (9 or 10 or 13)||Data.rural.TrackRoot(tile,p))return false;
+                foreach(var house in tile.houses)if(house.Contains(p,2.4f))return false;
+                var road=Data.Nearest(tile,p);
+                if(road.distance-road.width<1.6f||Data.lakes.Nearby(tile.cell)&&Data.lakes.Distance(p)>-.65f)return false;
+                return Woods128Room(tile,origin,p);
+            }
+            int Donor(int end){
+                while(--back>end){
+                    var t=items[back];
+                    if(t.species<18||t.species>=21||t.model13!=Evergreen13)continue;
+                    var road=Data.Nearest(tile,Woods128Root(t));
+                    if(road.distance-road.width>23)return back;
+                }
+                return -1;
+            }
+            void Plant(int index,Vector2 p,float scale){
+                var t=items[index];
+                var size=t.pose.lossyScale*scale;
+                var at=Data.World(p,-.065f-.39f*size.y);
+                var pose=Matrix4x4.TRS(at,Data.Orientation(p,Valley.Hash01(p.x,p.y,133)*6.283185f),size);
+                items[index]=new Tree(new Tree(t.species+6,pose),t.model13);
+            }
+        }
         void Woods128Groups(WorldData.Tile tile,Vector2 origin,List<Tree> items){
-            // These banks have their own planting plans.
-            if(tile.bank!=null&&tile.bank[0].y>0||Data.lake27!=null&&Data.lake27.Strip(tile.cell)||
-               origin.x>=-576&&origin.x<0&&origin.y>=-3312&&origin.y< -2736)return;
             int donor=items.Count;
             for(int i=0;i+1<items.Count;i++){
                 var a=items[i];

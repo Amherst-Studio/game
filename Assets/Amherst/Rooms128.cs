@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using UnityEngine;
 
 namespace Amherst
@@ -21,8 +22,56 @@ namespace Amherst
             return true;
         }
 
+        // Follow the guest route and stool row in room space, before the tile mesh is uploaded.
+        static Rooms19Part[] View133Diner(Rooms19Part[] parts,Rooms19Room room){
+#if AMHERST_TESTS
+            int changed=0;
+#endif
+            var door=Rooms128Start(room);
+            float aisle=door.y+View133DinerLeg;
+            foreach(var part in parts){
+                if(part.kind!=Rooms19File.Tile)continue;
+                for(int i=0;i<part.vertices.Length;i++){
+                    ref var v=ref part.vertices[i];
+                    var p=v.pos;
+                    if(Mathf.Abs(p.y)>.01f||((v.normal>>8)&255)!=127)continue;
+                    float lane=Mathf.Abs(p.z-aisle);
+                    float entry=Mathf.Max(Mathf.Abs(p.x-room.spawnX),p.z-aisle);
+                    float worn=Mathf.Clamp01(1.28f-1.55f*Mathf.Min(lane,entry));
+                    foreach(var seat in room.spots){
+                        if(!seat.sit||seat.y<aisle||seat.y>aisle+1.3f)continue;
+                        float x=p.x-seat.x,z=p.z-seat.y;
+                        worn=Mathf.Max(worn,.84f*Mathf.Clamp01(1.25f-4*(x*x+z*z)));
+                    }
+                    if(worn<=0)continue;
+                    float rub=worn*(.12f+.11f*Valley.Hash01(p.x,p.z,133));
+                    // Glaze wears off the red tiles. Pale tiles pick up shoe dirt.
+                    if(v.r>2*v.g){
+                        v.r=(ushort)(v.r*(1+.46f*rub));
+                        v.g=(ushort)Mathf.Lerp(v.g,v.r,rub*.65f);
+                        v.b=(ushort)Mathf.Lerp(v.b,v.r,rub*.42f);
+                    }else{
+                        v.r=(ushort)(v.r*(1-.73f*rub));
+                        v.g=(ushort)(v.g*(1-.83f*rub));
+                        v.b=(ushort)(v.b*(1-rub));
+                    }
+#if AMHERST_TESTS
+                    changed++;
+#endif
+                }
+            }
+#if AMHERST_TESTS
+            view133Tiles=changed;
+#endif
+            return parts;
+        }
+        const float View133DinerLeg=1.52f;
         static void Rooms128Seats(Rooms19Live live,List<int> others,ref int guests){
             var r=live.room;
+            // A new seating plan can arrive while the same room is still loading.
+            if(r.name=="diner"&&live.reading!=null&&live.reading.AsyncState!=r)
+                live.reading=live.reading.ContinueWith(static (read,state)=>
+                    View133Diner(read.GetAwaiter().GetResult(),(Rooms19Room)state),r,TaskScheduler.Default);
             if(r.name is "diner" or "store"){
                 live.seats.Add(-1);
                 guests--;
@@ -147,7 +196,7 @@ namespace Amherst
         // Walk from the entrance to a booth or a shelf and back. Turn while stopped at the aisle.
         static void Rooms128Step(Rooms19Live live,Rooms19Guest g,float time,float dt,System.ReadOnlySpan<Vector2> visitors){
             bool diner=live.room.name=="diner";
-            float leg=diner?1.52f:3.19f,side=diner?5.03f:-3f;
+            float leg=diner?View133DinerLeg:3.19f,side=diner?5.03f:-3f;
             float t=Mathf.Repeat(time,32);
             bool back=t>=16;
             float u=back?30-t:t;
