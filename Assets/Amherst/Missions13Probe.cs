@@ -1019,7 +1019,7 @@ namespace Amherst
             if(InParkedCar(p+Vector2.right*.25f)||InParkedCar(p-Vector2.right*.25f)||InParkedCar(p+Vector2.up*.25f)||InParkedCar(p-Vector2.up*.25f))return true;
             for(int k=0;k<missions13.CastCount;k++){
                 var a=missions13Actors[k];
-                if(!a.here||a.kind==A13.Stuff.Person||k==missions13LoanActor)continue;
+                if(!a.here||a.kind==A13.Stuff.Person||k==missions13LoanActor||a.model=="bicycle")continue;   // one steps right up to a bicycle
                 float r=a.kind==A13.Stuff.Vehicle?1.7f:a.model=="couch"||a.model=="giant_pumpkin"?1.05f:0;
                 if((p-a.at).sqrMagnitude<r*r)return true;
             }
