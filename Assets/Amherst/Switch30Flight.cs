@@ -26,27 +26,46 @@ namespace Amherst {
         const float Switch30Step=24,Switch30Half=816;
         GameObject switch30Floor;
         Vector2 switch30Start,switch30End,switch30Along;
-        internal void Switch30Floor(Vector2 from,Vector2 to,bool woods41){
+        NativeArray<Vector3> flight197Points;
+        int flight197Wide,flight197Rows,flight197Done;
+        internal void Switch30Floor(Vector2 from,Vector2 to,bool woods41,bool stage=false){
             Switch30FloorDrop();
             if(woods41)StartWoods41(from,to);
             switch30Start=from;switch30End=to;
             float length=Vector2.Distance(from,to);
-            var along=switch30Along=length>1?(to-from)/length:Vector2.up;
+            switch30Along=length>1?(to-from)/length:Vector2.up;
+            flight197Wide=(int)(Switch30Half*2/Switch30Step)+1;
+            flight197Rows=Mathf.CeilToInt((length+Switch30Half*2)/Switch30Step)+1;
+            flight197Points=new NativeArray<Vector3>(flight197Wide*flight197Rows,Allocator.Persistent,NativeArrayOptions.UninitializedMemory);
+            flight197Done=0;
+            if(stage)Flight197Sample(flight197Rows*3/5);
+            else Flight197Finish();
+        }
+        void Flight197Sample(int end){
+            var along=switch30Along;
             var across=new Vector2(along.y,-along.x);
-            int wide=(int)(Switch30Half*2/Switch30Step)+1,rows=Mathf.CeilToInt((length+Switch30Half*2)/Switch30Step)+1;
-            // A long crossing used to leave three large managed arrays for the collector.
-            using var pointBuffer=new NativeArray<Vector3>(wide*rows,Allocator.TempJob,NativeArrayOptions.UninitializedMemory);
+            float south=Data.lake27==null?-9300:Lake27Data.Y0;
+            for(int j=flight197Done;j<end;j++)for(int i=0;i<flight197Wide;i++){
+                var p=switch30Start+along*(j*Switch30Step-Switch30Half)+across*(i*Switch30Step-Switch30Half);
+                p=new Vector2(Mathf.Clamp(p.x,-10800,22188),Mathf.Clamp(p.y,south,14088));
+                flight197Points[j*flight197Wide+i]=new Vector3(p.x,Switch30FloorHeight(p),-p.y);
+            }
+            flight197Done=end;
+        }
+        internal void Flight197Finish(){
+            if(!flight197Points.IsCreated)return;
+            int wide=flight197Wide,rows=flight197Rows;
+            Flight197Sample(rows);
+            using var pointBuffer=flight197Points;
+            flight197Points=default;
             using var uvBuffer=new NativeArray<Vector2>(pointBuffer.Length,Allocator.TempJob,NativeArrayOptions.UninitializedMemory);
             using var indexBuffer=new NativeArray<int>(6*(wide-1)*(rows-1),Allocator.TempJob,NativeArrayOptions.UninitializedMemory);
             // The using declarations own the storage. Write through mutable views.
             var points=pointBuffer;var uv=uvBuffer;var order=indexBuffer;
-            float south=Data.lake27==null?-9300:Lake27Data.Y0;
             for(int j=0,n=0;j<rows;j++)for(int i=0;i<wide;i++){
                 int k=j*wide+i;
-                var p=from+along*(j*Switch30Step-Switch30Half)+across*(i*Switch30Step-Switch30Half);
-                p=new Vector2(Mathf.Clamp(p.x,-10800,22188),Mathf.Clamp(p.y,south,14088));
-                points[k]=new Vector3(p.x,Switch30FloorHeight(p),-p.y);
-                uv[k]=ValleyUV(p);
+                var p=points[k];
+                uv[k]=ValleyUV(new Vector2(p.x,-p.z));
                 if(i==wide-1||j==rows-1)continue;
                 order[n++]=k;order[n++]=k+1;order[n++]=k+wide;
                 order[n++]=k+wide;order[n++]=k+1;order[n++]=k+wide+1;
@@ -67,6 +86,7 @@ namespace Amherst {
             return puffers||campus?Mathf.Min(y,Swim21PondLevel(campus)-8):y;
         }
         internal void Switch30FloorDrop(){
+            if(flight197Points.IsCreated)flight197Points.Dispose();
             StopWoods41();
             if(!switch30Floor)return;
             Destroy(switch30Floor.GetComponent<MeshFilter>().sharedMesh);
@@ -103,7 +123,11 @@ namespace Amherst {
         Vector3 Switch30Eye,Switch30From;
         Quaternion Switch30Facing;
         internal bool Switch30Landing31=>Switch30Flying&&!Switch30Near&&traveler!=Switch30Target;
-        Vector2 Switch30Stream=>Switch30Flying&&!Switch30Near?Switch30Lives[Switch30Target].map:player;
+        Vector2 Switch30Stream=>Switch30Flying&&!Switch30Near&&!flight197Pending?Switch30Lives[Switch30Target].map:player;
+        internal Vector2 Flight197DoorFocus=>Flying44&&!Coop16Runs?Switch30Stream:Rooms19Player;
+        internal bool Flight197Busy=>Flying44&&(town.Flight197Busy||Flight197Cut);
+        int flight197Heavy=-1;
+        internal bool Flight197Cut=>flight197Heavy==Time.frameCount;
         float Switch30End=>Switch30Near?.7f:Switch30Up+Switch30Cross+Switch30DownTime;
         bool Switch30Park(){
             if(Bike29Riding)Bike29Off(false);
@@ -115,6 +139,9 @@ namespace Amherst {
             }
             return walking&&!Lake27Mounted;
         }
+        int flight197Release;
+        float flight197Elapsed;
+        bool flight197Pending,flight197Scanned;
         void Switch30Start(int id){
             long start31=Load13.Begin();
             Switch30Eye=lens.transform.position;Switch30Facing=lens.transform.rotation;Switch30Fov=lens.fieldOfView;
@@ -135,11 +162,14 @@ namespace Amherst {
                     town.WalkLift(next.map)+1.38f*travelers[id].stature)));
             Switch30Clock=Switch30Wait=0;Switch30Skipped=false;
             Switch30Target=id;Switch30Flying=true;Eye44=player;
+            flight197Pending=!Switch30Near&&!Valley.Headless;
+            flight197Release=Time.frameCount;
+            flight197Elapsed=0;flight197Scanned=false;
             if(!Switch30Near){
                 long floor31=Load13.Begin();
                 flightPeak41=gfx15.preset==0||Valley.Headless?320:180;
                 flightPeers41=Coop16Runs?coop16.Count:0;
-                town.Switch30Floor(player,next.map,flightPeak41==180);
+                town.Switch30Floor(player,next.map,flightPeak41==180,flight197Pending);
                 Load13.End(Load13.FlightFloor,floor31);
                 Hud.Paint-=Switch30Caption;Hud.Paint+=Switch30Caption;
             }
@@ -149,6 +179,7 @@ namespace Amherst {
             Load13.End(Load13.FlightStart,start31);
         }
         void Switch30Arrive(){
+            if(Flying44)flight197Heavy=Time.frameCount;
             long start31=Load13.Begin();
             var s=Switch30Lives[Switch30Target];
             Switch30Prepare(Switch30Target);
@@ -250,13 +281,34 @@ namespace Amherst {
         void Switch30Advance(float dt){
             Switch30Fade(dt);
             if(!Switch30Flying){if(town.Queued==0)town.Switch30FloorDrop();return;}
+            // Hold the shoulder until the strip covers both rings. Keep the original landing time.
+            if(flight197Pending){
+                if(Time.frameCount==flight197Release){flight197Elapsed=dt;return;}
+                long floor=Load13.Begin();
+                town.Flight197Finish();
+                Load13.End(Load13.FlightFloor,floor);
+                flight197Pending=false;
+                dt+=flight197Elapsed;
+            }
             if(!Switch30Near&&(page!=0||window16||flightPeers41!=(Coop16Runs?coop16.Count:0)))
                 town.StopWoods41();
             if(!Switch30Near&&Switch30Clock>=1&&!Switch30Skipped&&Switch30Any())Switch30Skipped=true;
             float rate=Switch30Skipped?Mathf.Max(1,(Switch30End-1.45f)/.68f):1;
             float t=Switch30Clock+dt*(Switch30Clock<Switch30End-.5f?rate:1);
+            // A hiding place at the landing otherwise loads its meshes during the traffic reset.
+            if(!flight197Scanned&&Flying44&&Switch30Clock>=.38f&&t<Switch30Up){
+                flight197Scanned=true;
+                foreach(var site in arms29Sites){
+                    if((site.point-Switch30Stream).sqrMagnitude>250*250)continue;
+                    string support=Props32Support(site.id);
+                    if(support==null)continue;
+                    if(!props32Meshes.ContainsKey(support))flight197Heavy=Time.frameCount;
+                    Props32Load(support);
+                    break;
+                }
+            }
             // Have the existing solid worker gather the parked car's neighbors before the cut.
-            if(Switch30Landing31&&Flying44&&!Coop16Runs&&solid8!=null&&t<Switch30Up)
+            if(Switch30Landing31&&Flying44&&!Coop16Runs&&solid8!=null&&t<Switch30Up&&!Flight197Cut)
                 Solid8Ensure(Switch30Lives[Switch30Target].car,62,1);
             if(!Switch30Near&&traveler!=Switch30Target&&t>=Switch30Up){
                 if(!town.Switch30Ground(Switch30Stream)&&Switch30Wait<4){

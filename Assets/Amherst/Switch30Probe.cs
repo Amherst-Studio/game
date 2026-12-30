@@ -13,6 +13,14 @@ using Object=UnityEngine.Object;
 using static Amherst.WorldData;
 
 namespace Amherst {
+    sealed partial class Hitch36 {
+        internal void Flight197Phase(ref Neighborhood.Zoom138Part step){
+            for(int i=0;i<stepNames.Count;i++){
+                string label=stepNames[i];
+                if(label!="scripts"&&label!="lateScripts")step.Consider(label,stepMs[i]);
+            }
+        }
+    }
     public sealed partial class Neighborhood {
         internal struct Zoom138Part {
             internal string name;
@@ -727,6 +735,41 @@ namespace Amherst {
             Switch30Check(missing==0&&worst>0&&worst<=2&&worker>0,"water143 "+label+" WaterUpdate within 2 ms");
         }
         Flight168Capture flight168;
+        int flight197DoorFrame;
+        double flight197DoorMs;
+        internal void Flight197Apron(double ms){
+            flight197DoorFrame=Time.frameCount;
+            flight197DoorMs=ms;
+        }
+        struct Flight197Peak {
+            internal int frame;
+            internal float clock,ms;
+            internal Neighborhood.Zoom138Part step;
+            public override string ToString()=>
+                $"frame={frame} at={clock:F3}s {ms:F2}ms step={step.name??"unmarked"}/{step.ms:F2}ms";
+        }
+        readonly Flight197Peak[] flight197Top=new Flight197Peak[3];
+        void Flight197Rank(float ms,Neighborhood.Zoom138Part draw,Neighborhood.Zoom138Part attach,Hitch36 hitch){
+            int i=flight197Top.Length-1;
+            if(ms<=flight197Top[i].ms)return;
+            while(i>0&&ms>flight197Top[i-1].ms){
+                flight197Top[i]=flight197Top[i-1];
+                i--;
+            }
+            var step=draw;
+            step.Consider(attach.name,attach.ms);
+            hitch?.Flight197Phase(ref step);
+            if(flight197DoorFrame==Time.frameCount)step.Consider("door-apron",flight197DoorMs);
+            for(int k=0;k<Load13.Count;k++){
+                // Skip totals and queue counts. The floor runs inside start on release.
+                if(k==Load13.Attach||k>=Load13.Stream&&k<=Load13.Late||
+                    k>=Load13.Hitch130NewBuffer&&k<Load13.Hitch131Early)continue;
+                double part=Load13.Ms[k];
+                if(k==Load13.FlightStart)part-=Load13.Ms[Load13.FlightFloor];
+                step.Consider(Load13.Names[k],part);
+            }
+            flight197Top[i]=new Flight197Peak{frame=Time.frameCount,clock=Switch30Clock,ms=ms,step=step};
+        }
 
         // Defer all formatting until after landing.
         sealed class Flight168Row {
@@ -932,6 +975,7 @@ namespace Amherst {
             float own181=0;
             using var hitch=phases?new Hitch36(true,true):!glide&&Valley.Has("-hitchMarks")?new Hitch36(true):null;
             hitch?.Begin(name,player,0);
+            Array.Clear(flight197Top,0,flight197Top.Length);
             while(true){
                 yield return Switch30Frame;
                 double end=Time.realtimeSinceStartupAsDouble;
@@ -941,6 +985,7 @@ namespace Amherst {
                 water140.Sample(town,lens.transform.position);
                 var drawPart=town.Zoom138Draw();
                 var attachPart=town.Zoom138Attach;
+                if(!glide)Flight197Rank(ms,drawPart,attachPart,hitch);
                 // Keep the winner from the actual peak frame, even below the slow log threshold.
                 if(Load13.Ms[Load13.Draw]>worst[Load13.Draw]){
                     zoom138Draw=drawPart;zoom138Clock=Switch30Clock;
@@ -1019,6 +1064,7 @@ namespace Amherst {
             }
             if(!glide){
                 Load13.On=false;
+                Debug.Log($"AMHERST flight197 {name} top3 {flight197Top[0]} | {flight197Top[1]} | {flight197Top[2]}");
                 Debug.Log($"AMHERST flight181 {name} test's own work per frame at most {own181:F2} ms, not counted");
                 Debug.Log($"AMHERST flight31 {name} peak ms start={worst[Load13.FlightStart]:F2} floor={worst[Load13.FlightFloor]:F2} "+
                     $"arrive={worst[Load13.FlightArrive]:F2} reset={worst[Load13.FlightReset]:F2} repair={worst[Load13.FlightRepair]:F2} "+

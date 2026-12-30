@@ -99,23 +99,26 @@ namespace Amherst
 #endif
         }
 
+        // The model a hiding place stands on, or null.
+        static string Props32Support(string id) => id switch
+        {
+            "T02" or "T03" or "T04" or "T15" or "G01" or "G03" or "G04" or "G07" => "Block",
+            "T06" or "T13" or "G06" => "Ties",
+            "T14" or "T16" or "G02" => "Erratic",
+            "T07" or "T08" or "T09" or "T10" or "T11" => "Trestle",
+            "T17" or "B01" => "Shipping",
+            "B02" => "Locker",
+            "T22" => "Picnic",
+            "G05" => "Produce",
+            "G08" => "Shipping",
+            _ => null
+        };
+
         void Props32Build(Arms29Scene scene, Arms29Site site, float floor, float low)
         {
             if (Valley.Headless) return;
             string id = site.id;
-            string support = id switch
-            {
-                "T02" or "T03" or "T04" or "T15" or "G01" or "G03" or "G04" or "G07" => "Block",
-                "T06" or "T13" or "G06" => "Ties",
-                "T14" or "T16" or "G02" => "Erratic",
-                "T07" or "T08" or "T09" or "T10" or "T11" => "Trestle",
-                "T17" or "B01" => "Shipping",
-                "B02" => "Locker",
-                "T22" => "Picnic",
-                "G05" => "Produce",
-                "G08" => "Shipping",
-                _ => null
-            };
+            string support = Props32Support(id);
             if (support == null) return;
             if (!props32Tried)
             {
