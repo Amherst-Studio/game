@@ -240,14 +240,13 @@ namespace Amherst {
             }
             if(bus72){Uncover72();return;}
             zoom72=skipZoom72?duration72:Mathf.Min(duration72,zoom72+dt);
-            if(zoom72>=duration72){Uncover72();return;}
+            if(zoom72>=duration72){Zoom132Land();Uncover72();return;}
             Descent72(Switch30Up*(1-zoom72/duration72));
         }
         void Descent72(float step){
             var cam=lens.transform;
-            float h=Switch30Altitude(step);
             var focus=walker.position+Vector3.up*1.35f;
-            FlightPose72(step,focus,cam.eulerAngles.y+22,cam.position,cam.rotation,lens.fieldOfView,
+            float h=FlightPose72(step,focus,cam.eulerAngles.y+22,cam.position,cam.rotation,lens.fieldOfView,
                 out var eye,out var rotation,out float fov);
             var map=new Vector2(eye.x,-eye.z);
             float ground=data.Height(map);

@@ -548,6 +548,11 @@ namespace Amherst
             if(Valley.Has("-intro32SquareProbe")){yield return ShotGuard(Intro32SquareProbe());yield break;}
             if(Valley.Has("-markers31Probe")){yield return ShotGuard(Markers31Probe());Application.Quit();yield break;}
             if(Valley.Has("-switch30Probe")){yield return Switch30Run();yield break;}
+            if(Valley.Has("-zoom132Probe")){
+                Directory.CreateDirectory(TestFolder);
+                yield return ShotGuard(Zoom132Probe());
+                Application.Quit(zoom132Passed?0:3);yield break;
+            }
             if(Valley.Has("-height27Probe")){yield return ShotGuard(Height27Probe());Application.Quit();yield break;}
             if(Valley.Has("-bus30Probe")){yield return ShotGuard(Bus30Probe());Application.Quit(bus30Failures==0?0:3);yield break;}
             if(Valley.Has("-bike29Probe")){yield return Bike29Probe();yield break;}

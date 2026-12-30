@@ -190,7 +190,13 @@ namespace Amherst {
         }
         static float Switch30Ease(float start,float end,float t)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(start,end,t));
         int flightPeak41=320,flightPeers41;
-        float Switch30Altitude(float t)=>25*Switch30Ease(0,.48f,t)+65*Switch30Ease(.56f,1.01f,t)+(flightPeak41-90)*Switch30Ease(1.09f,1.61f,t);
+        float Switch30Altitude(float t)=>Zoom132Altitude(t,out _);
+        float Zoom132Altitude(float t,out float speed){
+            float a=Mathf.InverseLerp(0,.48f,t),b=Mathf.InverseLerp(.56f,1.01f,t),c=Mathf.InverseLerp(1.09f,1.61f,t);
+            // Each leg's SmoothStep derivative divided by its peak. Only one leg can move.
+            speed=4*(a*(1-a)+b*(1-b)+c*(1-c));
+            return 25*Mathf.SmoothStep(0,1,a)+65*Mathf.SmoothStep(0,1,b)+(flightPeak41-90)*Mathf.SmoothStep(0,1,c);
+        }
         bool Switch30Any(){
             foreach(var button in Actions.Buttons)if(button.WasPressedThisFrame())return true;
             return testing&&castTaps.Count!=0;
@@ -257,19 +263,22 @@ namespace Amherst {
             }
             Switch30Clock=Mathf.Min(t,Switch30End);
         }
-        void FlightPose72(float step,Vector3 focus,float yaw,Vector3 end,Quaternion facing,float fov,
+        float FlightPose72(float step,Vector3 focus,float yaw,Vector3 end,Quaternion facing,float fov,
             out Vector3 eye,out Quaternion look,out float view){
             float blend=Switch30Ease(0,.54f,step);
-            float h=Switch30Altitude(step);
+            float h=Zoom132Altitude(step,out zoom132Speed);
+            zoom132Frame=Time.frameCount;
             var overhead=Quaternion.Euler(Mathf.Lerp(89,83,Switch30Ease(12,90,h)),yaw,0);
             eye=Vector3.Lerp(end,focus-overhead*Vector3.forward*h,blend);
             look=Quaternion.Slerp(facing,overhead,blend);
             view=Mathf.Lerp(fov,60,blend);
+            return h;
         }
         void Switch30Camera(){
             if(!Switch30Flying)return;
             float t=Switch30Clock;
             if(t>=Switch30End){
+                if(!Switch30Near)Zoom132Land();
                 town.StopWoods41();
                 Switch30Flying=false;Switch30Wind=0;ReleaseCamera();
                 if(!Switch30Near)Switch30Resume(false);
@@ -289,11 +298,10 @@ namespace Amherst {
                 bool rising=t<=Switch30Up;
                 float left=Switch30End-t;
                 float step=Mathf.Min(t,left*Switch30Up/Switch30DownTime);
-                float h=Switch30Altitude(step);
                 var to=traveler==Switch30Target?walker.position+Vector3.up*1.35f:Switch30From;
                 var focus=Vector3.Lerp(Switch30From,to,cross);
                 float yaw=Switch30Facing.eulerAngles.y+22*Switch30Ease(0,Switch30End,t);
-                FlightPose72(step,focus,yaw,rising?Switch30Eye:end,rising?Switch30Facing:facing,
+                float h=FlightPose72(step,focus,yaw,rising?Switch30Eye:end,rising?Switch30Facing:facing,
                     rising?Switch30Fov:fov,out eye,out look,out fov);
                 town.Overhead41(h);
                 Switch30Wind=Switch30Ease(8,225,h);

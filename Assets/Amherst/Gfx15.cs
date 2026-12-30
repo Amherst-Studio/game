@@ -128,6 +128,7 @@ namespace Amherst
         }
         void Gfx15PlayDispose(){
             if(!gfx15On)return;
+            Zoom132Dispose();
             gfx15On=false;
             gfx15Restore?.Invoke();gfx15Restore=null;
             Neighborhood.gfx15CarShade=60;
@@ -325,7 +326,8 @@ namespace Amherst
             Blur129.cut=cut||lensData.resetHistory||stopped;
             blur129Frame=frame;blur129Eye=eye;blur129Turn=turn;blur129Fov=lens.fieldOfView;
             blur129Traveler=traveler;blur129Walking=walking;blur129Stopped=stopped;
-            float exposure=Blur129.cut||elapsed<=0||page!=0||active72?0:Blur129Exposure(gfx15.blur,walking,speed,angle/elapsed);
+            bool zoom132=Zoom132Frame();
+            float exposure=Blur129.cut||elapsed<=0||page!=0||active72||zoom132?0:Blur129Exposure(gfx15.blur,walking,speed,angle/elapsed);
             Blur129.blur130Shutter=exposure;
             gfx15Blur.active=exposure>0;
             gfx15Blur.intensity.value=exposure>0?Mathf.Clamp01(.5f*exposure/elapsed):0;
