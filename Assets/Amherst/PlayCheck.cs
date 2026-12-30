@@ -238,7 +238,7 @@ namespace Amherst
             "-factions28Probe",
             "-front22Probe","-houses68Probe",
             "-guns27Probe",
-            "-arms30Probe","-wheel70Probe","-grip77Probe","-bat132Probe",
+            "-arms30Probe","-wheel70Probe","-grip77Probe","-bat132Probe","-idle133Probe",
             "-heat21Probe",
             "-height27Probe",
             "-heist29Crew",
@@ -439,6 +439,11 @@ namespace Amherst
             if(Valley.Has("-selfie132Probe")||Valley.Has("-selfie132Coop")){
                 yield return ShotGuard(Selfie132Probe(Valley.Has("-selfie132Coop")));
                 Application.Quit();yield break;
+            }
+            if(Valley.Has("-idle133Probe")){
+                Directory.CreateDirectory(TestFolder);
+                yield return ShotGuard(Idle133Probe());
+                Application.Quit(idle133Complete&&idle133Failures==0?0:3);yield break;
             }
             if(Valley.Has("-park100Probe")){
                 Directory.CreateDirectory(TestFolder);

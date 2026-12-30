@@ -188,6 +188,7 @@ namespace Amherst
 #if AMHERST_TESTS
             long begin=Stopwatch.GetTimestamp(),bytes=GC.GetAllocatedBytesForCurrentThread();
 #endif
+            Idle133Finish();
             Face127Prepare();
             Face127Refresh();
             int count=0;

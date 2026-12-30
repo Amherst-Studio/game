@@ -48,6 +48,11 @@ namespace Amherst
             if(used>=visible)slot.renderer.enabled=true;
             used++;
         }
+#if AMHERST_TESTS
+        internal void Idle133CameraLayer(){
+            foreach(var slot in slots)slot.renderer.gameObject.layer=30;
+        }
+#endif
         internal int Pending=>used;
         internal void Finish(){
             for(int i=used;i<visible;i++)if(slots[i].renderer)slots[i].renderer.enabled=false;   // gone already when the game closes

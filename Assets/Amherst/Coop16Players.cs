@@ -725,6 +725,7 @@ namespace Amherst
             if(g.bike&&g.bike.gameObject.activeSelf!=(motorcycle&&near))g.bike.gameObject.SetActive(motorcycle&&near);
             Coop16Body(g,foot,triumph,riding,turn,near,dt);
             Bike29ShowPeer(g,near,turn,dt);
+            Idle133Peer(g,dt);
         }
         static void Coop16Strip(Transform root){
             foreach(var c in root.GetComponentsInChildren<Collider>(true))Destroy(c);

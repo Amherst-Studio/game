@@ -79,6 +79,7 @@ namespace Amherst {
         sealed class CastRig {
             internal float move132Fall,move132Landing;
             internal Bat132State bat132;
+            internal Idle133Motion idle133;
             internal bool door127Scaled;
             internal int frame79=-2;
             internal Vector3 last79;
@@ -261,6 +262,7 @@ namespace Amherst {
                 float glance=Mathf.Sin(Mathf.PI*Mathf.Clamp01(anim124LookTime/.85f));
                 target.x=Mathf.Lerp(target.x,anim124LookYaw,glance*glance);
             }
+            Idle133Attention(rig,dt,ref target);
             rig.eyes=Vector2.Lerp(rig.eyes,target,1-Mathf.Exp(-30*dt));
             rig.nod=Vector2.Lerp(rig.nod,target*.72f,1-Mathf.Exp(-5*dt));
             Quaternion frame=walking?walker.rotation:car.rotation;

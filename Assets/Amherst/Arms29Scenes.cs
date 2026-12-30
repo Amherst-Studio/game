@@ -47,6 +47,11 @@ namespace Amherst
         static readonly float[] arms29Width={0,0,.064f,.035f,.021f,.034f,.111f,0,.035f,.063f,.059f,.055f};
         static readonly float[] arms29Centre={0,0,.25f,.10f,.15f,.21f,.17f,0,.09f,.27f,.27f,.05f};
 
+        static Matrix4x4 Idle133Table(Arms29Scene scene,int row){
+            var at=scene.top+Vector3.up*(arms29Width[row]*.5f)-scene.turn*Vector3.right*arms29Centre[row];
+            return Matrix4x4.TRS(at,scene.turn*Quaternion.LookRotation(Vector3.right,Vector3.forward),Vector3.one);
+        }
+
         float Arms29Ground(Vector2 p)=>data.Height(p)+town.WalkLift(p);
 
         bool Arms29Build(Arms29Scene scene,Arms29Site s){
@@ -98,8 +103,7 @@ namespace Amherst
                 bool show=d<=3600&&Arms29Available(i,Valley.Hour);
                 if(show){
                     int row=s.row;
-                    var at=scene.top+Vector3.up*(arms29Width[row]*.5f)-scene.turn*Vector3.right*arms29Centre[row];
-                    Arms29Put(scene.weapon,row,Matrix4x4.TRS(at,scene.turn*Quaternion.LookRotation(Vector3.right,Vector3.forward),Vector3.one),0,d>144);
+                    Arms29Put(scene.weapon,row,Idle133Table(scene,row),0,d>144);
                     float pulse=.75f+.45f*Mathf.Sin(Valley.Time*9);
                     scene.weapon.Put(knife20GlintMesh,knife20GlintMat,Matrix4x4.TRS(scene.top+Vector3.up*(arms29Width[row]+.015f),
                         Quaternion.Euler(Valley.Time*120,Valley.Time*180,0),Vector3.one*(.045f*pulse)),receive:false);
