@@ -24,7 +24,7 @@ namespace Amherst
     // +X right of somebody walking in, +Y into the building, +Z up. In Unity: (x, z, y) under a root turned by heading.
     [Serializable] class Rooms19Room
     {
-        public string name,title,kind,record;
+        public string name,title,kind,record,doorType;
         public float x,y,heading,floor,height,doorWidth,doorHeight,spawnX,spawnY,spawnYaw;
         public bool lift;
         public Rooms19Hours[] hours;
