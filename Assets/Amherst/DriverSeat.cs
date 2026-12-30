@@ -6,6 +6,10 @@ namespace Amherst {
     public sealed partial class Homecoming {
 #if ENABLE_MONO
         delegate void Hitch131Slide(float dt,float range,bool onFoot,ref Vector2 pivot,ref Vector2 offset,out float tight);
+        delegate void Move132Shoulder(float dt,float range,float tight,ref Vector3 eye);
+        delegate void Move132Aim(Vector3 feet,float range,ref Vector3 eye,ref Vector3 aim);
+        delegate void Move132Steady(float dt,ref Vector3 eye);
+        delegate void Move132Out(Vector2 player,ref Vector3 eye);
 #endif
         // Prepare both sides of the door without changing vehicles or generating input.
         internal System.Collections.IEnumerator Hitch131Door(){
@@ -15,6 +19,7 @@ namespace Amherst {
             Move10Compile56((System.Action<float,float,float>)Move10Walk);
             Move10Compile56((System.Action)Move10Begin);
             Move10Compile56((System.Action<float>)Move10Sim);
+            yield return null;
             Move10Compile56((System.Func<CastRig,float,float>)Folk9Stroll);
             Move10Compile56((System.Action<CastRig,float,bool>)PlantFeet);
             Move10Compile56((System.Func<Vector3,float>)FootSurface);
@@ -24,17 +29,39 @@ namespace Amherst {
             Move10Compile56((System.Action)Board18Start);
             Move10Compile56((System.Action<CastRig,float>)Board18Pose);
             Move10Compile56((System.Action<bool,Cars18Body,bool,Transform,Vector3,Quaternion,Vector3,int>)motion52.Begin);
+            yield return null;
             Move10Compile56((System.Action<Homecoming,Vector3,Quaternion,float,float>)motion52.Pose);
             Move10Compile56((System.Action<float>)motion52.Limit);
             Move10Compile56((System.Action)Board18Camera);
             if(townAudio!=null)Move10Compile56((System.Action<Vector3,string,float,float>)townAudio.CarDoor23);
             yield return null;
             Move10Compile56((Hitch131Slide)SlideCamera);
-            Move10Compile56((System.Func<Vector2,Vector2,float,bool,float>)town.CameraRange);
+            Move10Compile56((System.Func<float,Vector2,Vector2,float,float,float>)ShoulderWish32);
+            Move10Compile56((System.Func<float,float,float,float>)Passage);
+            Move10Compile56((System.Func<Vector2,Vector2,float,bool>)Screened);
+            Move10Compile56((System.Func<Vector2,bool>)Cornered);
+            yield return null;
+            Move10Compile56((Move132Shoulder)OverShoulder);
+            Move10Compile56((Move132Steady)SteadyCamera);
+            Move10Compile56((System.Func<float,Vector3,Vector3>)Shelter28Eye);
+            Move10Compile56((Move132Out)Store30.CameraOut);
+            Move10Compile56((Move132Aim)GalleryAim);
+            Move10Compile56((Move132Aim)Neighborhood.RidgeAim);
+            Move10Compile56((Move132Aim)Neighborhood.EastAim);
+            yield return null;
             Move10Compile56((System.Action<float>)FinishWalkCamera);
             Move10Compile56((System.Action<float,bool>)Guns27Camera);
             yield return null;
 #endif
+            // Fill the shoulder lists without changing the driver's camera history.
+            var back=-WorldData.Direction(heading);
+            town.NearObstacles(player,Outlook+1,slideWalls,slidePosts);
+            float range=town.CameraRange(player,back,3.12f,true);
+            range=GalleryRange(player,back,3.12f,range);
+            range=Neighborhood.RidgeRange(player,back,3.12f,range);
+            range=Neighborhood.EastRange(player,back,3.12f,range);
+            Store30.CameraRange(player,back,range);
+            yield return null;
             // Spread shell reads across loading frames. Move10Warm reuses these same profiles.
             if(Move10On&&walk12Hits&&Rag10On&&walk12Hulls){
                 double end=Time.realtimeSinceStartupAsDouble+.004;
@@ -45,25 +72,43 @@ namespace Amherst {
                     end=Time.realtimeSinceStartupAsDouble+.004;
                 }
             }
+            if(walking||activePerson==null)yield break;
+            motion52.Capture(activePerson,true);
+            yield return null;
+            if(walking||activePerson==null)yield break;
             var rig=activePerson;
-            motion52.Capture(rig,true);
             // Prepare the real graph. Restore the seated pose including bones adjusted by hand.
             var body=folk9Travelers[traveler]??=new Folk9Body(folk9Library,rig.person.female?1:0,rig.body,rig.named);
             var bones=rig.body.GetComponentsInChildren<Transform>(true);
             var saved=new Pose[bones.Length];
-            for(int i=0;i<bones.Length;i++)saved[i]=new Pose(bones[i].localPosition,bones[i].localRotation);
-            var last=rig.person.last;
-            try{
-                var idle=new Folk9Pose();
-                idle.Begin(true);
-                idle.Add(folk9Library.sets[body.gender]["idle_neutral_01"],0,1);
-                idle.Apply(body);
-                if(Move10On)Move10Warm();
-            }finally{
-                rig.person.last=last;
-                for(int i=0;i<bones.Length;i++)bones[i].SetLocalPositionAndRotation(saved[i].position,saved[i].rotation);
+            var idle=new Folk9Pose();
+            idle.Begin(true);
+            idle.Add(folk9Library.sets[body.gender]["idle_neutral_01"],0,1);
+            // The feet and the rag doll each need an upright rig for one slice.
+            for(int phase=0;phase<(Move10On?2:1);phase++){
+                if(walking||activePerson!=rig)yield break;
+                for(int i=0;i<bones.Length;i++)saved[i]=new Pose(bones[i].localPosition,bones[i].localRotation);
+                var last=rig.person.last;
+                var soles=anim124Floor;
+                byte contact=folk9Gait.contact;
+                bool left=rig.left.planted,right=rig.right.planted;
+                try{
+                    idle.Apply(body);
+                    if(phase==0){
+                        anim124Floor=default;
+                        anim128Player.Reset();
+                        folk9Gait.contact=anim128Player.Apply(body,100,0,0,3);
+                        PlantFeet(rig,0);
+                    }else Move10Warm();
+                }finally{
+                    anim128Player.Reset();
+                    anim124Floor=soles;folk9Gait.contact=contact;
+                    rig.left.planted=left;rig.right.planted=right;
+                    rig.person.last=last;
+                    for(int i=0;i<bones.Length;i++)bones[i].SetLocalPositionAndRotation(saved[i].position,saved[i].rotation);
+                }
+                yield return null;
             }
-            yield return null;
         }
         bool nearDeckDoor;
         bool EastRearEyes(Vector2 p){

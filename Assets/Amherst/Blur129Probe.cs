@@ -165,9 +165,9 @@ namespace Amherst
                 surfaces[i]=null;
                 var skin=actors[i];
                 if(!skin.enabled||!skin.gameObject.activeInHierarchy||!skin.sharedMesh)continue;
-                skin.BakeMesh(scratch,false);
+                // The renderer matrix below already includes the imported rig scale.
+                skin.BakeMesh(scratch,true);
                 surfaces[i]=new Blur129Surface(scratch);
-                // BakeMesh returns vertices relative to the skin transform.
                 poses[i]=skin.transform.localToWorldMatrix;
             }
         }

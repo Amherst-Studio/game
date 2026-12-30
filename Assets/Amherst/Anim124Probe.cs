@@ -147,6 +147,8 @@ namespace Amherst
             Vector2 stick=way*(jog||terrain?1:Move33.Walk/Move33.Jog);
             int gap=spot?Mathf.Max(4,turn/18+1):terrain?18:7;
             bool ground=true;
+            float move132Push=0,move132Brake=0,move132Grade=0,move132Turn=0;
+            int move132Plants=0,move132First=-1,move132Frame=Time.frameCount;
             for(int n=0;n<(idle?750:spot?155:stop+135);n++){
                 if(spot)heading=startYaw+turn*Mathf.Deg2Rad;
                 else{
@@ -155,7 +157,15 @@ namespace Amherst
                 }
                 yield return end;
                 if(spot&&(freeLook||n<34))held&=Mathf.Abs(Angle(startYaw,bodyAngle))<.01f;
-                if(first==0&&(player-origin).sqrMagnitude>1e-8f)first=n+1;
+                if(first==0&&(player-origin).sqrMagnitude>1e-8f){
+                    first=n+1;move132First=Time.frameCount-move132Frame;
+                }
+                var load=anim128Player.move132Load;
+                if(n<stop)move132Push=Mathf.Max(move132Push,load.lean);
+                else move132Brake=Mathf.Min(move132Brake,load.lean);
+                move132Grade=name=="downhill"?Mathf.Min(move132Grade,load.grade):Mathf.Max(move132Grade,load.grade);
+                move132Turn=Mathf.Max(move132Turn,Mathf.Abs(load.turn));
+                if(load.pin<0&&folk9Left.Planted||load.pin>0&&folk9Right.Planted)move132Plants++;
                 ground&=m10State==M10.Ground;
                 sample.Read(activePerson,step20,folk9Left,folk9Right,anim128Player);
                 int next=idle?10+taken*100:reverse?66+taken*8:spot?34+taken*gap:terrain?30+taken*gap:
@@ -189,6 +199,68 @@ namespace Amherst
             }
             Move10Line(ok&&ground&&taken==8&&sample.Plants>=2&&sample.Slip<=(reverse?10:terrain?30:20),
                 Move10F($"anim124 {name} first={first} yaw={yaw:F1} steps={sample.steps} plants={sample.Plants} worst slide={sample.Slip:F2} mm peak={sample.peak:F2} degrees/frame ground={ground}"));
+            if(spot||idle)yield break;
+            bool weighted=move132First>=0&&move132First<=1&&move132Push>1&&move132Brake< -1;
+            if(reverse)weighted&=move132Plants>0&&move132Turn>.25f;
+            if(terrain)weighted&=name=="downhill"?move132Grade<-.035f:move132Grade>.035f;
+            Move10Line(weighted,Move10F($"move132 {name} command to displacement {move132First} frames ({move132First*1000f/60:F2} ms simulated), lean {move132Push:F2}/{move132Brake:F2} deg, hip turn {9*move132Turn:F2} deg, held frames {move132Plants}, grade {move132Grade:F3}"));
+        }
+
+        IEnumerator Move132Recovery(Vector2 lane,Vector2 way){
+            var end=new WaitForEndOfFrame();
+            Move10Put(lane,Heading(way));folk9Traveler=-1;
+            yield return Move10Frames(35);
+            var start=player;
+            move10Scripted=false;
+            castTaps.Clear();castHeld.Clear();
+            int pressed=Time.frameCount,first=-1;
+            castHeld.Add(UnityEngine.InputSystem.Key.W);
+            castHeld.Add(UnityEngine.InputSystem.Key.LeftShift);
+            for(int i=0;i<330;i++){
+                yield return end;
+                if(first<0&&(player-start).sqrMagnitude>1e-8f)first=Time.frameCount-pressed;
+                yield return null;
+            }
+            castHeld.Clear();move10Scripted=true;m10InDir=default;m10InRun=false;
+            float run=(player-start).magnitude;
+            yield return Move10Frames(50);
+            float peak=anim128Player.move132Load.breath;
+            yield return Move10Frames(180);
+            float rest=anim128Player.move132Load.breath;
+            Move10Line(first>=0&&first<=1&&run>23&&peak>.12f&&rest<peak*.5f,
+                Move10F($"move132 sprint command to travel {first} frames ({first*1000f/60:F2} ms simulated), distance {run:F2} m, breath {peak:F3} to {rest:F3}"));
+
+            Move10Put(lane,Heading(way));folk9Traveler=-1;
+            yield return Move10Frames(30);
+            var side=new Vector2(-way.y,way.x);
+            foreach(int sign in new[]{-1,1}){
+                m10Block=new Solid8Shape{source=sign<0?Solid8Source.Mesh:Solid8Source.Car,
+                    c=lane+side*(sign*.73f),axis=side,hx=.4f,hz=1.4f,y0=m10Y-.1f,y1=m10Y+1.4f,walk=M10Radius};
+                m10HasBlock=true;
+                yield return Move10Frames(25);
+                var load=anim128Player.move132Load;
+                m10HasBlock=false;
+                yield return Move10Frames(35);
+                float near=sign<0?load.left:load.right;
+                float far=sign<0?load.right:load.left;
+                float after=sign<0?anim128Player.move132Load.left:anim128Player.move132Load.right;
+                Move10Line(near>.75f&&far<near&&after<.1f,Move10F($"move132 {m10Block.source} side {sign} hand {near:F3}, opposite {far:F3}, released {after:F3}"));
+            }
+            float shallow=0;
+            foreach(float height in new[]{.7f,2.4f}){
+                m10State=M10.Air;m10Time=m10Vy=0;m10Y+=height;m10Peak=m10Y;
+                float bend=0;
+                for(int n=0;n<120;n++){
+                    yield return end;
+                    if(m10State==M10.Land){
+                        var leg=activePerson.left;
+                        bend=Mathf.Max(bend,Vector3.Angle(leg.knee.position-leg.thigh.position,leg.ankle.position-leg.knee.position));
+                    }
+                    yield return null;
+                }
+                Move10Line(bend>shallow&&m10State==M10.Ground,Move10F($"move132 drop {height:F1} m peak knee flexion {bend:F2} deg"));
+                shallow=bend;
+            }
         }
 
         static Step20 Anim125FolkState(Folk9State s)=>s.moving48?(s.edge48==null?Step20.Move:Step20.Start):
@@ -301,11 +373,15 @@ namespace Amherst
                 }
                 Move10Line(found,steps?"anim124 stairs":"anim124 slope");
             }
+            yield return Move10Visit(lane);
+            yield return Move132Recovery(lane,way);
             yield return Anim124Crowd();
             walk23Lens.targetTexture=null;walk23Shot.Release();
             Destroy(walk23Lens.gameObject);Destroy(walk23Shot);Destroy(walk23Sheet);
             Debug.Log($"AMHERST anim124 probe done, fails {move10Fails}");
+            move132Finished=true;
         }
+        bool move132Finished;
     }
 }
 #endif
