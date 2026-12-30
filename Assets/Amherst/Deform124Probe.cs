@@ -315,6 +315,12 @@ namespace Amherst
                                 check(false,label+" missing mesh");continue;
                             }
                             Deform129Verify(state,label,check);
+                            int mounts=record.damage.deform124Parts&(S.LeftMirror|S.RightMirror);
+                            int expected=test==1||side?S.LeftMirror:0;
+                            int loose=0;
+                            foreach(var piece in deform126Loose)
+                                if(piece?.dent154MirrorOwner==state&&piece.life>0)loose++;
+                            check(mounts==expected&&loose==(expected==0?0:1),$"{label} mirror mounts={mounts} loose={loose}");
                             float stretch=0;int needles=0;
                             foreach(var part in state.shape.parts)Dent152Measure(label,part,ref stretch,ref needles);
                             var shell=state.shape.parts[0];
@@ -370,6 +376,18 @@ namespace Amherst
                 if(!ok)failures++;
                 Debug.Log((ok?"PROBE PASS ":"PROBE FAIL ")+"deform124 "+message);
             }
+            var edge=Deform124Patch.Single(new Vector3(box.min.x,box.center.y,0),Vector3.right,35f/3.6f);
+            Check(S.Dent154Mirror(edge,box)==0,"mirror stays at 35 km/h");
+            edge.a.dv=36f/3.6f;
+            Check(S.Dent154Mirror(edge,box)==S.LeftMirror,"only the left mirror releases above 35 km/h");
+            edge.a.point=new Vector3(box.max.x,box.center.y,box.max.z);
+            edge.a.inward=new Vector3(-.48f,0,-.88f).normalized;
+            Check(S.Dent154Mirror(edge,box)==S.RightMirror,"right corner releases only the right mirror");
+            edge.a.inward=Vector3.back;
+            Check(S.Dent154Mirror(edge,box)==0,"straight frontal hit keeps both mirrors");
+            edge.a.point.z=box.min.z;
+            edge.a.inward=Vector3.forward;
+            Check(S.Dent154Mirror(edge,box)==0,"straight rear hit keeps both mirrors");
             yield return Deform126FleetProbe(Check);
             yield return Deform124Pictures(target,"before");
             crash8DentWorst=0;

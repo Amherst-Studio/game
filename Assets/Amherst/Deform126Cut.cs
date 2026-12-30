@@ -77,7 +77,7 @@ namespace Amherst
             Face(layer,left,right,l);Face(layer,l,right,r);
         }
         internal void Dent152Wear(in Deform126Steel form,Vector3 a,Vector3 b,Vector3 c,
-            Deform126Vertex x,Deform126Vertex y,Deform126Vertex z,int index){
+            Deform126Vertex x,Deform126Vertex y,Deform126Vertex z,int index,bool painted){
             var mid=(a+b+c)/3;
             bool front=mid.z>0;
             float load=front?form.bend.front:form.bend.rear;
@@ -87,7 +87,8 @@ namespace Amherst
                 &&Math.Abs(mid.z-tail.z)<.16f&&Math.Abs(mid.y-tail.y)<.095f&&Math.Abs(Math.Abs(mid.x)-tail.x)<.155f;
             bool headLamp=front&&mid.z>form.lamp.z-.105f&&Math.Abs(mid.y-form.lamp.y)<.096f
                 &&Math.Abs(Math.Abs(mid.x)-form.lamp.x)<.162f&&(form.flags&(side<0?S.LeftLamp:S.RightLamp))!=0;
-            if(rearLamp||headLamp){
+            // Keep the dark overlay on the lens face, below the top lip.
+            if(!painted&&(rearLamp||headLamp&&Math.Max(a.y,Math.Max(b.y,c.y))<form.lamp.y+.096f)){
                 Face(black,x.At(x.point+x.normal*.003f),y.At(y.point+y.normal*.003f),z.At(z.point+z.normal*.003f));
                 return;
             }
@@ -145,6 +146,7 @@ namespace Amherst
         internal Deform126Steel form;
         internal Deform126Cuts output;
         internal bool pane,lens,flap;
+        internal int dent154PaintEnd;
         Deform126Vertex Vertex(int i)=>new Deform126Vertex{point=frame.MultiplyPoint3x4(work[i]),
             normal=frame.MultiplyVector(normals[i]).normalized,uv=uv.Length>0?uv[i]:default};
         void Deform127Crack(int i,Vector3 center,bool side,float sign){
@@ -193,8 +195,11 @@ namespace Amherst
                 if(!pane){
                     int hoodStart=output.hood.Length;
                     var x=Vertex(i);var y=Vertex(j);var z=Vertex(k);
+                    // A long hood triangle can have its center inside the lamp socket.
+                    bool painted=t<dent154PaintEnd;
+                    if(painted&&(torn==S.DropL126||torn==S.DropR126))torn=0;
                     gone=output.Cut(form,a,b,c,x,y,z,torn,flap);
-                    if(!gone&&!lens)output.Dent152Wear(form,a,b,c,x,y,z,t/3);
+                    if(!gone&&!lens)output.Dent152Wear(form,a,b,c,x,y,z,t/3,painted);
                     if(!lens)output.cars128Surface.Bind(a,b,c,x.point,y.point,z.point,gone,output.hood.Length!=hoodStart);
                 }
                 if(!gone&&pane&&(form.flags&S.Glass)!=0){
