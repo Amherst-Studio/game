@@ -36,6 +36,10 @@ namespace Amherst
                     wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Bilinear};
                 sheet.picture.SetPixelData(sheet.pixels,0);sheet.picture.Apply(false,false);sheet.fresh=false;
                 sheet.ink=Valley.NewMaterial("LitTransparent");
+                // Clear texels must pass through the body's reflections too.
+                sheet.ink.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+                sheet.ink.SetFloat("_BlendModePreserveSpecular",0);
+                sheet.ink.SetFloat("_SrcBlend",(float)UnityEngine.Rendering.BlendMode.SrcAlpha);
                 sheet.ink.SetTexture("_BaseMap",sheet.picture);sheet.ink.SetColor("_BaseColor",Color.white);
                 sheet.ink.SetFloat("_Smoothness",.34f);sheet.ink.SetFloat("_Metallic",.2f);
             }
@@ -69,6 +73,7 @@ namespace Amherst
             float wander=Car10Random(s)*6.3f;
             for(int i=0;i<=steps;i++){
                 float t=i/(float)steps;
+                if(Mathf.Abs(t-.32f-.14f*Mathf.Sin(wander))<.72f/steps||Mathf.Sin(wander+t*18)<-.96f)continue;
                 var p=Vector2.Lerp(a,b,t)+across*(Mathf.Sin(wander+t*5)*.45f);
                 // Thin and faint at both ends, broken here and there.
                 float body=Mathf.Clamp01(Mathf.Sin(t*Mathf.PI)*2.4f+.12f)*(.88f+.12f*Mathf.Sin(wander*3+t*9));
@@ -83,25 +88,6 @@ namespace Amherst
                     Car10Dot(s,region,x,y,c);
                     if(Mathf.Abs(across.x)>.3f)Car10Dot(s,region,x+1,y,c);
                 }
-            }
-        }
-        // A soft oval, long in the direction of the slide.
-        static void Car10Haze(Car10Sheet s,int region,Vector3 centre,Vector3 along,float half,float tall,Color32 ink){
-            var c=Car10Texel(region,centre);var e=Car10Texel(region,centre+along*half)-c;
-            float length=e.magnitude;
-            if(length<2)return;
-            var d=e/length;var n=new Vector2(-d.y,d.x);
-            float thick=Mathf.Max(2,tall*90);
-            int reach=Mathf.CeilToInt(Mathf.Max(length,thick));
-            for(int y=-reach;y<=reach;y++)for(int x=-reach;x<=reach;x++){
-                float u=(x*d.x+y*d.y)/length,v=(x*n.x+y*n.y)/thick;
-                float r=u*u+v*v;
-                if(r>=1)continue;
-                int px=Mathf.RoundToInt(c.x)+x,py=Mathf.RoundToInt(c.y)+y;
-                // Streaks in the haze run with the slide.
-                float streak=.55f+.45f*Mathf.PerlinNoise(u*length*.03f+7,v*thick*.45f+13);
-                var q=ink;q.a=(byte)(ink.a*Mathf.Clamp01((1-r)*1.6f)*streak);
-                Car10Dot(s,region,px,py,q);
             }
         }
         void Car10Bounds(Car10Sheet s,int region,Vector3 centre,float reach,float tall){
@@ -125,44 +111,24 @@ namespace Amherst
             }
             // Scratches follow the slide along the panel; a square hit drags them sideways and a little down.
             var along=blow.slide;
-            if(region<2)along.x=0;else if(region==4)along=Vector3.right;else along.z=0;
+            if(region<2)along.x=0;else if(region==4)along.y=0;else along.z=0;
             if(along.sqrMagnitude<1e-6f)along=region<2?new Vector3(0,-.08f,1):new Vector3(1,-.18f,0);
             along.Normalize();
             if(region<2){along.y=Mathf.Clamp(along.y,-.25f,.25f);along.Normalize();}
-            float reach=blow.scrape?.34f:.09f+.1f*strength,tall=blow.scrape?.1f:.045f+.05f*strength;
-            // A long rub keeps passing the same place: stop adding once it is well worked.
             if(s.strokes>900)return;
-            // Gouges keep their own heights along the panel, so one rub draws long lines and not dashes.
-            var line=c;line.y=Mathf.Round(c.y*25)/25;
-            var side=region<2?Vector3.forward:Vector3.right;
-            var cross=region==4?Vector3.forward:Vector3.up;
-            Car10Haze(s,region,line,along,reach*1.08f,tall*.8f,new Color32(196,190,190,(byte)(35+40*strength)));
-            for(int i=0;i<2;i++){
-                var at=line+side*((Car10Random(s)-.5f)*reach*1.6f)+cross*((Car10Random(s)-.9f)*tall*1.4f);
-                Car10Haze(s,region,at,along,reach*(.32f+.3f*Car10Random(s)),.014f+.022f*Car10Random(s),new Color32(62,52,40,(byte)(70+60*Car10Random(s))));
-            }
-            int tracks=blow.scrape?9:(int)(4+7*strength);
+            var cross=Vector3.Cross(region<2?Vector3.right:region==4?Vector3.up:Vector3.forward,along);
+            int tracks=5+Mathf.RoundToInt(4*strength);
             s.strokes+=tracks;
             for(int k=0;k<tracks;k++){
-                uint mix=unchecked((uint)(k*73+region*19+body.hits*7+1)*2654435761u);
-                float one=(mix>>8&1023)/1023f,two=(mix>>18&1023)/1023f;
-                if(blow.scrape&&Car10Random(s)<.3f)continue;
-                // Bunched towards the line of contact.
-                float h=(one+two-1)*tall;
-                var at=line+cross*h-along*(reach*(.5f+.5f*Car10Random(s)))+side*((Car10Random(s)-.5f)*reach*.5f);
-                float length=blow.scrape?.3f+.3f*Car10Random(s):reach*(.6f+.83f*one);
-                float fine=two<.75f?1:2.2f;
-                byte tone=(byte)(124+42*one);
-                Car10Stroke(s,region,at,along,length,1.1f*fine+.5f,new Color32(tone,(byte)(tone-6),(byte)(tone-6),(byte)(135+105*two)));
-                // The lower lip of a gouge is in shadow: it is what makes the line read as cut in.
-                if(two>.35f)Car10Stroke(s,region,at-cross*.009f,along,length*.85f,1.3f,new Color32(34,14,14,(byte)(110+80*one)));
-                // Primer in the deeper ones, bare metal only in the middle of the worst.
-                if(Mathf.Abs(h)<tall*.45f&&fine>1){
-                    Car10Stroke(s,region,at+along*length*.15f,along,length*.7f,2.6f+2*strength,new Color32(128,124,116,205));
-                    if(strength>.45f&&one>.4f)Car10Stroke(s,region,at+along*length*.3f,along,length*.4f,1.5f,new Color32(170,176,186,240));
-                }
+                float offset=(k-(tracks-1)*.5f)*.019f;
+                float length=.04f+.31f*Car10Random(s);
+                var at=c+cross*offset-along*(length*(.32f+.36f*Car10Random(s)));
+                bool deep=k==tracks/2&&strength>.45f;
+                var ink=deep?new Color32(143,148,152,230):new Color32(91,81,74,165);
+                Car10Stroke(s,region,at,along,length,1.6f,ink);
+                Car10Stroke(s,region,at-cross*.01f,along,length*.83f,1,new Color32(21,14,14,114));
             }
-            Car10Bounds(s,region,c,reach*1.4f,tall+.06f);
+            Car10Bounds(s,region,c,.34f,.34f);
             s.fresh=true;
             Dent184Time(12,start);
             car10PaintWorst=Math.Max(car10PaintWorst,(System.Diagnostics.Stopwatch.GetTimestamp()-start)*1000.0/System.Diagnostics.Stopwatch.Frequency);

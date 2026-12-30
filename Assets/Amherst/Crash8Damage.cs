@@ -51,7 +51,7 @@ namespace Amherst
             public Vector3 screenAt;
             internal readonly Pane80 pane80=new Pane80();
         }
-        struct Crash8Blow { public int which;public Vector3 centre,inward,slide;public float dv;public bool scrape; }
+        struct Crash8Blow { public int which;public Vector3 centre,inward,slide;public float dv;public bool scrape;internal bool dent193Warm; }
         sealed class Crash8Fold {
             public Mesh mesh;public int slot;
             public Vector3[] rest,verts,normals;public int[] triangles;
@@ -188,7 +188,7 @@ namespace Amherst
         }
         void Dent177Tick(){
             if(crash8Busy!=null&&!dent177Discard&&crash8Upload<=crash8Busy.parts.Count+2
-                &&!Dent187Current(crash8Busy.gt?0:1))dent177Discard=true;
+                &&!dent177Hit.dent193Warm&&!Dent187Current(crash8Busy.gt?0:1))dent177Discard=true;
             if(dent177Scheduled){
                 if(!dent177Job.IsCompleted)return;
                 long dent184Start=Stopwatch.GetTimestamp();
@@ -221,7 +221,7 @@ namespace Amherst
                 crash8Task=Task.Run(()=>Crash8Crumple(fold));
             }else if(crash8Blows.Count>0||crash8ScrapeQueued){
                 var next=crash8Blows.Count>0?crash8Blows.Peek():crash8Scraping;
-                if(!Dent187Current(next.which)){
+                if(!next.dent193Warm&&!Dent187Current(next.which)){
                     if(crash8Blows.Count>0)crash8Blows.Dequeue();
                     else crash8ScrapeQueued=false;
                     return;
@@ -505,6 +505,25 @@ namespace Amherst
                 // Keep the outside out on sheets the model winds the other way.
                 if(Vector3.Dot(fresh,part.flat[i])<-.6f)fresh=-fresh;
                 part.normals[i]=Vector3.Lerp(part.flat[i],fresh,Mathf.Sqrt(m)/.008f).normalized;
+            }
+            if(part.paint){
+                // Reuse the face sums so triangle order cannot steer the smoothing.
+                var normals=part.normals;
+                Array.Copy(normals,sum,w.Length);
+                for(int t=0;t<tri.Length;t+=3){
+                    int a=tri[t],b=tri[t+1],c=tri[t+2];
+                    if(uv[a].z+uv[b].z+uv[c].z<=0)continue;
+                    float ab=(w[a]-w[b]).sqrMagnitude,bc=(w[b]-w[c]).sqrMagnitude,ca=(w[c]-w[a]).sqrMagnitude;
+                    if(bc>ab&&bc>=ca)(a,b,c)=(b,c,a);
+                    else if(ca>ab)(a,b,c)=(c,a,b);
+                    var edge=w[b]-w[a];
+                    float length2=edge.sqrMagnitude;
+                    if(length2*length2<=36*Vector3.Cross(edge,w[c]-w[a]).sqrMagnitude)continue;
+                    if(Vector3.Dot(normals[a],normals[b])<.8660254f)continue;
+                    if(uv[a].z>0)sum[a]+=normals[b];
+                    if(uv[b].z>0)sum[b]+=normals[a];
+                }
+                for(int i=0;i<w.Length;i++)if(uv[i].z>0)normals[i]=sum[i].normalized;
             }
             part.local.SetMinMax(lo,hi);
         }

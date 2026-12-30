@@ -34,9 +34,33 @@ if (painted)
             float3 plane184 = SafeNormalize(cross(ddx(p),ddy(p)));
             normal = dot(plane184,n) < 0 ? -plane184 : plane184;
         }
-        float3 cell184 = floor(float3(grainUV * 17, (grainUV.x - grainUV.y) * 12));
-        float3 tilt184 = frac(dot(cell184,float3(.173,.319,.457)) * float3(11.31,19.71,7.13)) - .5;
-        normal += (tilt184 - normal * dot(normal,tilt184)) * (.36 * Coords.z * detail);
+        // Differentiate two ridges stretched across the body in local meters.
+        UNITY_BRANCH if (detail > 0)
+        {
+            float3 slope193 = 0;
+            [unroll] for (int octave193=0; octave193<2; ++octave193)
+            {
+                float3 rate = float3(.38,1,1) / (octave193 == 0 ? .14 : .06);
+                float3 q = p * rate + float3(13.7,5.2,9.1);
+                float3 t = frac(q), u = t*t*(3-2*t);
+                uint3 id = (uint3)(int3)floor(q);
+                uint4 h = id.x + 157u*id.y + 11357u*id.z + uint4(0,1,157,158);
+                uint4 j = h + 11357u;
+                h = (h ^ (h >> 16)) * 0x7feb352du;
+                j = (j ^ (j >> 16)) * 0x7feb352du;
+                float4 a = ((h ^ (h >> 15)) * 0x846ca68bu) * 4.656613e-10 - 1;
+                float4 b = ((j ^ (j >> 15)) * 0x846ca68bu) * 4.656613e-10 - 1;
+                float4 v = lerp(a,b,u.z), dz = b-a;
+                float2 rows = lerp(v.xz,v.yw,u.x);
+                float value = lerp(rows.x,rows.y,u.y);
+                float3 grad = float3(lerp(v.y-v.x,v.w-v.z,u.y),rows.y-rows.x,
+                    lerp(lerp(dz.x,dz.y,u.x),lerp(dz.z,dz.w,u.x),u.y));
+                // Round the crest of 1-abs(value) so glints stay continuous.
+                slope193 += grad * (6*t*(1-t)) * rate * (octave193 == 0 ? .009 : .003)
+                    * (value * rsqrt(value*value+.0025));
+            }
+            normal += (slope193-normal*dot(normal,slope193)) * (Coords.z*detail);
+        }
     }
     float faded = saturate((.12 - seed) * 17);
     float panel = repair && seed > .87 ? saturate((484-d2)/228) : 0;
