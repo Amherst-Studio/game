@@ -509,6 +509,10 @@ namespace Amherst
         {
             var e=missions13;
             var line=Bike29Trail;
+            // The way here can leave our own car on the trail. Stand it aside, as a player would.
+            var clear=(line[0]-Bike29Home).normalized;clear=new Vector2(-clear.y,clear.x);
+            float beside=Vector2.Dot(parked-Bike29Home,clear);
+            if ((parked-Bike29At).sqrMagnitude<900 && Mathf.Abs(beside)<8) parked+=clear*((beside<0?-9:9)-beside);
             // A retry can start halfway along a long straight.
             int next=0;
             float nearest=float.PositiveInfinity;
