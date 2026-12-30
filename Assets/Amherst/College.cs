@@ -65,34 +65,96 @@ namespace Amherst
                     Quaternion.Euler(0,t[5],0),new Vector3(t[3],(t[2]+.145f)/Canopy.Heights[id],t[3])));
             }
         }
-        // The survey marks the pond walks as concrete. Keep the joints continuous through forks.
-        void View133CollegeWalks(SurfaceBuffers b){
+        // A long survey face can bridge a hollow or disappear into a slope.
+        // Split at the same three families of edges as WorldData.Height.
+        void View137CollegeWalks(SurfaceBuffers b,byte[] raw){
             var concrete=b.groups[6];
             var scored=b.groups[12];
-#if AMHERST_TESTS
-            var target=Campus124Library+new Vector2(34,0);
-#endif
-            int keep=0;
+            int keep=0,original=b.vertexCount;
+            Span<Vector2> face=stackalloc Vector2[3];
             for(int i=0;i<concrete.Count;i+=3){
-                bool walk=b.normals[concrete[i]].y>.95f;
+                int first=concrete[i];
+                // Only the survey's paving marker. Masonry shares the concrete slot.
+                if(BitConverter.ToSingle(raw,(original+first)*12)!=-3f||b.normals[first].y<=.01f){
+                    for(int j=0;j<3;j++)concrete[keep++]=concrete[i+j];
+                    continue;
+                }
+                for(int j=0;j<3;j++){
+                    var v=b.vertices[concrete[i+j]];
+                    face[j]=new Vector2(v.x,-v.z);
+                }
+                var center=(face[0]+face[1]+face[2])/3;
+                if(AtFootbridge(center)){
+                    for(int j=0;j<3;j++)concrete[keep++]=concrete[i+j];
+                    continue;
+                }
 #if AMHERST_TESTS
-                if(walk){
-                    var p=(b.vertices[concrete[i]]+b.vertices[concrete[i+1]]+b.vertices[concrete[i+2]])/3;
-                    var at=new Vector2(p.x,-p.z);
-                    if((at-target).sqrMagnitude<(view133Walk-target).sqrMagnitude)view133Walk=at;
-                    view133Walks++;
-                }
+                var target=Campus124Library+new Vector2(34,0);
+                if(b.normals[first].y>.95f&&(center-target).sqrMagnitude<(view133Walk-target).sqrMagnitude)view133Walk=center;
+                view133Walks++;
 #endif
-                for(int j=i;j<i+3;j++){
-                    int v=concrete[j];
-                    if(!walk){concrete[keep++]=v;continue;}
-                    var p=b.vertices[v];
-                    b.uv[v]=new Vector2(p.x,-p.z)/3.6f;
-                    scored.Add(v);
-                }
+                View137Split(b,face,0,ref first);
             }
             concrete.RemoveRange(keep,concrete.Count-keep);
             if(scored.Count!=0)b.groupCount=Math.Max(b.groupCount,13);
+        }
+        void View137Split(SurfaceBuffers b,ReadOnlySpan<Vector2> poly,int axis,ref int reuse){
+            static float Coord(Vector2 p,int axis)=>axis==0?p.x:axis==1?p.y:p.x+p.y;
+            for(;axis<3;axis++){
+                float lo=Coord(poly[0],axis),hi=lo;
+                foreach(var p in poly){
+                    float d=Coord(p,axis);
+                    lo=Mathf.Min(lo,d);hi=Mathf.Max(hi,d);
+                }
+                int start=Mathf.FloorToInt((lo+.0003f)/3)+1,end=Mathf.CeilToInt((hi-.0003f)/3)-1;
+                if(start>end)continue;
+                float cut=3*((start+end)>>1);
+                // A convex triangle clipped by three pairs of parallel lines has at most nine corners.
+                Span<Vector2> left=stackalloc Vector2[10],right=stackalloc Vector2[10];
+                int l=0,r=0;
+                var prev=poly[poly.Length-1];
+                float before=Coord(prev,axis)-cut;
+                foreach(var p in poly){
+                    float after=Coord(p,axis)-cut;
+                    if(before*after<0){
+                        var hit=prev+(p-prev)*(before/(before-after));
+                        left[l++]=right[r++]=hit;
+                    }
+                    if(after<=0)left[l++]=p;
+                    if(after>=0)right[r++]=p;
+                    prev=p;before=after;
+                }
+                View137Split(b,left.Slice(0,l),axis,ref reuse);
+                View137Split(b,right.Slice(0,r),axis,ref reuse);
+                return;
+            }
+            // Original triangles have three private vertices.
+            int first;
+            if(poly.Length==3&&reuse>=0){first=reuse;reuse=-1;}
+            else{first=b.vertexCount;b.vertexCount+=poly.Length;}
+            if(b.vertexCount>b.vertices.Length){
+                int size=Math.Max(b.vertexCount,b.vertices.Length*2);
+                Array.Resize(ref b.vertices,size);
+                Array.Resize(ref b.normals,size);
+                Array.Resize(ref b.uv,size);
+            }
+            Vector3 normal=Vector3.zero;
+            for(int j=0;j<poly.Length;j++){
+                b.vertices[first+j]=Data.World(poly[j],.022f);
+                b.uv[first+j]=poly[j]/3.6f;
+                if(j<2)continue;
+                var n=Vector3.Cross(b.vertices[first+j-1]-b.vertices[first],b.vertices[first+j]-b.vertices[first]);
+                if(n.y<=0)continue;
+#if AMHERST_TESTS
+                var sample=(b.vertices[first]+b.vertices[first+j-1]+b.vertices[first+j])/3;
+                float gap=sample.y-Data.Height(new Vector2(sample.x,-sample.z));
+                view137WalkError=Mathf.Max(view137WalkError,Mathf.Abs(gap-.022f));
+#endif
+                normal+=n;
+                b.groups[12].Add(first);b.groups[12].Add(first+j-1);b.groups[12].Add(first+j);
+            }
+            normal.Normalize();
+            for(int j=0;j<poly.Length;j++)b.normals[first+j]=normal;
         }
         void LoadCollege(){
             var garden=Resources.Load<TextAsset>("CollegeTrees");
@@ -105,8 +167,9 @@ namespace Amherst
             string[] names={"W. E. B. Du Bois Library","Old Chapel","Pond walks and masonry details","Bromery Center for the Arts"};
             using(var input=new BinaryReader(new MemoryStream(asset.bytes))){
                 for(int i=0;i<names.Length;i++){
-                    var buffers=DecodeSurface(input.ReadBytes(input.ReadInt32()),-3);
-                    if(i==2)View133CollegeWalks(buffers);
+                    var raw=input.ReadBytes(input.ReadInt32());
+                    var buffers=DecodeSurface(raw,-3);
+                    if(i==2)View137CollegeWalks(buffers,raw);
                     collegeLayers[i]=MakeLandmark(transform,names[i],buffers,out collegeMeshes[i],out _);
                 }
                 if(input.BaseStream.Position!=input.BaseStream.Length)throw new InvalidDataException("College model length");

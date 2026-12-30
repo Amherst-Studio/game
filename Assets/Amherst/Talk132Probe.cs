@@ -150,8 +150,9 @@ namespace Amherst
                 yield return Coop29Connect();
             }else yield return Talk132Expect(()=>!Coop29Connected(),"guest drops mid-call",20);
             yield return Talk132Expect(Coop29Connected,"guest returns",60);
+            // Look before the others go on. The next step dials again.
+            Coop16Check(!Talk132Busy&&talk132Video==0&&Coop16Me==id,"reconnect without stale call",$"call={talk132Call} in={talk132Incoming} out={talk132Outgoing} seat={Coop16Me}/{id}");
             yield return Coop16Stage(13,60);
-            Coop16Check(!Talk132Busy&&talk132Video==0&&Coop16Me==id,"reconnect without stale call");
             start=Coop16Now;
             if(a)Talk132Command(Talk132Op.Dial,2);
             if(b)yield return Talk132Expect(()=>talk132Incoming==1,"new invitation after reconnect");
