@@ -43,7 +43,7 @@ namespace Amherst
         }
 
         // Clone each renderer layout once. The last level supplies the instanced materials too.
-        GameObject Woods156Template(GameObject source,int family){
+        GameObject Woods156Template(GameObject source,int species,int family=-1){
             if(!woods156Templates){
                 woods156Templates=new GameObject("Woodland templates");
                 woods156Templates.SetActive(false);
@@ -57,7 +57,10 @@ namespace Amherst
                     if(!mapped.TryGetValue(original,out var tinted)){
                         tinted=new Material(original);
                         var band=original.GetVector("_Flora13Band");
-                        band.w=family==3?3:family==0?2:4;
+                        if(family>=0)band.w=family==3?3:family==0?2:4;
+                        // UV repeats per meter at the foot of each source mesh.
+                        if(slot==0&&renderer.name.StartsWith("Wood_",System.StringComparison.Ordinal))
+                            band.x=species==0?.197f:species==1?.476f:1.026f;
                         tinted.SetVector("_Flora13Band",band);
                         mapped.Add(original,tinted);
                         woods156Materials.Add(tinted);
@@ -80,8 +83,9 @@ namespace Amherst
                 int family=i-Woods156First;
                 int index=family<0?i:family%Shrubs18;
                 var k=kinds18[i]=new Kind18{prefab=family<0?Resources.Load<GameObject>("Trees18/"+names[index]):
-                    Woods156Template(kinds18[index].prefab,family)};
+                    Woods156Template(kinds18[index].prefab,index,family)};
                 if(!k.prefab)throw new System.IO.InvalidDataException("no tree "+names[index]);
+                if(!server&&family<0&&index<Shrubs18)k.prefab=Woods156Template(k.prefab,index);
                 string last=index<Shrubs18?"3":"2";
                 foreach(var r in k.prefab.GetComponentsInChildren<MeshRenderer>(true)){
                     var mesh=r.GetComponent<MeshFilter>().sharedMesh;

@@ -48,6 +48,7 @@ namespace Amherst {
             internal bool nearAsked,farAsked,nearShown;
             internal int fabric126Pending;
             internal double fabric126NearRetry,fabric126FarRetry;
+            internal bool roots161Empty;
             internal readonly List<FabricPiece> pieces=new List<FabricPiece>();
             internal FabricCell18Kits small18;    // the small kit pieces as objects (null: it has none)
         }
@@ -746,6 +747,17 @@ namespace Amherst {
                 if(fabricPending==0)break;
             }
         }
+        internal bool Roots161Buildings(Vector2 at){
+            if(fabric==null)return true;
+            var home=WorldData.Cell(at);
+            var eye=new Vector3(at.x,0,-at.y);
+            for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
+                var key=home+new Vector2Int(x,y);
+                if(FabricGap(key,eye)>100||!fabric.cells.ContainsKey(key))continue;
+                if(!fabricLive.TryGetValue(key,out var live)||!live.nearShown&&!live.roots161Empty)return false;
+            }
+            return true;
+        }
         double FabricStream(Vector3 eye,double from){
             // Save the catch-up budget for ground jumps.
             if(host!=null&&host.Flying44)fabricHurry=0;
@@ -937,7 +949,10 @@ namespace Amherst {
                 Debug.LogWarning($"AMHERST fabric {built.cell} near={built.near}: {built.fabric126Error.Message}");
                 return true;
             }
-            if(built.slots==null||built.slots.Length==0)return true;
+            if(built.slots==null||built.slots.Length==0){
+                if(built.near)live.roots161Empty=true;
+                return true;
+            }
             if(built.near?live.nearMesh!=null:live.farMesh!=null)return true;
             long start=Load13.Begin();
             double before=fabricClock.Elapsed.TotalMilliseconds;
