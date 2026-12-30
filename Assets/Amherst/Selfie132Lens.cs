@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Unity.Collections;
 using UnityEngine;
 using UnityEngine.Experimental.Rendering;
@@ -15,6 +16,129 @@ namespace Amherst
         internal Homecoming owner;
         void LateUpdate(){if(owner)owner.Selfie132Late();}
         void OnDestroy(){owner?.Selfie132Clear();}
+    }
+
+    // These last-level meshes live only in the phone's render request.
+    internal sealed class Selfie141Street
+    {
+        readonly (MeshFilter filter,MeshRenderer view)[] slots=new (MeshFilter,MeshRenderer)[128];
+        readonly List<Material> coats=new(8);
+        readonly GameObject root=new("Call street");
+        internal readonly Plane[] planes=new Plane[6];
+        internal Vector3 eye;
+        int count,used;
+        internal int Free=>count-used;
+
+
+        internal void Grow(){
+            int end=Math.Min(count+8,slots.Length);
+            while(count<end){
+                var go=new GameObject("Call detail");
+                go.transform.SetParent(root.transform,false);
+                var filter=go.AddComponent<MeshFilter>();
+                var view=go.AddComponent<MeshRenderer>();
+                view.shadowCastingMode=ShadowCastingMode.Off;
+                view.lightProbeUsage=LightProbeUsage.Off;
+                view.reflectionProbeUsage=ReflectionProbeUsage.Off;
+                view.motionVectorGenerationMode=MotionVectorGenerationMode.ForceNoMotion;
+                view.enabled=false;
+                slots[count++]=(filter,view);
+            }
+        }
+        internal void Begin(Camera cam){
+            eye=cam.transform.position;
+            GeometryUtility.CalculateFrustumPlanes(cam,planes);
+            used=0;
+        }
+        internal void Add(Mesh mesh,in Matrix4x4 pose,Material first,Material second=null,Material[] set=null){
+            if(used>=count||!mesh||!first)return;
+            var slot=slots[used++];
+            slot.filter.sharedMesh=mesh;
+            var t=slot.filter.transform;
+            t.SetPositionAndRotation(pose.GetPosition(),pose.rotation);
+            t.localScale=pose.lossyScale;
+            coats.Clear();
+            for(int i=0;i<mesh.subMeshCount;i++)
+                coats.Add(set!=null&&i<set.Length?set[i]:i>0&&second?second:first);
+            slot.view.SetSharedMaterials(coats);
+
+        }
+        internal void Show(){
+            for(int i=0;i<used;i++)slots[i].view.enabled=true;
+        }
+        internal void Hide(){
+            // Restore before Unity culls the main camera.
+            for(int i=0;i<used;i++)slots[i].view.enabled=false;
+        }
+        internal void Release()=>UnityEngine.Object.Destroy(root);
+    }
+
+    public sealed partial class Neighborhood
+    {
+        sealed partial class StreetFleet
+        {
+            internal void Selfie141Car(Selfie141Street street,Plane[] main,int type,int paint,
+                in Matrix4x4 pose,int state){
+                if(street.Free<6)return;
+                var at=pose.GetPosition();
+                if((at-street.eye).sqrMagnitude>125*125)return;
+                var box=new Bounds(at+Vector3.up*.85f,new Vector3(6.6f,3.6f,6.6f));
+                if(!GeometryUtility.TestPlanesAABB(street.planes,box)||
+                   main!=null&&GeometryUtility.TestPlanesAABB(main,box))return;
+                int id=Cars18.Have21(type);
+                var q=parts[id*Levels+Levels-1];
+                street.Add(q.shell,pose,colors[Finish18(id,paint)+state*liveries],trims[state]);
+                street.Add(q.windows,pose,glass);
+                var size=sizes[id];
+                for(int i=0;i<4;i++){
+                    var hub=new Vector3(i%2==0?size.track:-size.track,size.radius,i<2?-size.front:-size.back);
+                    var tire=pose*Matrix4x4.TRS(hub,i%2==0?Quaternion.identity:Quaternion.Euler(0,180,0),Vector3.one);
+                    street.Add(q.tire,tire,q.sheet?trims[0]:q.alloy??colors[0]);
+                }
+            }
+        }
+
+        internal void Selfie141Town(Selfie141Street street,Vector3 mainEye){
+            int free=street.Free;
+            foreach(var c in passing){
+                if(free-street.Free>=36)break;
+                if(!c.own&&c.seat124==null)
+                    fleet.Selfie141Car(street,planes,c.type,c.paint,c.pose,c.parked?0:c.braking?2:1);
+            }
+            var cell=WorldData.Cell(new Vector2(street.eye.x,-street.eye.z));
+            // Spend the remaining slots on the closest blocks first.
+            int parked=0;
+            for(int ring=0;ring<=2;ring++)
+            for(int y=-ring;y<=ring;y++)for(int x=-ring;x<=ring;x++){
+                if(street.Free<2)return;
+                if(Math.Max(Math.Abs(x),Math.Abs(y))!=ring||
+                   !active.TryGetValue(cell+new Vector2Int(x,y),out var block)||
+                   !GeometryUtility.TestPlanesAABB(street.planes,block.bounds))continue;
+                bool main=GeometryUtility.TestPlanesAABB(planes,block.bounds);
+                if(block.fixedCars!=null)foreach(var c in block.fixedCars){
+                    if(parked>=3)break;
+                    int before=street.Free;
+                    fleet.Selfie141Car(street,main?planes:null,c.type,c.paint,c.pose,0);
+                    if(street.Free<before)parked++;
+                }
+                if(kinds18==null||block.grove==null)continue;
+                foreach(var tree in block.grove){
+                    if(street.Free<2)return;
+                    if(tree.model13==0||tree.model13>Trees13)continue;
+                    var at=tree.pose.GetPosition();
+                    if((at-street.eye).sqrMagnitude>215*215||
+                       !GeometryUtility.TestPlanesAABB(street.planes,new Bounds(at+Vector3.up*10,new Vector3(28,40,28)))||
+                       stand18.ContainsKey(new Vector2(at.x,at.z)))continue;
+                    // Grove21 already submitted trees inside the main view or its shadow margin.
+                    if(main&&Inside((at-mainEye).sqrMagnitude>105*105?canopyPlanes:shadePlanes,at.x,at.y,at.z))continue;
+                    int which=Which18(tree.model13);
+                    var k=kinds18[which];
+                    var pose=Pose18(which,tree.species,tree.treeWell,tree.pose,out _);
+                    street.Add(k.wood,pose,k.trunk);
+                    street.Add(k.leaves,pose,k.leaf);
+                }
+            }
+        }
     }
 
     public sealed partial class Homecoming
@@ -75,6 +199,29 @@ namespace Amherst
             }
         }
 
+        Selfie141Street selfie141Street;
+        double selfie141Budget;
+
+        void Selfie141People(){
+            if(folks==null||folkLooks==null)return;
+            int left=12;
+            foreach(var f in folks){
+                if(left==0||selfie141Street.Free==0)break;
+                if(!f.alive||f.near>=0)continue;
+                var at=data.World(f.map,f.lift+.004f);
+                if((at-selfie132Eye).sqrMagnitude>80*80||Valley.Visible(at+Vector3.up*.9f,f.park100?.role==2?7:1.3f)||
+                   !GeometryUtility.TestPlanesAABB(selfie141Street.planes,new Bounds(at+Vector3.up,Vector3.one*2)))continue;
+                int frame=StreetLife?StreetFrame(f):-1;
+                if(frame<0)frame=f.pace<.3f?FolkLooks.FirstIdle:(int)(f.phase*FolkLooks.WalkFrames)%FolkLooks.WalkFrames;
+                var mesh=folkLooks.meshes[f.rig,1,frame];
+                var set=folkLooks.materials[Key104(f)];
+                if(set==null||set.Length==0)continue;
+                var pose=Matrix4x4.TRS(at,Quaternion.Euler(0,f.heading*Mathf.Rad2Deg,0),new Vector3(f.wide,f.scale,f.wide));
+                selfie141Street.Add(mesh,pose,set[0],set:set);
+                left--;
+            }
+        }
+
         double selfie138ReleaseAt;
         Camera selfie132Camera;
         Selfie132Lens selfie132Lens;
@@ -110,6 +257,9 @@ namespace Amherst
         }
 
         internal void Selfie132Clear(bool leaving=true){
+            selfie141Street?.Release();
+            selfie141Street=null;
+            selfie141Budget=0;
             selfie138ReleaseAt=0;
             if(selfie132Lens)selfie132Lens.owner=null;
             if(selfie132Camera)Destroy(selfie132Camera.gameObject);
@@ -136,7 +286,7 @@ namespace Amherst
             cam.enabled=false;
             cam.cameraType=CameraType.Preview;
             cam.clearFlags=CameraClearFlags.Skybox;
-            cam.nearClipPlane=.038f;cam.farClipPlane=34;
+            cam.nearClipPlane=.038f;cam.farClipPlane=420;
             cam.eventMask=0;
             cam.aspect=(float)Selfie132Width/Selfie132Height;
             cam.allowDynamicResolution=cam.allowMSAA=cam.allowHDR=false;
@@ -148,6 +298,7 @@ namespace Amherst
             extra.antialiasing=AntialiasingMode.None;
             extra.volumeLayerMask=0;
             cam.SetVolumeFrameworkUpdateMode(VolumeFrameworkUpdateMode.ViaScripting);
+            selfie141Street=new Selfie141Street();
             selfie132Lens=go.AddComponent<Selfie132Lens>();
             selfie132Lens.owner=this;
         }
@@ -168,6 +319,7 @@ namespace Amherst
             }
             if(slab14&&slab14.gameObject.activeSelf)slab14.gameObject.SetActive(false);
             if(!selfie132Camera){Selfie132Open();return;}
+            selfie141Street.Grow();
             if(!selfie132Target){
                 selfie132Target=new RenderTexture(Selfie132Width,Selfie132Height,24,RenderTextureFormat.ARGB32);
                 selfie132Target.Create();
@@ -232,7 +384,18 @@ namespace Amherst
 #if AMHERST_TESTS
                 long aimed=Stopwatch.GetTimestamp();
 #endif
-                RenderPipeline.SubmitRenderRequest(selfie132Camera,selfie132Request);
+                long sceneStart=Stopwatch.GetTimestamp();
+                selfie141Street.Begin(selfie132Camera);
+                try{
+                    Selfie141People();
+                    town.Selfie141Town(selfie141Street,lens.transform.position);
+                    selfie141Street.Show();
+                    RenderPipeline.SubmitRenderRequest(selfie132Camera,selfie132Request);
+                }finally{selfie141Street.Hide();}
+                // Pace the full view against the old 32 ms per second budget.
+                double seconds=(Stopwatch.GetTimestamp()-sceneStart)/(double)Stopwatch.Frequency;
+                selfie141Budget=Math.Min(now+.4,Math.Max(now-.1,selfie141Budget)+seconds/.032);
+                selfie132Due=Math.Max(selfie132Due,selfie141Budget);
 #if AMHERST_TESTS
                 long rendered=Stopwatch.GetTimestamp();
 #endif

@@ -68,6 +68,61 @@ namespace Amherst
             Debug.Log("PROBE PASS selfie132 hostile pieces, late fragments and rate limit");
         }
 
+        // Use a separate target so the controls never replace a picture or enter the wire.
+        void Selfie141Measure(string label,Texture2D image){
+            var cam=selfie132Camera;
+            var near=cam.nearClipPlane;
+            var far=cam.farClipPlane;
+            var clear=cam.clearFlags;
+            var color=cam.backgroundColor;
+            var target=RenderTexture.GetTemporary(Selfie132Width,Selfie132Height,24,RenderTextureFormat.ARGB32);
+            var request=new UnityEngine.Rendering.Universal.UniversalRenderPipeline.SingleCameraRequest{destination=target};
+            var active=RenderTexture.active;
+            try{
+                const float split=2.25f;
+                cam.farClipPlane=split;
+                long start=Stopwatch.GetTimestamp();
+                UnityEngine.Rendering.RenderPipeline.SubmitRenderRequest(cam,request);
+                double person=Selfie132Ms(start);
+                cam.farClipPlane=far;
+                cam.nearClipPlane=split;
+                cam.clearFlags=CameraClearFlags.SolidColor;
+                cam.backgroundColor=Color.magenta;
+                start=Stopwatch.GetTimestamp();
+                selfie141Street.Begin(cam);
+                Selfie141People();
+                town.Selfie141Town(selfie141Street,lens.transform.position);
+                selfie141Street.Show();
+                UnityEngine.Rendering.RenderPipeline.SubmitRenderRequest(cam,request);
+                selfie141Street.Hide();
+                double background=Selfie132Ms(start);
+                RenderTexture.active=target;
+                image.ReadPixels(new Rect(0,0,Selfie132Width,Selfie132Height),0,0);
+                var pixels=image.GetRawTextureData<byte>();
+                // Count solid skyline above a level road. Ignore the caller and sky even at night.
+                int solid=0;
+                for(int x=0;x<Selfie132Width;x++){
+                    float u=(x+.5f)/Selfie132Width;
+                    float low=cam.ViewportToWorldPoint(new Vector3(u,0,10)).y-selfie132Eye.y;
+                    float high=cam.ViewportToWorldPoint(new Vector3(u,1,10)).y-selfie132Eye.y;
+                    int horizon=Mathf.CeilToInt(Selfie132Height*Mathf.InverseLerp(low,high,0));
+                    for(int y=horizon;y<Selfie132Height;y++){
+                        int i=3*(y*Selfie132Width+x);
+                        if(pixels[i]<245||pixels[i+1]>10||pixels[i+2]<245)solid++;
+                    }
+                }
+                float share=(float)solid/(Selfie132Width*Selfie132Height);
+                Debug.Log($"selfie141 {label} skyline_frame_share={share:F4} background_ms={background:F3} person_ms={person:F3} (independent controls)");
+                if(label=="standing"||label=="walking")Require(share>.02f,"selfie141 empty skyline "+label);
+            }finally{
+                selfie141Street.Hide();
+                cam.nearClipPlane=near;cam.farClipPlane=far;
+                cam.clearFlags=clear;cam.backgroundColor=color;
+                RenderTexture.active=active;
+                RenderTexture.ReleaseTemporary(target);
+            }
+        }
+
         void Selfie132Snapshot(string label){
             int me=Coop16Me;
             var preview=Selfie132Picture(me) as RenderTexture;
@@ -94,6 +149,7 @@ namespace Amherst
                     Require(!Selfie132Jpeg(jpeg,jpeg.Length),"selfie132 oversize accepted");
                 }
                 Debug.Log($"PROBE PASS selfie132 {label} range={Vector3.Distance(selfie132Eye,EyesTalk32(activePerson)):F2} contrast={hi-lo}");
+                Selfie141Measure(label,image);
             }finally{RenderTexture.active=old;Destroy(image);}
         }
 
@@ -112,8 +168,11 @@ namespace Amherst
             Directory.CreateDirectory(TestFolder);
             Talk16ProbeTakeControl();
             Valley.RequestHour(13,true);
-            FindStraight();
-            yield return OnRoad(0);
+            // Keep a street frontage behind the caller instead of the longest straight road.
+            Place(coop16Town,0);
+            Require(LaneNear(coop16Town,Vector2.up,out var lane,out float facing),"selfie141 town lane");
+            Place(lane,facing);
+            yield return Run(2.5f);
             Vector2 start=player;
             float bearing=heading;
             Talk16ProbeStand(start,bearing);
@@ -178,7 +237,7 @@ namespace Amherst
                 yield return null;
             }while((selfie138ReleaseAt>0||target||encoder!=null&&encoder.reading)&&Coop16Now<end);
             Require(!camera&&!preview&&!target&&!selfie132Lens&&selfie132Encoder==null&&
-                selfie132Request==null&&(encoder==null||!encoder.reading),"selfie132 capture retained");
+                selfie141Street==null&&selfie132Request==null&&(encoder==null||!encoder.reading),"selfie132 capture retained");
             foreach(var texture in pictures)Require(!texture,"selfie132 received picture retained");
             Debug.Log("PROBE PASS selfie132 released camera, targets, encoder and pictures");
         }
