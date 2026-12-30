@@ -103,7 +103,8 @@ namespace Amherst {
                     previous=actual;
                     count++;
                     // Both rests are inside the flat sections, away from a frame boundary.
-                    float point=images==0?.52f:images==4?1.05f:.56f+.45f*images/4;
+                    // The picture itself costs a long frame, so the middle one waits until the peak is measured.
+                    float point=images==0?.52f:images==4?1.05f:images==2?.805f:.56f+.45f*images/4;
                     if(!up)point=1.57f-point;
                     if(maximum>0&&images<5&&(up?t>=point-rate/120:t<=point+rate/120)){
                         string file=$"zoom132-{label}-{images*25:D3}.png";
