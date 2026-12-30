@@ -124,7 +124,7 @@ namespace Amherst
         public static Texture2D Tint18(){
             var tex=new Texture2D(1,16,TextureFormat.RGBA32,false){name="Car glass",filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp};
             var row=new Color32[16];
-            for(int i=0;i<16;i++)row[i]=new Color32(9,13,13,(byte)(255*(.55f+.4f*(i+.5f)/16)));
+            for(int i=0;i<16;i++)row[i]=new Color32(19,29,31,(byte)(255*(.47f+.35f*(i+.5f)/16)));
             tex.SetPixels32(row);tex.Apply(false,true);return tex;
         }
         // The same measure for the player's two cars, which are not in that file: from the height above the road and the slope.

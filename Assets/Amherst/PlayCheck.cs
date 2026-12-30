@@ -201,6 +201,7 @@ namespace Amherst
             "-collide16Probe",
             "-danny27Probe",
             "-drivers23Probe",
+            "-gloss151Probe",
             "-first31Probe",
             "-manners22Probe",
             "-coop16Probe","-friends85Probe",
@@ -408,6 +409,10 @@ namespace Amherst
         }
 
         IEnumerator DriveTest(){
+            if(Valley.Has("-gloss151Probe")){
+                yield return ShotGuard(Gloss151Probe());
+                Application.Quit(gloss151Passed?0:3);yield break;
+            }
             if(Valley.Has("-park100Probe")){
                 Directory.CreateDirectory(TestFolder);
                 yield return ShotGuard(RunPark100Probe());
