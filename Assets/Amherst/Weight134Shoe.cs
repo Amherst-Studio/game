@@ -88,7 +88,7 @@ namespace Amherst
         }
 
         // Begin the swing from the last solved ankle, including any rotation about the toe.
-        internal bool Advance(in Weight134Body body,int sign,Vector3 root,Vector3 heel,float dt){
+        internal bool Advance(in Weight134Body body,int sign,Vector3 root,Vector3 heel,float dt,bool remote=false){
             if(dt<=0)return false;
             frame=dt;
             redirect=impact!=body.Impact&&!Planted&&Swing<.76f;
@@ -103,6 +103,18 @@ namespace Amherst
             bool stance=body.Support==sign;
             bool moving=body.Active&&!body.Caught;
             bool drive=stance&&body.Planted;
+            if(remote&&drive&&body.Reversing&&body.Speed>3.65f){
+                // The interpolated root can pass a pinned shoe before the next phase sample arrives.
+                // Shorten the incoming reach once. After contact only release, never drag the pin.
+                float reach=body.Height*Weight134Stance.CutReach;
+                var gap=Site-root;
+                float length=gap.X*gap.X+gap.Z*gap.Z;
+                if(airborne&&!Planted)drive=false;
+                else if(length>reach*reach){
+                    if(Planted)drive=false;
+                    else Site=root+new Vector3(gap.X,0,gap.Z)*(reach/Sqrt(length))+new Vector3(0,gap.Y,0);
+                }
+            }
             bool down=!moving||drive;
             if(Planted&&(body.Starting||body.Turning&&!body.Reversing)&&body.Phase<.10f)down=true;
             var delta=root-baseAt;

@@ -327,9 +327,9 @@ namespace Amherst
             offset=default;
         }
         internal Quaternion Step131Rotation {get;set;}
-        internal Quaternion Foot124Turn(Quaternion target,float dt){
+        internal Quaternion Foot124Turn(Quaternion target,float dt,float degrees=690){
             // A pivot can unwind in the same direction as the incoming stride.
-            if(anim124Placed&&dt>0)target=Quaternion.RotateTowards(Step131Rotation,target,690*dt);
+            if(anim124Placed&&dt>0)target=Quaternion.RotateTowards(Step131Rotation,target,degrees*dt);
             return target;
         }
         internal float Anim128Lip(float lip,float dt){

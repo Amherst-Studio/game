@@ -58,9 +58,27 @@ namespace Amherst
             }
         }
 
+        // Use the same scale for the owner and the delayed copy, including the first loaded frame.
+        struct Weight134BrakePose
+        {
+            internal float height,reach;
+            internal int samples;
+            internal void Read(CastRig rig,in Weight134Body b,bool pinned){
+                if(!b.Reversing||!pinned||b.Speed<4)return;
+                var root=rig.body.position;
+                var ankle=(b.Support<0?rig.left:rig.right).ankle.position-root;
+                float up=(rig.pelvis.position.y-root.y)/b.Height;
+                height=samples++==0?up:Mathf.Min(height,up);
+                reach=Mathf.Max(reach,Mathf.Sqrt(ankle.x*ankle.x+ankle.z*ankle.z)/b.Height);
+            }
+            // Allow for the ankle rolling onto the toe and a centimeter of root clearance.
+            internal bool Pass=>samples>0&&height>=Weight134Stance.CutHeight-.006f&&reach<=Weight134Stance.CutReach+.014f;
+        }
+
         struct Weight134Posture
         {
             internal Weight134Gauge left,right;
+            Weight134BrakePose cut;
             internal float pitch,knee,head,low,back,arm,stepRise;
             internal float sumTorso,sumKnee,sumHead;
             internal int samples,treads;
@@ -85,6 +103,7 @@ namespace Amherst
                 right.Read(rig.right,game.folk9Right);
                 knee=Bend(b.Support<0?rig.left:rig.right);
                 var shoe=b.Support<0?game.Weight134Left:game.Weight134Right;
+                if(name=="cut-180")cut.Read(rig,b,shoe.Planted);
                 if(!b.Active&&n>=drive){
                     if(++straight==35){
                         float a=Bend(rig.left),c=Bend(rig.right);
@@ -140,6 +159,7 @@ namespace Amherst
                 float drop=Mathf.Max(left.fall,right.fall);
                 float flex=Mathf.Max(left.flex,right.flex);
                 bool good=slip<15;
+                if(name=="cut-180")good&=cut.Pass;
                 if(name=="walk"||name=="jog"||name=="sprint")
                     good&=hipDrop<(name=="walk"?.038f:.065f)&&flex<28;
                 if(name=="walk")good&=samples>=5&&p>=2&&p<=4&&k>=5&&k<=15&&Mathf.Abs(h)<.045f&&armSwing>.05f;
@@ -151,7 +171,7 @@ namespace Amherst
                 if(name=="wall")good&=face>.125f&&palm>=-.01f&&palm<.15f&&arm>.1f;
                 if(name=="stop-sprint")good&=back< -4&&low>.075f;
                 if(name=="stairs"||name=="stairs-down")good&=treads>=5&&stepRise<.25f&&turn<19.5f&&drop<=63.75f;
-                game.Move10Line(good,Move10F($"weight134 pose {name} mid={samples} trunk={p:F2} knee={k:F2} head={h*1000:F1}mm brakePitch={back:F1} sink={low:F3} lock={slip:F2}mm calf={turn:F2}deg bendDelta={flex:F2}deg hipDrop={hipDrop*1000:F1}mm drop={drop:F1}mm treads={treads} maxRise={stepRise:F3}m face={face:F3} wrist={palm:F3} earlyBrace={arm:F2} settled={settled:F1}/{freeKnee:F1} shift={offset*1000:F1}mm driveError={axis/Mathf.Max(1,driveCount):F2} armLead={armSwing:F3}"));
+                game.Move10Line(good,Move10F($"weight134 pose {name} mid={samples} trunk={p:F2} knee={k:F2} head={h*1000:F1}mm brakePitch={back:F1} sink={low:F3} lock={slip:F2}mm calf={turn:F2}deg bendDelta={flex:F2}deg hipDrop={hipDrop*1000:F1}mm drop={drop:F1}mm treads={treads} maxRise={stepRise:F3}m face={face:F3} wrist={palm:F3} earlyBrace={arm:F2} stillFrames={straight} settled={settled:F1}/{freeKnee:F1} shift={offset*1000:F1}mm driveError={axis/Mathf.Max(1,driveCount):F2} armLead={armSwing:F3} cutFrames={cut.samples} hip/H={cut.height:F3} reach/H={cut.reach:F3}"));
             }
         }
 

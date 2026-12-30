@@ -8,6 +8,8 @@ namespace Amherst
     {
         internal float Pitch,Roll,Seat,Bend,Dip,Walk,Jog,Guard;
         internal float Push,Still,Shift,Arm,ArmWeight;
+        // Relative to stature, from the loaded leg on the first full-speed reversing step.
+        internal const float CutHeight=.35f,CutReach=.39f;
         float drive;
         bool ready;
 
@@ -31,10 +33,12 @@ namespace Amherst
             Still+=(stand-Still)*(ready?1-Exp(-dt*(stand>0?10:18)):1);
             ready=true;
             Shift=b.Shift+Still*b.Support*.026f;
-            float reach=b.Active&&!b.Turning&&!b.ShortStep&&!b.Braking?Ease(0,.4f,b.DriveSteps+b.Phase):0;
+            float firstWalk=b.Starting&&b.Launch==0&&!b.ShortStep?1:0;
+            float reach=b.Active&&!b.Turning&&!b.ShortStep&&!b.Braking?Ease(0,.4f-.15f*firstWalk,b.DriveSteps+b.Phase):0;
             ArmWeight+=(reach*(1-Jog)-ArmWeight)*w;
             // A new contact changes both the side and the sign of the cosine.
-            float counter=b.Support*Cos(PI*b.Phase)*(14+11*b.Launch)*(1-.21f*b.Effort.Fatigue);
+            float beat=b.Phase+firstWalk*.13f*Sin(PI*b.Phase);
+            float counter=b.Support*Cos(PI*beat)*(14+11*b.Launch)*(1-.21f*b.Effort.Fatigue);
             Arm+=(counter-Arm)*(1-Exp(-dt*28));
             // A trip pitches the body past the toes. Reach forward while the next foot comes under it.
             float guard=Max(b.Trip,Max(b.Land*.56f,b.Recovering?Ease(2,14,b.Lean)*.68f:0));
@@ -42,6 +46,9 @@ namespace Amherst
             Seat+=(Max(braking,cut)-Seat)*w;
             float push=b.Reversing?Ease(2.8f,.6f,speed):0;
             float target=1+Walk*2.2f+5*Jog+6*sprint+b.Lean+breath*2.5f;
+            // Unwind the push as the second walking step takes the load. Retain the uphill inclination.
+            if(!b.Braking&&!b.ShortStep&&!b.Recovering&&!b.Turning&&b.Launch==0)
+                target-=Max(0,b.Lean-Max(0,b.Grade*19))*Ease(.6f,1.42f,speed)*(1-Jog);
             target-=braking*12+down*(4+5*Jog);
             // Keep the trunk in line with the extending leg. The hip takes the first push.
             float progress=b.DriveSteps+b.Phase;

@@ -5,9 +5,12 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        float Weight134Cooldown,Weight134HandTime,Weight134Rail,Weight134Lost,Weight134Edge;
+        float Weight134Cooldown,Weight134HandTime,Weight134Rail,Weight134RailY,Weight134Lost,Weight134Edge;
         bool Weight134Person,Weight134Touch;
         Transform Weight134Panel;
+        float Weight134Shield,Weight134ShieldTime;
+        Vector2 Weight134Adult;
+        int Weight134Side;
         float Weight134LastDoor;
         int Weight134Catches,Weight134Trips,Weight134Braces,Weight134Falls;
 
@@ -57,8 +60,8 @@ namespace Amherst
             }
             if(normal==default)return;
             Weight134Normal=normal;
-            Weight134Plane=plane;
-            Weight134Rail=high;
+            Weight134Plane=player-normal*Vector2.Dot(player-plane,normal);
+            Weight134Rail=high;Weight134RailY=m10Y+high;
             Weight134HandTime=.43f;
             Weight134Braces++;
             // Soft elbows absorb the impact. A nearly straight arm gives less assistance.
@@ -67,6 +70,8 @@ namespace Amherst
 
         void Weight134Balance(float dt,Vector2 way,bool pushing){
             Weight134Person=false;
+            Weight134ShieldTime-=dt;
+            Weight134Shield=Mathf.MoveTowards(Weight134Shield,Weight134ShieldTime>0?1:0,dt*6);
             Weight134Cooldown=Mathf.Max(0,Weight134Cooldown-dt);
             Weight134HandTime=Mathf.Max(0,Weight134HandTime-dt);
             if(Weight134HandTime<=0&&Weight134Brace<.01f)Weight134Rail=0;
@@ -98,6 +103,7 @@ namespace Amherst
                     bool cycle=Bike29Peer(g);
                     if(!cycle&&(g.flags&F16Walking)==0)continue;
                     var sep=player-Move10Map(g.at);
+                    if(!cycle&&sep.sqrMagnitude<1.6f)Weight134Anticipate(-sep,m10Vel-Direction(g.yaw)*g.speed);
                     if(sep.sqrMagnitude>(cycle?.65f*.65f:.45f*.45f)||sep.sqrMagnitude<.0001f)continue;
                     var normal=sep.normalized;
                     float closing=Vector2.Dot(Direction(g.yaw)*g.speed-m10Vel,normal);
@@ -109,12 +115,40 @@ namespace Amherst
             return Weight134Meet(m10Vel,false);
         }
 
+        // Raise a forearm only on a closing path. A passerby beside the shoulder keeps walking.
+        void Weight134Anticipate(Vector2 offset,Vector2 closing){
+            if(arms29Held!=0||Anim125Directed||Weight134Order.Taking||Weight134Brace>.05f)return;
+            float speed=closing.magnitude;
+            if(speed<1.08f)return;
+            var forward=Direction(bodyAngle);
+            float along=Vector2.Dot(offset,closing)/speed;
+            if(along<=0||along>.45f+speed*.235f||Vector2.Dot(offset,forward)<.22f||
+                offset.sqrMagnitude-along*along>.41f*.41f)return;
+            if(Weight134ShieldTime>0&&offset.sqrMagnitude>(Weight134Adult-player).sqrMagnitude+.03f)return;
+            if(Weight134Shield<.05f)Weight134Side=Vector2.Dot(new Vector2(-forward.y,forward.x),offset)<-.045f?-1:1;
+            Weight134Adult=player+offset;
+            Weight134ShieldTime=.067f;
+        }
+
+        void Weight134Forearm(CastRig rig,Transform root){
+            if(Weight134Shield<=0||arms29Held!=0||Weight134Brace>0||Anim125Directed||Weight134Motion.Falling)return;
+            var arm=Weight134Side>0?rig.right:rig.left;
+            var to=Hit132World(Weight134Adult-player);
+            if(to.sqrMagnitude<.01f)return;
+            var facing=to.normalized;
+            var palm=root.position+Vector3.up*(1.29f*rig.WorldSize)+root.right*(Weight134Side*.134f)+
+                facing*Mathf.Clamp(to.magnitude-.19f,.21f,.52f);
+            Weight134Press(rig,arm,palm,Vector3.up,facing,Weight134Shield);
+        }
+
         bool Weight134Meet(Vector2 velocity,bool blocked){
-            foreach(int index in NearPeople22(player,.68f)){
+            foreach(int index in NearPeople22(player,blocked?.68f:1.27f)){
                 var f=folks[index];
                 if(!f.alive||f.rag!=null||f.coop29Down>0||f.state==FolkState.Sitting||
                     (f.wear&Child22)!=0||Guns27Dead(f))continue;
                 var offset=f.map-player;
+                if(!blocked&&offset.sqrMagnitude<1.61f&&Mathf.Abs(data.World(f.map,f.lift).y-m10Y)<.55f)
+                    Weight134Anticipate(offset,velocity-f.vel);
                 if(offset.sqrMagnitude>(blocked?.55f*.55f:.45f*.45f)||offset.sqrMagnitude<.0001f)continue;
                 var dir=offset.normalized;
                 float closing=Vector2.Dot(velocity-f.vel,dir);
@@ -158,7 +192,7 @@ namespace Amherst
         }
 
         void Weight134ObstacleHit(Vector2 move,Vector2 actual,float dt,bool hit,float rise){
-            if(!Weight134OnFoot||Weight134Cooldown>0||Weight134Motion.Recovering||Weight134Motion.Falling||Weight134Order.Vault)return;
+            if(dt<=0||!Weight134OnFoot||Weight134Cooldown>0||Weight134Motion.Recovering||Weight134Motion.Falling||Weight134Order.Vault)return;
             if(Weight134Person){
                 // The same blocker also covers parked cars. Slow contact there needs no counter-push.
                 if(!Weight134Meet(move/dt,true)&&move.sqrMagnitude>dt*dt*3.24f)

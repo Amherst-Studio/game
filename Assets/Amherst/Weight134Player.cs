@@ -26,6 +26,7 @@ namespace Amherst
             Weight134Brace=Weight134Lost=Weight134Cooldown=Weight134Rail=Weight134HandTime=Weight134Edge=0;
             Weight134Person=false;
             Weight134Panel=null;
+            Weight134Shield=Weight134ShieldTime=0;
             Weight134NextPass=0;
             Weight134Plant=-1;
         }

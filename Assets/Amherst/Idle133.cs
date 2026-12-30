@@ -24,7 +24,9 @@ namespace Amherst
             readonly Anim128Motion motion=new();
             readonly Weight134Transfer Weight134Shown;
             bool Weight134Direct,Weight134Exit;
-            internal bool Weight134Mounted=>Weight134Direct||whole&&elapsed<duration;
+            readonly Homecoming Weight134Game;
+            Vector2 Weight134MapAt;
+            internal bool Weight134Mounted=>Weight134Direct||(whole||Weight134Exit)&&elapsed<duration||Weight134Shown.Returning;
             readonly Folk9Body body;
             internal int frame=-2;
             internal float gunCheck,draw=1,lean;
@@ -37,6 +39,7 @@ namespace Amherst
             Quaternion rootTurn,fromTurn;
             Vector3 lastLeft,lastRight;
             internal Idle133Motion(Homecoming game,CastRig rig){
+                Weight134Game=game;
                 Weight134Shown=new Weight134Transfer(rig);
                 body=rig.steps48.body??=new Folk9Body(game.folk9Library,rig.person.female?1:0,rig.body,rig.named);
             }
@@ -136,7 +139,13 @@ namespace Amherst
                 }
                 bool bounded=placed||blend||action!=Idle133Action.Free;
                 bool full=placed||(whole||Weight134Exit)&&blend||Weight134Whole(action);
-                bool limited=Weight134Shown.Apply(cut,bounded,full,mount||Weight134Exit,dt);
+                var delta=Weight134Game.player-Weight134MapAt;
+                Weight134MapAt=Weight134Game.player;
+                // A step off a ledge can run straight on. A change of reference pose is not a step.
+                bool forward=Weight134Exit&&Weight134Game.walking&&Weight134Game.activePerson==rig&&
+                    delta.sqrMagnitude<=dt*dt*81;
+                var stride=forward?new Vector3(delta.x,0,-delta.y):default;
+                bool limited=Weight134Shown.Apply(cut,bounded,full,mount,dt,stride);
                 if(blend||limited)motion.Idle133Record();
                 rootAt=at;rootTurn=turn;last=action;
                 left=rig.left.ankle.position;right=rig.right.ankle.position;

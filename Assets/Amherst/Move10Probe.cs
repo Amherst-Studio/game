@@ -411,14 +411,22 @@ namespace Amherst
             return high;
         }
         // A grey box where the test wall stands, so the film shows what is being held.
-        GameObject Move10ShowWall(){
+        Material Weight134MarkerPaint;
+        GameObject Weight134Marker(){
             var cube=GameObject.CreatePrimitive(PrimitiveType.Cube);
+            if(!Weight134MarkerPaint){
+                Weight134MarkerPaint=new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                Weight134MarkerPaint.SetColor("_BaseColor",new Color(.45f,.45f,.47f));
+            }
+            cube.GetComponent<Renderer>().sharedMaterial=Weight134MarkerPaint;
+            return cube;
+        }
+        GameObject Move10ShowWall(){
+            var cube=Weight134Marker();
             var at=m10Block.c;
             cube.transform.SetPositionAndRotation(new Vector3(at.x,(m10Block.y0+m10Block.y1)/2,-at.y),
                 Quaternion.LookRotation(new Vector3(m10Block.axis.y,0,m10Block.axis.x)));
             cube.transform.localScale=new Vector3(m10Block.hx*2,m10Block.y1-m10Block.y0,m10Block.hz*2);
-            var like=walker.GetComponentInChildren<Renderer>();
-            if(like){var paint=new Material(Shader.Find("Universal Render Pipeline/Lit"));if(paint.shader){paint.SetColor("_BaseColor",new Color(.45f,.45f,.47f));cube.GetComponent<Renderer>().sharedMaterial=paint;}}
             return cube;
         }
         IEnumerator Move10Hang(Move10Spot high,bool up,bool[] ok,bool[] hung){

@@ -499,7 +499,9 @@ namespace Amherst
 
         // Sample an authoritative stride on the same delayed clock as the remote root.
         // No second position is integrated and packet loss cannot start another step.
-        internal void Follow(float dt,Vector2 velocity,float yaw,float cycle,int hint,float grade,bool slipped){
+        internal void Follow(float dt,Vector2 velocity,float yaw,float cycle,int hint,float grade,bool slipped,
+            Weight134Surface surface=Weight134Surface.Asphalt){
+            bool brakingContact=Active&&Braking&&!recovering;
             float old=Speed;
             float speed=velocity.Length();
             var forward=Forward(yaw);
@@ -508,6 +510,8 @@ namespace Amherst
             YawRate=Blend(YawRate,angular,1-Exp(-dt*18));
             Yaw=yaw;
             Velocity=velocity;
+            // A single root correction or stair lip is not a hillside.
+            grade=Grade+Limit((Limit(grade,.42f)-Grade)*(1-Exp(-dt*10)),dt*1.8f);
             Grade=grade;
             Effort.Exert(speed,grade,dt);
             bool active=hint!=0;
@@ -538,11 +542,17 @@ namespace Amherst
             if(Braking)lastBrake=Steps+(speed<1.4f?1:3);
             float gait=hint==3?Sprint:hint==2?Jog:Walk;
             float rough=Unit(Abs(grade)*1.45f);
-            Plan(gait,ShortStep,rough);
+            // The local motor sets toe-off at impact. Recomputing it as speed falls pins the heel too long.
+            if(!Braking||recovering||exchange||!brakingContact){
+                Plan(gait,ShortStep,rough);
+                if(exchange&&Braking&&!recovering)
+                    stance=(int)Round(period*BrakeDuty(Max(old,speed),rough));
+            }
+            var ground=new Weight134Ground(surface);
             float u=cycle*2-(Support>0?1:0);
             tick=(int)(Math.Clamp(u,0,.99999f)*period);
             Launch=hint==3||hint==2?Unit((4-driveSteps-Phase)/2.6f):0;
-            Stride=(Braking||turning?0:gait)*SecondsPerStep;
+            Stride=(Braking||turning?0:gait)*SecondsPerStep*ground.Shoe.Reach;
             StepYaw=Yaw+Limit(YawRate*Remaining,1.4f);
             float pressure=Planted?(.72f+1.68f*Phase/Duty*(1-Phase/Duty))/Duty:0;
             float pitch=change*2.75f;
@@ -554,9 +564,9 @@ namespace Amherst
             float transfer=starting?Blend(.1f,1,Phase*6):1;
             Shift=Blend(Shift,Support*pressure*(.026f+.012f*rough)*transfer,1-Exp(-dt*19));
             float drop=.017f*pressure+.025f*rough+(turning?.054f:0)+(ShortStep?.036f:0);
-            Drop=Blend(Drop,drop*transfer,1-Exp(-dt*18));
+            Drop=Blend(Drop,(drop+ground.Shoe.Sink)*transfer,1-Exp(-dt*18));
             Spread=Blend(Spread,slipped||recovering?1:0,1-Exp(-dt*9));
-            AimFoot(forward,speed,grade,rough,new Weight134Ground(Weight134Surface.Asphalt));
+            AimFoot(forward,speed,grade,rough,ground);
         }
 
         internal Vector2 Advance(float dt,in Weight134Request input,in Weight134Ground ground,bool nearby=false){
@@ -568,10 +578,20 @@ namespace Amherst
             // Group at most 1/60 s for a pedestrian. Never group across lift, contact or the first brake.
             while(count>0){
                 int width=1;
-                if(nearby&&!Falling&&Active&&!input.TurnOnly&&(Braking||input.Demand>0&&
-                    Abs(Angle(Yaw,input.Goal))<35*Degree&&!Reversing)){
-                    width=Math.Min(Math.Min(12,count),(Planted?stance:period)-tick);
-                    if(width<1)width=1;
+                if(nearby&&!Falling){
+                    if(!Active){
+                        if(input.Demand==0&&Velocity==default&&(!input.TurnOnly||Abs(Angle(Yaw,input.Goal))<.01f))
+                            width=Math.Min(12,count);
+                    }else{
+                        bool pivot=input.TurnOnly||Reversing||Abs(Angle(Yaw,input.Goal))>35*Degree;
+                        // The first braking tick can shorten this stance. Group pivots only after that remap.
+                        bool bend=pivot&&!input.TurnOnly&&!Reversing&&Velocity.LengthSquared()>.85f*.85f&&
+                            Vector2.Dot(Velocity,input.Way)>=0;
+                        if(Braking||input.Demand>0&&(!pivot||bend)){
+                            int boundary=(Planted?stance:period)-tick;
+                            width=Math.Max(1,Math.Min(boundary,Math.Min(pivot?3:12,count)));
+                        }
+                    }
                 }
                 Tick(input,ground,width);
                 count-=width;

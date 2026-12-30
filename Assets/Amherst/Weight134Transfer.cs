@@ -55,7 +55,9 @@ namespace Amherst
                 return Mathf.Sqrt(distance);
             }
 
-            internal bool Apply(bool cut,bool active,bool whole,bool attached,float dt){
+            internal bool Returning=>pending&&moveRoot;
+
+            internal bool Apply(bool cut,bool active,bool whole,bool attached,float dt,Vector3 stride=default){
                 // Never restrain a moving vehicle or the player's normal stride.
                 bool sweep=!cut&&(active||pending);
                 bool full=whole||pending&&moveRoot;
@@ -66,8 +68,11 @@ namespace Amherst
                 if(sweep){
                     int n=full?4:2;
                     // A moving mount or player carries the entire skeleton between samples.
+                    // The first free pose can reset the rig origin by half a meter. Only actual
+                    // locomotion or a moving parent may carry a planted hand through that change.
                     var transport=attached||!full?at-origin:
                         carrier&&carrier==root.parent?carrier.TransformPoint(localAt)-origin:Vector3.zero;
+                    if(!attached&&full&&stride.sqrMagnitude>transport.sqrMagnitude)transport=stride;
                     float travel=3.39f*dt;
                     float angle=1040*dt;
                     float distance=Travel(transport,n);

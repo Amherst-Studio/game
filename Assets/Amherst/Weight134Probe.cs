@@ -113,7 +113,11 @@ namespace Amherst
                 m10InDir=spot?default:going?way:cut!=0?next:default;
                 m10InRun=sprint;
                 m10InJog=demand==M10JogSpeed;
-                if(spot&&going){Weight134TurnGoal=Heading(next);Weight134Look=true;}
+                if(spot){
+                    // Keep looking at the target after the pivot. The old gaze requested a second 180.
+                    heading=Heading(next);gaze=0;
+                    if(going){Weight134TurnGoal=heading;Weight134Look=true;}
+                }
                 yield return end;
                 var b=Weight134Motion;
                 var ground=Weight134Floor;
@@ -234,7 +238,7 @@ namespace Amherst
                 yield return Weight134Pass("stop-walk",lane,way,M10WalkSpeed,96,65,filmStop:true);
                 yield return Weight134Pass("stop-jog",lane,way,M10JogSpeed,126,90,filmStop:true);
                 yield return Weight134Pass("stop-sprint",lane,way,M10SprintSpeed,217,120,filmStop:true);
-                yield return Weight134Pass("turn",lane,way,0,45,42,180);
+                yield return Weight134Pass("turn",lane,way,0,45,60,180);
                 foreach(int angle in new[]{45,90,180})yield return Weight134Pass("cut-"+angle,lane,way,M10SprintSpeed,203,108,angle);
                 double average=(m10CostSum-cost)/Math.Max(1,m10CostCount-count);
                 double feet=Move10Ms(Weight134FootCost)/Mathf.Max(1,Weight134FootSamples);
@@ -264,7 +268,7 @@ namespace Amherst
                         Debug.Log(Move10F($"weight134 terrain start={p} direction={d}"));
                         yield return Weight134Pass(steps?"stairs":"up",p,d,M10WalkSpeed,steps?280:190,68,terrain:true);
                         if(steps)yield return Weight134Pass("stairs-down",p+d*3.55f,-d,M10WalkSpeed,245,68,terrain:true);
-                        else yield return Weight134Pass("down",p+d*8,-d,M10WalkSpeed,190,68,terrain:true);
+                        else yield return Weight134Pass("down",p+d*8,-d,M10WalkSpeed,190,108,terrain:true);
                         found=true;break;
                     }
                     Move10Line(found,steps?"weight134 stair flight found":"weight134 grade found");

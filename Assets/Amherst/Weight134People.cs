@@ -7,6 +7,7 @@ namespace Amherst
     {
         sealed partial class Folk {
             internal Weight134Pedestrian Weight134Walk;
+            internal float Weight134Wait;
         }
 
         struct Weight134Pedestrian {
@@ -14,7 +15,7 @@ namespace Amherst
             internal Weight134Ground ground;
             internal int id,frame,contact,lastPose;
             internal Vector2 from,at;
-            internal float elapsed,pace,blend;
+            internal float elapsed,offered,pace,blend;
             internal bool free;
 
             internal bool Live(Folk f)=>id==f.id&&body.Mass>0&&Time.frameCount-frame<=1&&f.rag==null;
@@ -46,17 +47,50 @@ namespace Amherst
             p.contact=p.body.Steps;
         }
 
+        int Weight134ThinkFrame=-1,Weight134Turns;
+
+        // A group can reach a junction together. Spread heading searches, never local avoidance or footing.
+        void Weight134Schedule(Folk f,float dt){
+            if(f.think>0||f.state!=FolkState.Walking||f.act!=Doing.None||f.pinned||f.life21!=0||f.flee>0||
+                f.visit71!=0||f.faction28!=0||f.park100!=null||f.rag!=null||f.hurt){
+                f.Weight134Wait=0;
+                return;
+            }
+            if(Weight134ThinkFrame!=Time.frameCount){
+                Weight134ThinkFrame=Time.frameCount;
+                Weight134Turns=0;
+            }
+            // Match the .16 s navigation interval. A delayed turn cannot wait more than half an interval.
+            int budget=Mathf.Max(3,Mathf.CeilToInt(folkAlive*dt/.16f));
+            if(Weight134Turns>=budget&&f.Weight134Wait+dt<=.081f){
+                f.think=dt*.5f;
+                f.Weight134Wait+=dt;
+                return;
+            }
+            f.Weight134Wait=0;
+            Weight134Turns++;
+        }
+
         // Reserve only ordinary navigation. Scripted arrivals and passenger marks keep their exact placement.
         void Weight134PeopleStart(Folk f,float dt,bool free=false){
             ref var p=ref f.Weight134Walk;
             p.elapsed=0;
-            if(dt<=0||dt>.10f||!Weight134Near(f))return;
+            if(dt<=0)return;
+            float elapsed=Mathf.Min(dt,.1f);
 #if AMHERST_TESTS
             long began=System.Diagnostics.Stopwatch.GetTimestamp();
 #endif
+            if(!free)Weight134Schedule(f,elapsed);
+            if(!Weight134Near(f)){
+#if AMHERST_TESTS
+                Weight134PeopleCost+=System.Diagnostics.Stopwatch.GetTimestamp()-began;
+#endif
+                return;
+            }
             Weight134PersonStart(f,ref p);
             p.from=f.map;
-            p.elapsed=dt;
+            p.offered=dt;
+            p.elapsed=elapsed;
             p.free=free;
 #if AMHERST_TESTS
             Weight134PeopleCost+=System.Diagnostics.Stopwatch.GetTimestamp()-began;
@@ -75,7 +109,12 @@ namespace Amherst
 #endif
             Vector2 proposal=f.map-p.from;
             float travel=proposal.magnitude;
-            if(travel>5.2f*dt)return;
+            // A stalled frame can offer a longer navigation step than the body can take.
+            if(travel>5.2f*p.offered||!p.free&&f.pinned)return;
+            if(dt<p.offered){
+                proposal*=dt/p.offered;
+                travel*=dt/p.offered;
+            }
             Weight134PeopleGround(ref p);
             ref var b=ref p.body;
             bool stopped=!p.free&&(f.state==FolkState.Standing||f.state==FolkState.Waiting||f.pace<p.pace-.005f);
@@ -123,6 +162,8 @@ namespace Amherst
         }
 
         void Weight134CatchPerson(Folk f,Hit132Motion h,float dt){
+            if(dt<=0)return;
+            dt=Mathf.Min(dt,.1f);
             ref var p=ref f.Weight134Walk;
             ref var b=ref p.body;
             p.frame=Time.frameCount;

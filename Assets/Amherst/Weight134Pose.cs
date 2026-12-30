@@ -40,7 +40,7 @@ namespace Amherst
             v.free=!Anim125Directed&&!inspecting&&hold14<=0&&guns27AimW<=0;
             v.room=Weight134Room;v.otherRoom=Weight134OtherRoom;
             v.normal=Weight134Normal;v.other=Weight134Other;v.wall=Weight134Plane;
-            v.brace=arms29Held==0?Weight134Brace:0;v.rail=Weight134Rail;
+            v.brace=arms29Held==0?Weight134Brace:0;v.rail=Weight134Rail>0?Weight134RailY-walker.position.y:0;
             return v;
         }
 
@@ -78,7 +78,7 @@ namespace Amherst
                 shoe.Reset(Weight134Map3(initial),yaw,pitch,root);
             }
             var heel=fresh?shoe.Point:Weight134Map3(foot.Step131Ankle-Vector3.up*height);
-            if(shoe.Advance(b,sign,root,heel,dt)){
+            if(shoe.Advance(b,sign,root,heel,dt,remote)){
                 var at=Weight134Unity(shoe.Predict(b,sign,root,out float yaw));
                 if(!float.IsPositiveInfinity(view.room)){
                     var local=Weight134Map(Move10Map(at-origin));
@@ -98,7 +98,9 @@ namespace Amherst
                 goal+=Vector3.ClampMagnitude(side.ankle.position-goal,.19f)*blend;
                 rotation=Quaternion.Slerp(rotation,side.ankle.rotation,blend);
             }
-            rotation=foot.Foot124Turn(rotation,dt);
+            // Ease the unloaded heel into the last plant as the hips finish turning.
+            float rate=shoe.Planted?690:Mathf.Lerp(444,690,Move10Ease(.45f,1.65f,b.Speed));
+            rotation=foot.Foot124Turn(rotation,dt,rate);
             var line=rotation*Quaternion.Inverse(side.ankle.rotation)*(side.toe.position-side.ankle.position);
             if(shoe.Toe&&!shoe.Slipping)goal=foot.Weight134Toe-line;
             else if(shoe.Planted){
@@ -123,13 +125,15 @@ namespace Amherst
         static Vector3 Weight134Shoulders(CastRig rig)=>(rig.left.upper.position+rig.right.upper.position)*.5f;
         static float Weight134Angle(Vector3 line,Vector3 forward)=>Mathf.Atan2(Vector3.Dot(line,forward),line.y)*Mathf.Rad2Deg;
 
-        static void Weight134Arm(BodySide arm,Transform root,in Weight134Stance post,float spread){
+        static void Weight134Arm(BodySide arm,Transform root,in Weight134Stance post,float spread,float shoulder){
             float hang=(1-post.Jog)*(.88f-.53f*post.Walk);
             if(hang>0||post.ArmWeight>0||post.Guard>.001f){
                 var down=arm.upper.position-arm.wrist.position;
                 float swing=Weight134Angle(down,root.forward);
                 float rest=-Mathf.Clamp(swing,-14,14)*hang;
-                float correction=Mathf.Lerp(rest,arm.sign*post.Arm-swing,post.ArmWeight*.86f);
+                // Counter the clip's shoulder rotation so the hand crosses the hip on the first step.
+                float twist=Mathf.Atan2(shoulder,Mathf.Max(.26f,down.y))*Mathf.Rad2Deg;
+                float correction=Mathf.Lerp(rest,arm.sign*(post.Arm+twist)-swing,post.ArmWeight*.86f);
                 correction=Mathf.Lerp(correction,-62-swing,post.Guard);
                 arm.upper.rotation=Quaternion.AngleAxis(correction,root.right)*arm.upper.rotation;
             }
@@ -176,8 +180,10 @@ namespace Amherst
                 rig.head.rotation=gaze;
             }
             if(view.free){
-                Weight134Arm(rig.left,root,post,Mathf.Max(b.Spread,view.edge)*41);
-                Weight134Arm(rig.right,root,post,Mathf.Max(b.Spread,view.edge)*41);
+                float twist=Vector3.Dot(rig.right.upper.position-rig.left.upper.position,f)*(.5f*(1-jog)*(1-b.Launch));
+                float spread=Mathf.Max(b.Spread,view.edge)*41;
+                Weight134Arm(rig.left,root,post,spread,twist);
+                Weight134Arm(rig.right,root,post,spread,twist);
             }
             load.Weight134TuckBoth(rig,root);
             var local=Vector3.ProjectOnPlane(hip-root.position,Vector3.up);
@@ -206,6 +212,12 @@ namespace Amherst
                 var at=Weight134Unity(Weight134Stance.Landing(b,swing,foot.heelHeight+sole));
                 post.Lower(b.Remaining,Weight134Ceiling(post,foot,at,hip.y),ref level,ref ceiling);
             }
+            // A smoothed remote root can lag the new stride. Don't lower the pelvis to chase a stale swing.
+            if(view!=Weight134Self&&b.Reversing&&b.Speed>3.65f&&view.low<.05f){
+                float min=root.position.y+b.Height*Weight134Stance.CutHeight;
+                level=Mathf.Max(min,level);
+                ceiling=Mathf.Max(min,ceiling);
+            }
             if(!view.posed||dt<=0)view.pelvis=level;
             else view.pelvis=Mathf.SmoothDamp(view.pelvis,level,ref view.rise,.055f,2.8f,dt);
             // A foot on the ground takes precedence over the spring at full extension.
@@ -221,6 +233,7 @@ namespace Amherst
             byte contact=(byte)((view.left.Planted?1:0)|(view.right.Planted?2:0));
             if(view==Weight134Self){
                 folk9Gait.contact=contact;
+                if(view.free)Weight134Forearm(rig,root);
                 if(hit132Mine==null)Weight134Protect(rig,root);
             }else rig.steps48.gait.contact=contact;
             Weight134Hands(rig,root,view);

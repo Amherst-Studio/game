@@ -331,12 +331,25 @@ namespace Amherst
             float slip=0,peak=0;
             int taken=0,seen=0,minimum=int.MaxValue,plants=0;
             double sum=0,anim128Peak=0;int frames=0,anim128Frame=0;
+            long priorSteer=0,priorSeek=0,priorBody=0;
+            int priorCount=0,peakCount=0,peakSample=0;
+            double peakSteer=0,peakSeek=0,peakBody=0;
             for(int n=0;n<210;n++){
                 HoldCamera(data.World(focus.map+right*4,1.45f),data.World(focus.map,1),40);
-                if(n==30){folkCostPeak=0;sum=folkCostSum;frames=folkCostFrames;Weight134PeopleCost=Weight134PeopleSteps=0;}
+                if(n==30){
+                    folkCostPeak=0;sum=folkCostSum;frames=folkCostFrames;Weight134PeopleCost=Weight134PeopleSteps=0;
+                    priorCount=stepCount105;priorSteer=stepPart105[1];priorSeek=stepPart105[2];
+                }
                 yield return end;
                 if(n>=30){
-                    if(folkCostPeak>anim128Peak){anim128Peak=folkCostPeak;anim128Frame=Time.frameCount;}
+                    if(folkCostPeak>anim128Peak){
+                        anim128Peak=folkCostPeak;anim128Frame=Time.frameCount;
+                        peakSample=n;peakCount=stepCount105-priorCount;
+                        peakSteer=Move10Ms(stepPart105[1]-priorSteer);
+                        peakSeek=Move10Ms(stepPart105[2]-priorSeek);
+                        peakBody=Move10Ms(Weight134PeopleCost-priorBody);
+                    }
+                    priorCount=stepCount105;priorSteer=stepPart105[1];priorSeek=stepPart105[2];priorBody=Weight134PeopleCost;
                     minimum=Mathf.Min(minimum,folkAlive);
                     for(int i=0;i<count;i++){
                         var person=folks[i];var sample=people[i];
@@ -368,7 +381,7 @@ namespace Amherst
             }
             Move10Line(minimum>=20&&frames>0&&mean<=1&&folkCostPeak<=1.8&&taken==8&&plants>1&&slip<=30,
                 Move10F($"anim124 crowd min={minimum} frames={frames} mean={mean:F3} peak={folkCostPeak:F3} ms near={seen} plants={plants} slide={slip:F2} mm peak={peak:F2} degrees/frame"));
-            Debug.Log(Move10F($"anim128 crowd peak frame={anim128Frame} survey={folkPeakParts.x:F3} spawn={folkPeakParts.y:F3} step={folkPeakParts.z:F3} ms collections={folkPeakParts.w:F0}"));
+            Debug.Log(Move10F($"anim128 crowd peak frame={anim128Frame} survey={folkPeakParts.x:F3} spawn={folkPeakParts.y:F3} step={folkPeakParts.z:F3} ms collections={folkPeakParts.w:F0} sample={peakSample} steer={peakSteer:F3}/{peakCount} crossing={peakSeek:F3} body={peakBody:F3}"));
             if(taken==8)Anim124Sheet("crowd");
             ReleaseCamera();FolkClear();
         }

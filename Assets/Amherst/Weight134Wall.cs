@@ -93,8 +93,57 @@ namespace Amherst
             var normal=new Vector3(view.normal.x,0,-view.normal.y);
             var wall=new Vector3(view.wall.x,root.position.y,-view.wall.y);
             float top=view.rail>0?root.position.y+view.rail:float.PositiveInfinity;
+            if(view.rail>0&&view.rail<1.31f*rig.WorldSize){
+                // The top carries the weight. The fingers extend across the rail.
+                var edge=new Vector3(wall.x,top,wall.z)-normal*.054f;
+                var across=Vector3.Cross(normal,Vector3.up);
+                if(Vector3.Dot(across,root.right)<0)across=-across;
+                across*=.208f*rig.WorldSize;
+                Weight134Press(rig,rig.left,edge-across,-normal,Vector3.down,w);
+                Weight134Press(rig,rig.right,edge+across,-normal,Vector3.down,w);
+                return;
+            }
             Weight134Palm(rig.left,root,wall,normal,w,top);
             Weight134Palm(rig.right,root,wall,normal,w,top);
+        }
+
+        static Vector3 Weight134Pad(BodySide arm){
+            var pad=Arms29Palm(arm);
+            return pad+Vector3.Cross(Along77(arm),Across77(arm))*(arm.sign*.25f);
+        }
+
+        // Place the heel of the palm and blend both joints as the arm releases.
+        static void Weight134Press(CastRig rig,BodySide arm,Vector3 point,Vector3 fingers,Vector3 normal,float w,bool vault=false){
+            if(w<=0||!arm.digits[1,0]||!arm.digits[2,0]||!arm.digits[4,0])return;
+            var wrist=arm.wrist;
+            var hand=wrist.rotation;
+            Palm64(arm,fingers,normal);
+            var flat=wrist.rotation;
+            var goal=point+(wrist.position-Weight134Pad(arm));
+            if(vault){
+                Arms29Collar(rig,arm,goal-arm.upper.position,12*w);
+                Move10Draw(rig,arm,goal,w,.32f);
+            }
+            var upper=arm.upper.rotation;
+            var forearm=arm.lower.localRotation;
+            var pole=rig.body.right*(arm.sign*.72f)-rig.body.forward*.62f-Vector3.up*.32f;
+            Reach(arm.upper,arm.lower,wrist,goal,pole);
+            arm.upper.rotation=Quaternion.Slerp(upper,arm.upper.rotation,w);
+            arm.lower.localRotation=Quaternion.Slerp(forearm,arm.lower.localRotation,w);
+            wrist.rotation=Quaternion.Slerp(hand,flat,w);
+        }
+
+        Vector3 Weight134VaultPoint(CastRig rig){
+            var forward=Hit132World(m10Dir);
+            var right=Vector3.Cross(Vector3.up,forward);
+            return m10Edge+right*(.286f*rig.WorldSize)+forward*Mathf.Min(.051f,m10Depth*.38f);
+        }
+
+        void Weight134VaultHand(CastRig rig,float t){
+            // The clip holds the right palm from a quarter to two fifths of the vault.
+            float w=Move10Ease(.035f,.25f,t)*(1-Move10Ease(.41f,.61f,t));
+            if(w<=0||m10TopY-m10FromY<.48f||arms29Held!=0)return;
+            Weight134Press(rig,rig.right,Weight134VaultPoint(rig),Hit132World(m10Dir),Vector3.down,w,true);
         }
 
         static void Weight134Palm(BodySide arm,Transform root,Vector3 wall,Vector3 normal,float w,float top){

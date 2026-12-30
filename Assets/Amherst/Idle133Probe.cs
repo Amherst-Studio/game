@@ -18,7 +18,7 @@ namespace Amherst
             readonly Transform[] ends;
             readonly Vector3[] plants=new Vector3[2];
             bool sampled,pinned;
-            int count,index;
+            int count,index,handAt,footAt;
             float degrees,hand,foot,slide,miss;
             internal Idle133Meter(CastRig rig){
                 bones=new Transform[rig.named.Count];rig.named.Values.CopyTo(bones,0);
@@ -38,8 +38,8 @@ namespace Amherst
                     var at=ends[i].position;
                     if(sampled){
                         float step=Vector3.Distance(at,prior[i]);
-                        if(i<2)hand=Mathf.Max(hand,step);
-                        else foot=Mathf.Max(foot,step);
+                        if(i<2){if(step>hand){hand=step;handAt=count;}}
+                        else if(step>foot){foot=step;footAt=count;}
                     }
                     if(i>=2&&planted){
                         if(!pinned)plants[i-2]=at;
@@ -54,7 +54,7 @@ namespace Amherst
                 bool ok=count>0&&degrees<=25&&hand<=.06f&&foot<=.06f;
                 var line=System.FormattableString.Invariant($"{name},{part},{count},{bones[index].name},{degrees:F3},{degrees*60:F1},{hand*100:F2},{foot*100:F2},{slide*100:F2},{miss*100:F2}");
                 csv.WriteLine(line);
-                Debug.Log($"PROBE {(ok?"PASS":"FAIL")} idle133 {line}");
+                Debug.Log($"PROBE {(ok?"PASS":"FAIL")} idle133 {line} handFrame={handAt} footFrame={footAt}");
                 count=index=0;degrees=hand=foot=slide=0;miss=-1;pinned=false;
                 return ok;
             }

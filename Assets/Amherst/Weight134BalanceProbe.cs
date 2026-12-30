@@ -33,6 +33,12 @@ namespace Amherst
                 hx=2,hz=extent,walk=M10Radius,y0=y-.2f,y1=y+height};
         }
 
+        bool Weight134OnRail(BodySide arm){
+            var at=Weight134Pad(arm);
+            return Mathf.Abs(at.y-m10Block.y1)<.025f&&m10Block.Distance(Move10Map(at),out _)<=.01f&&
+                Mathf.Abs(Vector3.Dot(Along77(arm).normalized,Vector3.up))<.20f;
+        }
+
         IEnumerator Weight134CatchTest(string name,Vector2 at,Vector2 way,int kick){
             var end=new WaitForEndOfFrame();
             bool rail=name=="rail"||name=="wall-push",door=name=="door";
@@ -48,14 +54,14 @@ namespace Amherst
                 yield return Move10Frames(32);
                 int catches=Weight134Catches,braces=Weight134Braces,falls=Weight134Falls;
                 int rises=m10Recovered,restores=m10Resets,failed=m10Forced;
-                int photos=0,steps=0,planted=0,frame=-1;
+                int photos=0,steps=0,planted=0,frame=-1,railFrames=0;
                 float spread=0,reach=0,brace=0,rest=0,hand=0;
                 float force=Weight134Motion.Mass*kick;
                 var trace=new StringBuilder("frame,x,south,speed,capture,step,loaded,spread,brace,fallTime,doll,rising,handChange\n");
                 var wrist=activePerson.right.wrist.position;
                 var root=walker.position;
                 if(door){
-                    prop=GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    prop=Weight134Marker();
                     var panel=prop.transform;
                     panel.SetPositionAndRotation(new Vector3(at.x,m10Y+.98f,-at.y)-Hit132World(way)*.19f,
                         Quaternion.LookRotation(Vector3.Cross(Vector3.up,Hit132World(way))));
@@ -83,6 +89,7 @@ namespace Amherst
                     reach=Mathf.Max(reach,gap);
                     brace=Mathf.Max(brace,Weight134Brace);
                     if(b.Recovering&&b.Planted&&(Weight134Left.Planted||Weight134Right.Planted))planted++;
+                    if(name=="rail"&&Weight134OnRail(activePerson.left)&&Weight134OnRail(activePerson.right))railFrames++;
                     if(!down&&m10Vel.magnitude<.04f&&!b.Active&&rest==0)rest=(n+1)/60f;
                     bool shoot=fall?photos switch{
                         0=>true,1=>n>=3,2=>n>=6,3=>down,4=>down&&m10LimpTime>.42f,
@@ -98,7 +105,8 @@ namespace Amherst
                 if(fall)ok&=falls+1==Weight134Falls&&rises+1==m10Recovered&&hand<.17f&&steps==(kick==5?4:0);
                 else ok&=falls==Weight134Falls&&steps>=1&&steps<=4&&planted>0&&rest>0&&rest<1.55f&&spread>.32f&&
                     (rail?Weight134Braces==braces+1&&brace>.55f:door||steps==kick);
-                Move10Line(ok,Move10F($"weight134 {name} capture={reach:F3}m recovery={steps} loadFrames={planted} arms={spread:F2} brace={brace:F2} rest={rest:F2}s distance={(player-at).magnitude:F3}m falls={Weight134Falls-falls} stood={frame} hand={hand:F3}"));
+                if(name=="rail")ok&=railFrames>=6;
+                Move10Line(ok,Move10F($"weight134 {name} railFrames={railFrames} capture={reach:F3}m recovery={steps} loadFrames={planted} arms={spread:F2} brace={brace:F2} rest={rest:F2}s distance={(player-at).magnitude:F3}m falls={Weight134Falls-falls} stood={frame} hand={hand:F3}"));
             }finally{
                 m10HasBlock=false;
                 if(prop)Destroy(prop);
@@ -216,7 +224,9 @@ namespace Amherst
                 yield return Move10Frames(18);
                 var end=new WaitForEndOfFrame();
                 int vaults=m10Vaults,resets=m10Resets,photos=0,began=-1,left=-1,landed=-1;
-                float arrival=100;
+                float arrival=100,gripTravel=0,nearest=10;
+                int planted=0,continuous=0,previous=-1;
+                Vector3 lastPalm=default;
                 bool saved=false;
                 var across=new Vector2(-way.y,way.x);
                 for(int n=0;n<260;n++){
@@ -224,20 +234,32 @@ namespace Amherst
                     m10InDir=left<0?way:n==left+15?across:default;
                     yield return end;
                     if(Weight134Order.Vault&&began<0)began=n;
-                    if(m10State==M10.Vault&&left<0)left=n;
+                    if(m10State==M10.Vault){
+                        if(left<0)left=n;
+                        var hand=Weight134Pad(activePerson.right);
+                        float miss=(hand-Weight134VaultPoint(activePerson)).magnitude;
+                        nearest=Mathf.Min(nearest,miss);
+                        if(miss<=.028f){
+                            if(previous==n-1)gripTravel=Mathf.Max(gripTravel,(lastPalm-hand).magnitude);
+                            continuous=previous==n-1?continuous+1:1;
+                            planted=Mathf.Max(planted,continuous);
+                            lastPalm=hand;previous=n;
+                        }
+                    }
                     if(left>=0&&m10State==M10.Ground&&landed<0){
                         landed=n;
                         arrival=(player-m10To).magnitude;
                         saved=Weight134Order.Queued;
                     }
-                    if(began>=0&&photos<8&&n-began>=photos*12)Weight134Picture(photos++,way);
+                    int sample=photos switch{0=>0,1=>11,2=>21,3=>26,4=>30,5=>40,6=>58,_=>79};
+                    if(began>=0&&photos<8&&n-began>=sample)Weight134Picture(photos++,way);
                     yield return null;
                     if(landed>=0&&n>landed+42)break;
                 }
                 if(photos==8)Weight134SaveStrip("vault");
                 Move10Line(photos==8&&m10Resets==resets&&m10Vaults==vaults+1&&began>=0&&left-began>=4&&
-                    left-began<=8&&landed>left+40&&arrival<.025f&&saved&&!Weight134Order.Queued,
-                    Move10F($"weight134 vault load={began} launch={left} land={landed} mark={arrival:F4}m tapHeld={saved}"));
+                    left-began<=8&&landed>left+40&&arrival<.025f&&saved&&!Weight134Order.Queued&&planted>=4&&gripTravel<.025f,
+                    Move10F($"weight134 vault load={began} launch={left} land={landed} mark={arrival:F4}m tapHeld={saved} planted={planted} palmMiss={nearest*1000:F1}mm palmMotion={gripTravel*1000:F1}mm"));
             }finally{
                 m10InDir=default;m10InRun=m10HasBlock=false;Destroy(prop);
             }
@@ -263,13 +285,19 @@ namespace Amherst
                 person.vel=default;
                 var end=new WaitForEndOfFrame();
                 int impacts=Weight134Catches,falls=Weight134Falls,steps=0,other=0,photos=0,touch=-1;
-                float distance=0;
+                float distance=0,guard=0;
                 yield return Move10Frames(24);
                 var origin=person.map;
                 for(int n=0;n<155;n++){
                     m10InJog=true;m10InDir=touch<0?way:default;
                     yield return end;
                     if(touch<0&&Weight134Catches!=impacts)touch=n;
+                    if(touch<0&&Weight134Shield>.6f){
+                        var side=Weight134Side<0?activePerson.left:activePerson.right;
+                        var hand=side.wrist.position;
+                        if(hand.y>walker.position.y+1.02f)
+                            guard=Mathf.Max(guard,Vector3.Dot(hand-side.upper.position,walker.forward));
+                    }
                     steps=Mathf.Max(steps,Weight134Motion.Recoveries);
                     other=Mathf.Max(other,person.Weight134Walk.body.Recoveries);
                     distance=Mathf.Max(distance,(person.map-origin).magnitude);
@@ -278,12 +306,18 @@ namespace Amherst
                 }
                 if(photos==8)Weight134SaveStrip("person");
                 Move10Line(photos==8&&Weight134Catches==impacts+1&&Weight134Falls==falls&&touch>0&&steps>=1&&steps<=4&&
-                    other>=1&&other<=4&&distance>.035f&&person.rag==null,
-                    Move10F($"weight134 adult contact frame={touch} player={steps} pedestrian={other} displacement={distance:F3}m"));
+                    guard>.16f&&other>=1&&other<=4&&distance>.035f&&person.rag==null,
+                    Move10F($"weight134 adult contact frame={touch} forearm={guard:F3}m player={steps} pedestrian={other} displacement={distance:F3}m"));
             }finally{
                 m10InDir=default;m10InJog=false;
                 if(person.alive)FolkRemove(slot);
             }
+        }
+
+        struct Weight134StopSample {
+            internal int ticks,step;
+            internal float phase,grade,riser,speed,load,force,travel;
+            internal double predicted,velocity;
         }
 
         IEnumerator Weight134BrakeTest(Vector2 at,Vector2 way,Weight134Surface kind){
@@ -291,19 +325,36 @@ namespace Amherst
             var end=new WaitForEndOfFrame();
             yield return Move10Frames(14);
             try{
+                var start=player;
                 m10Vel=way*M10SprintSpeed;
                 Weight134Begin();
                 Weight134SoleTest=kind;
+                var study=new Weight134BrakeStudy{Speed=m10Vel.magnitude};
+                float peakError=0,expected=-1;
                 int pictures=0,loaded=0,steps=0;
                 float slip=0,force=0,rest=-1;
                 bool clean=true;
                 var entry=Weight134Footing.On(kind);
-                float expected=M10SprintSpeed/Mathf.Min(5.78f,9.81f*entry.Grip);
-                int frames=Mathf.CeilToInt((expected+.48f)*60);
+                float duration=M10SprintSpeed/Mathf.Min(5.78f,9.81f*entry.Grip);
+                int frames=Mathf.CeilToInt((duration+.48f)*60);
+                var trace=new Weight134StopSample[frames];
+                int count=0;
                 for(int i=0;i<frames;i++){
                     yield return end;
                     var b=Weight134Motion;
-                    if(b.Speed<.04f&&rest<0)rest=(i+1)/60f;
+                    // The coroutine can resume before the first motor update on the new material.
+                    if(b.Time<=0){yield return null;continue;}
+                    int ticks=(int)System.Math.Round(b.Time*Weight134Body.Hz);
+                    float grade=System.Numerics.Vector2.Dot(Weight134Floor.Gradient,Weight134Map(way));
+                    study.Read(ticks,grade,Weight134Floor);
+                    if(expected<0&&study.Speed<.04)expected=(float)b.Time;
+                    float travel=(player-start).magnitude;
+                    peakError=Mathf.Max(peakError,Mathf.Abs((float)study.Distance-travel));
+                    trace[count++]=new Weight134StopSample{
+                        ticks=ticks,step=b.Steps,phase=b.Phase,grade=grade,riser=Weight134Floor.Riser,
+                        speed=b.Speed,load=b.Load,force=b.Force,travel=travel,predicted=study.Distance,velocity=study.Speed
+                    };
+                    if(b.Speed<.04f&&rest<0)rest=(float)b.Time;
                     if(b.Slipping)slip+=b.Speed/60;
                     if(b.Load>0)force=Mathf.Max(force,b.Force/(entry.Grip*b.Load));
                     else if(b.Force>0)clean=false;
@@ -314,12 +365,20 @@ namespace Amherst
                     yield return null;
                 }
                 Weight134SaveStrip("traction-"+kind);
-                float distance=(player-at).magnitude;
-                float reference=M10SprintSpeed*.5f*expected;
-                bool ok=clean&&force<=1.001f&&pictures==8&&loaded>8&&Mathf.Abs(rest-expected)<.36f&&
-                    Mathf.Abs(distance-reference)<1.2f&&(entry.Grip>=.59f||slip>.5f);
-                Move10Line(ok,Move10F($"weight134 traction fixture {kind} {steps} steps {distance:F3}m expected~{reference:F3}m stop={rest:F3}s slip={slip:F3}m force={force:F3}"));
-            }finally{Weight134SoleTest=null;}
+                // Keep the actual support samples. Heights rounded in the picture logs can hide a change of grade.
+                var csv=new StringBuilder("ticks,step,phase,grade,riser,loadN,forceN,speed,expectedSpeed,meters,expectedMeters,errorMm\n");
+                for(int j=0;j<count;j++){
+                    var a=trace[j];
+                    csv.AppendLine(Move10F($"{a.ticks},{a.step},{a.phase:F5},{a.grade:R},{a.riser:R},{a.load:F3},{a.force:F3},{a.speed:F6},{a.velocity:F6},{a.travel:F6},{a.predicted:F6},{(a.travel-a.predicted)*1000:F3}"));
+                }
+                File.WriteAllText(Path.Combine(TestFolder,"weight134-traction-"+kind+".csv"),csv.ToString());
+                float distance=(player-start).magnitude;
+                // Half a tick of travel, plus two map quantization residuals.
+                float resolution=.5f*M10SprintSpeed/Weight134Body.Hz+.002f;
+                bool ok=clean&&force<=1.001f&&pictures==8&&loaded>8&&rest>0&&expected>0&&Mathf.Abs(rest-expected)<=1.001f/60&&
+                    study.Speed<.001&&peakError<=resolution&&(entry.Grip>=.59f||slip>.5f);
+                Move10Line(ok,Move10F($"weight134 traction fixture {kind} {steps} steps {distance:F3}m integral={study.Distance:F3}m peakError={peakError*1000:F2}mm limit={resolution*1000:F2}mm stop={rest:F3}/{expected:F3}s slip={slip:F3}m force={force:F3} clean={clean}"));
+            }finally{Weight134SoleTest=null;Weight134Plant=-1;}
         }
     }
 }

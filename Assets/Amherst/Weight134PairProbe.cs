@@ -74,7 +74,8 @@ namespace Amherst
             var guest=coop16Guests[Coop16Other()];
             var end=new WaitForEndOfFrame();
             string name=cut?"guest-180":"guest-stop";
-            var trace=new StringBuilder("shown,x,south,speed,heading,step,support,phase,lean,bank,leftLock,rightLock,brake\n");
+            var trace=new StringBuilder("shown,x,south,speed,heading,step,support,phase,lean,bank,leftLock,rightLock,brake,minHipRatio,maxReachRatio\n");
+            Weight134BrakePose plant=default;
             float timeout=Time.realtimeSinceStartup+22;
             double began=-1,change=-1,now=0;
             int images=0,feet=0,contacts=0,last=0,rows=0;
@@ -95,11 +96,12 @@ namespace Amherst
                 lean=Mathf.Max(lean,b.Lean);
                 if(b.Support!=last){contacts++;last=b.Support;}
                 if(v.left.Planted||v.right.Planted)feet++;
+                if(cut)plant.Read(rig,b,b.Support<0?v.left.Planted:v.right.Planted);
                 rows++;
                 if(change<0&&peak>6.5f&&(b.Braking||b.Reversing)){change=now;from=at;}
                 angle=Mathf.Abs(Angle(Heading(way),guest.yaw))*Mathf.Rad2Deg;
                 if(change>=0&&turn<0&&angle>176&&speed>.3f)turn=(float)(now-change);
-                trace.AppendLine(Move10F($"{now:F4},{at.x:F4},{at.y:F4},{speed:F3},{guest.yaw:F3},{b.Steps},{b.Support},{b.Phase:F3},{b.Lean:F2},{b.Bank:F2},{v.left.Planted},{v.right.Planted},{b.Braking}"));
+                trace.AppendLine(Move10F($"{now:F4},{at.x:F4},{at.y:F4},{speed:F3},{guest.yaw:F3},{b.Steps},{b.Support},{b.Phase:F3},{b.Lean:F2},{b.Bank:F2},{v.left.Planted},{v.right.Planted},{b.Braking},{plant.height:F4},{plant.reach:F4}"));
                 if(!cut&&change<0&&images<8&&now-began>=images*.4){
                     Weight134Picture(images++,way,rig.body);
                     if(images==8)Weight134SaveStrip("guest-start");
@@ -115,9 +117,9 @@ namespace Amherst
             File.WriteAllText(Path.Combine(TestFolder,"weight134-"+name+".csv"),trace.ToString());
             if(images==(cut?8:16))Weight134SaveStrip(name);
             float distance=(at-from).magnitude;
-            bool done=cut?angle>176&&turn>=.85f&&turn<1.78f:distance>3.1f&&distance<5.4f&&speed<.06f;
+            bool done=cut?plant.Pass&&angle>176&&turn>=.85f&&turn<1.78f:distance>3.1f&&distance<5.4f&&speed<.06f;
             Coop16Check(done&&change>began&&peak>6.6f&&lean>4&&contacts>=9&&feet>rows*.29f&&images==(cut?8:16),
-                "weight134 "+name,Move10F($"speed={peak:F2} lean={lean:F1} contacts={contacts} planted={feet}/{rows} distance={distance:F2} turn={turn:F2}s photos={images}"));
+                "weight134 "+name,Move10F($"speed={peak:F2} lean={lean:F1} contacts={contacts} planted={feet}/{rows} distance={distance:F2} turn={turn:F2}s photos={images} cutFrames={plant.samples} hip/H={plant.height:F3} reach/H={plant.reach:F3}"));
         }
 
         void Weight134SaveStrip(string name){

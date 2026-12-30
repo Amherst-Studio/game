@@ -23,6 +23,7 @@ namespace Amherst
             internal readonly Weight134View view=new();
             int frame=-3;
             Vector3 at;
+            Weight134Surface surface;
             double shown;
 
             internal void Read(int stamp,int person,float speed,int stride,in Coop29Pose pose,bool feet){
@@ -61,8 +62,10 @@ namespace Amherst
                     float elapsed=fresh?dt:Mathf.Min(.1f,interval);
                     int hint=packet.flags&7;
                     if(packet.flags==8)hint=8;
+                    if(fresh||(packet.phase<.5f?-1:1)!=b.Support)
+                        surface=game.Weight134Material(game.GroundKind(Move10Map(position),false));
                     b.Follow(elapsed,Weight134Map(dir*packet.speed),g.yaw,packet.phase,hint,grade,
-                        (packet.flags&136)==136);
+                        (packet.flags&136)==136,surface);
                     view.low=Mathf.MoveTowards(view.low,(packet.flags&16)!=0?1:0,elapsed*3.6f);
                     view.brace=Mathf.MoveTowards(view.brace,((packet.flags>>5)&3)/3f,elapsed*8);
                 }
