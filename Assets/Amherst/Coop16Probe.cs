@@ -662,9 +662,14 @@ namespace Amherst
                 Coop16Check(Coop29Empty(),"clean local session after leaving");
                 yield return Coop16Wait(4);
                 coop16PeerStage=-1;
+                // As if this guest had left while two people were on the phone about them.
+                heat132Caller=701;heat132Other=702;heat132Late=true;
                 yield return Coop29Connect();
                 yield return Coop16Until(()=>Coop29Connected()&&coop16CarsHeard&&coop16FolkHeard,45);
                 Coop16Check(coop16Waited,"late join sees players, traffic and crowd");
+                Coop16Check(coop16FolkHeard&&coop16PoliceStamp<0&&heat132Caller==-1&&heat132Other==-1,
+                    "no caller of the last session with the first crowd",$"{heat132Caller} {heat132Other} police {coop16PoliceStamp}");
+                heat132Late=false;
             }else{
                 yield return Coop16Until(()=>!Coop29Connected(),25);
                 Coop16Check(coop16Waited,"guest left during play");

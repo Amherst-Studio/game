@@ -45,6 +45,7 @@ namespace Amherst
             if(coop16Client)while(coop16Spare.Count+coop16CarTracks.Count<2*Coop16CarsMost+24)coop16Spare.Push(new Coop16Track());
             if(coop16Client&&bus30Seat!=null)Bus30Leave(false);
             coop16CarCount=0;coop16CarsHeard=coop16FolkHeard=false;coop16FolkLocal=true;coop16PoliceFor=-1;
+            heat132Caller=heat132Other=-1;     // the next session can give their numbers to someone else
             coop16FarCars=coop16FarWant=coop16FarFolk=0;
             Array.Clear(coop16Folk,0,coop16Folk.Length);Array.Clear(coop16Heat,0,coop16Heat.Length);
             for(int i=0;i<FolkCapacity;i++){if(coop16FolkTracks[i]==null)coop16FolkTracks[i]=new Coop16Track();coop16FolkTracks[i].Clear();coop16Reported[i]=-1;}
@@ -266,8 +267,8 @@ namespace Amherst
                 if(!s.on)continue;
                 if(!f.alive){
                     // Only the receiving camera knows which side of a guest's street is visible.
-                    // A courier steps out of the van the guest is looking at.
-                    if(!s.dead&&!s.held&&!s.drawn&&(s.flags&~1)==0&&(s.wear&Worker22)==0&&s.id!=rage27Mirror&&folkAlive>=20&&CrowdSeen99(s.map)){
+                    // A courier steps out of the van the guest is looking at. A caller must show, or nobody can talk them out of it.
+                    if(!s.dead&&!s.held&&!s.drawn&&(s.flags&~1)==0&&(s.wear&Worker22)==0&&s.id!=rage27Mirror&&s.id!=heat132Caller&&s.id!=heat132Other&&folkAlive>=20&&CrowdSeen99(s.map)){
                         if(crowdHeldId101[i]!=s.id){crowdHeldId101[i]=s.id;crowdHeld101[i]=Coop16Now;}
                         // A street the guest keeps watching fills from its far end.
                         if(Coop16Now-crowdHeld101[i]<4||(s.map-FolkEye).sqrMagnitude<60*60)continue;
@@ -329,6 +330,9 @@ namespace Amherst
             return true;
         }
         void Coop16HearPolice(Net16Reader r){
+#if AMHERST_TESTS
+            if(heat132Late)return;
+#endif
             ref var m=ref coop29Police;
             if(!m.Read(r)||Coop16Overtaken(ref coop16PoliceStamp,m.stamp)||!street13On)return;
             HearAir73(in m);

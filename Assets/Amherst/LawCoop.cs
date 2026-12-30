@@ -8,6 +8,7 @@ namespace Amherst
     {
         // The common runner supplies the connections, delayed transport, stages,
         // bandwidth check, leave/rejoin and final teardown.
+        static bool heat132Late;     // the crowd arrives before the first word of the police
         int Coop29LawCar(int seat,float reach){
             var at=seat==0?player:coop16Guests[seat].map;
             for(int i=0;i<street13Cops.Length;i++){
@@ -153,7 +154,7 @@ namespace Amherst
                     if(first==0)walking=false;else coop16Guests[first].flags&=~F16Walking;
                     g.flags=F16Riding;g.seat=first;
                     Coop16Raise(first,1,1);
-                    Coop16Check(Coop29Stars(first)==1&&Coop29Stars(second)==1,"driver and rider share crime");
+                    Coop16Check(Coop29Stars(first)==1&&Coop29Stars(second)==0,"a passenger is not wanted for the driver");
                 }finally{
                     g.flags=flags;g.seat=seat;
                     if(first==0)walking=true;else coop16Guests[first].flags|=F16Walking;
