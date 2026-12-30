@@ -49,23 +49,25 @@ namespace Amherst {
 
             IEnumerator Measure(string label,bool flight,bool up){
                 int rests=0,peaks=0,count=0,images=0;
-                float previous=0,peak=0,jump=0;
+                float previous=0,peak=0,jump=0,previousPhase=-1;
+                int previousLeg=-1;
                 bool valid=flight?Switch30Flying&&!Switch30Near:active72;
                 float rate=flight?(up?1:Switch30Up/Switch30DownTime):Switch30Up/duration72;
                 float maximum=(gfx15.blur==1?.18f:gfx15.blur==2?.09f:0)*rate;
                 // Independent clock boundaries catch a changed pause or a shifted shutter.
                 float[] starts={0,.56f,1.09f},ends={.48f,1.01f,1.61f};
-                while(valid&&Time.realtimeSinceStartupAsDouble<deadline){
+                bool reported=false;
+                while((flight?Switch30Flying:active72)&&Time.realtimeSinceStartupAsDouble<deadline){
                     // Depart runs at the end of the landing frame. It still shows the first rest.
                     if(!up||count!=0)yield return Switch30Frame;
                     if(!flight&&active72&&(!passed72||black72>0)){
-                        valid=zoom132Strength==0&&zoom132Pass?.recorded!=Time.frameCount;
+                        valid&=zoom132Strength==0&&zoom132Pass?.recorded!=Time.frameCount;
                         continue;
                     }
                     float t=flight?(up?Switch30Clock:(Switch30End-Switch30Clock)*Switch30Up/Switch30DownTime):
                         Switch30Up*(1-zoom72/duration72);
                     if(flight&&!up&&t>Switch30Up){
-                        valid=Switch30Flying&&zoom132Strength==0&&zoom132Pass?.recorded!=Time.frameCount&&!gfx15Blur.active;
+                        valid&=Switch30Flying&&zoom132Strength==0&&zoom132Pass?.recorded!=Time.frameCount&&!gfx15Blur.active;
                         continue;
                     }
                     float actual=zoom132Strength,expected=0;
@@ -78,11 +80,20 @@ namespace Amherst {
                         float u=(t-starts[leg])/(ends[leg]-starts[leg]);
                         float speed=1-(2*u-1)*(2*u-1);
                         expected=maximum*speed*speed;
-                        if(Mathf.Abs(u-.5f)<.025f&&actual>=.99f*maximum)peaks|=1<<leg;
-                        // Don't compare across a midpoint that falls between two pictures.
+                        valid&=Mathf.Abs(zoom132Speed-speed)<.00001f;
+                        // The unscaled flight clock can cross the peak during a capture.
                         float phase=up?u:1-u;
-                        if(phase<=.5f)valid&=actual>=previous;
-                        if(phase>=.5f+rate/60/(ends[leg]-starts[leg]))valid&=actual<=previous;
+                        if(previousLeg==leg){
+                            if(phase<=.5f)valid&=actual>=previous;
+                            if(previousPhase>=.5f)valid&=actual<=previous;
+                            if(previousPhase<=.5f&&phase>=.5f){
+                                // Verify the unsampled apex too. A slow frame may miss the top one percent.
+                                Zoom132Altitude((starts[leg]+ends[leg])*.5f,out float apex);
+                                float gap=(phase-previousPhase)*(ends[leg]-starts[leg]);
+                                if(Mathf.Abs(apex-1)<.00001f&&gap<=.066f)peaks|=1<<leg;
+                            }
+                        }
+                        previousLeg=leg;previousPhase=phase;
                     }
                     bool drawn=zoom132Pass?.recorded==Time.frameCount;
                     valid&=Mathf.Abs(actual-expected)<.00001f&&drawn==(actual>0)&&!gfx15Blur.active;
@@ -112,7 +123,10 @@ namespace Amherst {
                         Debug.Log($"PROBE zoom132 {file} step={t:F5} strength={actual:F6}");
                         images++;
                     }
-                    if(!valid)Debug.LogError($"PROBE FAIL zoom132 {label} step={t} expected={expected} actual={actual} pass={drawn}");
+                    if(!valid&&!reported){
+                        Debug.LogError($"PROBE FAIL zoom132 {label} step={t} expected={expected} actual={actual} pass={drawn}");
+                        reported=true;
+                    }
                     if(flight?(up?Switch30Clock>=Switch30Up:!Switch30Flying):!active72)break;
                 }
                 valid&=rests==15&&peaks==7&&jump<=.15f&&images==(maximum>0?5:0);

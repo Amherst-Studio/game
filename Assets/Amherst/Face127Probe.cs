@@ -325,18 +325,21 @@ namespace Amherst
                 }
                 for(int i=0;i<20;i++)yield return frame;
                 long ticks=0,bytes=0;
-                int full=0,over=0,ninth=0,moved=0;
+                int full=0,over=0,ninth=0,moved=0,selected=0;
                 const int frames=96;
                 for(int n=0;n<frames;n++){
                     yield return frame;
                     ticks+=face127Ticks;bytes+=face127Bytes;
                     if(face127Count==8)full++;
                     if(face127Count>8)over++;
-                    for(int i=0;i<8;i++)if(Face127Read(cast[i],out float open,out _)&&open>.1f)moved|=1<<i;
+                    for(int i=0;i<8;i++){
+                        if(cast[i].person.face127.selected)selected|=1<<i;
+                        if(Face127Read(cast[i],out float open,out _)&&open>.1f)moved|=1<<i;
+                    }
                     if(Face127Read(cast[8],out _,out _))ninth++;
                 }
                 double ms=ticks*1000.0/Stopwatch.Frequency/frames;
-                Check(full==frames&&over==0&&ninth==0&&moved==255,$"eight nearby silent lines {full}/{frames} over={over} ninth={ninth} moved={moved:X}");
+                Check(full==frames&&over==0&&ninth==0&&moved==255,$"eight nearby silent lines {full}/{frames} over={over} ninth={ninth} moved={moved:X} selected={selected:X}");
                 Check(ms>0&&ms<.15&&bytes==0,$"mean {ms:F4} ms allocations {bytes} bytes");
                 // Swapping the first and last rules out simply keeping the first eight.
                 var close=cast[0].body.position;

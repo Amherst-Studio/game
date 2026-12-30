@@ -190,21 +190,26 @@ namespace Amherst
 #endif
             Face127Prepare();
             Face127Refresh();
-            int count=0;
+            int count=0,speakers=0;
             var eye=Valley.CamPos;
             for(int i=0;i<face127Live.Count;i++){
                 var face=face127Live[i];
                 Vector3 at=face.head.position,offset=at-eye;
                 float d=offset.sqrMagnitude;
-                if(d>196||count==Face127Limit&&d>=face127Range[count-1]||!face.skin.enabled)continue;
-                if(!Face127Speaking(face.head)){
-                    if(!Valley.Visible(at,.14f)||Vector3.Dot(offset,face.Forward)>.05f)continue;
+                if(d>196||!face.skin.enabled)continue;
+                // A nearby idle face must not take the last speaking slot.
+                bool line=Face127Speaking(face.head);
+                if(count==Face127Limit){
+                    bool lastSpeaks=speakers==count;
+                    if(line==lastSpeaks?d>=face127Range[count-1]:lastSpeaks)continue;
                 }
+                if(!line&&(!Valley.Visible(at,.14f)||Vector3.Dot(offset,face.Forward)>.05f))continue;
                 int pos=Mathf.Min(count,Face127Limit-1);
-                while(pos>0&&d<face127Range[pos-1]){
+                while(pos>(line?0:speakers)&&(line&&pos>speakers||d<face127Range[pos-1])){
                     face127Range[pos]=face127Range[pos-1];face127Pick[pos]=face127Pick[pos-1];pos--;
                 }
                 face127Range[pos]=d;face127Pick[pos]=face;
+                if(line&&speakers<Face127Limit)speakers++;
                 if(count<Face127Limit)count++;
             }
             for(int i=0;i<face127Count;i++)face127Last[i].selected=false;

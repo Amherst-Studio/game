@@ -381,9 +381,9 @@ namespace Amherst
                 int shots=guns27ArmedShots;
                 castTaps.Add(Key.Z);yield return null;castTaps.Remove(Key.Z);
                 yield return Guns27Wait(.4f);
-                Guns27Check(guns27Shooter.state==1&&guns27Shooter.slot==slot,"struck: about to draw",$"state={guns27Shooter.state} slot={guns27Shooter.slot}");
+                Guns27Check(guns27Shooter.state is 1 or 2&&guns27Shooter.slot==slot,"struck: preparing or drawing",$"state={guns27Shooter.state} slot={guns27Shooter.slot}");
                 Guns27Check(!Guns27Provoke(other),"one armed person at a time",$"state={guns27Shooter.state}");
-                bool drew=false,ran=false,pictured=false;float low=Street13MaxHealth;
+                bool drew=guns27Shooter.state==2,ran=false,pictured=false;float low=Street13MaxHealth;
                 for(t=0;t<30&&!ran;t+=Mathf.Min(.066f,Time.deltaTime)){
                     Guns27NoCars();low=Mathf.Min(low,street13Health);street13Health=Street13MaxHealth;
                     drew|=guns27Shooter.state==2;
@@ -470,6 +470,19 @@ namespace Amherst
                 Guns27PadState(1,0);yield return Guns27Wait(1.6f);
                 Guns27Check(guns27Mag==12,"X reloads",$"mag={guns27Mag}");
                 Guns27PadState(0,0);
+                before=guns27Mag;
+                Guns27Buttons(true,true);yield return Guns27Wait(1);
+                Guns27Buttons(true,false);yield return Guns27Wait(.45f);
+                fired=before-guns27Mag;
+                Guns27Check(fired>=3&&fired<=4,"held mouse matches trigger",$"fired={fired}");
+                before=guns27Mag;
+                for(int n=0;n<2;n++){
+                    Guns27Buttons(true,true);yield return null;
+                    Guns27Buttons(true,false);yield return null;
+                }
+                yield return Guns27Wait(.75f);
+                Guns27Check(before-guns27Mag==2,"quick clicks survive cooldown",$"fired={before-guns27Mag}");
+                Guns27Buttons(false,false);yield return Guns27Wait(1.1f);
                 // Walking goes on while aiming.
                 var start=player;
                 Guns27PadState(1,0);castHeld.Add(Key.W);

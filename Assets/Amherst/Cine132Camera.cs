@@ -13,6 +13,13 @@ namespace Amherst
         }
         readonly Cine132Shot[] cine132Shots=new Cine132Shot[3];
         int cine132Count,cine132Cut;
+        int cine134CutFrame=-2;
+
+        void Cine134Cut(){
+            cine134CutFrame=Time.frameCount;
+            Blur129.cut=true;
+            CutHistory();
+        }
         float cine132Time,cine132Length,cine132Held;
         UnityEngine.InputSystem.Controls.ButtonControl cine132Button;
         Vector3 cine132Face,cine132Hero,cine132Axis,cine132Mark;
@@ -74,7 +81,7 @@ namespace Amherst
             cine132Body.rig.steps48.Clear48();
             Cine132Pose(0);
             cine132Face=EyesTalk32(cine132Body.rig);
-            town.NearObstacles(mark,Outlook+4,slideWalls,slidePosts);
+            Cine134Obstacles();
             cine132Count=0;
             if(!Cine132Add(cine132End?Cine132Angle.Portrait:Cine132Angle.Wide))return false;
             if(walking&&direction.sqrMagnitude>=1&&direction.sqrMagnitude<=16)
@@ -142,15 +149,39 @@ namespace Amherst
             return false;
         }
 
-        bool Cine132Clear(Vector3 eye){
+        void Cine134Obstacles(){
+            var mark=Move10Map(cine132Mark);
+            town.NearObstacles(mark,Outlook+4,slideWalls,slidePosts);
+            if(solid8==null)return;
+            // Street furniture can have a narrow collider outside the camera's tree list.
+            int count=solid8.Query(mark,9,solid8Found);
+            for(int i=0;i<count;i++){
+                var s=solid8Found[i];
+                if(s.dead||(s.c-mark).sqrMagnitude>81||s.y1<cine132Face.y-.55f||s.y0>cine132Face.y+.25f)continue;
+                if(s.source is Solid8Source.Pole or Solid8Source.Post||
+                    s.source==Solid8Source.Prop&&s.Reach<.6f)
+                    slidePosts.Add(new Vector3(s.c.x,s.c.y,s.Reach));
+            }
+        }
+
+        bool Cine132Clear(in ViewTalk32 view,Cine132Angle angle){
+            var eye=view.eye;
             Vector2 from=Move10Map(eye),to=Move10Map(cine132Face);
             if(Cine132Crowded(from,to,.36f))return false;
             var delta=to-from;
             var near=from+delta*Mathf.Clamp01(Vector2.Dot(player-from,delta)/Mathf.Max(.01f,delta.sqrMagnitude));
             if((near-player).sqrMagnitude<(walking?.24f*.24f:1.36f*1.36f))return false;
             var edge=Vector3.Cross(Vector3.up,(cine132Face-eye).normalized)*.15f;
-            return ClearTalk32(cine132Face,eye)&&Guns27Sight(eye-edge,cine132Face-edge)&&
-                Guns27Sight(eye+edge,cine132Face+edge);
+            if(!ClearTalk32(cine132Face,eye)||!Guns27Sight(eye-edge,cine132Face-edge)||
+                !Guns27Sight(eye+edge,cine132Face+edge))return false;
+            if(Screened(from,delta.normalized,delta.magnitude))return false;
+            if(!walking||angle==Cine132Angle.Portrait)return true;
+            if(Vector3.Dot(view.turn*Vector3.forward,cine132Hero-eye)<=0)return angle==Cine132Angle.Wide;
+            // A thin pole can fall between all three rays.
+            if(Posts36(view,cine132Face,cine132Hero,foreground:true)!=0)return false;
+            var middle=(cine132Face+cine132Hero)*.5f;
+            return !Cine132Crowded(from,Move10Map(cine132Hero),.32f)&&
+                ClearTalk32(cine132Hero,eye)&&ClearTalk32(middle,eye);
         }
         bool Cine132Add(Cine132Angle angle){
             var shot=new Cine132Shot{angle=angle};
@@ -160,7 +191,7 @@ namespace Amherst
         }
         bool Cine132Place(ref Cine132Shot shot){
             // Match eyelines across the cut. Try the reverse side before tightening the frame.
-            for(;shot.take<6;shot.take++){
+            for(;shot.take<12;shot.take++){
                 float sign=((shot.take+cine132Row)&1)==0?1:-1;
                 var side=Vector3.Cross(Vector3.up,cine132Axis)*sign;
                 int pair=shot.take/2;
@@ -170,14 +201,16 @@ namespace Amherst
                     view=ShoulderView36(cine132Face,cine132Hero,side);
                 }else{
                     bool wide=shot.angle==Cine132Angle.Wide;
-                    float distance=wide?5.1f-pair*.9f:1.55f-pair*.22f;
-                    float degrees=wide?65+pair*24:23+pair*14;
+                    int step=pair%3;
+                    float distance=wide?5.1f-step*.9f:1.55f-step*.22f;
+                    float degrees=wide?65+step*24:23+step*14;
+                    if(pair>=3)degrees+=wide?-12:21;
                     var back=Quaternion.AngleAxis(degrees*sign,Vector3.up)*cine132Axis;
                     var eye=cine132Face+back*distance+Vector3.up*(wide?.32f:.025f);
                     var aim=cine132Face-Vector3.up*(wide?.62f:.13f)+cine132Axis*(wide?.55f:.1f);
-                    view=new ViewTalk32(eye,Quaternion.LookRotation(aim-eye),wide?42+pair*5:30+pair*4);
+                    view=new ViewTalk32(eye,Quaternion.LookRotation(aim-eye),wide?42+step*5:30+step*4);
                 }
-                if(!Cine132Clear(view.eye))continue;
+                if(!Cine132Clear(view,shot.angle))continue;
                 shot.view=view;return true;
             }
             return false;
@@ -185,7 +218,7 @@ namespace Amherst
 
         bool Cine132Frame(float dt){
             if(!cine132Body.root||!cine132Body.rig.head)return false;
-            town.NearObstacles(Move10Map(cine132Mark),Outlook+4,slideWalls,slidePosts);
+            if(cine132Cut>=0)Cine134Obstacles();
             var button=Actions.Cine132Held(Cmd.Cancel)??Actions.Cine132Held(Cmd.Phone);
             if(button!=cine132Button){cine132Button=button;cine132Held=0;}
             if(button!=null)cine132Held+=Time.unscaledDeltaTime;
@@ -207,15 +240,15 @@ namespace Amherst
                 t<(cine132End?.42f:.26f)?0:t<(cine132End?.68f:.56f)?1:2;
             ref var shot=ref cine132Shots[cut];
             bool changed=cut!=cine132Cut;
-            if(!Cine132Clear(shot.view.eye)){
+            if(!Cine132Clear(shot.view,shot.angle)){
                 shot.take++;
                 if(!Cine132Place(ref shot))return false;
                 changed=true;
             }
-            if(changed)CutCamera();
             cine132Cut=cut;
             var v=shot.view;
             HoldCamera(v.eye,v.eye+v.turn*Vector3.forward*10,v.fov);
+            if(changed)Cine134Cut();
             cine132Camera=true;
             FocusTalk32((v.eye-cine132Face).magnitude,shot.angle==Cine132Angle.Wide?0:.72f);
             return true;
@@ -230,7 +263,7 @@ namespace Amherst
         void Cine132Stop(){
             cine132Row=-1;
             if(cine132Camera){
-                ReleaseCamera();CutCamera();FocusTalk32(0,0);
+                ReleaseCamera();Cine134Cut();FocusTalk32(0,0);
                 cine132Camera=false;
             }
             if(cine132Body==null)return;

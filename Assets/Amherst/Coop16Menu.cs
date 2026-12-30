@@ -222,7 +222,11 @@ namespace Amherst
         void Name132Keys(bool open){
             name132Card.EnableInClassList("editing",open);
             if(open)name132Replace=name132Field.textSelection.cursorIndex!=name132Field.textSelection.selectIndex;
-            else if(((UiButton)i5aKeyboard[0]).text=="a")Name132Key("SHIFT");
+            else{
+                // Done belongs to the keyboard even when focus returns to the name this frame.
+                name132Frame=Time.frameCount;
+                if(((UiButton)i5aKeyboard[0]).text=="a")Name132Key("SHIFT");
+            }
             I5aText((UiButton)i5aKeyboard[36],open?"-":".");
             I5aText((UiButton)i5aKeyboard[37],open?"'":":");
             I5aText((UiButton)i5aKeyboard[38],open?"SPACE":"-");

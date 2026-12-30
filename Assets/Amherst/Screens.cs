@@ -163,9 +163,11 @@ namespace Amherst
                         case NavigationMoveEvent.Direction.Right:col=(col+1)%10;break;
                         default:return;
                     }
+                    // The grid wraps. Don't let spatial navigation move focus a second time.
+                    i2Root.focusController.IgnoreEvent(ev);
+                    ev.StopImmediatePropagation();
                     i5aKeyboard[Mathf.Min(row*10+col,i5aKeyboard.childCount-1)].Focus();
-                    ev.StopPropagation();
-                });
+                },TrickleDown.TrickleDown);
                 var overlay=new VisualElement();
                 overlay.AddToClassList("i5a-key-overlay");
                 overlay.Add(i5aKeyboard);

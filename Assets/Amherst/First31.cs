@@ -149,8 +149,8 @@ namespace Amherst
         }
 
         bool Call132Hands()=>Guns27Out&&(Guns27Input(Cmd.Aim,Cmd.PadAim,false)||
-            Guns27Input(Cmd.Fire,Cmd.PadFire,false)||guns27Clicking||arms29Burst>0||
-            Guns27Input(Cmd.Reload,Cmd.PadReload,true));
+            Guns27Input(Cmd.Fire,Cmd.PadFire,true)||Guns27Input(Cmd.Fire,Cmd.PadFire,false)||
+            fire134Pending||guns27Clicking||arms29Burst>0||Guns27Input(Cmd.Reload,Cmd.PadReload,true));
 
         bool Calls125Local()=>Talk132Busy||call132Driving&&Valley.Time<call132LocalUntil||Call132Hands()||
             fireNear46||StreetStars>0||street13Outcome!=0||Move10Busy||Move10Limp||
