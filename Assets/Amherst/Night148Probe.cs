@@ -84,6 +84,37 @@ namespace Amherst
             Debug.Log($"NIGHT148 {name} hour={Valley.Hour:F2} weather={weather} linear RGB pool={pool} ground9m={edge} open={open} clothes={Read(chest,true)} GI={bounceLight.intensity.value} moon={sun.intensity:F4}");
         }
 
+        static GameObject Night150Card(out Material paint){
+            var card=GameObject.CreatePrimitive(PrimitiveType.Quad);
+            card.name="Night 18% gray";
+            card.GetComponent<Collider>().enabled=false;
+            card.transform.localScale=Vector3.one*.4f;
+            card.transform.rotation=Quaternion.LookRotation(Vector3.down,Vector3.forward);
+            paint=new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            paint.SetColor("_BaseColor",new Color(.18f,.18f,.18f).gamma);
+            paint.SetFloat("_Smoothness",0);
+            paint.SetFloat("_SpecularHighlights",0);
+            paint.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
+            var view=card.GetComponent<MeshRenderer>();
+            view.sharedMaterial=paint;
+            view.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+            card.SetActive(false);
+            return card;
+        }
+
+        void Night150ReadCard(Texture2D image,string name,Vector3 center){
+            var p=lens.WorldToScreenPoint(center);
+            Require(p.z>0&&p.x>=2&&p.y>=2&&p.x<image.width-2&&p.y<image.height-2,"night150 card outside "+name);
+            // A horizontal card is only a few pixels tall from seven meters away.
+            Vector3 rgb=default;
+            for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
+                var c=image.GetPixel((int)p.x+x,(int)p.y+y).linear;
+                rgb+=new Vector3(c.r,c.g,c.b);
+            }
+            rgb/=9;
+            Debug.Log($"NIGHT150 {name} gray18 linear RGB={rgb:F5} Y={Vector3.Dot(rgb,new Vector3(.2126f,.7152f,.0722f)):F5}");
+        }
+
         IEnumerator Night148Probe(){
             Require(!Valley.Headless&&nightRig!=null,"night148 needs graphics and street lights");
             string dir=Environment.GetEnvironmentVariable("AMHERST_SHOTS_DIR");
@@ -96,6 +127,7 @@ namespace Amherst
             var yard=Factions28Centre(0);
             var across=Factions28Across(0);
             var names=new[]{"pool","between","crossing","porches","field","woods","yard","rain"};
+            var card=Night150Card(out var paint);
             IEnumerator Ready(){
                 int quiet=0;
                 double limit=Time.realtimeSinceStartupAsDouble+45;
@@ -168,10 +200,24 @@ namespace Amherst
                         Night148Meter(image,names[i],forward);
                         File.WriteAllBytes(Path.Combine(dir,"night148-"+names[i]+".png"),image.EncodeToPNG());
                     }finally{Destroy(image);}
+                    // Keep the original pavement and clothing measurements unobstructed.
+                    if(i==0||i==4||i==5){
+                        var point=i==0?eye+forward*7:eye+forward*4.5f-side*.95f;
+                        card.transform.position=data.World(point,town.WalkLift(point)+(i==0?.12f:.55f));
+                        card.SetActive(true);
+                        for(int frame=0;frame<12;frame++)yield return null;
+                        yield return end;
+                        image=CaptureView();
+                        try{
+                            Night150ReadCard(image,names[i],card.transform.position);
+                            File.WriteAllBytes(Path.Combine(dir,"night150-card-"+names[i]+".png"),image.EncodeToPNG());
+                        }finally{Destroy(image);card.SetActive(false);}
+                    }
                     ReleaseCamera();
                 }
                 Debug.Log("NIGHT148 captured eight views");
             }finally{
+                Destroy(card);Destroy(paint);
                 ReleaseCamera();
                 lens.targetTexture=auditTarget=old;
                 target.Release();Destroy(target);
