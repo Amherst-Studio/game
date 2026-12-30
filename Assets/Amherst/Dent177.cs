@@ -4,6 +4,7 @@ using Unity.Collections;
 using Unity.Jobs;
 using UnityEngine;
 using UnityEngine.Rendering;
+using Clock=System.Diagnostics.Stopwatch;
 using S=Amherst.Dent177Solver;
 
 namespace Amherst
@@ -16,6 +17,58 @@ namespace Amherst
             internal bool reset=true,clear=true;
             internal Vector3[] points,delta;
             internal int[] parent;
+            internal int dent184Misses,dent184Part,dent184A,dent184B;
+            internal float dent184Ratio;
+            // Only revisit the neighborhood of a tight edge after the broad sweeps.
+            int[] dent184Head,dent184Next,dent184Corners,dent184Queue;
+            bool[] dent184Queued;
+            int dent184Read,dent184Write,dent184Count;
+            void Dent184Push(int root){
+                if(dent184Queued[root])return;
+                dent184Queued[root]=true;
+                dent184Queue[dent184Write++]=root;dent184Count++;
+                if(dent184Write==dent184Queue.Length)dent184Write=0;
+            }
+            void Dent184Relax(Crash8Shape_ body){
+                dent184Misses=0;dent184Ratio=1;dent184Part=dent184A=dent184B=0;
+                int e=0;
+                for(int part=0;part<body.parts.Count;part++){
+                    var panel=body.parts[part];
+                    for(int t=0;t<panel.triangles.Length;t++,e++){
+                        int i=dent184Corners[e],j=dent184Corners[e%3==2?e-2:e+1];
+                        int a=parent[i],b=parent[j];
+                        if(a==b)continue;
+                        var edge=points[j]-points[i];
+                        float sq=(edge+(delta[b]-delta[a])).sqrMagnitude;
+                        if(sq<=edge.sqrMagnitude*1.49f)continue;
+                        Dent184Push(a);
+                        float ratio=Mathf.Sqrt(sq/edge.sqrMagnitude);
+                        if(ratio>1.25f)dent184Misses++;
+                        if(ratio<=dent184Ratio)continue;
+                        dent184Ratio=ratio;dent184Part=part;
+                        dent184A=i-panel.dent177Start;dent184B=j-panel.dent177Start;
+                    }
+                }
+                // A later correction can pull either neighbor back over the limit.
+                while(dent184Count>0){
+                    int a=dent184Queue[dent184Read++];
+                    if(dent184Read==dent184Queue.Length)dent184Read=0;
+                    dent184Queued[a]=false;dent184Count--;
+                    for(int k=dent184Head[a];k>=0;k=dent184Next[k]){
+                        int i=dent184Corners[k],first=k-k%3;
+                        for(int t=first;t<first+3;t++){
+                            int j=dent184Corners[t],b=parent[j];
+                            if(a==b)continue;
+                            var edge=points[j]-points[i];
+                            var bent=edge+(delta[b]-delta[a]);
+                            if(bent.sqrMagnitude<=edge.sqrMagnitude*1.49f)continue;
+                            var adjust=bent*(.5f*(1-1.2f*Mathf.Sqrt(edge.sqrMagnitude/bent.sqrMagnitude)));
+                            delta[a]+=adjust;delta[b]-=adjust;
+                            Dent184Push(a);Dent184Push(b);
+                        }
+                    }
+                }
+            }
 
             internal Dent177Frame(Crash8Shape_ body,int count){
                 var box=body.parts[0].bounds;
@@ -50,12 +103,33 @@ namespace Amherst
                         parent[at]=id;
                     }
                     var tri=part.triangles;
+                    if(part.paint){
+                        var sides=new Dictionary<(int,int),int>(tri.Length/2);
+                        part.dent184Opposite=new int[tri.Length];
+                        for(int k=0;k<tri.Length;k++){
+                            int a=tri[k],b=tri[k%3==2?k-2:k+1],c=tri[k%3==0?k+2:k-1];
+                            if(sides.TryGetValue((b,a),out int other))part.dent184Opposite[k]=other;
+                            else {sides[(a,b)]=c;part.dent184Opposite[k]=-1;}
+                        }
+                    }
                     for(int t=0;t<tri.Length;t++){
                         int a=part.dent177Start+tri[t],b=part.dent177Start+tri[t%3==2?t-2:t+1];
                         if((points[a]-points[b]).sqrMagnitude<.002f*.002f)parent[Root(b)]=Root(a);
                     }
                 }
                 for(int i=0;i<at;i++)parent[i]=Root(i);
+                int edges=0;foreach(var part in body.parts)edges+=part.triangles.Length;
+                dent184Head=new int[at];Array.Fill(dent184Head,-1);
+                dent184Next=new int[edges];dent184Corners=new int[edges];
+                dent184Queued=new bool[at];dent184Queue=new int[at];
+                int e=0;
+                foreach(var part in body.parts){
+                    foreach(int index in part.triangles){
+                        dent184Corners[e]=part.dent177Start+index;
+                        int root=parent[dent184Corners[e]];
+                        dent184Next[e]=dent184Head[root];dent184Head[root]=e++;
+                    }
+                }
             }
             // Blend the rail response with local travel so a pole leaves a narrow center.
             internal readonly Vector3[] travel=new Vector3[S.Count];
@@ -99,6 +173,7 @@ namespace Amherst
                     }
                     if(!changed)break;
                 }
+                Dent184Relax(body);
                 foreach(var part in body.parts){
                     for(int i=0;i<part.work.Length;i++){
                         int k=part.dent177Start+i;
@@ -124,19 +199,36 @@ namespace Amherst
             m.SetVertexBufferParams(n,new VertexAttributeDescriptor(VertexAttribute.Position),
                 new VertexAttributeDescriptor(VertexAttribute.Normal,stream:1),
                 new VertexAttributeDescriptor(VertexAttribute.Tangent,dimension:4,stream:2),
-                new VertexAttributeDescriptor(VertexAttribute.TexCoord0,dimension:2,stream:3));
+                new VertexAttributeDescriptor(VertexAttribute.TexCoord0,dimension:p.paint?4:2,stream:3));
             m.SetVertexBufferData(p.rest,0,0,n,0);m.SetVertexBufferData(p.flat,0,0,n,1);
             if(tangent.Length==n)m.SetVertexBufferData(tangent,0,0,n,2);
-            if(uv.Length==n)m.SetVertexBufferData(uv,0,0,n,3);
+            if(p.paint){
+                p.dent184UV=new Vector4[n];
+                for(int i=0;i<uv.Length;i++)p.dent184UV[i]=uv[i];
+                m.SetVertexBufferData(p.dent184UV,0,0,n,3);
+            }else if(uv.Length==n)m.SetVertexBufferData(uv,0,0,n,3);
             m.triangles=p.triangles;m.bounds=p.local;
         }
         int dent177Cursor,dent177Frame=-1;
         double dent177Cost;
+        readonly double[] dent184Peak=new double[13];
+        [System.Diagnostics.Conditional("AMHERST_TESTS")]
+        void Dent184Time(int stage,long start){
+            dent184Peak[stage]=Math.Max(dent184Peak[stage],(Clock.GetTimestamp()-start)*1000.0/Clock.Frequency);
+        }
         bool Dent177Upload(Crash8Part p){
             int n=Math.Min(4096,p.work.Length-dent177Cursor);
             const MeshUpdateFlags flags=MeshUpdateFlags.DontRecalculateBounds;
+            long start=Clock.GetTimestamp();
             p.dent177Back.SetVertexBufferData(p.work,dent177Cursor,dent177Cursor,n,0,flags);
+            Dent184Time(2,start);start=Clock.GetTimestamp();
             p.dent177Back.SetVertexBufferData(p.normals,dent177Cursor,dent177Cursor,n,1,flags);
+            Dent184Time(3,start);
+            if(p.paint){
+                start=Clock.GetTimestamp();
+                p.dent177Back.SetVertexBufferData(p.dent184UV,dent177Cursor,dent177Cursor,n,3,flags);
+                Dent184Time(4,start);
+            }
             dent177Cursor+=n;
             if(dent177Cursor<p.work.Length)return false;
             // Publish only whole panels. Never draw a partially updated seam.

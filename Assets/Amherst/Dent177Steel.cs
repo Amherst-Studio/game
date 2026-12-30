@@ -34,21 +34,20 @@ namespace Amherst
                 float across=Abs(p.x-at)/width;
                 float depth=Dent177Depth(end,front)*(1-(.22f+.74f*corner)*Dent177Ramp(across*.76f));
                 float run=length-z;
-                float arch=Dent177Ramp((x/width-.49f)*2.1f)*Dent177Ramp((radius*2+.22f-p.y)*3.6f);
+                float nearArch=Dent177Ramp((x/width-.49f)*2.1f)*Dent177Ramp((radius*2+.22f-p.y)*3.6f);
                 float stop=front?length-arch-radius:.48f;
                 float press=Dent177Ramp((1.34f-run)/1.21f);
-                press*=1-arch*(1-Dent177Ramp((stop-run+.06f)/.55f));
-                float belt=Dent177Ramp((p.y-lampY+.18f)/.49f);
+                press*=1-nearArch*(1-Dent177Ramp((stop-run+.06f)/.55f));
+                float belt=Dent177Ramp((p.y-lampY+.22f)/.30f);
                 float shoulder=front?corner*Dent177Ramp(1-across)*Dent177Ramp((p.y-lampY+.19f)/.18f):0;
                 press+=shoulder*(Dent177Ramp((.77f-run)/.48f)-press);
                 // A diagonal ridge runs out into a shorter return fold behind the lamps.
-                float seam=run-(front?.59f:.48f)+.12f*x/width+.13f*corner*p.x;
-                float ridge=Unit(1-Abs(seam)/.44f);
-                float returnFold=Unit(1-Abs(seam+.27f)/.145f);
-                float crown=(.51f-.15f*Dent177Ramp(x/width))*ridge;
-                d.z=-sign*depth*press*(1-.16f*belt);
-                d.y=depth*(belt*(crown-.115f*returnFold+.11f*corner*press)-.09f*(1-belt)*press);
-                d.y+=depth*shoulder*(.32f*ridge-.22f*returnFold);
+                float seam=run-(front?.48f:.41f)+.29f*across+.11f*corner*p.x;
+                float ridge=Unit(1-Abs(seam)/.155f);
+                float trough=Unit(1-Abs(seam+.165f)/.12f);
+                float fold=(.54f*ridge-.24f*trough)*Unit(1.28f-.75f*across);
+                d.z=-sign*depth*press;
+                d.y=depth*(belt*(fold+.11f*corner*press)-.07f*(1-belt)*press);
                 // Leave room across the tread, including the inner shoulder.
                 if(front&&p.y<radius*2+.08f&&z>arch){
                     float overlap=Dent177Ramp((x-inner+.22f)/.22f)*Dent177Ramp((radius*2+.08f-p.y)*6);
@@ -64,10 +63,19 @@ namespace Amherst
                 float span=Unit(1-Math.Max(0,Abs(p.z-center.z)-.092f)/(.86f+.36f*Dent177Ramp((.64f-p.y)/.29f)));
                 float belt=1-.87f*Dent177Ramp((p.y/height-.56f)/.42f);
                 // Carry the lining through the full stroke before tapering toward the tunnel.
-                d.x=-side*Math.Min(.246f,load*1.12f)*Dent177Ramp(x/(width*.68f))*span*belt;
+                float line=p.y-center.y+.31f*Abs(p.z-center.z);
+                float rib=Unit(1-Abs(line-.19f)/.12f);
+                float crease=Unit(1-Abs(line)/.09f);
+                d.x=-side*Math.Min(.15f,load)*Dent177Ramp(x/(width*.68f))*span*belt*(.74f+.55f*crease-1.09f*rib);
                 d.y-=.033f*span*Dent177Ramp((p.y/height-.73f)*4)*Unit(load/.21f)*Unit(x/width);
             }
-            if(bend.top>0)d.y-=Math.Min(.21f,bend.top)*Dent177Ramp(p.y/height)*Dent177Ramp(1-z/2.45f);
+            if(bend.top>0){
+                var q=p-bend.dent184Roof;
+                float line=Abs(q.z+.36f*q.x);
+                float bow=Unit(1-Abs(line-.32f)/.16f);
+                float sag=Unit(1-line/.55f)-.42f*bow;
+                d.y-=bend.top*Dent177Ramp((p.y/height-.52f)*2.4f)*Unit(1.35f-Abs(q.x)*1.68f)*sag;
+            }
             return d;
         }
     }

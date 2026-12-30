@@ -11,8 +11,11 @@ namespace Amherst
     {
         sealed class Crash8Part {
             public MeshFilter filter;public MeshRenderer view;
+            internal Vector4[] dent184UV;
+            internal int[] dent184Opposite;
             internal int dent177Start;
             internal Mesh dent177Back;
+            internal Material[] dent184Broken;
             public Mesh stock,copy;
             public Vector3[] rest,off,work,normals,flat,scratch;
             public int[] triangles,whole,dead;
@@ -77,6 +80,7 @@ namespace Amherst
             Material paintB=which==1&&coachwork.TryGetValue(1,out var p1)?p1:null,paintC=which==1&&coachwork.TryGetValue(20,out var p20)?p20:null;
             Material lens=null;
             if(which==1)coachwork.TryGetValue(4,out lens);else finish.TryGetValue(14,out lens);
+            Crash8Inked();
             var root=Crash8BodyRoot(which);made.root=root;
             void Add(Transform body,MeshFilter filter){
                 var view=filter.GetComponent<MeshRenderer>();
@@ -97,6 +101,7 @@ namespace Amherst
                 var m=view.sharedMaterial;
                 part.paint=m!=null&&(m==paintA||m==paintB||m==paintC);
                 part.lens=m!=null&&m==lens&&box.max.z>1.5f;
+                if(part.lens)part.dent184Broken=new[]{part.materials[0],crash8DeadLamp};
                 part.glass=m!=null&&m==windshield;
                 if(part.glass)SamplePane80(made.pane80,part.rest,part.triangles,part.toBody);
                 part.copy.name=stock.name;
@@ -116,7 +121,6 @@ namespace Amherst
             }
             // Whatever was read but not on the body (wheels, steering wheel) is not kept.
             foreach(var rest in source.Values)Destroy(rest);
-            Crash8Inked();
             Crash8Cover(made.scratch,root,"Crash8 scrapes",Car10Ink(made));
             Crash8Cover(made.screen,root,"Crash8 windscreen cracks",crash8CrackInk);
             Crash8Cover(made.lamp,root,"Crash8 lamp cracks",crash8CrackInk);
@@ -179,11 +183,13 @@ namespace Amherst
         void Dent177Tick(){
             if(dent177Scheduled){
                 if(!dent177Job.IsCompleted)return;
+                long dent184Start=Stopwatch.GetTimestamp();
                 dent177Job.Complete();dent177Scheduled=false;
                 if(dent177Discard){dent177Discard=false;crash8Busy=null;return;}
                 crash8Busy.dent177.steel.bend=crash8Busy.dent177.solver.result[0];
                 crash8Busy.dent177.solver.offsets.CopyTo(crash8Busy.dent177.travel);
                 Dent177Worker(crash8Busy,dent177Hit);
+                Dent184Time(8,dent184Start);
                 return;
             }
             if(crash8Task!=null){
@@ -218,7 +224,7 @@ namespace Amherst
                 crash8Upload=0;
                 dent177Cursor=0;
                 if(blow.scrape)Dent177Worker(body,blow);
-                else Dent177Schedule(body,blow);
+                else {long start=Stopwatch.GetTimestamp();Dent177Schedule(body,blow);Dent184Time(7,start);}
             }
         }
         // Returns true when nothing is left to upload.
@@ -240,12 +246,16 @@ namespace Amherst
                 if(part.split){
                     part.split=false;
                     LifeFx82("fx.glass",part.view.bounds.center,.35f,1.16f);
+                    long start=Stopwatch.GetTimestamp();
                     mesh.subMeshCount=2;
                     mesh.SetTriangles(part.whole,0,false);mesh.SetTriangles(part.dead,1,false);
-                    part.view.sharedMaterials=new[]{part.materials[0],crash8DeadLamp};
+                    part.view.sharedMaterials=part.dent184Broken;
+                    Dent184Time(6,start);
                 }
                 mesh.bounds=part.local;
+                long swap=Stopwatch.GetTimestamp();
                 part.moved=true;part.filter.sharedMesh=mesh;
+                Dent184Time(5,swap);
                 return false;
             }
             // Give the scratch atlas a frame of its own.
@@ -255,11 +265,14 @@ namespace Amherst
             }
             if(crash8Upload==body.parts.Count+1){
                 crash8Upload++;
-                if(Car10Upload(body))return false;
+                long atlas=Stopwatch.GetTimestamp();
+                bool fresh=Car10Upload(body);
+                Dent184Time(9,atlas);
+                if(fresh)return false;
             }
-            if(Crash8Lay(body.scratch))return false;
-            if(Crash8Lay(body.screen))return false;
-            if(Crash8Lay(body.lamp))return false;
+            long lay=Stopwatch.GetTimestamp();
+            if(Crash8Lay(body.scratch)){Dent184Time(10,lay);return false;}
+            if(Crash8Lay(body.screen)||Crash8Lay(body.lamp)){Dent184Time(11,lay);return false;}
             crash8Busy=null;crash8Task=null;
             return true;
         }
@@ -364,9 +377,26 @@ namespace Amherst
             var sum=part.scratch;
             Array.Clear(sum,0,sum.Length);
             var tri=part.triangles;var w=part.work;
+            var uv=part.dent184UV;
+            if(part.paint)for(int i=0;i<w.Length;i++){
+                uv[i].z=Mathf.Clamp01((part.toBody.MultiplyVector(part.off[i]).magnitude-.026f)*8);
+                uv[i].w=0;
+            }
             for(int t=0;t<tri.Length;t+=3){
                 int a=tri[t],b=tri[t+1],c=tri[t+2];
                 var face=Vector3.Cross(w[b]-w[a],w[c]-w[a]);
+                // Compare the two faces of each edge, independent of triangle order.
+                if(part.paint&&face.sqrMagnitude>1e-18f){
+                    for(int k=t;k<t+3;k++){
+                        int opposite=part.dent184Opposite[k];
+                        if(opposite<0)continue;
+                        int i=tri[k],j=tri[k==t+2?t:k+1];
+                        var other=Vector3.Cross(w[opposite]-w[i],w[j]-w[i]);
+                        float dot=Vector3.Dot(face,other);
+                        if(dot<0||dot*dot<.75f*face.sqrMagnitude*other.sqrMagnitude)
+                            uv[i].w=uv[j].w=-1;
+                    }
+                }
                 sum[a]+=face;sum[b]+=face;sum[c]+=face;
             }
             var lo=w[0];var hi=w[0];

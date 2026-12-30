@@ -9,10 +9,10 @@ namespace Amherst
     // The picture is painted in body space (two sides, nose, tail, top) as hits happen.
     public sealed partial class Homecoming
     {
-        const int Car10Size=1024;
+        const int Car10Size=512;
         // Regions of the atlas: right, left, front, rear, top. Origin, size in texels, texels a metre.
-        static readonly RectInt[] Car10Area={new RectInt(0,0,1024,300),new RectInt(0,300,1024,300),
-            new RectInt(0,600,460,300),new RectInt(460,600,460,300),new RectInt(0,900,460,124)};
+        static readonly RectInt[] Car10Area={new RectInt(0,0,512,150),new RectInt(0,150,512,150),
+            new RectInt(0,300,230,150),new RectInt(230,300,230,150),new RectInt(0,450,230,62)};
         sealed class Car10Sheet {
             public readonly Color32[] pixels=new Color32[Car10Size*Car10Size];
             // What has been painted, per region, so that only those triangles are laid again.
@@ -32,9 +32,9 @@ namespace Amherst
             var sheet=car10Sheets[body.gt?0:1];
             if(sheet==null){
                 sheet=car10Sheets[body.gt?0:1]=new Car10Sheet();sheet.Wipe();
-                sheet.picture=new Texture2D(Car10Size,Car10Size,TextureFormat.RGBA32,true,false){name="Car10 scrapes",
-                    wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Trilinear,anisoLevel=4};
-                sheet.picture.SetPixels32(sheet.pixels);sheet.picture.Apply(true,false);sheet.fresh=false;
+                sheet.picture=new Texture2D(Car10Size,Car10Size,TextureFormat.RGBA32,false,false){name="Car10 scrapes",
+                    wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Bilinear};
+                sheet.picture.SetPixelData(sheet.pixels,0);sheet.picture.Apply(false,false);sheet.fresh=false;
                 sheet.ink=Valley.NewMaterial("LitTransparent");
                 sheet.ink.SetTexture("_BaseMap",sheet.picture);sheet.ink.SetColor("_BaseColor",Color.white);
                 sheet.ink.SetFloat("_Smoothness",.34f);sheet.ink.SetFloat("_Metallic",.2f);
@@ -50,12 +50,12 @@ namespace Amherst
             float u,v;
             if(region<2){u=(p.z+2.6f)/5.2f;v=p.y/1.5f;}
             else if(region<4){u=(p.x+1.15f)/2.3f;v=p.y/1.5f;}
-            else {u=(p.x+1.15f)/2.3f;v=(p.z+.2f)/2.8f;}
+            else {u=(p.x+1.15f)/2.3f;v=(p.z+1.2f)/2.4f;}
             return new Vector2(r.x+Mathf.Clamp01(u)*(r.width-1),r.y+Mathf.Clamp01(v)*(r.height-1));
         }
         static void Car10Dot(Car10Sheet s,int region,int x,int y,Color32 c){
             var r=Car10Area[region];
-            // A clear rim keeps one region out of the next, mip levels included.
+            // Leave a clear rim for bilinear filtering.
             if(x<r.x+3||y<r.y+3||x>=r.xMax-3||y>=r.yMax-3)return;
             int at=y*Car10Size+x;
             if(c.a>s.pixels[at].a)s.pixels[at]=c;
@@ -72,7 +72,7 @@ namespace Amherst
                 var p=Vector2.Lerp(a,b,t)+across*(Mathf.Sin(wander+t*5)*.45f);
                 // Thin and faint at both ends, broken here and there.
                 float body=Mathf.Clamp01(Mathf.Sin(t*Mathf.PI)*2.4f+.12f)*(.88f+.12f*Mathf.Sin(wander*3+t*9));
-                float half=wide*.5f*body;
+                float half=wide*.32f*body;
                 int reach=Mathf.CeilToInt(half+.5f);
                 for(int k=-reach;k<=reach;k++){
                     var q=p+across*k;
@@ -91,7 +91,7 @@ namespace Amherst
             float length=e.magnitude;
             if(length<2)return;
             var d=e/length;var n=new Vector2(-d.y,d.x);
-            float thick=Mathf.Max(2,tall*180);
+            float thick=Mathf.Max(2,tall*90);
             int reach=Mathf.CeilToInt(Mathf.Max(length,thick));
             for(int y=-reach;y<=reach;y++)for(int x=-reach;x<=reach;x++){
                 float u=(x*d.x+y*d.y)/length,v=(x*n.x+y*n.y)/thick;
@@ -113,30 +113,35 @@ namespace Amherst
         void Car10Mark(Crash8Shape_ body,Crash8Blow blow){
             var s=car10Sheets[body.gt?0:1];
             if(s==null)return;
-            var watch=System.Diagnostics.Stopwatch.StartNew();
+            long start=System.Diagnostics.Stopwatch.GetTimestamp();
             var c=blow.centre;var n=blow.inward;
             float strength=blow.scrape?.6f:Mathf.Clamp01((blow.dv-2)/9);
             if(strength<=.02f)return;
             int region=blow.scrape?(Mathf.Abs(c.x)>.6f?(c.x>0?0:1):c.z>0?2:3)
                 :Mathf.Abs(n.x)>Mathf.Abs(n.z)?(n.x<0?0:1):n.z<0?2:3;
+            if(!blow.scrape&&Mathf.Abs(n.y)>.7f){
+                if(n.y>0||Mathf.Abs(c.z)>1.1f)return;
+                region=4;
+            }
             // Scratches follow the slide along the panel; a square hit drags them sideways and a little down.
             var along=blow.slide;
-            if(region<2)along.x=0;else along.z=0;
+            if(region<2)along.x=0;else if(region==4)along=Vector3.right;else along.z=0;
             if(along.sqrMagnitude<1e-6f)along=region<2?new Vector3(0,-.08f,1):new Vector3(1,-.18f,0);
             along.Normalize();
             if(region<2){along.y=Mathf.Clamp(along.y,-.25f,.25f);along.Normalize();}
-            float reach=blow.scrape?.34f:.22f+.4f*strength,tall=blow.scrape?.1f:.1f+.16f*strength;
+            float reach=blow.scrape?.34f:.09f+.1f*strength,tall=blow.scrape?.1f:.045f+.05f*strength;
             // A long rub keeps passing the same place: stop adding once it is well worked.
             if(s.strokes>900)return;
             // Gouges keep their own heights along the panel, so one rub draws long lines and not dashes.
             var line=c;line.y=Mathf.Round(c.y*25)/25;
             var side=region<2?Vector3.forward:Vector3.right;
-            Car10Haze(s,region,line,along,reach*1.5f,tall*.8f,new Color32(196,190,190,(byte)(35+40*strength)));
+            var cross=region==4?Vector3.forward:Vector3.up;
+            Car10Haze(s,region,line,along,reach*1.08f,tall*.8f,new Color32(196,190,190,(byte)(35+40*strength)));
             for(int i=0;i<2;i++){
-                var at=line+side*((Car10Random(s)-.5f)*reach*1.6f)+Vector3.up*((Car10Random(s)-.9f)*tall*1.4f);
-                Car10Haze(s,region,at,along,.12f+.22f*Car10Random(s),.014f+.022f*Car10Random(s),new Color32(62,52,40,(byte)(70+60*Car10Random(s))));
+                var at=line+side*((Car10Random(s)-.5f)*reach*1.6f)+cross*((Car10Random(s)-.9f)*tall*1.4f);
+                Car10Haze(s,region,at,along,reach*(.32f+.3f*Car10Random(s)),.014f+.022f*Car10Random(s),new Color32(62,52,40,(byte)(70+60*Car10Random(s))));
             }
-            int tracks=blow.scrape?9:(int)(9+16*strength);
+            int tracks=blow.scrape?9:(int)(4+7*strength);
             s.strokes+=tracks;
             for(int k=0;k<tracks;k++){
                 uint mix=unchecked((uint)(k*73+region*19+body.hits*7+1)*2654435761u);
@@ -144,31 +149,23 @@ namespace Amherst
                 if(blow.scrape&&Car10Random(s)<.3f)continue;
                 // Bunched towards the line of contact.
                 float h=(one+two-1)*tall;
-                var at=line+Vector3.up*h-along*(reach*(.5f+.5f*Car10Random(s)))+side*((Car10Random(s)-.5f)*reach*.5f);
-                float length=blow.scrape?.3f+.3f*Car10Random(s):.14f+.5f*one*Car10Random(s);
+                var at=line+cross*h-along*(reach*(.5f+.5f*Car10Random(s)))+side*((Car10Random(s)-.5f)*reach*.5f);
+                float length=blow.scrape?.3f+.3f*Car10Random(s):reach*(.6f+.83f*one);
                 float fine=two<.75f?1:2.2f;
-                byte tone=(byte)(168+50*one);
+                byte tone=(byte)(124+42*one);
                 Car10Stroke(s,region,at,along,length,1.1f*fine+.5f,new Color32(tone,(byte)(tone-6),(byte)(tone-6),(byte)(135+105*two)));
                 // The lower lip of a gouge is in shadow: it is what makes the line read as cut in.
-                if(two>.35f)Car10Stroke(s,region,at-Vector3.up*.009f,along,length*.85f,1.3f,new Color32(34,14,14,(byte)(110+80*one)));
+                if(two>.35f)Car10Stroke(s,region,at-cross*.009f,along,length*.85f,1.3f,new Color32(34,14,14,(byte)(110+80*one)));
                 // Primer in the deeper ones, bare metal only in the middle of the worst.
                 if(Mathf.Abs(h)<tall*.45f&&fine>1){
                     Car10Stroke(s,region,at+along*length*.15f,along,length*.7f,2.6f+2*strength,new Color32(128,124,116,205));
                     if(strength>.45f&&one>.4f)Car10Stroke(s,region,at+along*length*.3f,along,length*.4f,1.5f,new Color32(170,176,186,240));
                 }
             }
-            Car10Bounds(s,region,c,reach+.45f,tall+.1f);
-            // A hard hit on the nose reaches over the edge of the bonnet.
-            if(!blow.scrape&&region==2&&blow.dv>9){
-                for(int i=0;i<14;i++){
-                    var at=new Vector3(c.x+(Car10Random(s)-.5f)*reach*2,c.y,c.z-Car10Random(s)*.35f);
-                    byte tone=(byte)(190+40*Car10Random(s));
-                    Car10Stroke(s,4,at,new Vector3((Car10Random(s)-.5f)*.5f,0,-1).normalized,.06f+.22f*Car10Random(s),1.2f,new Color32(tone,tone,tone,(byte)(80+90*Car10Random(s))));
-                }
-                Car10Bounds(s,4,c,reach+.45f,.1f);
-            }
+            Car10Bounds(s,region,c,reach*1.4f,tall+.06f);
             s.fresh=true;
-            car10PaintWorst=Math.Max(car10PaintWorst,watch.Elapsed.TotalMilliseconds);
+            Dent184Time(12,start);
+            car10PaintWorst=Math.Max(car10PaintWorst,(System.Diagnostics.Stopwatch.GetTimestamp()-start)*1000.0/System.Diagnostics.Stopwatch.Frequency);
         }
         // Worker thread. The painted panels again, a hair proud, with the picture on them.
         void Car10Coat(Crash8Shape_ body){
@@ -214,9 +211,13 @@ namespace Amherst
             var s=car10Sheets[body.gt?0:1];
             if(s==null||!s.fresh)return false;
             s.fresh=false;
-            var watch=System.Diagnostics.Stopwatch.StartNew();
-            s.picture.SetPixels32(s.pixels);s.picture.Apply(true,false);
-            car10LoadWorst=Math.Max(car10LoadWorst,watch.Elapsed.TotalMilliseconds);
+            long start=System.Diagnostics.Stopwatch.GetTimestamp();
+            s.picture.SetPixelData(s.pixels,0);
+            Dent184Time(0,start);
+            long apply=System.Diagnostics.Stopwatch.GetTimestamp();
+            s.picture.Apply(false,false);
+            Dent184Time(1,apply);
+            car10LoadWorst=Math.Max(car10LoadWorst,(System.Diagnostics.Stopwatch.GetTimestamp()-start)*1000.0/System.Diagnostics.Stopwatch.Frequency);
             return true;
         }
         void Car10Clear(Crash8Shape_ body){

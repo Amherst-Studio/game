@@ -29,6 +29,7 @@ namespace Amherst
             internal float stiffness,yield;
         }
         internal struct Result {
+            internal Vector3 dent184Roof;
             internal float front,rear,left,right,top;
             internal Vector3 doorL177,doorR177,nose177,tail177;
         }
@@ -258,6 +259,7 @@ namespace Amherst
             }
         }
         void Measure(ref Result r){
+            float roof184=0;
             float wl=0,wr=0,wf=0,wb=0;
             for(int i=0;i<Count;i++){
                 int x=i%5,y=i/5%4,z=i/20;
@@ -283,8 +285,13 @@ namespace Amherst
                 }
                 if(z==8&&y<3)r.front=Math.Max(r.front,-p.z);
                 if(z==0&&y<3)r.rear=Math.Max(r.rear,p.z);
-                if(y==3&&z>=2&&z<=6)r.top=Math.Max(r.top,-p.y);
+                if(y==3&&z>=2&&z<=6&&p.y<0){
+                    r.top=Math.Max(r.top,-p.y);
+                    float weight=p.y*p.y;
+                    roof184+=weight;r.dent184Roof+=pos*weight;
+                }
             }
+            if(roof184>0)r.dent184Roof/=roof184;
             if(wl>0)r.doorL177/=wl;
             if(wr>0)r.doorR177/=wr;
             if(wf>0)r.nose177/=wf;

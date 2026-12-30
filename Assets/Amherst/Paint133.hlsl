@@ -26,6 +26,18 @@ float day152 = saturate((_MainLightPosition.y - .15) * 2) * saturate(_MainLightC
 
 if (painted)
 {
+    // Only dented panels supply UV.z. Negative UV.w marks a sharp bend.
+    UNITY_BRANCH if (personal && Coords.z > 0)
+    {
+        if (Coords.w < 0)
+        {
+            float3 plane184 = SafeNormalize(cross(ddx(p),ddy(p)));
+            normal = dot(plane184,n) < 0 ? -plane184 : plane184;
+        }
+        float3 cell184 = floor(float3(grainUV * 17, (grainUV.x - grainUV.y) * 12));
+        float3 tilt184 = frac(dot(cell184,float3(.173,.319,.457)) * float3(11.31,19.71,7.13)) - .5;
+        normal += (tilt184 - normal * dot(normal,tilt184)) * (.36 * Coords.z * detail);
+    }
     float faded = saturate((.12 - seed) * 17);
     float panel = repair && seed > .87 ? saturate((484-d2)/228) : 0;
     float luma = dot(color,float3(.22,.69,.09));
