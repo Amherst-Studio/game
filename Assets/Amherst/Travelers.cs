@@ -199,7 +199,8 @@ namespace Amherst {
                 rig.left.planted=rig.right.planted=false;
                 gaitBlend=pace;landingSide=0;
             }
-            if(driver.gameObject.activeSelf==walking)driver.gameObject.SetActive(!walking);
+            bool seated152=!walking&&!gloss152Hidden;
+            if(driver.gameObject.activeSelf!=seated152)driver.gameObject.SetActive(seated152);
             if(walking&&Move10Limp)return;   // the rag doll has them (Move10Rag.cs)
             if(Coop16Riding&&!coop29OnBoat){Door127LocalPose(rig,dt);return;}
             if(door127Local.elapsed52>=0)rig.body.localScale=Vector3.one;

@@ -9,6 +9,7 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
+        internal static readonly string Gloss152Without=Popin21Arg("-gloss152Without","").ToLowerInvariant();
         bool gloss151Passed;
 
         // Sample the sedan in body space so each view measures the same patches.
@@ -18,18 +19,31 @@ namespace Amherst
                 Require(q.z>0&&q.x>=radius&&q.y>=radius&&q.x<image.width-radius&&q.y<image.height-radius,
                     "gloss151 off screen "+shot+" "+part);
                 Vector3 sum=default,peak=default;
-                float high=-1;
+                float high=-1,low=1;
+                double total=0,squares=0;
                 for(int y=-radius;y<=radius;y++)for(int x=-radius;x<=radius;x++){
                     var c=image.GetPixel((int)q.x+x,(int)q.y+y).linear;
                     var rgb=new Vector3(c.r,c.g,c.b);
                     sum+=rgb;
                     float light=Vector3.Dot(rgb,new Vector3(.2126f,.7152f,.0722f));
+                    low=Mathf.Min(low,light);
+                    total+=light;squares+=(double)light*light;
                     if(light>high){peak=rgb;high=light;}
                 }
                 int side=2*radius+1;
+                if(shot=="white"&&part=="hood"){
+                    double mean=total/(side*side);
+                    double sigma=System.Math.Sqrt(System.Math.Max(0,squares/(side*side)-mean*mean));
+                    Debug.Log($"GLOSS152 white hood linear Y min={low:F5} mean={mean:F5} max={high:F5} sigma={sigma:F5}");
+                }
                 Debug.Log($"GLOSS151 {shot} {part} linear RGB mean={sum/(side*side):F5} brightest={peak:F5}");
             }
             Patch("hood",new(-.22f,.93f,1.4f));
+            if(shot=="white"){
+                Patch("hood-left",new(-.48f,.91f,1.4f));
+                Patch("hood-right",new(.48f,.91f,1.4f));
+                Patch("hood-front",new(0,.85f,1.75f));
+            }
             Patch("door",new(-.78f,.66f,.35f));
             Patch("window",new(-.62f,1.16f,.36f));
             Patch("tire",new(-.795f,.545f,1.417f));
@@ -57,6 +71,24 @@ namespace Amherst
             }
             Require(false,"gloss151 missing building shadow");
             return center;
+        }
+
+        // Check actual visible seats against the replacement feed, including the distant mesh.
+        bool Gloss152SeatsCovered(){
+            bool Body(Vector3 origin){
+                foreach(var c in town.passing)
+                    if((c.pose.GetPosition()-origin).sqrMagnitude<=1)return true;
+                return false;
+            }
+            if(!walking&&driver&&driver.gameObject.activeInHierarchy&&!Body(car.position)){
+                var sport=touring?coupe:concept;
+                if(!sport||!sport.gameObject.activeInHierarchy||(sport.position-car.position).sqrMagnitude>1)return false;
+            }
+            foreach(var g in figures23)
+                if(g!=null&&g.root.gameObject.activeInHierarchy&&!g.rig.person.skin.forceRenderingOff&&!Body(g.root.position))return false;
+            foreach(var s in stills23)
+                if(s!=null&&s.root.gameObject.activeInHierarchy&&!s.renderer.forceRenderingOff&&!Body(s.gloss152Origin))return false;
+            return true;
         }
 
         IEnumerator Gloss151Probe(){
@@ -116,6 +148,7 @@ namespace Amherst
                     while(town.Queued>0&&Time.realtimeSinceStartupAsDouble<until)yield return null;
                     Require(town.Queued==0,"gloss151 streaming timeout "+names[i]);
                     yield return Course18Draw(48);
+                    Require(Gloss152SeatsCovered(),"gloss152 seated driver without a car within 1 m in "+names[i]);
                     var image=CaptureView();
                     try{
                         File.WriteAllBytes(Path.Combine(folder,names[i]+".png"),image.EncodeToPNG());

@@ -122,6 +122,13 @@ namespace Amherst
         // that variant, and every batched car is invisible.
         static Shader paint133Body,paint133Pane;
         internal static Material Surface(Material source,int kind,bool glass=false){
+#if AMHERST_TESTS
+            // Measure the stock material on the same meshes and instance batches.
+            if(!glass&&Homecoming.Gloss152Without=="paint"){
+                source.enableInstancing=true;
+                return source;
+            }
+#endif
             if(glass){
                 if(!paint133Pane)paint133Pane=Resources.Load<Material>("Paint133Pane").shader;
                 source.shader=paint133Pane;
@@ -129,6 +136,16 @@ namespace Amherst
                 if(!paint133Body)paint133Body=Resources.Load<Material>("Paint133Body").shader;
                 source.shader=paint133Body;
             }
+#if AMHERST_TESTS
+            // Remove pane overdraw on both instanced and individual cars.
+            if(glass&&Homecoming.Gloss152Without=="glass"){
+                var mode=new UnityEngine.Rendering.ShaderTagId("LightMode");
+                for(int i=0;i<source.passCount;i++){
+                    string pass=source.shader.FindPassTagValue(i,mode).name;
+                    if(!string.IsNullOrEmpty(pass))source.SetShaderPassEnabled(pass,false);
+                }
+            }
+#endif
             source.SetFloat(Kind,kind);
             source.enableInstancing=true;
             return source;
