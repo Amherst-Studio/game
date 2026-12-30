@@ -55,11 +55,12 @@ void SkinFace37(float2 p, float3 tone, float scalp, inout float3 color, out floa
     dull = max(inset, cap);
 }
 
-void Face132Skin(float2 p, float3 world, float3x3 frame, float3 ts, float dull,
+void Face157Skin(float2 p, float3 world, float3x3 frame, float3 ts, float dull,
     inout float3 color, inout float3 n, inout float shine, inout float3 specular)
 {
-    float amount = Face132Fade(world) * (1 - dull);
-    float3 detail = SAMPLE_TEXTURE2D(_Face132Pores, sampler_Face132Pores, p * 32).rgb;
+    float amount = Face157Fade(world) * (1 - dull);
+    if (amount <= 0) return;
+    float2 poreUV = p * 32;
     p.x = abs(p.x - .5);
     float nose = SkinInset37(p, float2(0, .475), float2(.059, .053));
     float ear = SkinInset37(p, float2(.348, .44), float2(.066, .119));
@@ -67,12 +68,17 @@ void Face132Skin(float2 p, float3 world, float3x3 frame, float3 ts, float dull,
     float cheek = SkinInset37(p, float2(.145, .47), float2(.113, .105));
     float warmth = amount * (nose + ear + .32 * cheek);
     color *= 1 + float3(.115, -.035, -.043) * warmth;
-    // The soft regional layer stays visible as the fine pits mip away.
-    float broad = .34 + .085 * nose + .032 * cheek;
-    float fine = .47 - .15 * detail.b;
-    float surface = lerp(broad, fine, .26 + .22 * nose);
-    shine = lerp(shine, lerp(.52 * shine + .48 * surface, .59, lip), amount);
+    // Preserve the painted variation as the pores mip away.
+    float brow157 = SkinInset37(p, float2(0, .236), float2(.166, .086));
+    float bridge157 = SkinInset37(p, float2(0, .393), float2(.033, .103));
+    float surface = .38 + .16 * brow157 + .20 * max(nose, .68 * bridge157) - .02 * cheek;
+    shine = lerp(shine, lerp(.30 * shine + .70 * surface, .59, lip), amount);
     specular = lerp(specular, .039, lip * amount);
+    // Only the selected actors have the pore texture bound.
+    if (_Face132Near <= 0) return;
+    float3 detail = SAMPLE_TEXTURE2D(_Face132Pores, sampler_Face132Pores, poreUV).rgb;
+    amount *= 1 - smoothstep(12.25, 20.25, dot(world - GetCameraPositionWS(), world - GetCameraPositionWS()));
+    shine -= .035 * detail.b * amount * (1 - lip);
     float2 slope = (detail.rg - 128.0 / 255.0) * .33 * (1 - lip);
     float3 pores = normalize(float3(slope, 1));
     float3 soft = normalize(float3(ts.xy * .74, max(ts.z, .001)));
@@ -133,15 +139,16 @@ void SkinSurface_float(float3 world, float3 normalWS, float3 tangentWS, float3 b
             smoothness = 0;
             specular = 0;
             through = SkinEye37(world, n, view);
-            if (_Face132Near > 0)
+            float amount = Face157Fade(world);
+            if (amount > 0)
             {
-                float amount = Face132Fade(world);
                 float2 eye = layout == 3 ? p : frac(p * 8);
                 float lid = 1 - smoothstep(.33, .49, eye.y + .85 * abs(eye.x - .5) * abs(eye.x - .5));
-                albedo *= 1 - amount * .27 * lid;
+                // Keep the iris dark and take the glare off the sclera.
+                albedo *= 1 - amount * (.36 * lid + .12 * saturate(Luminance(albedo) * 2));
                 // The tear film reflects the sky even when the sun is behind the head.
                 n = SafeNormalize(lerp(n, round, .86 * amount));
-                smoothness = .88 * amount;
+                smoothness = .82 * amount;
                 specular = .022 * amount;
                 through *= 1 - .75 * amount;
                 #if !defined(SHADERGRAPH_PREVIEW) && (SHADERPASS != SHADERPASS_SHADOWCASTER) && (SHADERPASS != SHADERPASS_META)
@@ -158,8 +165,7 @@ void SkinSurface_float(float3 world, float3 normalWS, float3 tangentWS, float3 b
             float edge = saturate(dot(n, view) * 3);
             smoothness *= (1 - dull) * lerp(.45 * grazing, 1, edge);
             specular = SKIN_F0 * (1 - dull) * lerp(grazing, 1, edge);
-            if (_Face132Near > 0)
-                Face132Skin(p * 2, world, frame, ts, dull, albedo, n, smoothness, specular);
+            Face157Skin(p * 2, world, frame, ts, dull, albedo, n, smoothness, specular);
         }
         else if (p.x >= .75 && p.y >= .5 && p.y < .75)
         {
@@ -176,8 +182,8 @@ void SkinSurface_float(float3 world, float3 normalWS, float3 tangentWS, float3 b
     float edge = saturate(dot(n, view) * 3);
     smoothness = m.a * gloss * (1 - dull) * lerp(.45 * grazing, 1, edge);
     specular = SKIN_F0 * (1 - dull) * lerp(grazing, 1, edge);
-    if (_Face132Near > 0 && layout == 1)
-        Face132Skin(p, world, frame, ts, dull, albedo, n, smoothness, specular);
+    if (layout == 1)
+        Face157Skin(p, world, frame, ts, dull, albedo, n, smoothness, specular);
     through = 0;
 #if !defined(SHADERGRAPH_PREVIEW) && (SHADERPASS != SHADERPASS_SHADOWCASTER) && (SHADERPASS != SHADERPASS_META)
     Light sun = GetMainLight(TransformWorldToShadowCoord(world));
