@@ -256,7 +256,14 @@ namespace Amherst
             var rig=activePerson;var turn=rig.body.localRotation;
             var doll=Rag10Start(rig,traveler==1?1:0,default,default,default);
             if(doll==null)return;
-            Rag10Rise(doll);Rag10End(doll);
+            Rag10Rise(doll);
+            // Build the way back to the walker now, or the first fall pays for it.
+            var rise=Handoff236(rig);
+            rise.Move221Rise(doll.skeleton);rise.Move221Cut();
+#if ENABLE_MONO
+            Move10Compile56((Action<float>)rise.Move221Stand);
+#endif
+            Rag10End(doll);
             rig.body.localRotation=turn;rig.body.localPosition=Vector3.zero;folk9Traveler=-1;
         }
         // Teleport, another traveler, a car: the doll is given up at once.
@@ -322,14 +329,42 @@ namespace Amherst
             Rag10Rise(r);
             if(move10Scripted)Debug.Log(FormattableString.Invariant($"AMHERST move10 cost get up: spot {Move10Ms(found-began):F2} ms, rise keys {Move10Ms(System.Diagnostics.Stopwatch.GetTimestamp()-found):F2} ms"));
         }
+        Weight134Transfer Handoff236(CastRig rig){
+            if(rig.steps48.move221Rise!=null)return rig.steps48.move221Rise;
+#if AMHERST_TESTS
+            long began=System.Diagnostics.Stopwatch.GetTimestamp();
+#endif
+            var made=rig.steps48.move221Rise=new Weight134Transfer(rig);
+#if AMHERST_TESTS
+            handoff236Build=System.Diagnostics.Stopwatch.GetTimestamp()-began;
+            Debug.Log(FormattableString.Invariant($"AMHERST handoff236 built in {Move10Ms(handoff236Build):F2} ms, frame {Time.frameCount}, limp {m10State==M10.Limp}"));
+#endif
+            return made;
+        }
         void Move10HandBack(){
             var r=m10Doll;
             float turn=r.yaw*Mathf.Deg2Rad;
-            (activePerson.steps48.move221Rise??=new Weight134Transfer(activePerson)).Move221Rise(r.skeleton);
+#if AMHERST_TESTS
+            handoff236Build=0;
+#endif
+            var rise=Handoff236(activePerson);
+#if AMHERST_TESTS
+            long handoff236=System.Diagnostics.Stopwatch.GetTimestamp();
+#endif
+            rise.Move221Rise(r.skeleton);
+#if AMHERST_TESTS
+            handoff236Pose=System.Diagnostics.Stopwatch.GetTimestamp()-handoff236;
+#endif
             Move10LimpDrop();
             player=m10RiseAt;
             var lost=m10Safe;float lostY=m10SafeY;
+#if AMHERST_TESTS
+            handoff236=System.Diagnostics.Stopwatch.GetTimestamp();
+#endif
             Move10Begin();
+#if AMHERST_TESTS
+            Handoff236Print(System.Diagnostics.Stopwatch.GetTimestamp()-handoff236);
+#endif
             bodyAngle=heading=turn;gaze=pitch=0;yaw=turn;
             m10Safe=lost;m10SafeY=lostY;
             m10Y=m10ViewY=m10CamY=m10RiseY;
