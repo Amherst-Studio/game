@@ -363,7 +363,7 @@ namespace Amherst
             if(a.kind==A13.Stuff.Thing||a.aboard&&a.kind!=A13.Stuff.Person||a.kind==A13.Stuff.Vehicle&&Wreck31Dead(Wreck31Job(k))){Missions13Destroy(a.body);a.body=null;return;}
             // People walk off; they and vehicles go once nobody is looking.
             if(a.aboard){a.at=Coop16Out(a);a.aboard=false;}
-            var left=new Missions13Actor{id=a.id+16,kind=a.kind,model=a.model,at=a.at,facing=a.facing,body=a.body,shape=a.shape,paint=a.paint,travel=a.travel,wait=0};
+            var left=new Missions13Actor{id=a.id+16,kind=a.kind,model=a.model,name=a.name,at=a.at,facing=a.facing,body=a.body,shape=a.shape,paint=a.paint,travel=a.travel,wait=0};
             a.body=null;
             missions13Leaving.Add(left);
         }
@@ -425,6 +425,7 @@ namespace Amherst
             }
             for(int i=missions13Leaving.Count-1;i>=0;i--){
                 var a=missions13Leaving[i];a.wait+=dt;
+                if(Cine132Active&&a.body==cine132Body)continue;
                 float far=Vector2.Distance(a.at,player);
                 if(a.kind==A13.Stuff.Person&&a.wait<14){
                     var away=a.at-player;a.speed=1.4f;
@@ -505,6 +506,7 @@ namespace Amherst
         }
         // By anybody at a wheel. The arm is not solid: it is struck at any speed, or a truck would pass through it.
         void Missions13Struck(Missions13Actor a){
+            if(a.kind==A13.Stuff.Person&&Cine132ProtectedCast(a))return;
             bool arm=a.model=="arm";
             float fast=arm?.3f:4,side=arm?2.2f:1.3f;
             for(int id=0;id<(coop16On?coop16Guests.Length:1);id++){
@@ -609,6 +611,7 @@ namespace Amherst
             Missions13Roll(a,next,want,dt);
         }
         void Missions13Show(Missions13Actor a,float dt){
+            if(Cine132Active&&a.body==cine132Body)return;
             a.liftIn-=dt;
             if(a.liftIn<=0&&(a.at-player).sqrMagnitude<220*220){
                 a.lift=StandingPoint(a.at).y-data.Height(a.at);

@@ -98,6 +98,8 @@ namespace Amherst
         Vector2 candidoBagTo,candidoStood;
 
         void CandidoSay(string text,string who="Candido Vega")=>candidoLines.Enqueue((who,text));
+        const string Cine132CandidoHello="Finally. Candido Vega. Twelve years in Los Angeles. You've heard of me or you're lying.";
+        const string Cine132CandidoEnd="New plan. You drive now. Your car. I'll call you. You're welcome.";
         bool CandidoTalking=>candidoLines.Count>0||candidoLineLeft>0;
         Missions13Actor CandidoThing(string model,Vector2 at,float facing){
             return new Missions13Actor{id=40,kind=A13.Stuff.Thing,here=true,at=at,target=at,facing=facing,body=Missions13Thing(model)};
@@ -217,11 +219,12 @@ namespace Amherst
                 var south=WorldData.Heading(Vector2.up);
                 candidoRide=new Missions13Actor{id=41,kind=A13.Stuff.Vehicle,here=true,at=CandidoKerb,target=CandidoKerb,facing=south,shape=0,paint=9};
                 for(int i=0;i<3;i++)candidoCarts[i]=CandidoThing("cart",CandidoKerb+(i==0?new Vector2(-2.2f,-1.2f):i==1?new Vector2(-2.2f,1.3f):new Vector2(-.3f,3.4f)),south+i*.7f);
-                CandidoSay("Finally. Candido Vega. Twelve years in Los Angeles. You've heard of me or you're lying.");
+                CandidoSay(Cine132CandidoHello);
                 CandidoSay("See that? Vintage. A collector's piece. Some animal boxed her in with shopping carts.");
                 CandidoSay("I'd move 'em myself, but this suit is dry clean only and so are my hands.");
                 CandidoSay("Carts. Off. Go. Gently near the paint, she's older than your mom.");
                 CandidoNext(CandidoBeat.Hello);
+                Cine132Queue(Cine132Find("cvs"),false,man.at);
                 return;
             }
             // He follows, at the pace of a man who will not crease.
@@ -319,8 +322,9 @@ namespace Amherst
                     CandidoSay(caught?"You got her! Look at that. Not a scratch. A classic. They don't build 'em like...":"She stopped on her own. See? Trained. A classic. They don't build 'em like...");
                     CandidoSay("Is that warmth? That's warmth. That's a heated exterior. Premium feature.");
                     CandidoSay("...Okay, she's on fire. She's on fire and she's STILL the best looking thing on this street.");
-                    CandidoSay("New plan. You drive now. Your car. I'll call you. You're welcome.");
+                    CandidoSay(Cine132CandidoEnd);
                     CandidoNext(CandidoBeat.Burning);
+                    Cine132Queue(Cine132Find("cvs"),true,man.at);
                     CandidoOpen();
                     Missions13Sign("CANDIDO UNLOCKED");
                     Tell(Pad16.Text(Pad16Hints.Either("Candido unlocked  /  HOLD {Traveler} TO CHOOSE  /  he'll phone","Candido unlocked  /  {Wheel} + {Look}: Switch  /  he'll phone")),9);

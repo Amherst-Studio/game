@@ -250,6 +250,7 @@ namespace Amherst
             "-icons29Probe",
             "-market15Probe",
             "-missions13Probe",
+            "-cine132Probe",
             "-life82Probe","-breakaway30Probe","-breakaway30PairProbe","-wreck31Probe","-talk32Film",
             "-organizer30Probe","-pad16Probe","-senseProbe","-padmap30Probe",
             "-parking17Probe",
@@ -427,6 +428,10 @@ namespace Amherst
         }
 
         IEnumerator DriveTest(){
+            if(Valley.Has("-cine132Probe")){
+                yield return ShotGuard(Cine132Probe());
+                Application.Quit(cine132Failures==0?0:3);yield break;
+            }
             if(Valley.Has("-park100Probe")){
                 Directory.CreateDirectory(TestFolder);
                 yield return ShotGuard(RunPark100Probe());

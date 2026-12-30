@@ -225,7 +225,7 @@ namespace Amherst
             3=>"stabbed",4=>"runover",5 or >=36 and <=41=>"shot",_=>null
         };
         void Street13Hurt(float amount,string cause76=null){
-            if(amount<=0||Coop16Harm(amount)||street13Outcome!=0||Switch30Protected)return;
+            if(amount<=0||Cine132Safe||Coop16Harm(amount)||street13Outcome!=0||Switch30Protected)return;
             float before76=street13Health;
             street13Health=Mathf.Max(0,street13Health-amount*Street13Tough);
             if(!Valley.Headless&&before76>street13Health){
@@ -461,7 +461,7 @@ namespace Amherst
         }
         bool checkpoint72;
         void Street13Begin(int outcome){
-            if(Coop16Arrested(outcome)||street13Outcome!=0)return;
+            if(Cine132Safe||Coop16Arrested(outcome)||street13Outcome!=0)return;
             if(active72&&!coop29Away)return;
             checkpoint72=Missions13OnJob;
             Window16Shut();

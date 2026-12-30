@@ -70,6 +70,7 @@ namespace Amherst
 
         // ---------------------------------------------------------------- what happens
         void Missions13Said(string who,string text,float seconds){
+            Cine132Remember(who,text);
             bool near=who=="The machine";                  // a voice without a body, and never on the phone
 #if AMHERST_TESTS
             // Host and guest each write what their own screen got, so a two-game run shows the finished words.
@@ -130,8 +131,9 @@ namespace Amherst
             }
             missions13SaidLeft-=dt;missions13SignLeft-=dt;missions13FadeLeft-=dt;
             if(face127MissionPending)Face127MissionLine();
-            if(missions13DoneUp){missions13CardLeft-=dt;if(missions13CardLeft<=0)missions13DoneUp=false;}
+            if(missions13DoneUp&&!Cine132Active){missions13CardLeft-=dt;if(missions13CardLeft<=0)missions13DoneUp=false;}
             CandidoLate(dt);
+            if(Cine132Active)Cine132Pose(dt);
             if(page!=0||cleanFrame)return;
 
             // The one place to make for.
@@ -184,6 +186,7 @@ namespace Amherst
         // ---------------------------------------------------------------- the screen
         partial void MissionsHud(){
             if(missions13==null)return;
+            if(Cine132Active){Cine132Hud();return;}
             var e=missions13;
             Missions13SignHud();
             if(!QuestOn84&&!Missions13OnJob&&missions13Offer<0&&!missions13DoneUp&&!RaceBusy23)CandidoHud();

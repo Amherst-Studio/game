@@ -23,6 +23,7 @@ namespace Amherst
                 return null;
             }
             if(speaker==0||speaker is >=2100 and <3000)return null;
+            if(Cine132Active&&follow&&follow==cine132Body.rig.head)return follow;
             if(speaker is 200300 or 200301)
                 return Caller76(missions13Speaker)==speaker-200000?Face127MissionHead():null;
             if(speaker is 840370 or 124040 or 124043 or 124046 or 124490 or 200360 or
@@ -47,6 +48,7 @@ namespace Amherst
 
         Transform Face127MissionHead(){
             if(missions13==null||string.IsNullOrEmpty(missions13Speaker))return null;
+            if(Cine132Active&&missions13Speaker==cine132Who)return cine132Body.rig.head;
             if(candidoMan!=null&&candidoMan.name==missions13Speaker&&candidoLineLeft>0)
                 return candidoMan.body?.rig?.head;
             if(introShotIndex>=0&&missions13Givers!=null){

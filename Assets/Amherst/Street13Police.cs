@@ -555,7 +555,7 @@ namespace Amherst
 #endif
             if(civilian)want=Rage27Speed(pursuer,d,direct,ref target);
             else if(c.sent||relief65||inspect)want=0;
-            else if(Heist29Holds(c.map))want=0;
+            else if(Heist29Holds(c.map)||Cine132Brake(c.map,c.forward,9+c.speed*c.speed*.07f))want=0;
             else if(Collide16Live&&want>0)Collide16Steer(index,c.map,c.forward,c.speed,Collide16CopLength,Collide16CopWidth,false,20,ref want,ref target);
             if(civilian){
                 Rage27Advance(pursuer,dt,target,want);
@@ -800,7 +800,7 @@ namespace Amherst
                 return;
             }
             o.guns27Drawn=false;
-            if(coop16On&&Coop29Safe(Coop29Quarry)){o.arrest=0;return;}
+            if(Cine132Safe||coop16On&&Coop29Safe(Coop29Quarry)){o.arrest=0;return;}
             if(Walk94(o,dt))return;
             if(OfficerFight81(o,dt)||Heat21Walk(o,dt))return;
             // An officer sent from a blocked road may start outside the usual recall radius.
