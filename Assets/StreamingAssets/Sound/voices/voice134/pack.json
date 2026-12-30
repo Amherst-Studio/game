@@ -4409,6 +4409,2442 @@
       "voice": 301,
       "female": false,
       "text": "Oh we're looking. It's like a wet hamster gave up."
+    },
+    {
+      "file": "v133_hattie_37755db2b92c.ogg",
+      "group": "mission.hattie",
+      "voice": 300,
+      "female": true,
+      "text": "Right. What is the worst that can happen? They take away my card. I have not used it since 1984."
+    },
+    {
+      "file": "v133_hattie_5e6c1c958d86.ogg",
+      "group": "mission.hattie",
+      "voice": 300,
+      "female": true,
+      "text": "Go on, then. Before I am sensible."
+    },
+    {
+      "file": "v133_hattie_d5b2adfe4979.ogg",
+      "group": "mission.hattie",
+      "voice": 300,
+      "female": true,
+      "text": "You do it. I will stand here and stop the traffic, in case."
+    },
+    {
+      "file": "v133_hattie_ac2abf88fbc6.ogg",
+      "group": "mission.hattie",
+      "voice": 300,
+      "female": true,
+      "text": "I heard it drop! Did anyone come out? Did a bell ring?"
+    },
+    {
+      "file": "v133_hattie_8d8ef9c5e510.ogg",
+      "group": "mission.hattie",
+      "voice": 300,
+      "female": true,
+      "text": "Well! I feel about sixty. I will walk home, I think. You should see what people stop for."
+    },
+    {
+      "file": "v133_hattie_ff60c2872dc2.ogg",
+      "group": "mission.hattie",
+      "voice": 300,
+      "female": true,
+      "text": "I raised my hand! That means stop!"
+    },
+    {
+      "file": "v133_hattie_bb07db71789a.ogg",
+      "group": "mission.hattie",
+      "voice": 300,
+      "female": true,
+      "text": "In my day we went around things."
+    },
+    {
+      "file": "v133_hattie_3d3fe8595e3e.ogg",
+      "group": "mission.hattie",
+      "voice": 300,
+      "female": true,
+      "text": "The book is fine. I am holding the book."
+    },
+    {
+      "file": "v133_hattie_bcd8ffc0c920.ogg",
+      "group": "mission.hattie",
+      "voice": 300,
+      "female": true,
+      "text": "Corners are not a dare, dear."
+    },
+    {
+      "file": "v133_hattie_ef3a7e02a69c.ogg",
+      "group": "mission.hattie",
+      "voice": 300,
+      "female": true,
+      "text": "My stomach is still back at that bend."
+    },
+    {
+      "file": "v133_hattie_532ca0ab4031.ogg",
+      "group": "mission.hattie",
+      "voice": 300,
+      "female": true,
+      "text": "Once more, and this time with brakes."
+    },
+    {
+      "file": "v133_hattie_6fedaedcf972.ogg",
+      "group": "mission.hattie",
+      "voice": 300,
+      "female": true,
+      "text": "Hold this. No, drive. I'll hold this."
+    },
+    {
+      "file": "v133_hattie_3f71f8b479a8.ogg",
+      "group": "mission.hattie",
+      "voice": 300,
+      "female": true,
+      "text": "I'll do the plates. You do the lanterns. The maple, the middle and the south end."
+    },
+    {
+      "file": "v133_hattie_a4be5a73082c.ogg",
+      "group": "mission.hattie",
+      "voice": 300,
+      "female": true,
+      "text": "Somebody take a picture! No, you. You're the only one we all know."
+    },
+    {
+      "file": "v133_hattie_38e0a842ab26.ogg",
+      "group": "mission.hattie",
+      "voice": 300,
+      "female": true,
+      "text": "Eat something. And put your phone away. Everybody is here."
+    },
+    {
+      "file": "v133_hattie_1a34511caeb1.ogg",
+      "group": "mission.hattie",
+      "voice": 300,
+      "female": true,
+      "text": "FREE ENGINE! I've got a lawnmower! I've got DREAMS!"
+    },
+    {
+      "file": "v133_hattie_bea8fe243ef7.ogg",
+      "group": "mission.hattie",
+      "voice": 300,
+      "female": true,
+      "text": "I want my engine, you little leisure suit."
+    },
+    {
+      "file": "v133_hattie_81a55d66657d.ogg",
+      "group": "mission.hattie",
+      "voice": 300,
+      "female": true,
+      "text": "First Dob, for the pies. Then Nell, for the noise. Then the common, before it's dark."
+    },
+    {
+      "file": "v133_hattie_d7616474baff.ogg",
+      "group": "mission.hattie",
+      "voice": 300,
+      "female": true,
+      "text": "I walked home from the library that day, you know. All the way. I waved at every car, and not one of them knew why."
+    },
+    {
+      "file": "v133_hattie_e1ae004f4cd3.ogg",
+      "group": "mission.hattie",
+      "voice": 300,
+      "female": true,
+      "text": "I thought, eighty-one years old, and I've been afraid of a slot in a wall. What else have I been putting off?"
+    },
+    {
+      "file": "v133_hattie_55295c9f82da.ogg",
+      "group": "mission.hattie",
+      "voice": 300,
+      "female": true,
+      "text": "So I made a list. Learn to whistle. See the sea in winter. Eat supper outdoors with everybody at once."
+    },
+    {
+      "file": "v133_hattie_546c3371cd07.ogg",
+      "group": "mission.hattie",
+      "voice": 300,
+      "female": true,
+      "text": "I can't whistle. The sea is two hours away. So, supper."
+    },
+    {
+      "file": "v133_hattie_31cd99c3c7e2.ogg",
+      "group": "mission.hattie",
+      "voice": 300,
+      "female": true,
+      "text": "I rang everybody. I just said your name. You should hear what it does to people."
+    },
+    {
+      "file": "v133_hattie_d289c7b81e93.ogg",
+      "group": "mission.hattie",
+      "voice": 300,
+      "female": true,
+      "text": "Is it warm in here, or am I under the pies?"
+    },
+    {
+      "file": "v133_hattie_4bb6a9c7384c.ogg",
+      "group": "mission.hattie",
+      "voice": 300,
+      "female": true,
+      "text": "Is that them? I can hear something. It's either the band or a very sad bee."
+    },
+    {
+      "file": "v133_hattie_6a70c2ca7276.ogg",
+      "group": "mission.hattie",
+      "voice": 300,
+      "female": true,
+      "text": "There's the table! Somebody has put a couch at the end of it."
+    },
+    {
+      "file": "v133_tomas_499e3872237f.ogg",
+      "group": "mission.tomas",
+      "voice": 1404,
+      "female": false,
+      "text": "Is that my cousin in my truck? Is that my truck?"
+    },
+    {
+      "file": "v133_tomas_013cb6675767.ogg",
+      "group": "mission.tomas",
+      "voice": 1404,
+      "female": false,
+      "text": "Radiators are at the mill. Gil on Hobart Lane pays cash. CASH. Say it back."
+    },
+    {
+      "file": "v133_tomas_2f1cf1ae09dc.ogg",
+      "group": "mission.tomas",
+      "voice": 1404,
+      "female": false,
+      "text": "Why is my truck bleeding?"
+    },
+    {
+      "file": "v133_tomas_9c9300edcb4d.ogg",
+      "group": "mission.tomas",
+      "voice": 1404,
+      "female": false,
+      "text": "Tomas. Blaine's buying out my brake parts. Candido 'fixed' your steering and put on a pumpkin. Hurry."
+    },
+    {
+      "file": "v133_tomas_827f11b91195.ogg",
+      "group": "mission.tomas",
+      "voice": 1404,
+      "female": false,
+      "text": "I'm standing right here, you turtleneck."
+    },
+    {
+      "file": "v133_tomas_580684f8909e.ogg",
+      "group": "mission.tomas",
+      "voice": 1404,
+      "female": false,
+      "text": "Hey."
+    },
+    {
+      "file": "v133_tomas_e147638733cd.ogg",
+      "group": "mission.tomas",
+      "voice": 1404,
+      "female": false,
+      "text": "Tomas. Blaine broke down. I want him to beg. Candido wants to be a 'hood ornament'. God help us."
+    },
+    {
+      "file": "v133_tomas_015d943a0b60.ogg",
+      "group": "mission.tomas",
+      "voice": 1404,
+      "female": false,
+      "text": "Six minutes or Blaine gets my rotors. I've seen you drive. I'm already sad."
+    },
+    {
+      "file": "v133_tomas_f90a3128cfe8.ogg",
+      "group": "mission.tomas",
+      "voice": 1404,
+      "female": false,
+      "text": "You drove through a billboard with my rotors."
+    },
+    {
+      "file": "v133_tomas_2c33dcef91e0.ogg",
+      "group": "mission.tomas",
+      "voice": 1404,
+      "female": false,
+      "text": "Good."
+    },
+    {
+      "file": "v133_tomas_681dfee17a9f.ogg",
+      "group": "mission.tomas",
+      "voice": 1404,
+      "female": false,
+      "text": "Is that my boombox? Is he playing my wedding tape?"
+    },
+    {
+      "file": "v133_tomas_25ee5f7202c4.ogg",
+      "group": "mission.tomas",
+      "voice": 1404,
+      "female": false,
+      "text": "Jasper's the official timer. Don't break him."
+    },
+    {
+      "file": "v133_tomas_7f7614362df4.ogg",
+      "group": "mission.tomas",
+      "voice": 1404,
+      "female": false,
+      "text": "Those say 'NOT FOR USE'."
+    },
+    {
+      "file": "v133_tomas_29868bbc8ba1.ogg",
+      "group": "mission.tomas",
+      "voice": 1404,
+      "female": false,
+      "text": "Where. Is. My. Truck."
+    },
+    {
+      "file": "v133_candido_578870f93d22.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "It's Candido. I'm at Haigis Mall. A man of my size needs a parade. Bring the truck. There is a truck. GO."
+    },
+    {
+      "file": "v133_candido_4e05f7b63a2f.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Blaine's got rich people and a billboard on the common. I've got a tan and no shame. Pick us up."
+    },
+    {
+      "file": "v133_candido_68701bd12342.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Candido! Tow job! I sold it for cash! Slight issue: no tow strap. We have bumpers. Come get me."
+    },
+    {
+      "file": "v133_candido_4af999569d1e.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "I ride in back. Standing. So the people can see the hair."
+    },
+    {
+      "file": "v133_candido_5fbfd909996c.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "If you brake hard I die, and then who has the hair? Nobody."
+    },
+    {
+      "file": "v133_candido_b926391b183f.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "WAVE WITH ME. Hello! I'm back! Twelve years! You're welcome!"
+    },
+    {
+      "file": "v133_candido_c3914b84ec26.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Every parade has cops. So I called. Told 'em a famous man got stolen."
+    },
+    {
+      "file": "v133_candido_bd024af8f80f.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Stolen. By you. It was the fastest way to get sirens, champ."
+    },
+    {
+      "file": "v133_candido_302a12ab96de.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Look at that turnout! Two cars! In L.A. I never got more than one!"
+    },
+    {
+      "file": "v133_candido_829a99f4a269.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "And we shook 'em. Like my agent shook me."
+    },
+    {
+      "file": "v133_candido_b8a342ba4558.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Now my cousin's. He cried when I left. From relief, but he cried."
+    },
+    {
+      "file": "v133_candido_175e9cd746c8.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Tomas! Look at you. Still dressing like a wet mailbox."
+    },
+    {
+      "file": "v133_candido_cc6606fb19be.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Last one's on that windshield. Get in, we'll drive it off."
+    },
+    {
+      "file": "v133_candido_c6760254979e.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Why's there a cop reading the other four hundred? Is that littering?"
+    },
+    {
+      "file": "v133_candido_07c1fc18be5b.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "They're charging PER CARD. Do the math. Don't. Drive."
+    },
+    {
+      "file": "v133_candido_ec55d812646f.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Great campaign. Huge reach. Some of it was police."
+    },
+    {
+      "file": "v133_candido_130ccf9afdce.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Candido. Alley. I've started a movement. I'm sitting down for it. You're the moving part."
+    },
+    {
+      "file": "v133_candido_ac96609eb619.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Customers! You're welcome. They think it's free. Run."
+    },
+    {
+      "file": "v133_candido_980d601f5014.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "This Posy. Big hat, big temper. Do not mention the casserole."
+    },
+    {
+      "file": "v133_candido_308e9295509c.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Bumper to butt, champ. Gently. Like you're nudging a sleeping cop."
+    },
+    {
+      "file": "v133_candido_23b611d42eb3.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "She's going LEFT. Why does she love left so much?"
+    },
+    {
+      "file": "v133_candido_83785e89b23e.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "That's the smell of a finished job."
+    },
+    {
+      "file": "v133_candido_8659a5b6c802.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "...That's fire. That's a finished job that is on fire."
+    },
+    {
+      "file": "v133_candido_d35ac139af1e.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Get in the truck. We were never here. I was never anywhere."
+    },
+    {
+      "file": "v133_candido_a424e9a61b6f.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Good news, Tomas. She doesn't need a tow anymore."
+    },
+    {
+      "file": "v133_candido_ffe14db6ce4a.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "A GOOD coupon. Rich people are cheap. That's how they trick you."
+    },
+    {
+      "file": "v133_candido_c34f30a38e90.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Cardboard says LIMO. Cardboard never lies. Three fares, ten bucks a head."
+    },
+    {
+      "file": "v133_candido_02d30b390ffc.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "They hate each other. Something about a pie. Don't pick a side, charge both."
+    },
+    {
+      "file": "v133_candido_ad176b1f0b90.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Roof's an upgrade. Plus four dollars. Hold the little rails."
+    },
+    {
+      "file": "v133_candido_567531041eb3.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Gray Street's got a ramp. Nobody lies in mid-air. It's science."
+    },
+    {
+      "file": "v133_candido_73479f4a3ddb.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "FLOOR IT. Confess, butter boy!"
+    },
+    {
+      "file": "v133_candido_267638300a38.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Five stars. Everybody screamed. That's how you know they felt it."
+    },
+    {
+      "file": "v133_candido_92e78b1f6259.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Not INTO her! Away! Away is the other one!"
+    },
+    {
+      "file": "v133_candido_c23e6e677e5d.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Yeah! Show that cart who pays rent!"
+    },
+    {
+      "file": "v133_candido_085f056e0a1a.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Those carts aren't gonna bully themselves, superstar."
+    },
+    {
+      "file": "v133_candido_0fdb7b6576a8.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Bro it's RIGHT THERE. It's mocking you!"
+    },
+    {
+      "file": "v133_candido_6b097a7cb92f.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Dive! What are your knees for? DIVE!"
+    },
+    {
+      "file": "v133_candido_b36ff63c46f6.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "That suit's out there alone and it has never been alone."
+    },
+    {
+      "file": "v133_candido_be7bcfe5c98d.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Over here. The handsome one."
+    },
+    {
+      "file": "v133_candido_38920e0e259b.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Driver's door. The one that still closes."
+    },
+    {
+      "file": "v133_candido_3aeae066f8b7.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "From the BACK. Walk into the back of her. Science."
+    },
+    {
+      "file": "v133_candido_10fe2b0bfcae.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Run! You're allowed! You're wearing garbage already!"
+    },
+    {
+      "file": "v133_candido_7700ddf02570.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "You got her! Look at that. Not a scratch. A classic. They don't build 'em like..."
+    },
+    {
+      "file": "v133_candido_a7d44e36edbc.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Nobody ever starved holding a beet. Write that down. Don't, you're driving."
+    },
+    {
+      "file": "v133_candido_76558f20fc45.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "In L.A. a beet salad is nineteen dollars. We're about to be billionaires."
+    },
+    {
+      "file": "v133_candido_3b79e96e5ff2.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Don't tell Tomas until the beets are in. He can't argue with a beet."
+    },
+    {
+      "file": "v133_candido_c4352bec0993.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "You lost one. I saw it. That was my retirement."
+    },
+    {
+      "file": "v133_candido_b066e20e1a0b.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "I also greased your steering. It goes opposite now. Saves wrists."
+    },
+    {
+      "file": "v133_candido_c972e2c9881b.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Left is right. Right is left. Up is still up, don't get cocky."
+    },
+    {
+      "file": "v133_candido_033ddf3ec884.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Farm fresh, coming through! Nobody stops produce!"
+    },
+    {
+      "file": "v133_candido_1b1a8db38712.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Eat seed, Sterling!"
+    },
+    {
+      "file": "v133_candido_7a28a8058ccc.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Victory lap! He put a new sign by the garage. PARK ON IT."
+    },
+    {
+      "file": "v133_candido_e57f09db98a2.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Brakes? We just bought brakes. Don't waste 'em."
+    },
+    {
+      "file": "v133_candido_93726f3e9af8.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "And a gourd. Don't forget the gourd. I'm stuck in it."
+    },
+    {
+      "file": "v133_candido_d1488fb3673b.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "That's what a repeat customer sounds like."
+    },
+    {
+      "file": "v133_candido_d89401ca76f0.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "OW! My everything!"
+    },
+    {
+      "file": "v133_candido_37cb358e2841.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "I'm standing back here, you animal!"
+    },
+    {
+      "file": "v133_candido_6db32028c90d.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "She stopped on her own. See? Trained. A classic. They don't build 'em like..."
+    },
+    {
+      "file": "v133_candido_09b9d3815dc3.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "That lady looked. She LOOKED. Put it in the newspaper."
+    },
+    {
+      "file": "v133_candido_1c1b56302826.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Slower. A parade has dignity. This is a delivery."
+    },
+    {
+      "file": "v133_candido_fa2b5f6467b3.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "They're not waving. Why aren't they waving. DRIVE."
+    },
+    {
+      "file": "v133_candido_9cca83306205.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Lose 'em! I can't get arrested in this jacket, it photographs orange!"
+    },
+    {
+      "file": "v133_candido_22df0433d829.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Blaine's meeting a guy about bulldozing the garage. We go undercover."
+    },
+    {
+      "file": "v133_candido_df759e468f43.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "I'm a tourist. You're pizza. Don't break character, pizza."
+    },
+    {
+      "file": "v133_candido_a37df57fd2c3.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Now! Get him holding the thing! Get me NOT holding the thing!"
+    },
+    {
+      "file": "v133_candido_0b0c09d6c857.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Run! Leave the hat! NOT the hat, leave the pizza!"
+    },
+    {
+      "file": "v133_candido_f7bc1a8e3d6e.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "We got him! You're a hell of a pizza."
+    },
+    {
+      "file": "v133_candido_92e10bf433cf.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Blaine's gonna cry. I'm gonna sell tickets."
+    },
+    {
+      "file": "v133_candido_cee47870f527.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Cremated. Lovely service. You missed it, very rude."
+    },
+    {
+      "file": "v133_candido_8b9ad493cad9.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "IT'S OPENING DAY. I got fireworks. Cheap. A guy's trunk. Bring the truck, don't smoke."
+    },
+    {
+      "file": "v133_candido_72be746b6072.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Whoa whoa whoa, the star is SLIDING!"
+    },
+    {
+      "file": "v133_candido_d7b9fe6736fa.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Turn like you've got a person in the back. You do!"
+    },
+    {
+      "file": "v133_candido_40b6ce129d14.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "I did that on purpose. It's a stunt. Get me off the road."
+    },
+    {
+      "file": "v133_candido_c1cc9b92dac1.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "You dumped a legend! On asphalt! In linen!"
+    },
+    {
+      "file": "v133_candido_16c5b0e413aa.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Take two. This time the parade lives."
+    },
+    {
+      "file": "v133_candido_c4fcf272d45a.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Watch and learn. This is called The Melted Mermaid."
+    },
+    {
+      "file": "v133_candido_c2f283efcbc2.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Smile at the public. The public's smiling back. Or gagging. Same face."
+    },
+    {
+      "file": "v133_candido_4c5e5e3b2d40.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Me and a pie. One of us is warm and flaky."
+    },
+    {
+      "file": "v133_candido_489238fc059d.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "The Flying Buttress. Go. The wind does my hair for free."
+    },
+    {
+      "file": "v133_candido_5bf74983c0fd.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "The centerfold needs red and blue. So I reported a naked man."
+    },
+    {
+      "file": "v133_candido_362f69e10104.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "It's me. I'm the man. Mostly dressed. Get in!"
+    },
+    {
+      "file": "v133_candido_b84a879508bc.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "GORGEOUS lights! Get my cheekbones! Now get us the hell out of here!"
+    },
+    {
+      "file": "v133_candido_2bb9aab072e5.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Tomas gets a free copy. He'll act like he doesn't want it."
+    },
+    {
+      "file": "v133_candido_d3ddf3e72ab5.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "I'd turn myself in but I look terrible under fluorescents."
+    },
+    {
+      "file": "v133_candido_3515636446ea.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "And behind the hat? Crime. Zoom in."
+    },
+    {
+      "file": "v133_candido_74db94bdb72a.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "THE BEETS! Think of the beets!"
+    },
+    {
+      "file": "v133_candido_aa96f553a9ca.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "That was eight dollars of L.A. salad!"
+    },
+    {
+      "file": "v133_candido_4f90c7ad6895.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "They're rolling! My money's rolling!"
+    },
+    {
+      "file": "v133_candido_c44b59a9cd07.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Beets grow back. Trust me. Some of them do."
+    },
+    {
+      "file": "v133_candido_6dfd39015d40.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Delivered how, Dob? Say it. From the SKY."
+    },
+    {
+      "file": "v133_candido_78bec0612a51.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Door to door! Don't tip me, tip the pie. Then give me the pie's money."
+    },
+    {
+      "file": "v133_candido_2093b12c8676.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Crackers. He invited people to CRACKERS. This is a mercy mission."
+    },
+    {
+      "file": "v133_candido_2a602b647df2.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Ramp's ahead, party's past it. Aim the pie at his smug."
+    },
+    {
+      "file": "v133_candido_c09070b77601.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "FLOOR IT! For pie! For America! For ME!"
+    },
+    {
+      "file": "v133_candido_c8d45b4b0844.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "You're welcome. Crackers are just bread that gave up."
+    },
+    {
+      "file": "v133_candido_e6ec74b7c10e.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Did you see his face? There was a whole lattice on it."
+    },
+    {
+      "file": "v133_candido_a83f8e871623.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Because it's a good calendar. It's June. Enjoy June."
+    },
+    {
+      "file": "v133_candido_e4f397d84dae.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Go! I'll supervise from the chair. The chair has a cup holder."
+    },
+    {
+      "file": "v133_candido_07c27ca0ea4e.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Executive THIS. Ram speed, champ!"
+    },
+    {
+      "file": "v133_candido_cb3e78c305ac.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Get me in it. Me big, him small, car sad."
+    },
+    {
+      "file": "v133_candido_49463cdb6fe0.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "I say a lot of things! Some of them in Los Angeles!"
+    },
+    {
+      "file": "v133_candido_dcc7b9c985ed.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Act of God. God drives badly."
+    },
+    {
+      "file": "v133_candido_1827d40357c0.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "My cut! You're shaking out my cut!"
+    },
+    {
+      "file": "v133_candido_5c6f0ef0aa5d.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Hit the rich one next time!"
+    },
+    {
+      "file": "v133_candido_579f0d3a47f4.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "The envelope's on the floor! I'm on the floor!"
+    },
+    {
+      "file": "v133_candido_e2d4ef04ce4e.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Again. More splits this time."
+    },
+    {
+      "file": "v133_candido_01d88f2ba9fb.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Somebody took Wilma's blue ribbon pie. My money's on the loud one. They're all loud."
+    },
+    {
+      "file": "v133_candido_e99cd11ce637.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Magnificent. The board's inside. They saw a man fly past the window screaming 'IT RUNS'."
+    },
+    {
+      "file": "v133_candido_bdb8215b1e99.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Closing argument. Make it sexy. Use your big words. Both of them."
+    },
+    {
+      "file": "v133_candido_ef66dfd63c62.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "It's a popular name. Very trending."
+    },
+    {
+      "file": "v133_candido_cc077052986a.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Act natural. Smell like cheese."
+    },
+    {
+      "file": "v133_candido_a24eb2daaff5.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Vomited?! Hold my hat. No, don't, then it's just me."
+    },
+    {
+      "file": "v133_candido_54a9e0781a8a.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Limos don't bump! Limos GLIDE!"
+    },
+    {
+      "file": "v133_candido_da44595bca0e.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "She's fine! She bounced! Get her back up."
+    },
+    {
+      "file": "v133_candido_83c2840cc6fd.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Cha-ching. Next victim."
+    },
+    {
+      "file": "v133_candido_6bc1b1adc5ec.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Look at that, a paying idiot!"
+    },
+    {
+      "file": "v133_candido_1acf22c9c8aa.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Same fares. They forgot. Old brains, it's beautiful."
+    },
+    {
+      "file": "v133_candido_50ff37c3ec50.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "I've got a bug in my teeth. Is it a good bug?"
+    },
+    {
+      "file": "v133_candido_4e4ceb502e3e.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Pizza doesn't drive like that!"
+    },
+    {
+      "file": "v133_candido_b8637e708b25.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "He forgot your face. Everyone does. It's a gift."
+    },
+    {
+      "file": "v133_candido_5af334d35eff.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "I paid your fine. Three hundred and forty dollars! Now give it back."
+    },
+    {
+      "file": "v133_candido_23aac6b6ddaa.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "I'm waiting for a receipt!"
+    },
+    {
+      "file": "v133_candido_de1db479e41e.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Get the whole thing in. I want to remember that face."
+    },
+    {
+      "file": "v133_candido_7c0cd593845a.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "A field, huh? Take me to my cousin's."
+    },
+    {
+      "file": "v133_candido_da61265d2339.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "Can we borrow the pickup? We're moving a couch."
+    },
+    {
+      "file": "v133_candido_10eafb152e11.ogg",
+      "group": "mission.candido",
+      "voice": 301,
+      "female": false,
+      "text": "You love me. Say it. There's one rocket left."
+    },
+    {
+      "file": "v128_60_0.ogg",
+      "group": "wild.birder",
+      "voice": 1314,
+      "female": false,
+      "text": "Anybody know the ceiling height on a beaver lodge?"
+    },
+    {
+      "file": "v133_dob_ae144ee4e216.ogg",
+      "group": "mission.dob",
+      "voice": 1409,
+      "female": false,
+      "text": "You! With the wheels! I have three pies and no legs left. Ten minutes and they are just round sandwiches."
+    },
+    {
+      "file": "v133_dob_c1fe901c3be4.ogg",
+      "group": "mission.dob",
+      "voice": 1409,
+      "female": false,
+      "text": "Same again tomorrow. People never learn to cook, thank heavens."
+    },
+    {
+      "file": "v133_dob_d95469706aca.ogg",
+      "group": "mission.dob",
+      "voice": 1409,
+      "female": false,
+      "text": "I am on the phone with you now. This is called dispatch. I have always wanted to do dispatch."
+    },
+    {
+      "file": "v133_dob_dd66bbea9954.ogg",
+      "group": "mission.dob",
+      "voice": 1409,
+      "female": false,
+      "text": "If someone comes out in a cape, that is a regular."
+    },
+    {
+      "file": "v133_dob_359e181ec3f5.ogg",
+      "group": "mission.dob",
+      "voice": 1409,
+      "female": false,
+      "text": "A pie wants three things. Heat, a flat road, and to be believed in."
+    },
+    {
+      "file": "v133_dob_b8e5eb253667.ogg",
+      "group": "mission.dob",
+      "voice": 1409,
+      "female": false,
+      "text": "Do you see the moon over the park? Same shape as a pie. Not a coincidence. I asked."
+    },
+    {
+      "file": "v133_dob_0e722d4451bf.ogg",
+      "group": "mission.dob",
+      "voice": 1409,
+      "female": false,
+      "text": "I felt that in the oven."
+    },
+    {
+      "file": "v133_dob_c42b1c9b4a7a.ogg",
+      "group": "mission.dob",
+      "voice": 1409,
+      "female": false,
+      "text": "The cheese has moved. Cheese remembers."
+    },
+    {
+      "file": "v133_dob_a6ee1d53ed36.ogg",
+      "group": "mission.dob",
+      "voice": 1409,
+      "female": false,
+      "text": "Flat! They are flat for a reason!"
+    },
+    {
+      "file": "v133_dob_a08cc47f2b22.ogg",
+      "group": "mission.dob",
+      "voice": 1409,
+      "female": false,
+      "text": "I am turning off the little light. I am turning it off slowly."
+    },
+    {
+      "file": "v133_dob_c45044599b9a.ogg",
+      "group": "mission.dob",
+      "voice": 1409,
+      "female": false,
+      "text": "New pies. New you. Same streets."
+    },
+    {
+      "file": "v133_dob_bb0052fdfdf9.ogg",
+      "group": "mission.dob",
+      "voice": 1409,
+      "female": false,
+      "text": "Eleven pies. One is cranberry and anchovy. I'm not saying which."
+    },
+    {
+      "file": "v133_dob_8d0a848cb16e.ogg",
+      "group": "mission.dob",
+      "voice": 1409,
+      "female": false,
+      "text": "I'll close the hatch and walk over. First evening off since the truck had wheels. It has wheels? I should check."
+    },
+    {
+      "file": "v133_rufus_1dbe72cc88cd.ogg",
+      "group": "mission.rufus",
+      "voice": 1415,
+      "female": false,
+      "text": "Ahoy! Commodore Thistledown, master of this trail. The timer is wound. Do you have legs?"
+    },
+    {
+      "file": "v133_rufus_b8c9bd63a9ae.ogg",
+      "group": "mission.rufus",
+      "voice": 1415,
+      "female": false,
+      "text": "A train did this in four minutes. You have no steam. I shall allow for that."
+    },
+    {
+      "file": "v133_rufus_690580dfd40f.ogg",
+      "group": "mission.rufus",
+      "voice": 1415,
+      "female": false,
+      "text": "On my whistle! I have lost my whistle. On my hand!"
+    },
+    {
+      "file": "v133_rufus_a2f5a6f5d3b0.ogg",
+      "group": "mission.rufus",
+      "voice": 1415,
+      "female": false,
+      "text": "Go! Go like freight!"
+    },
+    {
+      "file": "v133_rufus_45f00cb155c2.ogg",
+      "group": "mission.rufus",
+      "voice": 1415,
+      "female": false,
+      "text": "Half way! I am turning the egg over!"
+    },
+    {
+      "file": "v133_rufus_c05fc5b8ebb9.ogg",
+      "group": "mission.rufus",
+      "voice": 1415,
+      "female": false,
+      "text": "Welcome to Hadley!"
+    },
+    {
+      "file": "v133_rufus_a7f7c093d111.ogg",
+      "group": "mission.rufus",
+      "voice": 1415,
+      "female": false,
+      "text": "Keep the bell. Ring it at geese. They know what they did."
+    },
+    {
+      "file": "v133_rufus_4f48d3ec9b67.ogg",
+      "group": "mission.rufus",
+      "voice": 1415,
+      "female": false,
+      "text": "Say \"on your left\"! Say it even if nobody is there! It builds character!"
+    },
+    {
+      "file": "v133_rufus_0a1398d88f63.ogg",
+      "group": "mission.rufus",
+      "voice": 1415,
+      "female": false,
+      "text": "Smell that? Farms! Pedal through it!"
+    },
+    {
+      "file": "v133_rufus_528e66a5cab8.ogg",
+      "group": "mission.rufus",
+      "voice": 1415,
+      "female": false,
+      "text": "Straight as a rail from here! Because it was one!"
+    },
+    {
+      "file": "v133_rufus_0e84c88b96bd.ogg",
+      "group": "mission.rufus",
+      "voice": 1415,
+      "female": false,
+      "text": "That was the scenery! It was here first!"
+    },
+    {
+      "file": "v133_rufus_9b04141f2b74.ogg",
+      "group": "mission.rufus",
+      "voice": 1415,
+      "female": false,
+      "text": "I can hear the egg! The egg is nearly done!"
+    },
+    {
+      "file": "v133_rufus_7f2595827ed0.ogg",
+      "group": "mission.rufus",
+      "voice": 1415,
+      "female": false,
+      "text": "Rewound! An egg timer forgives. That is why I use one."
+    },
+    {
+      "file": "v133_rufus_5ac1d3b19e50.ogg",
+      "group": "mission.rufus",
+      "voice": 1415,
+      "female": false,
+      "text": "Gate! Splendid! I am watching through a telescope! It is mostly trees!"
+    },
+    {
+      "file": "v133_marnie_b88befd28f0d.ogg",
+      "group": "mission.marnie",
+      "voice": 1407,
+      "female": true,
+      "text": "You came! This is the couch. It came with the house. The house does not want it back."
+    },
+    {
+      "file": "v133_marnie_388a95dc03d7.ogg",
+      "group": "mission.marnie",
+      "voice": 1407,
+      "female": true,
+      "text": "You take the heavy end. They are both the heavy end."
+    },
+    {
+      "file": "v133_marnie_ee8e526dad56.ogg",
+      "group": "mission.marnie",
+      "voice": 1407,
+      "female": true,
+      "text": "Nice. It only touched the ground emotionally."
+    },
+    {
+      "file": "v133_marnie_590b36f6836d.ogg",
+      "group": "mission.marnie",
+      "voice": 1407,
+      "female": true,
+      "text": "Lincoln Avenue. My friend Osgood has a room with nothing in it. He calls it a concept."
+    },
+    {
+      "file": "v133_marnie_9f5ccf226942.ogg",
+      "group": "mission.marnie",
+      "voice": 1407,
+      "female": true,
+      "text": "And the couch?"
+    },
+    {
+      "file": "v133_marnie_f274a2d1941f.ogg",
+      "group": "mission.marnie",
+      "voice": 1407,
+      "female": true,
+      "text": "Pivot?"
+    },
+    {
+      "file": "v133_marnie_668d9fcf7354.ogg",
+      "group": "mission.marnie",
+      "voice": 1407,
+      "female": true,
+      "text": "There's a porch on Fearing Street. Porches don't have doors. That's the whole idea of a porch."
+    },
+    {
+      "file": "v133_marnie_5be868d3da57.ogg",
+      "group": "mission.marnie",
+      "voice": 1407,
+      "female": true,
+      "text": "Left. Other left. Down. Oh, that's a couch on a porch. That's a home."
+    },
+    {
+      "file": "v133_marnie_aa85d751bca9.ogg",
+      "group": "mission.marnie",
+      "voice": 1407,
+      "female": true,
+      "text": "It needs a name, now that it has an address."
+    },
+    {
+      "file": "v133_marnie_f10edc1b57e1.ogg",
+      "group": "mission.marnie",
+      "voice": 1407,
+      "female": true,
+      "text": "Come by any time. Sit down. It will hold up the thesis."
+    },
+    {
+      "file": "v133_marnie_b465854d73c1.ogg",
+      "group": "mission.marnie",
+      "voice": 1407,
+      "female": true,
+      "text": "I wrote most of my thesis on that couch. And under it, in the spring."
+    },
+    {
+      "file": "v133_marnie_39f9bb362ace.ogg",
+      "group": "mission.marnie",
+      "voice": 1407,
+      "female": true,
+      "text": "It's about whether a chair is still a chair if nobody sits down. The committee sat down."
+    },
+    {
+      "file": "v133_marnie_844575717983.ogg",
+      "group": "mission.marnie",
+      "voice": 1407,
+      "female": true,
+      "text": "Every September this whole town moves one street to the left. It's like a tide, but with lamps."
+    },
+    {
+      "file": "v133_wilma_bdb4d6c4e872.ogg",
+      "group": "mission.wilma",
+      "voice": 1413,
+      "female": true,
+      "text": "It was our grandfather's. It takes one picture at a time, so do look first."
+    },
+    {
+      "file": "v133_wilma_0e9b505b57c6.ogg",
+      "group": "mission.wilma",
+      "voice": 1413,
+      "female": true,
+      "text": "We cannot agree. We have not agreed since the calendar of 1991."
+    },
+    {
+      "file": "v133_wilma_0463ecd5a2b8.ogg",
+      "group": "mission.wilma",
+      "voice": 1413,
+      "female": true,
+      "text": "Nobody was in there to hear it. Here is your money, dear, and your free calendar. It starts in January. Try to be surprised."
+    },
+    {
+      "file": "v133_wilma_3cd893c9dbcf.ogg",
+      "group": "mission.wilma",
+      "voice": 1413,
+      "female": true,
+      "text": "Stand where people stand. Then take half a step away from them."
+    },
+    {
+      "file": "v133_wilma_87385f88a60b.ogg",
+      "group": "mission.wilma",
+      "voice": 1413,
+      "female": true,
+      "text": "Peak colour was Thursday. Ambrose had it down for Saturday. We are not discussing it."
+    },
+    {
+      "file": "v133_wilma_ccfed85534df.ogg",
+      "group": "mission.wilma",
+      "voice": 1413,
+      "female": true,
+      "text": "That camera went through two floods and a goat. Do not let it be you."
+    },
+    {
+      "file": "v133_wilma_2e72e0378db9.ogg",
+      "group": "mission.wilma",
+      "voice": 1413,
+      "female": true,
+      "text": "Again. Leaves are patient. I am pretending to be."
+    },
+    {
+      "file": "v133_wilma_6ccfcf9b1dbd.ogg",
+      "group": "mission.wilma",
+      "voice": 1413,
+      "female": true,
+      "text": "Oh, that is a proper one. That is a Tuesday in October, exactly."
+    },
+    {
+      "file": "v133_wilma_222245d24250.ogg",
+      "group": "mission.wilma",
+      "voice": 1413,
+      "female": true,
+      "text": "Ambrose has gone quiet. That is his highest praise."
+    },
+    {
+      "file": "v133_wilma_1d68a5fc93f4.ogg",
+      "group": "mission.wilma",
+      "voice": 1413,
+      "female": true,
+      "text": "If that butter thief is in there, he pays double."
+    },
+    {
+      "file": "v133_wilma_96fdd1bbbe71.ogg",
+      "group": "mission.wilma",
+      "voice": 1413,
+      "female": true,
+      "text": "Basil ate my pie."
+    },
+    {
+      "file": "v133_wilma_b2d06707ac25.ogg",
+      "group": "mission.wilma",
+      "voice": 1413,
+      "female": true,
+      "text": "Ambrose, don't look."
+    },
+    {
+      "file": "v133_wilma_64a31f3f42ef.ogg",
+      "group": "mission.wilma",
+      "voice": 1413,
+      "female": true,
+      "text": "My dentures!"
+    },
+    {
+      "file": "v133_posy_0f77b608d220.ogg",
+      "group": "mission.posy",
+      "voice": 1417,
+      "female": true,
+      "text": "Butternuts in the back. Delicatas in front, they get carsick."
+    },
+    {
+      "file": "v133_posy_9dc782b13df9.ogg",
+      "group": "mission.posy",
+      "voice": 1417,
+      "female": true,
+      "text": "And one thing. When Basil asks: a delicata is a SQUASH. Never call it a gourd. A gourd is for looking at."
+    },
+    {
+      "file": "v133_posy_2cdfb439afed.ogg",
+      "group": "mission.posy",
+      "voice": 1417,
+      "female": true,
+      "text": "Good hands. You may drive."
+    },
+    {
+      "file": "v133_posy_c9ff5a13973a.ogg",
+      "group": "mission.posy",
+      "voice": 1417,
+      "female": true,
+      "text": "It's Posy. I can see you from the field. There is a pie on your roof. I put it there and forgot. Drive as if there was a pie on your roof."
+    },
+    {
+      "file": "v133_posy_fc574ea4406d.ogg",
+      "group": "mission.posy",
+      "voice": 1417,
+      "female": true,
+      "text": "The best soil in the valley is right under you. You are driving over somebody's supper. Say thank you."
+    },
+    {
+      "file": "v133_posy_2a8dfbcf3130.ogg",
+      "group": "mission.posy",
+      "voice": 1417,
+      "female": true,
+      "text": "The one that looks like a duck is not for sale. It is only going along for the ride."
+    },
+    {
+      "file": "v133_posy_11f135781a3b.ogg",
+      "group": "mission.posy",
+      "voice": 1417,
+      "female": true,
+      "text": "My mother grew squash, and her mother. My father grew a beard. We each do what we can."
+    },
+    {
+      "file": "v133_posy_0093a12df7a9.ogg",
+      "group": "mission.posy",
+      "voice": 1417,
+      "female": true,
+      "text": "She stood right here. You can see where the grass is embarrassed."
+    },
+    {
+      "file": "v133_posy_53b35f054c88.ogg",
+      "group": "mission.posy",
+      "voice": 1417,
+      "female": true,
+      "text": "I went in for a pencil. Three minutes. Who steals nine hundred pounds in three minutes?"
+    },
+    {
+      "file": "v133_posy_c00a9fffead6.ogg",
+      "group": "mission.posy",
+      "voice": 1417,
+      "female": true,
+      "text": "SOUP? Drive. Drive like something is boiling, because something is."
+    },
+    {
+      "file": "v133_posy_913c5150b072.ogg",
+      "group": "mission.posy",
+      "voice": 1417,
+      "female": true,
+      "text": "BRAM THIMBLEWICK! PUT DOWN THE LADLE!"
+    },
+    {
+      "file": "v133_posy_2c94e618d719.ogg",
+      "group": "mission.posy",
+      "voice": 1417,
+      "female": true,
+      "text": "Your soup is my Duchess!"
+    },
+    {
+      "file": "v133_nell_d5e23bbeca86.ogg",
+      "group": "mission.nell",
+      "voice": 1419,
+      "female": true,
+      "text": "Windows up! Sponges, on three!"
+    },
+    {
+      "file": "v133_nell_6c7514871082.ogg",
+      "group": "mission.nell",
+      "voice": 1419,
+      "female": true,
+      "text": "You will hear \"When the Saints\". It helps with the wheels."
+    },
+    {
+      "file": "v133_nell_a567ce615fbd.ogg",
+      "group": "mission.nell",
+      "voice": 1419,
+      "female": true,
+      "text": "Done! You could eat off that. Timothy did."
+    },
+    {
+      "file": "v133_nell_4ca14c4756eb.ogg",
+      "group": "mission.nell",
+      "voice": 1419,
+      "female": true,
+      "text": "Now the tour. Triangle Street, Main Street, Town Hall, the common, Spring Street. Slow is a speed. It is the best one."
+    },
+    {
+      "file": "v133_nell_ac5233e83db9.ogg",
+      "group": "mission.nell",
+      "voice": 1419,
+      "female": true,
+      "text": "RAIN! There is a garage on Boltwood Walk! Forget slow! Slow is over!"
+    },
+    {
+      "file": "v133_nell_a5ae3ef8f884.ogg",
+      "group": "mission.nell",
+      "voice": 1419,
+      "female": true,
+      "text": "That is a twentieth kazoo. You may press the horn. We changed your horn."
+    },
+    {
+      "file": "v133_nell_a3195c6f3b0b.ogg",
+      "group": "mission.nell",
+      "voice": 1419,
+      "female": true,
+      "text": "There is a sign on your back window. It says who washed it. It is mostly spelled right."
+    },
+    {
+      "file": "v133_nell_640ac20cc42d.ogg",
+      "group": "mission.nell",
+      "voice": 1419,
+      "female": true,
+      "text": "Look proud, but as if you had not noticed."
+    },
+    {
+      "file": "v133_nell_fa6bec23d847.ogg",
+      "group": "mission.nell",
+      "voice": 1419,
+      "female": true,
+      "text": "All twenty kazoos! We know three songs! Two of them are the same song!"
+    },
+    {
+      "file": "v133_nell_256fa4eb6d43.ogg",
+      "group": "mission.nell",
+      "voice": 1419,
+      "female": true,
+      "text": "Take the lanterns, there are three. We'll march. You'll hear us before you see us. That's our motto."
+    },
+    {
+      "file": "v133_nell_90289100c09c.ogg",
+      "group": "mission.nell",
+      "voice": 1419,
+      "female": true,
+      "text": "Everyone! Chins up! Kazoos down! Say \"October\"!"
+    },
+    {
+      "file": "v133_nell_f2292007b6bc.ogg",
+      "group": "mission.nell",
+      "voice": 1419,
+      "female": true,
+      "text": "That was the good side!"
+    },
+    {
+      "file": "v133_nell_f8b29f180830.ogg",
+      "group": "mission.nell",
+      "voice": 1419,
+      "female": true,
+      "text": "Nineteen children gasped. On kazoo."
+    },
+    {
+      "file": "v133_nell_ed13d8cc9239.ogg",
+      "group": "mission.nell",
+      "voice": 1419,
+      "female": true,
+      "text": "Buckets! Positions! From the top!"
+    },
+    {
+      "file": "v133_gil_35fa53a97157.ogg",
+      "group": "mission.gil",
+      "voice": 1420,
+      "female": false,
+      "text": "Over here! Follow the sound of regret!"
+    },
+    {
+      "file": "v133_gil_f58356ef8850.ogg",
+      "group": "mission.gil",
+      "voice": 1420,
+      "female": false,
+      "text": "It only needs something under the wheels. I tried my coat. I miss my coat."
+    },
+    {
+      "file": "v133_gil_9f7a54946070.ogg",
+      "group": "mission.gil",
+      "voice": 1420,
+      "female": false,
+      "text": "There's a stack of old boards over at the Mill District. The sign says \"take some\". I'd go, but, well."
+    },
+    {
+      "file": "v133_gil_0594ea880084.ogg",
+      "group": "mission.gil",
+      "voice": 1420,
+      "female": false,
+      "text": "I'm in! I'm steering! I'm steering very well, for something standing still!"
+    },
+    {
+      "file": "v133_gil_410285e405f0.ogg",
+      "group": "mission.gil",
+      "voice": 1420,
+      "female": false,
+      "text": "Now! Push! Not with your back! With your heart! And your back!"
+    },
+    {
+      "file": "v133_gil_a996171c42a1.ogg",
+      "group": "mission.gil",
+      "voice": 1420,
+      "female": false,
+      "text": "We're out! You have some field on you. All of it, I think."
+    },
+    {
+      "file": "v133_gil_c63dffcf8d3d.ogg",
+      "group": "mission.gil",
+      "voice": 1420,
+      "female": false,
+      "text": "One thing. My lights just went out. Could I follow yours? I'm at a friend's, Hobart Lane."
+    },
+    {
+      "file": "v133_gil_fa3b87e6be28.ogg",
+      "group": "mission.gil",
+      "voice": 1420,
+      "female": false,
+      "text": "I'll take you the quick way next time."
+    },
+    {
+      "file": "v133_gil_814ed456c9fb.ogg",
+      "group": "mission.gil",
+      "voice": 1420,
+      "female": false,
+      "text": "I'll keep the lights on so you find me again. I'll also sing."
+    },
+    {
+      "file": "v133_gil_fe190e8591d8.ogg",
+      "group": "mission.gil",
+      "voice": 1420,
+      "female": false,
+      "text": "The map said it was a road. The map was a place mat."
+    },
+    {
+      "file": "v133_gil_3ac6db94fef1.ogg",
+      "group": "mission.gil",
+      "voice": 1420,
+      "female": false,
+      "text": "Do you have them? I've sung everything I know. There were two."
+    },
+    {
+      "file": "v133_gil_c77982ccb303.ogg",
+      "group": "mission.gil",
+      "voice": 1420,
+      "female": false,
+      "text": "I see two red lights! I'll assume they're you!"
+    },
+    {
+      "file": "v133_gil_d6a41a7ba2bb.ogg",
+      "group": "mission.gil",
+      "voice": 1420,
+      "female": false,
+      "text": "I could show you a quicker way. No? No. That's fair."
+    },
+    {
+      "file": "v133_jasper_901da289935d.ogg",
+      "group": "mission.jasper",
+      "voice": 1426,
+      "female": false,
+      "text": "Rules. The common, west side. First one stopped there wins. No fields. I'm looking at nobody."
+    },
+    {
+      "file": "v133_jasper_eb5265bf832d.ogg",
+      "group": "mission.jasper",
+      "voice": 1426,
+      "female": false,
+      "text": "I'll say \"go\" on three. One. Two. I should mention I always leave on two."
+    },
+    {
+      "file": "v133_jasper_80e4cb971cc4.ogg",
+      "group": "mission.jasper",
+      "voice": 1426,
+      "female": false,
+      "text": "The loser buys the cider doughnuts. I have a best way to those, too."
+    },
+    {
+      "file": "v133_jasper_3dc7795bd846.ogg",
+      "group": "mission.jasper",
+      "voice": 1426,
+      "female": false,
+      "text": "I am indicating. Indicating is free, and it feels wonderful."
+    },
+    {
+      "file": "v133_jasper_899f851e8d48.ogg",
+      "group": "mission.jasper",
+      "voice": 1426,
+      "female": false,
+      "text": "There's a light coming up. I know its rhythm. We have an understanding."
+    },
+    {
+      "file": "v133_jasper_3d0a0a4ae4ca.ogg",
+      "group": "mission.jasper",
+      "voice": 1426,
+      "female": false,
+      "text": "I'm not ahead or behind. I am on schedule."
+    },
+    {
+      "file": "v133_jasper_110e2eade7d6.ogg",
+      "group": "mission.jasper",
+      "voice": 1426,
+      "female": false,
+      "text": "Do you see me? You shouldn't. That's how well it's going."
+    },
+    {
+      "file": "v133_jasper_1e923ce920e8.ogg",
+      "group": "mission.jasper",
+      "voice": 1426,
+      "female": false,
+      "text": "I heard that from here. Points are not deducted, because there are no points. But still."
+    },
+    {
+      "file": "v133_jasper_ce1893d59b88.ogg",
+      "group": "mission.jasper",
+      "voice": 1426,
+      "female": false,
+      "text": "Best of three? Best of nine? I have the afternoon."
+    },
+    {
+      "file": "v133_jasper_548f87aaa7c6.ogg",
+      "group": "mission.jasper",
+      "voice": 1426,
+      "female": false,
+      "text": "A witness should witness from up high. Candido said. He had a chart."
+    },
+    {
+      "file": "v133_jasper_adfee9fc888c.ogg",
+      "group": "mission.jasper",
+      "voice": 1426,
+      "female": false,
+      "text": "I'm witnessing! I'm witnessing SO MUCH!"
+    },
+    {
+      "file": "v133_jasper_47a86835b641.ogg",
+      "group": "mission.jasper",
+      "voice": 1426,
+      "female": false,
+      "text": "I've eaten nine bugs. That's on the record."
+    },
+    {
+      "file": "v133_jasper_5f6a0237c2d2.ogg",
+      "group": "mission.jasper",
+      "voice": 1426,
+      "female": false,
+      "text": "I see the courthouse! I see my childhood! I see a hawk!"
+    },
+    {
+      "file": "v133_lindqvist_227a3c7b599f.ogg",
+      "group": "mission.lindqvist",
+      "voice": 1427,
+      "female": false,
+      "text": "You're in! The big round thing steers. The small round thing is a biscuit, leave it."
+    },
+    {
+      "file": "v133_lindqvist_503f34b6ab25.ogg",
+      "group": "mission.lindqvist",
+      "voice": 1427,
+      "female": false,
+      "text": "Four stops, then the garage. Open the doors, close the doors, nobody cries. That is the whole job."
+    },
+    {
+      "file": "v133_lindqvist_7fcaf14bf92d.ogg",
+      "group": "mission.lindqvist",
+      "voice": 1427,
+      "female": false,
+      "text": "Is that a pumpkin? Does it have exact change?"
+    },
+    {
+      "file": "v133_lindqvist_fb6b072f6b49.ogg",
+      "group": "mission.lindqvist",
+      "voice": 1427,
+      "female": false,
+      "text": "Was that a goose?"
+    },
+    {
+      "file": "v133_lindqvist_a93c8801fc6a.ogg",
+      "group": "mission.lindqvist",
+      "voice": 1427,
+      "female": false,
+      "text": "Did it pay?"
+    },
+    {
+      "file": "v133_lindqvist_bc27d44fca65.ogg",
+      "group": "mission.lindqvist",
+      "voice": 1427,
+      "female": false,
+      "text": "Then it's a passenger. Rules are rules. Drive on."
+    },
+    {
+      "file": "v133_lindqvist_50f936eedaab.ogg",
+      "group": "mission.lindqvist",
+      "voice": 1427,
+      "female": false,
+      "text": "You signed for that goose!"
+    },
+    {
+      "file": "v133_lindqvist_91518b287402.ogg",
+      "group": "mission.lindqvist",
+      "voice": 1427,
+      "female": false,
+      "text": "I have driven this route since the year of the big snow. I still say good night to the trees."
+    },
+    {
+      "file": "v133_lindqvist_92d703a29381.ogg",
+      "group": "mission.lindqvist",
+      "voice": 1427,
+      "female": false,
+      "text": "Somebody is waiting at College Street. Rather short. Standing very straight."
+    },
+    {
+      "file": "v133_lindqvist_f40c6ac0ec66.ogg",
+      "group": "mission.lindqvist",
+      "voice": 1427,
+      "female": false,
+      "text": "Thirty-one years. A piano, once. A wedding, twice. Never a goose."
+    },
+    {
+      "file": "v133_lindqvist_cae4f4da61a3.ogg",
+      "group": "mission.lindqvist",
+      "voice": 1427,
+      "female": false,
+      "text": "Slowly at the hill. Geese remember."
+    },
+    {
+      "file": "v133_lindqvist_e93ccee1af64.ogg",
+      "group": "mission.lindqvist",
+      "voice": 1427,
+      "female": false,
+      "text": "Last leg. Garage, west side of campus. I've put the kettle on. I've put out a bowl, too."
+    },
+    {
+      "file": "v133_lindqvist_a85279e025f1.ogg",
+      "group": "mission.lindqvist",
+      "voice": 1427,
+      "female": false,
+      "text": "The last bus isn't a time. It's a feeling. I should write that on the timetable."
+    },
+    {
+      "file": "v133_lindqvist_ada99f75ab57.ogg",
+      "group": "mission.lindqvist",
+      "voice": 1427,
+      "female": false,
+      "text": "I have a light here that means \"mailbox\". It's on."
+    },
+    {
+      "file": "v133_gourdman_fc0a3684ce6a.ogg",
+      "group": "mission.gourdman",
+      "voice": 1428,
+      "female": false,
+      "text": "Hello. One. I'll stand. I can't sit. It's not that kind of suit."
+    },
+    {
+      "file": "v133_gourdman_a3b965309ac3.ogg",
+      "group": "mission.gourdman",
+      "voice": 1428,
+      "female": false,
+      "text": "I have a coupon. It's in the suit. The suit is the problem."
+    },
+    {
+      "file": "v133_gourdman_816d4e2da5da.ogg",
+      "group": "mission.gourdman",
+      "voice": 1428,
+      "female": false,
+      "text": "It has sat down. It has taken the good seat."
+    },
+    {
+      "file": "v133_gourdman_d78b3116ef71.ogg",
+      "group": "mission.gourdman",
+      "voice": 1428,
+      "female": false,
+      "text": "This is me. Thank you. Oh, the goose. The goose is out. It has my coupon."
+    },
+    {
+      "file": "v133_gourdman_99a543c80602.ogg",
+      "group": "mission.gourdman",
+      "voice": 1428,
+      "female": false,
+      "text": "The party was last week. I got locked in. The zip is at the back. Think about that, before you buy one."
+    },
+    {
+      "file": "v133_gourdman_43efe94a87e7.ogg",
+      "group": "mission.gourdman",
+      "voice": 1428,
+      "female": false,
+      "text": "A child waved at me yesterday. I waved back. I couldn't stop waving. It's the sleeves."
+    },
+    {
+      "file": "v133_gourdman_c17b05d3812f.ogg",
+      "group": "mission.gourdman",
+      "voice": 1428,
+      "female": false,
+      "text": "That's beautiful. I'd clap, but, sleeves."
+    },
+    {
+      "file": "v133_gourdman_abb9c659be3b.ogg",
+      "group": "mission.gourdman",
+      "voice": 1428,
+      "female": false,
+      "text": "It's looking at me. It thinks I'm food. In fairness, I'm dressed as food."
+    },
+    {
+      "file": "v133_gourdman_6e7c3b13c088.ogg",
+      "group": "mission.gourdman",
+      "voice": 1428,
+      "female": false,
+      "text": "If I don't make it, tell them I was a pumpkin."
+    },
+    {
+      "file": "v133_gourdman_020a6912a9ca.ogg",
+      "group": "mission.gourdman",
+      "voice": 1428,
+      "female": false,
+      "text": "I'm padded. Don't mind me."
+    },
+    {
+      "file": "v133_cosmo_b92dfcbdaa3a.ogg",
+      "group": "mission.cosmo",
+      "voice": 1434,
+      "female": false,
+      "text": "You... you found it. Somebody found it."
+    },
+    {
+      "file": "v133_cosmo_c6104d23c377.ogg",
+      "group": "mission.cosmo",
+      "voice": 1434,
+      "female": false,
+      "text": "Keep the spoon. Stir something important. Next year YOU hide it, and I'll be the one who doubts."
+    },
+    {
+      "file": "v133_cosmo_529dd4e222c3.ogg",
+      "group": "mission.cosmo",
+      "voice": 1434,
+      "female": false,
+      "text": "I started the hunt in the year I lost my keys. The first prize was my keys."
+    },
+    {
+      "file": "v133_cosmo_768b54d9eaec.ogg",
+      "group": "mission.cosmo",
+      "voice": 1434,
+      "female": false,
+      "text": "My cousin came second once. Nobody came first. It was a strange afternoon."
+    },
+    {
+      "file": "v133_cosmo_0f010d86361a.ogg",
+      "group": "mission.cosmo",
+      "voice": 1434,
+      "female": false,
+      "text": "There was a clue in a swan one year. We don't do swans now."
+    },
+    {
+      "file": "v133_cosmo_f51dd87e6b8a.ogg",
+      "group": "mission.cosmo",
+      "voice": 1434,
+      "female": false,
+      "text": "I should tell you, I'm not sure I remember where I put it. I'm sure YOU will know."
+    },
+    {
+      "file": "v133_cosmo_83db7ba06a76.ogg",
+      "group": "mission.cosmo",
+      "voice": 1434,
+      "female": false,
+      "text": "People ask me, why a spoon? I ask them, why not a spoon? Then they leave."
+    },
+    {
+      "file": "v133_cosmo_549bbfbcf079.ogg",
+      "group": "mission.cosmo",
+      "voice": 1434,
+      "female": false,
+      "text": "I'm coming too, on the bus. The driver knows me. He sighed."
+    },
+    {
+      "file": "v133_cosmo_e7ba8bf1fd91.ogg",
+      "group": "mission.cosmo",
+      "voice": 1434,
+      "female": false,
+      "text": "The light is going gold. That's the best time for finding things. Everything looks like a prize."
+    },
+    {
+      "file": "v133_cosmo_7a18595e2537.ogg",
+      "group": "mission.cosmo",
+      "voice": 1434,
+      "female": false,
+      "text": "If you win, I will have to think of something to do next October. I hadn't planned for this."
+    },
+    {
+      "file": "v133_cosmo_47c9afa0714e.ogg",
+      "group": "mission.cosmo",
+      "voice": 1434,
+      "female": false,
+      "text": "There is a spoon missing. I'm so proud."
+    },
+    {
+      "file": "v133_cosmo_d4ea2acecad6.ogg",
+      "group": "mission.cosmo",
+      "voice": 1434,
+      "female": false,
+      "text": "Ooh. No. But I like how you got there."
+    },
+    {
+      "file": "v133_cosmo_3ccfecec3940.ogg",
+      "group": "mission.cosmo",
+      "voice": 1434,
+      "female": false,
+      "text": "My cousin said that, too. We went home after that."
+    },
+    {
+      "file": "v133_dob_1fef5f0cccdd.ogg",
+      "group": "mission.dob",
+      "voice": 1409,
+      "female": false,
+      "text": "The table is flat. I checked with a pie."
+    },
+    {
+      "file": "v133_dob_8bec1643fecc.ogg",
+      "group": "mission.dob",
+      "voice": 1409,
+      "female": false,
+      "text": "Get your ass off my counter!"
+    },
+    {
+      "file": "v133_dob_fe42cb4d6818.ogg",
+      "group": "mission.dob",
+      "voice": 1409,
+      "female": false,
+      "text": "Three deliveries. The big one goes to that cracker-eating prick Blaine."
+    },
+    {
+      "file": "v133_dob_6252ca76d2c5.ogg",
+      "group": "mission.dob",
+      "voice": 1409,
+      "female": false,
+      "text": "Phillips Street, Sunset Avenue and Triangle Street. Any order. Hot is the only order."
+    },
+    {
+      "file": "v133_dob_1cb2d64b604a.ogg",
+      "group": "mission.dob",
+      "voice": 1409,
+      "female": false,
+      "text": "Phillips Street, Sunset Avenue and Butterfield Terrace. Any order. Hot is the only order."
+    },
+    {
+      "file": "v133_dob_f92d9313966a.ogg",
+      "group": "mission.dob",
+      "voice": 1409,
+      "female": false,
+      "text": "Phillips Street, Sunset Avenue and Strong Street. Any order. Hot is the only order."
+    },
+    {
+      "file": "v133_dob_54cedd50400b.ogg",
+      "group": "mission.dob",
+      "voice": 1409,
+      "female": false,
+      "text": "Phillips Street, Sunset Avenue and Orchard Hill. Any order. Hot is the only order."
+    },
+    {
+      "file": "v133_dob_079e54f77edb.ogg",
+      "group": "mission.dob",
+      "voice": 1409,
+      "female": false,
+      "text": "Phillips Street, Sunset Avenue and McClellan Street. Any order. Hot is the only order."
+    },
+    {
+      "file": "v133_dob_f68476ce9b2e.ogg",
+      "group": "mission.dob",
+      "voice": 1409,
+      "female": false,
+      "text": "Phillips Street, Churchill Street and Sunset Avenue. Any order. Hot is the only order."
+    },
+    {
+      "file": "v133_dob_129505f7f814.ogg",
+      "group": "mission.dob",
+      "voice": 1409,
+      "female": false,
+      "text": "Phillips Street, Churchill Street and Triangle Street. Any order. Hot is the only order."
+    },
+    {
+      "file": "v133_dob_2b19d56836a4.ogg",
+      "group": "mission.dob",
+      "voice": 1409,
+      "female": false,
+      "text": "Phillips Street, Churchill Street and Butterfield Terrace. Any order. Hot is the only order."
+    },
+    {
+      "file": "v133_posy_b6aa86426b76.ogg",
+      "group": "mission.posy",
+      "voice": 1417,
+      "female": true,
+      "text": "Eleven feet around in August. The dog moved out."
+    },
+    {
+      "file": "v133_posy_a61dbe7e7ebd.ogg",
+      "group": "mission.posy",
+      "voice": 1417,
+      "female": true,
+      "text": "I'm not a sentimental woman. I'm just driving across a county for a vegetable."
+    },
+    {
+      "file": "v133_posy_501d4d12815a.ogg",
+      "group": "mission.posy",
+      "voice": 1417,
+      "female": true,
+      "text": "It's a fruit. I know it's a fruit. Don't tell me it's a fruit today."
+    },
+    {
+      "file": "v133_posy_6e075b948d0b.ogg",
+      "group": "mission.posy",
+      "voice": 1417,
+      "female": true,
+      "text": "Look at that light on the fields. She'd have liked that. She liked to face west."
+    },
+    {
+      "file": "v133_posy_c2731b8d76d4.ogg",
+      "group": "mission.posy",
+      "voice": 1417,
+      "female": true,
+      "text": "Bram is coming behind on foot. He says he needs to know how it ends."
+    },
+    {
+      "file": "v133_posy_17a0a77b2028.ogg",
+      "group": "mission.posy",
+      "voice": 1417,
+      "female": true,
+      "text": "Half of Hadley is looking at us. Sit up. Not you. Her."
+    },
+    {
+      "file": "v133_posy_d8b1496ffe42.ogg",
+      "group": "mission.posy",
+      "voice": 1417,
+      "female": true,
+      "text": "If she wins, I'll cry. If she loses, I'll also cry. I've brought one handkerchief."
+    },
+    {
+      "file": "v133_posy_ca2662d4e439.ogg",
+      "group": "mission.posy",
+      "voice": 1417,
+      "female": true,
+      "text": "It's dead. Deader than your cousin's love life."
+    },
+    {
+      "file": "v133_posy_7f3fbb702d70.ogg",
+      "group": "mission.posy",
+      "voice": 1417,
+      "female": true,
+      "text": "Push me! I'll steer! I've seen it done!"
+    },
+    {
+      "file": "v133_posy_b377642a6a55.ogg",
+      "group": "mission.posy",
+      "voice": 1417,
+      "female": true,
+      "text": "Is it meant to smell like that?"
+    },
+    {
+      "file": "v133_posy_7d8a4362665e.ogg",
+      "group": "mission.posy",
+      "voice": 1417,
+      "female": true,
+      "text": "She rolled! She has only ever rolled once, and that was how we lost the shed!"
+    },
+    {
+      "file": "v133_posy_0b09a4ae4e43.ogg",
+      "group": "mission.posy",
+      "voice": 1417,
+      "female": true,
+      "text": "Mind her stem! A pumpkin without a stem is a ball!"
+    },
+    {
+      "file": "v133_posy_e03319f4a28c.ogg",
+      "group": "mission.posy",
+      "voice": 1417,
+      "female": true,
+      "text": "Slowly round the bends. She takes the outside."
+    },
+    {
+      "file": "v133_posy_2ef77d979cf2.ogg",
+      "group": "mission.posy",
+      "voice": 1417,
+      "female": true,
+      "text": "We don't tell anybody about that one. Again."
+    },
+    {
+      "file": "v133_sterling_34d7ff83fa46.ogg",
+      "group": "mission.sterling",
+      "voice": 1405,
+      "female": false,
+      "text": "Who is that man doing the splits behind my investors?"
+    },
+    {
+      "file": "v133_sterling_447a5b03f076.ogg",
+      "group": "mission.sterling",
+      "voice": 1405,
+      "female": false,
+      "text": "POLICE! That man has my down payment and a terrible jacket!"
+    },
+    {
+      "file": "v133_sterling_2d759b9d3a99.ogg",
+      "group": "mission.sterling",
+      "voice": 1405,
+      "female": false,
+      "text": "Yes, I'm walking. No, nobody's following me. I'd smell it."
+    },
+    {
+      "file": "v133_sterling_56e72775fe06.ogg",
+      "group": "mission.sterling",
+      "voice": 1405,
+      "female": false,
+      "text": "HEY! Pizza! I didn't order any surveillance!"
+    },
+    {
+      "file": "v133_sterling_42aa01c23f82.ogg",
+      "group": "mission.sterling",
+      "voice": 1405,
+      "female": false,
+      "text": "A pumpkin! Racing me! This is the worst day of my leasing period."
+    },
+    {
+      "file": "v133_sterling_017730fe8ea3.ogg",
+      "group": "mission.sterling",
+      "voice": 1405,
+      "female": false,
+      "text": "There is APPLE in my INVESTORS!"
+    },
+    {
+      "file": "v133_sterling_2da4a11f75ca.ogg",
+      "group": "mission.sterling",
+      "voice": 1405,
+      "female": false,
+      "text": "I'll sue you. I'll sue your pie. I'll sue the RAMP."
+    },
+    {
+      "file": "v133_sterling_e40e165ea543.ogg",
+      "group": "mission.sterling",
+      "voice": 1405,
+      "female": false,
+      "text": "I only validate people who appreciate parking. Care for a tasting?"
+    },
+    {
+      "file": "v133_sterling_a5de4d949b2c.ogg",
+      "group": "mission.sterling",
+      "voice": 1405,
+      "female": false,
+      "text": "A petition. How adorable. Is that crayon?"
+    },
+    {
+      "file": "v133_sterling_dd080c503a69.ogg",
+      "group": "mission.sterling",
+      "voice": 1405,
+      "female": false,
+      "text": "My lease does not cover THIS. Push me. I'll pay. Don't look at my hair."
+    },
+    {
+      "file": "v133_sterling_57d0f59757a1.ogg",
+      "group": "mission.sterling",
+      "voice": 1405,
+      "female": false,
+      "text": "Gently! This paint is called Executive Fog!"
+    },
+    {
+      "file": "v133_sterling_2d327e5d7844.ogg",
+      "group": "mission.sterling",
+      "voice": 1405,
+      "female": false,
+      "text": "You said you'd take me to town! You SAID!"
+    },
+    {
+      "file": "v133_sterling_92e7bf5c05b2.ogg",
+      "group": "mission.sterling",
+      "voice": 1405,
+      "female": false,
+      "text": "That man is on the ROOF. Is that legal? I want it to not be."
+    },
+    {
+      "file": "v133_sterling_82f5aee97ced.ogg",
+      "group": "mission.sterling",
+      "voice": 1405,
+      "female": false,
+      "text": "The mechanic? He's a peasant with a lift. Flatten him by Friday."
     }
   ]
 }
