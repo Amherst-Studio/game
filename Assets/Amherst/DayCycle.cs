@@ -27,6 +27,10 @@ namespace Amherst
         Vector3 townSun;
 
         LightRig rig;
+        UnityEngine.Rendering.Universal.ShadowsMidtonesHighlights shade145Grade;
+#if AMHERST_TESTS
+        bool day155Reference;
+#endif
         Material starMaterial,moonMaterial;
         Texture townSky;
         Mesh starMesh,moonMesh;
@@ -105,6 +109,11 @@ namespace Amherst
         }
         // A stylised near-full moon: highest half an hour after midnight.
         Vector3 MoonVector()=>SkyVector(dayHour-.5f,12*Mathf.Deg2Rad);
+        // A hidden moon cannot cast shadows through rain.
+        float Night148Moon(float altitude){
+            float clear=skyMix.x*(1-Mathf.Clamp01(rain*3));
+            return Mathf.Clamp01(clear+skyMix.y*.06f)*Ramp(-.01f,.05f,altitude);
+        }
 
         void DayStep(float dt){
             float real=Mathf.Min(Valley.RealDt,.1f);
@@ -130,10 +139,36 @@ namespace Amherst
             float dusk=1-Ramp(0,10,Mathf.Abs(el-1));
 
             bool byDay=el>-2.5f;
-            rig.Set(sunAt,moonAt,el,grey,Mathf.Max(shower,mist),daySnap,gfx15.gi>0);
+            rig.Set(sunAt,moonAt,el,grey,Mathf.Max(shower,mist),daySnap,gfx15.gi>0,Night148Moon(moonAt.y));
+
+            // Open brick already measures 1:6. Raising all GI would lift it and the sunlit side too.
+            float shade145Day=rooms19Room!=null?0:fair*(1-rain)*Ramp(13,24,el);
+            float noon=shade145Day*Ramp(24,35,el);
+#if AMHERST_TESTS
+            if(day155Reference)noon=0;
+#endif
+            if(shade145Day>0&&shade145Grade==null&&!Valley.Headless){
+                var profile=rig.Day.profile;
+                if(!profile.TryGet(out shade145Grade))
+                    shade145Grade=profile.Add<UnityEngine.Rendering.Universal.ShadowsMidtonesHighlights>();
+                shade145Grade.shadowsStart.Override(.025f);
+                shade145Grade.shadowsEnd.Override(.085f);
+                shade145Grade.shadows.overrideState=true;
+                // Start above asphalt and open shade. A sunlit gray card is near .50 before Neutral.
+                shade145Grade.highlightsStart.Override(.20f);
+                shade145Grade.highlightsEnd.Override(.50f);
+                shade145Grade.highlights.overrideState=true;
+            }
+            if(shade145Grade!=null){
+                shade145Grade.active=shade145Day>0;
+                shade145Grade.highlights.value=Vector4.Lerp(new Vector4(1,1,1,0),new Vector4(1,.995f,.982f,.035f),noon);
+                // The clear sky has 1.47 times as much blue as green. Lift the other channels more.
+                shade145Grade.shadows.value=Vector4.Lerp(new Vector4(1,1,1,0),new Vector4(1,.95f,.78f,.13f),shade145Day);
+            }
 
             // Exponential fog; on a fair day hills a few miles off are still seen.
-            float density=fair*.00028f+skyMix.y/1600+shower/450+mist/140;
+            if(town!=null&&!Valley.Headless)town.Day155Road(noon);
+            float density=fair*.00028f+noon*.00004f+skyMix.y/1600+shower/450+mist/140;
 #if AMHERST_TESTS
             density*=haze32;
 #endif
@@ -223,7 +258,7 @@ namespace Amherst
                 starView.transform.SetPositionAndRotation(eye,Quaternion.AngleAxis(-dayHour*15.04f,pole));
             }
             var moonAt=MoonVector();
-            float moon=Ramp(1,-5,sunElevation)*Mathf.Clamp01(clear+skyMix.y*.06f)*Ramp(-.01f,.05f,moonAt.y);
+            float moon=Ramp(1,-5,sunElevation)*Night148Moon(moonAt.y);
             if(moonView.enabled!=moon>.002f)moonView.enabled=moon>.002f;
             if(moon>.002f){
                 moonMaterial.SetFloat(FadeId,moon);

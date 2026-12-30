@@ -76,6 +76,7 @@ namespace Amherst
             internal void Capture(CastRig actor,bool still59){
                 this.still59=still59;
                 rig=actor;settling=false;
+                rig.person.PrepareContact();
                 bones.Clear();source.Clear();last.Clear();destination.Clear();
                 foreach(var b in rig.named.Values){
                     if(!b||bones.Contains(b))continue;
@@ -607,6 +608,11 @@ namespace Amherst
                     float left=1-progress;
                     goal=Vector3.Lerp(World(state.start55),point,weight)
                         +frame*state.speed55*(state.span55*left*left);
+                }
+                // Keep the original arm solve for rigs without a humanoid pass or a running graph.
+                if(rig.person.HandTarget(arm.sign>0,goal,Vector3.zero,Ease(0,.45f,weight))){
+                    Arms29Curl(arm,1,32*weight);
+                    return;
                 }
                 var line=(goal-shoulder).normalized;
                 if(line.sqrMagnitude<.5f)return;

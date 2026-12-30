@@ -9,6 +9,8 @@ namespace Amherst
 {
     public sealed partial class Neighborhood
     {
+        internal float ReachPeak=>reach?.peak??0;
+        internal float ReachFoam=>reach?.foam??0;
         internal float Wave107(Vector2 p)=>waterField.Sample(p);
         internal bool Shallow107(out Vector2 p){
             p=default;
@@ -184,6 +186,8 @@ namespace Amherst
             "-fronts128Probe",
             "-gore80Probe",
             "-ground96Probe",
+            "-day155Probe",
+            "-night148Probe",
             "-odd84Probe",
             "-lord124Probe",
             "-season127Probe",
@@ -196,8 +200,10 @@ namespace Amherst
             "-civic124Probe",
             "-exhibits124Probe",
             "-routes124Probe",
+            "-plants145Probe",
             "-pond84Probe","-park100Probe",
             "-road84Probe",
+            "-shade145Probe",
             "-town84Probe",
             "-voices76PeopleProbe",
             "-dealer78Probe","-dealers124Probe",
@@ -212,6 +218,7 @@ namespace Amherst
             "-collide16Probe",
             "-danny27Probe",
             "-drivers23Probe",
+            "-gloss151Probe",
             "-first31Probe",
             "-manners22Probe",
             "-coop16Probe","-friends85Probe",
@@ -402,6 +409,11 @@ namespace Amherst
                 if(!tried107&&town.Shallow107(out var step107)){
                     tried107=true;
                     wave107=GuestWade107(step107);
+                    town.ReachStrike(step107,along,1);
+                    for(int j=0;j<18;j++)yield return null;
+                    bool reactive=town.ReachPeak>.0001f&&town.ReachPeak<.25f&&town.ReachFoam>0;
+                    Debug.Log($"PROBE {(reactive?"PASS":"FAIL")} ReachFlow elevation={town.ReachPeak:F5} foam={town.ReachFoam:F4}");
+                    if(!reactive)riverFailures100++;
                 }
                 // Reverse toward dry land. Lift the low edge above water from midstream.
                 var away=Vector3.ProjectOnPlane(eye-aim,Vector3.up).normalized;
@@ -422,6 +434,10 @@ namespace Amherst
         }
 
         IEnumerator DriveTest(){
+            if(Valley.Has("-gloss151Probe")){
+                yield return ShotGuard(Gloss151Probe());
+                Application.Quit(gloss151Passed?0:3);yield break;
+            }
             if(Valley.Has("-park100Probe")){
                 Directory.CreateDirectory(TestFolder);
                 yield return ShotGuard(RunPark100Probe());
@@ -484,6 +500,10 @@ namespace Amherst
                 yield return ShotGuard(SoundProbe75());
                 Application.Quit(soundPassed75?0:3);yield break;
             }
+            if(Valley.Has("-plants145Probe")){yield return ShotGuard(Plants145Probe());Application.Quit();yield break;}
+            if(Valley.Has("-shade145Probe")){yield return ShotGuard(Shade145Probe());Application.Quit();yield break;}
+            if(Valley.Has("-day155Probe")){yield return ShotGuard(Day155Probe());Application.Quit(day155Passed?0:3);yield break;}
+            if(Valley.Has("-night148Probe")){yield return ShotGuard(Night148Probe());Application.Quit();yield break;}
             if(Valley.Has("-ground96Probe")){
                 Directory.CreateDirectory(TestFolder);
                 yield return ShotGuard(GroundProbe96());

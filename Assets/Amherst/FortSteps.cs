@@ -37,6 +37,7 @@ namespace Amherst
             float deep = Mathf.InverseLerp(.45f, Swim21Float, waterDepth);
             float power = Mathf.Clamp(strength * skim * (1f - .55f * deep), .1f, 1f);
             town.WaterKick(foot, along, power);
+            town.ReachStrike(foot,along,power);
             if (!Valley.Headless)
             {
                 WaterSpray(foot, surface, along, power, sound);

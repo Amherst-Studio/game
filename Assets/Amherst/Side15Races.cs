@@ -35,6 +35,7 @@ namespace Amherst
         int side15RaceStamp=-1;
         Material side15ArchMat;
         Material side15FleetGlass;
+        Material paint165RivalAlloy;
         readonly Material[] side15FleetPaint=new Material[6];
         readonly Mesh[] side15FleetPane=new Mesh[6],side15FleetTire=new Mesh[6];
         readonly float[] side15FleetRadius=new float[6],side15FleetTrack=new float[6],side15FleetFront=new float[6],side15FleetBack=new float[6];
@@ -672,7 +673,7 @@ namespace Amherst
 
         void Side15FleetWheels(int shape,Matrix4x4 pose,Quaternion rot,float travel,in Motion18 motion){
             var tire=side15FleetTire[shape];
-            var alloy=side15FleetReady&&side15Game.Side15Town.Rival18Sheet(shape)?side15Game.Side15Town.Rival18Trim(false):side15FleetPaint[0]!=null?side15FleetPaint[0]:side15WheelMat;
+            var alloy=side15FleetReady&&side15Game.Side15Town.Rival18Sheet(shape)?side15Game.Side15Town.Rival18Trim(false):paint165RivalAlloy?paint165RivalAlloy:side15WheelMat;
             if(tire==null||alloy==null){
                 var pos=pose.GetColumn(3);
                 Side15WheelAt(pos,rot,new Vector3(.78f,.34f,1.35f),travel,motion.steer);
@@ -756,6 +757,7 @@ namespace Amherst
                 side15FleetRadius[i]=axles.x;side15FleetTrack[i]=axles.y;side15FleetFront[i]=-axles.z;side15FleetBack[i]=-axles.w;
             }
             Color[] rival={new Color(.72f,.18f,.14f),new Color(.16f,.28f,.62f),new Color(.82f,.74f,.28f)};
+            paint165RivalAlloy=town.Rival18Paint(rival[0],false,false);
             for(int p=0;p<6;p++)side15FleetPaint[p]=town.Rival18Paint(rival[p%3],p>=3);
         }
 

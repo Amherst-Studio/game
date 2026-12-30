@@ -104,6 +104,7 @@ namespace Amherst
                     return;
                 }
                 var r=book.rooms[i];
+                if(Continuous(r)&&r.Open(Valley.Hour))return;
                 offerRoom=i;offerDoor=d;
                 if(r.Open(Valley.Hour)){
                     offer=Offer.GoIn;
@@ -114,6 +115,7 @@ namespace Amherst
                     Prompt=r.title+"  closed, opens "+(int)at+":"+((int)(at%1*60)).ToString("00");
                 }
             }else{
+                if(cart&&cart.Use()){Prompt=cart.Prompt;return;}
                 var r=inside.room;
                 var p=r.Local(game.Rooms19Player);
                 float best=1f;
@@ -124,7 +126,7 @@ namespace Amherst
                     if(r.actions[i].service=="guns"&&p.x>-6&&p.x<3&&p.y>12.6f&&p.y<15)far=Mathf.Min(far,.9f);
                     if(far<best){best=far;offer=Offer.Act;offerAction=i;}
                 }
-                if(!r.lift&&Mathf.Abs(p.x)<r.doorWidth*.5f+.5f&&p.y<Mathf.Max(r.spawnY,.9f)+.3f&&(offer!=Offer.Act||Vector2.Distance(p,new Vector2(r.spawnX,r.spawnY))<.35f||Mathf.Abs(p.y-.5f)<best)){
+                if(!r.lift&&!Continuous(r)&&Mathf.Abs(p.x)<r.doorWidth*.5f+.5f&&p.y<Mathf.Max(r.spawnY,.9f)+.3f&&(offer!=Offer.Act||Vector2.Distance(p,new Vector2(r.spawnX,r.spawnY))<.35f||Mathf.Abs(p.y-.5f)<best)){
                     offer=Offer.GoOut;Prompt="Go out";
                 }else if(offer==Offer.Act)Prompt=Capital(r.actions[offerAction].label);
             }
