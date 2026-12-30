@@ -1588,10 +1588,14 @@ namespace Amherst {
                     Kit68(home,piece,pose,datum);
                     built.houses68.ticks68+=System.Diagnostics.Stopwatch.GetTimestamp()-kitStart68;
                     if(FrontSite22.Reading)try{FrontKit22(built,piece,home,datum,pose);}catch(System.Exception e){FrontSite22.Fail(e);}
-                    bool glazed=HomeGlazed(piece.name);
-                    if(!glazed&&!piece.name.StartsWith("door_"))continue;
+                    if(piece.name=="sconce"){
+                        // The front pane spans 3 to 21 cm above the mount, 142 mm out.
+                        Porch158Lamp(built,home,pose.MultiplyPoint3x4(new Vector3(0,.12f,-.144f)),pose.MultiplyVector(Vector3.back).normalized);
+                        if(lots68[home]!=null)lots68[home].porch158Sconce=true;
+                    }
+                    if(piece.name.StartsWith("door_")&&pose.m13-datum[home]<2.6f)homeDoors.Add(home);
+                    if(!HomeGlazed(piece.name))continue;
                     byte rank=HomePiece(piece,key,home,datum[home],pose);
-                    if(!glazed)continue;
                     if(!ranks.TryGetValue(code,out var of))ranks[code]=of=new List<byte>();
                     of.Add(rank);
                 }

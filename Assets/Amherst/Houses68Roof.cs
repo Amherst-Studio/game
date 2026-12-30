@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Amherst {
     sealed partial class FabricReader {
         static readonly int[] digits68={63,6,91,79,102,109,125,7,127,111};
-        void Door68(Lot68 lot,int id){
+        void Door68(Lot68 lot,int id,FabricBuilt built,int building){
             foreach(var wall in lot.walls68){
                 if(Vector3.Dot(wall.out68,lot.front68)<.999f)continue;
                 var delta=lot.lamp68-wall.mid68;
@@ -20,6 +20,8 @@ namespace Amherst {
                 Fold68(0,0,reach,.125f,.19f,.125f,.045f,12);
                 Fold68(0,.108f,reach,.19f,.037f,.19f,.05f,Black68);
                 Fold68(0,-.102f,reach,.146f,.023f,.146f,.05f,Black68);
+                // Only a lamp that cleared the trim gets a light.
+                Porch158Lamp(built,building,Point68(0,0,reach+.064f)+origin68,wall.out68);
                 Piece68(Part68.Number);
                 Fold68(0,-.347f,.012f,.185f,.117f,.028f,.008f,13);
                 int number=10+(int)(Valley.Hash01(id,680)*89);
