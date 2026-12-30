@@ -69,6 +69,52 @@ namespace Amherst {
             Debug.Log($"PLANTS150 {view} bank={start} ferns={ferns} tallTufts={tall} occupiedHalfMeterCells={filled}/{cells} cover={100f*filled/Math.Max(1,cells):F1}%");
         }
 
+        // Meter only full-sized trunks in front of the camera, once the timed frames are over.
+        internal void Woods156Meter(Camera cam,Texture2D image,string name){
+            var stem=new Solid8Shape();
+            var samples=new Vector3[3];
+            var pixels=new Vector2[3];
+            var eye=cam.transform.position;
+            var map=new Vector2(eye.x,-eye.z);
+            int found=0;
+            foreach(var pair in active){
+                if(pair.Value.grove==null)continue;
+                foreach(var tree in pair.Value.grove){
+                    var m=tree.pose;
+                    if(Mathf.Abs(m.m10)<.00001f||tree.model13==0||tree.model13>Trees13||tree.brushRange>0||tree.species>=18)continue;
+                    float radius=Canopy.Radius[tree.species]*new Vector2(m.m00,m.m20).magnitude*1.08f;
+                    if(radius<.05f||Canopy.Heights[tree.species]*m.m11<4.6f)continue;
+                    var point=new Vector2(m.m03,-m.m23);
+                    var toEye=map-point;
+                    if(toEye.sqrMagnitude<4||toEye.sqrMagnitude>48*48)continue;
+                    var q=cam.WorldToScreenPoint(Data.World(point,.85f));
+                    if(q.z<1||q.x<2||q.x>=image.width-2||q.y<2||q.y>=image.height-2)continue;
+                    stem.c=point;stem.pose=tree.pose;stem.cell=pair.Key;stem.r=radius;stem.element=tree.species;
+                    if(!host.Woods156Face(stem,toEye.normalized,out var face,out float width))continue;
+                    q=cam.WorldToScreenPoint(face);
+                    float span=Vector3.Distance(q,cam.WorldToScreenPoint(face+cam.transform.right*width));
+                    if(span<6||q.x<3||q.x>=image.width-3||q.y<3||q.y>=image.height-3)continue;
+                    Vector3 sum=default;
+                    for(int y=-2;y<=2;y++)for(int x=-1;x<=1;x++){
+                        var c=image.GetPixel((int)q.x+x,(int)q.y+y).linear;
+                        sum+=new Vector3(c.r,c.g,c.b);
+                    }
+                    sum/=15;
+                    // Reject green occluders and sky, then keep the three brightest bark patches.
+                    if(sum.y>sum.x*1.18f||sum.z>sum.y*1.24f||sum.x>.78f)continue;
+                    int slot=0;
+                    while(slot<found&&samples[slot].y>=sum.y)slot++;
+                    if(slot==3)continue;
+                    for(int j=2;j>slot;j--){samples[j]=samples[j-1];pixels[j]=pixels[j-1];}
+                    samples[slot]=sum;pixels[slot]=q;found=Math.Min(3,found+1);
+                }
+            }
+            if(found<3)throw new InvalidOperationException($"WOODS156 {name} only {found} measurable trunks");
+            var mean=(samples[0]+samples[1]+samples[2])/3;
+            Debug.Log($"WOODS156 {name} litTrunks=3 meanLinear={mean.ToString("F4")} pixels={pixels[0]} {pixels[1]} {pixels[2]}");
+        }
+
+        internal bool Woods156Ready=>under18.late>88;
         internal bool Plants145Ready=>grass18!=null&&under18!=null&&grass18.late>16&&under18.late>16;
 
         internal string Plants147Status(Vector2 eye){
@@ -87,6 +133,11 @@ namespace Amherst {
                     Debug.Log($"PLANTS147 quad mown tufts in nearby patches per frame={pass.plants147Lawn/pass.plants145Frames}");
                     if(pass.plants147Lawn==0)throw new InvalidOperationException("No nearby mown grass at the quad");
                 }
+                if(view!=null&&pass==under18){
+                    int frames=pass.plants145Frames;
+                    Debug.Log($"WOODS156 {view} ferns={pass.woods156Ferns/frames} saplings={pass.woods156Saplings/frames} branches={pass.woods156Branches/frames} triangles={pass.woods156Triangles/frames} underCpuMs={pass.plants145Ms/frames:F3}");
+                }
+                pass.woods156Ferns=pass.woods156Saplings=pass.woods156Branches=pass.woods156Triangles=0;
                 pass.plants147Lawn=pass.plants145Frames=pass.plants145Calls=0;
                 pass.plants145Instances=pass.plants145Parts=0;
                 pass.plants145Ms=0;
@@ -124,12 +175,13 @@ namespace Amherst {
         }
 
         // Pick a clearing between trunks on the wooded side of the road.
-        internal Vector2 Plants145Interior(Vector2 edge,Vector2 inward){
+        internal Vector2 Plants145Interior(Vector2 edge,Vector2 inward,bool deep=false){
             var across=new Vector2(-inward.y,inward.x);
-            for(int d=16;d>=7;d--)for(int i=-4;i<=4;i++){
+            for(int d=deep?30:16;d>=(deep?30:7);d--)for(int i=deep?-12:-4;i<=(deep?12:4);i++){
                 var p=edge+inward*d+across*i;
                 if(!active.TryGetValue(WorldData.Cell(p),out var block)||!Under18Woods(block.tile,p)||
-                    Verge17(block.tile,p)<6)continue;
+                    Verge17(block.tile,p)<(deep?20:6))continue;
+                if(deep&&(Woods156Clearing(p)||WoodEdge40(block.tile,p)||Rally21.Near(p,2,out _)))continue;
                 GatherSolid(block.tile.cell,p-Vector2.one,p+Vector2.one);
                 GatherTrunks(p);
                 if(!Grass9Clear(block,block.tile.cell,p,true,.6f))continue;
@@ -144,6 +196,9 @@ namespace Amherst {
     }
 
     public sealed partial class Homecoming {
+        internal bool Woods156Face(Solid8Shape stem,Vector2 toward,out Vector3 point,out float width)=>
+            Shelter28Bark(stem,toward,out point,out width,out _);
+
         IEnumerator Plants145Probe(){
             Require(!Valley.Headless,"plants145 needs graphics");
             mute=true;
@@ -153,9 +208,11 @@ namespace Amherst {
             Directory.CreateDirectory(dir);
             var old=auditTarget;
             var target=TestPicture(1280,720);
+            var woods156Target=TestPicture(2560,1440);
             lens.targetTexture=auditTarget=target;
             Vector2 edge=default;
-            IEnumerator Frame(string name,Vector2 eye,Vector2 aim,float height,float focus){
+            IEnumerator Frame(string name,Vector2 eye,Vector2 aim,float height,float focus,bool forest=false){
+                lens.targetTexture=auditTarget=forest?woods156Target:target;
                 var dir145=(aim-eye).normalized;
                 Teleport(eye-dir145*6,Mathf.Atan2(dir145.x,-dir145.y));
                 page=0;
@@ -165,7 +222,7 @@ namespace Amherst {
                 while(quiet<30&&Time.realtimeSinceStartupAsDouble<timeout){
                     yield return null;
                     // Distant retirements don't affect the plants in the shot.
-                    quiet=town.Resident(WorldData.Cell(eye))&&town.Resident(WorldData.Cell(aim))&&town.Plants145Ready?quiet+1:0;
+                    quiet=town.Resident(WorldData.Cell(eye))&&town.Resident(WorldData.Cell(aim))&&town.Plants145Ready&&(!forest||town.Woods156Ready)?quiet+1:0;
                 }
                 if(quiet<30)Require(false,"plants145 streaming timeout "+name+" "+town.Plants147Status(eye));
                 // Let newly uploaded plants finish growing before measuring.
@@ -177,8 +234,9 @@ namespace Amherst {
                 yield return new WaitForEndOfFrame();
                 var image=CaptureView();
                 try{
-                    Require(image&&image.width==1280&&image.height==720,"plants145 capture "+name);
+                    Require(image&&image.width==auditTarget.width&&image.height==auditTarget.height,"plants145 capture "+name);
                     File.WriteAllBytes(Path.Combine(dir,"plants145-"+name+".png"),image.EncodeToPNG());
+                    if(forest)town.Woods156Meter(lens,image,name);
                 }finally{if(image)Destroy(image);}
                 ReleaseCamera();
             }
@@ -195,6 +253,12 @@ namespace Amherst {
                 var inside=town.Plants145Interior(edge,inward);
                 yield return Frame("edge",edge-inward*4,edge+inward*2,1.56f,.42f);
                 yield return Frame("woods",inside,inside+along*4+inward,1.21f,.19f);
+                var deep=town.Plants145Interior(edge,inward,true);
+                yield return Frame("driver156",lane.point-along*9,lane.point+along*15,1.19f,1.17f,true);
+                yield return Frame("interior156",deep,deep+inward*14,1.58f,1.35f,true);
+                Valley.RequestHour(18,true);
+                yield return Frame("evening156",deep,deep+inward*14,1.58f,1.35f,true);
+                Valley.RequestHour(12,true);
                 var campus=new Vector2(-1155,83);
                 Place(campus,0);
                 yield return Stream13Settle(35);
@@ -205,10 +269,12 @@ namespace Amherst {
                 yield return Frame("shoe",eye,eye+look*1.25f,.16f,.055f);
                 yield return Frame("far",eye,eye+look*25,2.65f,.22f);
                 yield return Frame("verge",lane.point-along*4,edge,.86f,.21f);
-                Debug.Log("PROBE PASS plants145 six views");
+                Debug.Log("PROBE PASS plants145 nine views");
             }finally{
                 ReleaseCamera();
                 lens.targetTexture=auditTarget=old;
+                woods156Target.Release();
+                Destroy(woods156Target);
                 target.Release();
                 Destroy(target);
             }
