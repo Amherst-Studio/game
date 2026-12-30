@@ -237,7 +237,11 @@ namespace Amherst {
                 // The file stores half extents; callers want whole body sizes.
                 for(int i=0;i<Shapes&&i<length.Length&&i<width.Length;i++){length[i]=sizes[i].length*2;width[i]=sizes[i].width*2;}
             }
+            // Only moving shells that passed fleet culling can carry a seated driver.
+            readonly Vector3[] gloss152Bodies=new Vector3[256];
+            int gloss152Count;
             public void Reset(Vector3 eye){
+                gloss152Count=0;
                 Paint133Begin();
                 cars128BayCount=0;
                 cars128Kit?.Begin(eye);
@@ -284,6 +288,7 @@ namespace Amherst {
                 int old129=rolling129?Car10Previous(id,cars128Id,lod,pose,ref now,rack79,out slot129,loose129):-1;
                 var body=now.Body(in pose);
                 if(lift!=0)body=Matrix4x4.Translate(Vector3.up*lift)*body;
+                if(moving&&gloss152Count<gloss152Bodies.Length)gloss152Bodies[gloss152Count++]=body.GetPosition();
                 if(slot129>=0){car10Now[slot129].body=body;car10Now[slot129].blur129Travel=travel;}
                 var at=new Car10Pose{objectToWorld=body,prevObjectToWorld=old129<0?body:car10Was[old129].body};
                 var damage=Homecoming.Game?.Wreck31Finish(pos);
@@ -478,6 +483,7 @@ namespace Amherst {
             }
             public void Draw(Matrix4x4 playerContact){
                 Homecoming.Game?.EndBodies78();
+                Homecoming.Game?.Gloss152Seats(gloss152Bodies,gloss152Count);
                 if(playerContact.m33!=0)contact.Add(playerContact*Matrix4x4.TRS(
                     new Vector3(0,0,.087f),Quaternion.identity,new Vector3(1.15f,1,2.35f)));
                 for(int i=0;i<parts.Length;i++){

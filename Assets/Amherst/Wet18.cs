@@ -29,12 +29,11 @@ namespace Amherst
             {-470,1575, -516,1554,-424,1594},        // Amity Street
             {-332,1590, -382,1574,-282,1614}};       // Main Street
         const float High=4.5f,Low=8,Top=16;     // the picture is taken this far above the street; bottom and top of a box
-        const float Slow=8;                     // Save the larger downtown captures for slow traffic.
+        const float Slow=8;                     // m/s. No refresh starts above this speed
         const float Near=90;                    // m to the box. Farther away the houses do not stand in full detail
         const float Pause=8;                    // s between two pictures of the same street
         const int Patience=240;                 // frames until a picture that never finishes is given up
         Place[] places;
-        int gloss151Road;
         int current=-1,ticket,started,misses;
         float lastWet=-1,lastStops;
         NightRig rig;
@@ -42,31 +41,28 @@ namespace Amherst
         bool announced;
 
         internal void Build(WorldData data){
-            gloss151Road=Streets.GetLength(0);
-            places=new Place[gloss151Road+1];
+            places=new Place[Streets.GetLength(0)];
             for(int i=0;i<places.Length;i++){
-                bool road=i==gloss151Road;
-                var map=road?Valley.PlayerMap:new Vector2(Streets[i,0],Streets[i,1]);
+                var map=new Vector2(Streets[i,0],Streets[i,1]);
                 var at=data.World(map,High);
                 var go=new GameObject("Wet street probe "+i);
                 go.transform.SetParent(transform,false);go.transform.position=at;
-                var middle=road?at:new Vector3((Streets[i,2]+Streets[i,4])*.5f,at.y-High+(Top-Low)*.5f,-(Streets[i,3]+Streets[i,5])*.5f);
+                var middle=new Vector3((Streets[i,2]+Streets[i,4])*.5f,at.y-High+(Top-Low)*.5f,-(Streets[i,3]+Streets[i,5])*.5f);
                 var probe=go.AddComponent<ReflectionProbe>();
                 var place=places[i]=new Place{probe=probe,centre=middle-at,
-                    size=road?new Vector3(76,24,76):new Vector3(Streets[i,4]-Streets[i,2],Top+Low,Streets[i,5]-Streets[i,3])};
+                    size=new Vector3(Streets[i,4]-Streets[i,2],Top+Low,Streets[i,5]-Streets[i,3])};
                 probe.mode=ReflectionProbeMode.Realtime;
                 // Only when asked, and then one face in a frame: 14 frames for a picture with its blurred steps.
                 probe.refreshMode=ReflectionProbeRefreshMode.ViaScripting;
                 probe.timeSlicingMode=ReflectionProbeTimeSlicingMode.IndividualFaces;
-                probe.resolution=road?64:128;probe.hdr=true;
+                probe.resolution=128;probe.hdr=true;
                 probe.clearFlags=ReflectionProbeClearFlags.Skybox;
                 // The player's car (layer 8) would stay in the picture after it has driven on.
                 probe.cullingMask=~(1<<8);
-                probe.nearClipPlane=2.5f;probe.farClipPlane=road?48:220;
+                probe.nearClipPlane=2.5f;probe.farClipPlane=220;
                 // Takes effect only when Box Projection is on in the URP asset. Without it the pictures count as far away.
                 probe.boxProjection=true;
-                probe.blendDistance=road?10:Fade;
-                if(road)probe.importance=0;
+                probe.blendDistance=Fade;
                 Open(place,false);
             }
         }
@@ -85,7 +81,7 @@ namespace Amherst
         }
         void OnDestroy(){heads?.Release();}
 
-        // Both sizes share one ticket so their faces never render together.
+        // Once a frame. Starts at most one picture, and never while the player drives fast.
         internal void Step(NightRig lamps,Vector3 eye,bool streamed){
             rig=lamps;
             // From day to night the street changes by about four stops, which says how far an old picture is off.
@@ -94,8 +90,7 @@ namespace Amherst
             lastWet=wet;lastStops=stops;
             // A dry street needs Box Projection, which is on in the URP assets of High and Ultra. Without it every window would show
             // the same far away street, and the sky is better.
-            bool boxes=UniversalRenderPipeline.asset.reflectionProbeBoxProjection;
-            bool enabledHere=QualitySettings.GetQualityLevel()>0&&(wet>=.05f||boxes);
+            bool enabledHere=QualitySettings.GetQualityLevel()>0&&(wet>=.05f||UniversalRenderPipeline.asset.reflectionProbeBoxProjection);
             if(!enabledHere){
                 foreach(var p in places){p.filled=false;if(p.open)Open(p,false);}
                 if(current<0)return;
@@ -105,37 +100,22 @@ namespace Amherst
             if(current>=0){
                 var p=places[current];
                 if(ticket>=0&&p.probe.IsFinishedRendering(ticket)){
-                    p.filled=enabledHere&&(current!=gloss151Road||boxes);misses=0;current=-1;
+                    p.filled=enabledHere;misses=0;current=-1;
                     if(p.filled&&Mathf.Abs(p.stops-stops)<=2)Open(p,true);
-                    if(p!=places[gloss151Road])Announce();
+                    Announce();
                 }else if(ticket<0||Time.frameCount-started>Patience){
                     current=-1;
                     if(++misses==3)Debug.LogWarning("AMHERST wet streets: reflection probes do not finish, the sky is reflected instead");
                 }
                 return;
             }
-            var road=places[gloss151Road];
-            bool downtown=false;
-            for(int i=0;i<gloss151Road;i++)if(places[i].open&&Away(places[i],eye)==0){downtown=true;break;}
-            if(road.open&&(!boxes||downtown||Away(road,eye)>0)){
-                Open(road,false);road.filled=false;
-            }
-            if(misses>=3||!steady||!streamed||Valley.Paused)return;
+            if(misses>=3||!steady||!streamed||Valley.Paused||Mathf.Abs(Valley.Speed)>Slow||Valley.PlayerVel.sqrMagnitude>Slow*Slow)return;
             int next=-1;float best=Near;
-            bool slow=Mathf.Abs(Valley.Speed)<=Slow&&Valley.PlayerVel.sqrMagnitude<=Slow*Slow;
-            for(int i=0;slow&&i<gloss151Road;i++){
+            for(int i=0;i<places.Length;i++){
                 var p=places[i];
                 if(Time.unscaledTime-p.made<Pause||!Due(p,stops,wet))continue;
                 float far=Away(p,eye);
                 if(far<best){best=far;next=i;}
-            }
-            // Share the street queue. Keep the capture fixed while Unity renders its six faces.
-            if(next<0&&boxes&&!downtown&&Time.unscaledTime-road.made>=1.5f){
-                var at=eye+Vector3.up*1.5f+Vector3.ClampMagnitude(Valley.PlayerVel*.42f,12);
-                if(Due(road,stops,wet)||(at-road.probe.transform.position).sqrMagnitude>24*24){
-                    road.probe.transform.position=at;
-                    next=gloss151Road;
-                }
             }
             if(next<0)return;
             var place=places[next];
@@ -177,9 +157,9 @@ namespace Amherst
         }
         void Announce(){
             if(announced)return;
-            for(int i=0;i<gloss151Road;i++)if(!places[i].filled)return;
+            foreach(var p in places)if(!p.filled)return;
             announced=true;
-            Debug.Log($"AMHERST wet streets: {gloss151Road} probes ready, {places[0].probe.resolution} pixels a face");
+            Debug.Log($"AMHERST wet streets: {places.Length} probes ready, {places[0].probe.resolution} pixels a face");
         }
     }
 
@@ -188,6 +168,9 @@ namespace Amherst
         WetProbes18 wetProbes18;
         void Wet18Frame(Camera cam){
             if(Valley.Headless)return;
+#if AMHERST_TESTS
+            if(Homecoming.Gloss152Without=="probe")return;
+#endif
             if(wetProbes18==null){
                 var go=new GameObject("Wet street probes");
                 go.transform.SetParent(transform,false);
