@@ -170,6 +170,8 @@ namespace Amherst
             yield return Frames(4);
             yield return new WaitForEndOfFrame();
             var painted=ScreenCapture.CaptureScreenshotAsTexture();
+            var eye132=Valley.Cam.transform.position;
+            float beside132=host.Echo17Beside(host.FigureAt),share132=host.Echo17Share(host.FigureAt);
             // The outline: the figure alone, drawn by hand on black with nothing in front of it.
             var plain=new Material(Shader.Find("Hidden/Internal-Colored"));
             plain.SetColor("_Color",Color.white);plain.SetInt("_ZTest",(int)UnityEngine.Rendering.CompareFunction.Always);
@@ -222,7 +224,7 @@ namespace Amherst
             if(LabelDrawn(with))labelsOver++;
             Keep(with,name);Keep(without,name+"-without");Keep(painted,name+"-mask");
             Destroy(with);Destroy(without);Destroy(painted);Destroy(unlit);Destroy(outline);
-            Debug.Log($"AMHERST echo17 probe: {name}: outline {all} px, shows {seenShare:F2}, figure {seenFigure:F1} against {seenBehind:F1}, difference {seenContrast:F1}, beside it {seenAround:F1}, lamps add {seenLit:F1}, lamps {host.Lamps:F2}, {Vector2.Distance(game.Events16Player,host.FigureAt):F1} m");
+            Debug.Log($"AMHERST echo17 probe: {name}: outline {all} px, shows {seenShare:F2}, Echo17Beside={beside132:F2} Echo17Share={share132:F2} camera={eye132:F3}, figure {seenFigure:F1} against {seenBehind:F1}, difference {seenContrast:F1}, beside it {seenAround:F1}, lamps add {seenLit:F1}, lamps {host.Lamps:F2}, {Vector2.Distance(game.Events16Player,host.FigureAt):F1} m");
         }
         // The journey's label (its gold dot) and the card for skipping stones (its gold edge), in the picture itself.
         int labelsSeen,labelsOver;

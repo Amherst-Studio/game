@@ -13,6 +13,8 @@ namespace Amherst
         readonly int[] tips46=new int[10];
         int frames46,peak46,early46,scenes46,kind46=-1;
         float sat46=-1,ring46=-1,route46=-1,last46=-1,scene46=-1,ahead46;
+        int call132HeldFrames,call132Early,call132Rings;
+        bool call132Up;
 
         void WatchScene46(int kind,Vector2 at,int phase){
             if(phase!=0)return;
@@ -36,6 +38,13 @@ namespace Amherst
                 frames46++;
                 if(frame46==Time.frameCount)peak46=Mathf.Max(peak46,boxes46);
                 if(!walking&&sat46<0)sat46=now;
+                if(sat46>=0&&ring46<0&&call132Driving&&Valley.Time<call132LocalUntil){
+                    call132HeldFrames++;
+                    if(!BusyCall46()||!missions13.In.HoldCalls36||missions13.Offered[hattie46]||
+                        missions13Offer==hattie46)call132Early++;
+                }
+                if(!call132Up&&missions13Offer==hattie46)call132Rings++;
+                call132Up=missions13Offer==hattie46;
                 if(missions13Offer==hattie46&&ring46<0)ring46=now;
                 if(missions13Aiming&&missions13Route.Count>0&&Missions13OnJob&&route46<0)route46=now;
                 if(last46<0){
@@ -114,25 +123,32 @@ namespace Amherst
             Missions13Check(!distant,"calls125 bystander 500 m away is free");
             Calls125Friend();
             var e=missions13;
+            var focus=InputSystem.settings.backgroundBehavior;
+            InputSystem.settings.backgroundBehavior=InputSettings.BackgroundBehavior.IgnoreFocus;
             guns27Mouse=InputSystem.AddDevice<Mouse>();guns27Raw=true;
             try{
-                Arms29Give(7,12);Arms29Draw(7);
-                Guns27Buttons(true,false);yield return Guns27Wait(.5f);
+                guns27Keys=InputSystem.AddDevice<Keyboard>();
                 var eye=lens.transform;
                 HoldCamera(eye.position,eye.position+eye.forward,lens.fieldOfView);
+                float ready=Time.realtimeSinceStartup+3;
+                while((!Arms29CanHold||!GameOwnsInput||Move10Busy)&&Time.realtimeSinceStartup<ready)yield return null;
+                Arms29Give(7,12);Arms29Draw(7);
+                Guns27Buttons(true,false);yield return Guns27Wait(.5f);
+                Missions13Check(guns27Aiming&&Guns27Out&&BusyCall46(),
+                    $"call132 aim before ring aim={guns27Aiming} row={arms29Held} walking={walking} input={GameOwnsInput} focus={Application.isFocused} hands={Guns27HandsFull}");
                 e.In.Request46=board46;e.In.HoldCalls36=false;e.Step(.01f);Missions13Drain();
                 Missions13Event(new A13.Event{Kind=A13.EventKind.Message,A=dob46});
                 yield return Missions13Press(missions13Digits[0]);
                 Missions13Check(guns27Aiming&&e.Offered[board46]&&missions13Later==board46&&missions13Offer<0&&!Missions13OnJob,
-                    "calls125 aiming keeps the first incoming ID and ignores an answer");
+                    $"calls125 aiming keeps the first incoming ID and ignores an answer aim={guns27Aiming} offered={e.Offered[board46]} board={board46} later={missions13Later} card={missions13Offer} state={e.State}");
                 yield return Shot("calls125-aim");
                 long before=System.GC.GetAllocatedBytesForCurrentThread();
                 for(int n=0;n<64;n++)Calls125Update();
                 long bytes=System.GC.GetAllocatedBytesForCurrentThread()-before;
                 Missions13Check(bytes==0,$"calls125 64 warm checks bytes={bytes}");
-                Missions13Ask(dob46);
-                yield return null;
-                Missions13Check(missions13Offer==dob46&&missions13Later==board46,"calls125 direct talk keeps priority");
+                yield return Missions13Press(Actions.Legacy(Cmd.Interact));
+                Missions13Check(missions13Offer==dob46&&missions13Later==board46,
+                    $"calls125 direct talk keeps priority near={missions13Near} dob={dob46} card={missions13Offer} later={missions13Later}");
                 yield return Missions13Press(missions13Digits[1]);
                 Guns27Buttons(false,false);
                 float clear=Time.realtimeSinceStartup;
@@ -143,16 +159,26 @@ namespace Amherst
                 Missions13Check(delay<=2&&missions13Offer==board46&&missions13Later<0&&calls125Shown==shown,
                     $"calls125 one return after aim seconds={delay:F3}");
                 yield return Shot("calls125-clear");
-                guns27Reload=.3f;arms29ReloadRow=arms29Held;
+                // Hold past the hip click window so the test never shoots into the street.
+                Guns27Buttons(false,true);
                 yield return null;
-                Missions13Check(missions13Offer<0&&missions13Later==board46,"calls125 reload interrupts the open card");
+                Missions13Check(guns27Clicking&&missions13Offer<0&&missions13Later==board46,"call132 fire press reaches the weapon");
+                yield return Guns27Wait(.4f);
+                Guns27Buttons(false,false);
+                yield return Guns27Wait(.2f);
+                Missions13Check(missions13Offer==board46&&missions13Later<0,"call132 release restores the card");
+                guns27Mag=1;
+                yield return Guns27Key(Key.R);
+                Missions13Check(guns27Reload>0&&missions13Offer<0&&missions13Later==board46,"calls125 reload interrupts the open card");
                 yield return Shot("calls125-reload");
-                yield return Guns27Wait(.5f);
-                Missions13Check(missions13Offer==board46&&missions13Later<0,"calls125 reload releases the card");
+                yield return Guns27Wait(Arms29.Rows[7].reload+.3f);
+                Missions13Check(guns27Mag>1&&missions13Offer==board46&&missions13Later<0,"calls125 reload releases the card");
                 yield return Missions13Press(missions13Digits[1]);
                 Missions13Check(missions13Offer<0&&missions13Later<0&&Missed47(board46),"calls125 missed call stays in Messages");
             }finally{
                 ReleaseCamera();guns27Raw=false;InputSystem.RemoveDevice(guns27Mouse);guns27Mouse=null;Guns27Holster();
+                if(guns27Keys!=null){InputSystem.RemoveDevice(guns27Keys);guns27Keys=null;}
+                InputSystem.settings.backgroundBehavior=focus;
             }
         }
 
@@ -212,7 +238,10 @@ namespace Amherst
                 while(sat46>=0&&ring46<0&&Time.realtimeSinceStartup-sat46<5)yield return null;
                 Missions13Check(sat46>=0&&ring46>=sat46&&ring46-sat46<=5&&missions13.Offered[hattie46],$"first31 fire clear seat={sat46:F3} ring={ring46:F3} delay={ring46-sat46:F3}");
                 yield return Minute46(1);
+                Missions13Check(call132HeldFrames>0&&call132Early==0&&call132Rings==1&&!BusyCall46()&&missions13Offer==hattie46,
+                    $"call132 ignition held={call132HeldFrames} early={call132Early} rings={call132Rings} delay={ring46-sat46:F3}");
                 yield return Calls125First();
+                int rings=call132Rings;
                 float yes=Time.realtimeSinceStartup;
                 yield return Missions13Press(missions13Digits[0]);
                 while(route46<0&&Time.realtimeSinceStartup-yes<1)yield return null;
@@ -227,6 +256,8 @@ namespace Amherst
                 bool done=missions13.Times[hattie46]==1;
                 Missions13Check(done&&third,$"first31 overdue={missions13.Times[hattie46]} step={missions13.StepIndex} third={third}");
                 while(done&&last46<0)yield return null;
+                Missions13Check(done&&missions13Offer!=hattie46&&missions13Later!=hattie46&&call132Rings==rings,
+                    $"call132 answered through idle extra rings={call132Rings-rings}");
                 Missions13Check(done&&early46==0,$"first31 early={early46} tour={tourBoxes46} new={newCount46} frames={frames46}");
                 while(done&&scene46<0&&Time.realtimeSinceStartup-last46<90){
                     // Look down another street if the library blocks the view.
