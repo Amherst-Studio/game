@@ -51,7 +51,7 @@ namespace Amherst
         }
     }
 
-    // Main thread deposits compressed frames. Only the audio thread owns the decoder.
+    // Orders the arriving frames and hides gaps. Everything here runs on the main thread.
     internal sealed class Talk132Stream
     {
         const int N=Talk132Codec.Samples,B=Talk132Codec.Bytes;
@@ -62,57 +62,53 @@ namespace Amherst
         internal int BufferMs{get;private set;}=60;
         double last,jitter;
         float previous,dc,low,blend;
-        internal volatile float Level;
-        internal volatile bool Phone;
+        internal float Level;
+        internal bool Phone;
         internal int Concealed;
         internal Talk132Stream(){Array.Fill(tags,-1);}
 
         internal void Push(int seq,byte[] bytes,int at,double now){
-            lock(tags){
-                int delta=(short)(seq-newest);
-                if(newest<0||now-last>.32||delta>=8){
-                    Array.Fill(tags,-1);
-                    newest=next=seq;
-                    // Choose the next talk spurt's delay from recent arrival variation.
-                    BufferMs=Math.Clamp(60+(int)(2000*jitter),60,120);
-                    delay=16*BufferMs;
-                    last=now;
-                }else{
-                    if((short)(seq-next)<0){
-                        // The first datagram of a spurt can arrive second.
-                        if(delay<=0||(short)(seq-next)<-2||(short)(newest-seq)>=7)return;
-                        next=seq;
-                    }
-                    if(delta>0){
-                        double deviation=Math.Abs(now-last-.04*delta);
-                        jitter+=.15*(Math.Min(.06,deviation)-jitter);
-                        last=now;newest=seq;
-                    }
-                    // A stalled audio device must never accumulate a backlog.
-                    if((short)(seq-next)>=7)next=(seq-2)&65535;
+            int delta=(short)(seq-newest);
+            if(newest<0||now-last>.32||delta>=8){
+                Array.Fill(tags,-1);
+                newest=next=seq;
+                // Choose the next talk spurt's delay from recent arrival variation.
+                BufferMs=Math.Clamp(60+(int)(2000*jitter),60,120);
+                delay=16*BufferMs;
+                last=now;
+            }else{
+                if((short)(seq-next)<0){
+                    // The first datagram of a spurt can arrive second.
+                    if(delay<=0||(short)(seq-next)<-2||(short)(newest-seq)>=7)return;
+                    next=seq;
                 }
-                Buffer.BlockCopy(bytes,at,ring,(seq&7)*B,B);
-                tags[seq&7]=seq;
+                if(delta>0){
+                    double deviation=Math.Abs(now-last-.04*delta);
+                    jitter+=.15*(Math.Min(.06,deviation)-jitter);
+                    last=now;newest=seq;
+                }
+                // A stalled game must never accumulate a backlog.
+                if((short)(seq-next)>=7)next=(seq-2)&65535;
             }
+            Buffer.BlockCopy(bytes,at,ring,(seq&7)*B,B);
+            tags[seq&7]=seq;
         }
 
         int Take(int available){
-            lock(tags){
-                if(next<0)return available;
-                if(delay>0){int skip=Math.Min(delay,available);delay-=skip;return skip;}
-                int slot=next&7;
-                if(tags[slot]==next){
-                    Buffer.BlockCopy(ring,slot*B,packet,0,B);
-                    tags[slot]=-1;loss=0;
-                }else{
-                    if(loss>=1&&(short)(newest-next)<0){newest=next=-1;return available;}
-                    if((short)(newest-next)>0)Concealed++;
-                    else jitter=Math.Min(.03,jitter+.005);
-                    loss++;
-                }
-                next=(next+1)&65535;
-                return 0;
+            if(next<0)return available;
+            if(delay>0){int skip=Math.Min(delay,available);delay-=skip;return skip;}
+            int slot=next&7;
+            if(tags[slot]==next){
+                Buffer.BlockCopy(ring,slot*B,packet,0,B);
+                tags[slot]=-1;loss=0;
+            }else{
+                if(loss>=1&&(short)(newest-next)<0){newest=next=-1;return available;}
+                if((short)(newest-next)>0)Concealed++;
+                else jitter=Math.Min(.03,jitter+.005);
+                loss++;
             }
+            next=(next+1)&65535;
+            return 0;
         }
 
         internal void Read(float[] output){

@@ -118,13 +118,15 @@ namespace Amherst
             var b=Cars18.Body(id);
             return new Vector4(b.width,b.length,b.front,b.back);
         }
+        // Loaded through saved materials. Without one that asks for instancing the build drops
+        // that variant, and every batched car is invisible.
         static Shader paint133Body,paint133Pane;
         internal static Material Surface(Material source,int kind,bool glass=false){
             if(glass){
-                if(!paint133Pane)paint133Pane=Resources.Load<Shader>("Paint133Glass");
+                if(!paint133Pane)paint133Pane=Resources.Load<Material>("Paint133Pane").shader;
                 source.shader=paint133Pane;
             }else{
-                if(!paint133Body)paint133Body=Resources.Load<Shader>("Paint133");
+                if(!paint133Body)paint133Body=Resources.Load<Material>("Paint133Body").shader;
                 source.shader=paint133Body;
             }
             source.SetFloat(Kind,kind);
