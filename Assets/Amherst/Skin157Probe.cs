@@ -332,7 +332,7 @@ namespace Amherst
             var previous=lens.targetTexture;
             var audit=auditTarget;
             var end=new WaitForEndOfFrame();
-            var names=new[]{"rig","shape","whole"};
+            var names=new[]{"rig","shape","split","whole"};
             var frames=new int[names.Length];var wrong=new int[names.Length];var coverage=new int[count];
             var was=new Smear180Pose[count];
             var depths=new RenderTexture(width,height,0,RenderTextureFormat.RFloat);
