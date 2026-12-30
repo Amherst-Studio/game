@@ -134,6 +134,9 @@ namespace Amherst {
                     int frames=pass.plants145Frames;
                     Debug.Log($"WOODS156 {view} ferns={pass.woods156Ferns/frames} saplings={pass.woods156Saplings/frames} branches={pass.woods156Branches/frames} triangles={pass.woods156Triangles/frames} underCpuMs={pass.plants145Ms/frames:F3}");
                 }
+                if(view!=null&&pass==under18)Debug.Log(FormattableString.Invariant(
+                    $"VIEW171 {view} reach={gfx15Reach:F2} high={pass.lush} {pass.View171Pool} scanned={pass.view171Scanned/(double)pass.plants145Frames:F1} asked={pass.view171Asked/(double)pass.plants145Frames:F1} outerShare={pass.view171Outer:F2}"));
+                pass.view171Scanned=pass.view171Asked=0;pass.view171Outer=0;
                 pass.woods156Ferns=pass.woods156Saplings=pass.woods156Branches=pass.woods156Triangles=0;
                 pass.plants147Lawn=pass.plants145Frames=pass.plants145Calls=0;
                 pass.plants145Instances=pass.plants145Parts=0;
@@ -234,6 +237,24 @@ namespace Amherst {
                 var deep=town.Plants145Interior(edge,inward,true);
                 yield return Frame("driver156",lane.point-along*9,lane.point+along*15,1.19f,1.17f,true);
                 yield return Frame("interior156",deep,deep+inward*14,1.58f,1.35f,true);
+                // Drive past the same woods: 40 m at 14 m/s, with a picture at both ends and in the middle.
+                lens.targetTexture=auditTarget=woods156Target;
+                town.Plants145Sample(null);
+                float moved=0;int shot=0;
+                while(moved<40){
+                    var at=lane.point+along*(moved-20);
+                    HoldCamera(data.World(at,1.5f),data.World(at+(along+inward).normalized*20,1.2f),51);
+                    yield return null;
+                    if(moved>=shot*19){
+                        yield return new WaitForEndOfFrame();
+                        var image=CaptureView();
+                        File.WriteAllBytes(Path.Combine(dir,"plants145-passing171-"+shot+++".png"),image.EncodeToPNG());
+                        Destroy(image);
+                    }
+                    moved+=14*Mathf.Min(Time.deltaTime,.03f);
+                }
+                town.Plants145Sample("passing171");
+                ReleaseCamera();
                 Valley.RequestHour(18,true);
                 yield return Frame("evening156",deep,deep+inward*14,1.58f,1.35f,true);
                 Valley.RequestHour(12,true);

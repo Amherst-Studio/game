@@ -78,6 +78,9 @@ namespace Amherst {
             internal int plants145Frames,plants145Calls,plants147Lawn;
             internal long plants145Instances,plants145Parts;
             internal long woods156Ferns,woods156Saplings,woods156Branches,woods156Triangles;
+            internal long view171Scanned,view171Asked;
+            internal float view171Outer;
+            internal string View171Pool=>$"view={View171:F1} m pool={Capacity(View171)+4} patches={patches.Count}";
             internal double plants145Ms;
 #endif
 
@@ -115,9 +118,12 @@ namespace Amherst {
 #endif
                 return new GraphicsBuffer(GraphicsBuffer.Target.Structured,upload.Length,32);
             }
+            bool Full171=>gfx15Reach>=1&&town.host!=null&&town.host.FullWoods40;
+            // One reach for the search, the drawing, the clearing and the pool. The deep woods belong to High.
+            float View171=>this!=town.under18?far*gfx15Reach:Full171?far:gfx15Reach>=1?56:30*gfx15Reach;
             // Reserve the ordinary footprint. A larger view can still grow.
             internal System.Collections.IEnumerator Hitch130Warm(){
-                int target=keepers+4;
+                int target=Mathf.Min(keepers,Capacity(View171))+4;
                 int live=0;
                 foreach(var patch in patches.Values)if(patch.tufts!=null)live++;
                 double start=Time.realtimeSinceStartupAsDouble;
@@ -162,7 +168,7 @@ namespace Amherst {
             internal void Draw(Camera cam){
                 long began=System.Diagnostics.Stopwatch.GetTimestamp();
                 // Placement changes with plant quality. Never reuse the other tier's buffers.
-                bool full=gfx15Reach>=1&&town.host!=null&&town.host.FullWoods40;
+                bool full=Full171;
                 if(lush!=full){Clear();lush=full;}
                 int take130=this==town.grass18?Load13.Hitch130GrassTake:Load13.Hitch130UnderTake;
                 Load13.Hitch130Begin(take130);
@@ -184,8 +190,7 @@ namespace Amherst {
                 var flat=new Vector2(look.x,-look.z);
                 if(flat.sqrMagnitude>.01f)flat.Normalize();
                 var home=Vector2Int.FloorToInt(eyeMap/Size);
-                bool under=this==town.under18;
-                float limit=under?far:far*gfx15Reach;
+                float limit=View171;
                 float radius=limit/Size+1.415f;
                 wanted.Clear();late=1e9f;
                 foreach(var step in order){
@@ -193,6 +198,9 @@ namespace Amherst {
                     var key=home+step;
                     float gap=Gap(key,eyeMap);
                     if(gap>limit)continue;
+#if AMHERST_TESTS
+                    view171Scanned++;
+#endif
                     var middle=((Vector2)key+Vector2.one*.5f)*Size;
                     var cell=WorldData.Cell(middle);
                     patches.TryGetValue(key,out var patch);
@@ -201,6 +209,9 @@ namespace Amherst {
                         // Nothing to make behind the camera.
                         if(gap>11&&Vector2.Dot(middle-eyeMap,flat)<-6)continue;
                         wanted.Add(key);late=Mathf.Min(late,gap);
+#if AMHERST_TESTS
+                        view171Asked++;
+#endif
                         continue;
                     }
                     if(headroom>=0&&patch.tufts!=null)Show(patch,gap,cam,woodsScale);
@@ -211,9 +222,9 @@ namespace Amherst {
                     if(now!=null){Drop(now);now=null;}
                     planned=true;build=0;waiting=wanted.Count;
                 }else{held=false;build=Build(eye);}
-                if(patches.Count>keepers){
+                if(patches.Count>Mathf.Min(keepers,Capacity(limit))){
                     gone.Clear();
-                    foreach(var p in patches)if(Gap(p.Key,eyeMap)>far+12)gone.Add(p.Key);
+                    foreach(var p in patches)if(Gap(p.Key,eyeMap)>limit+12)gone.Add(p.Key);
                     foreach(var key in gone){Drop(patches[key]);patches.Remove(key);}
                 }
                 double ms=(System.Diagnostics.Stopwatch.GetTimestamp()-began)*1000.0/System.Diagnostics.Stopwatch.Frequency;
@@ -236,7 +247,7 @@ namespace Amherst {
                 double time=lush?(this==town.under18?.08:budget):hurry>0?6:budget;
                 int next=0;bool any=false;
                 while(!any||clock.Elapsed.TotalMilliseconds<time){
-                    if(now!=null&&(!town.YardCellReady(now.cell,eye)||town.active[now.cell].tile!=now.tile||Gap(now.key,eyeMap)>far+12)){Drop(now);now=null;}
+                    if(now!=null&&(!town.YardCellReady(now.cell,eye)||town.active[now.cell].tile!=now.tile||Gap(now.key,eyeMap)>View171+12)){Drop(now);now=null;}
                     if(now==null){
                         if(next>=wanted.Count)break;
                         var key=wanted[next++];
@@ -273,7 +284,7 @@ namespace Amherst {
                 asks.Clear();
                 if(!planned)return false;
                 if(packets.Count==0)return false;
-                if(held&&(!town.YardCellReady(inHand.cell,eye)||town.active[inHand.cell].tile!=inHand.tile||Gap(inHand.key,eyeMap)>far+12))held=false;
+                if(held&&(!town.YardCellReady(inHand.cell,eye)||town.active[inHand.cell].tile!=inHand.tile||Gap(inHand.key,eyeMap)>View171+12))held=false;
                 foreach(var key in wanted){
                     if(asks.Count>=8)break;
                     if(held&&key==inHand.key||patches.ContainsKey(key))continue;
@@ -397,6 +408,7 @@ namespace Amherst {
                     grown*=1-.78f*Mathf.Clamp01(town.Gust73(new Vector2(center.x,center.z)).magnitude);
                 }
                 int start=this==town.under18&&gap>=52?Woods156Fern:0;
+                float view=View171;
                 for(int kind=start;kind<kinds;kind++){
                     int all=patch.count[kind];
                     bool fern=this==town.under18&&kind==Under18Fern;
@@ -404,12 +416,14 @@ namespace Amherst {
                     float limit=forest?reach[kind]:(fern&&!lush?30:reach[kind])*gfx15Reach;
                     bool lawn=this==town.grass18&&kind==Grass9Mown;
                     if(lush&&lawn)limit=23;
+                    // The shader thins toward this, so nothing is cut off at the edge of the search.
+                    limit=Mathf.Min(limit,view);
                     if(all==0||gap>=limit)continue;
                     // Enough for the patch's nearest plant; the shader sinks the last ones by each plant's own distance.
                     // Sparse wood still needs a low first rank to grow near its outer limit.
                     bool wood=this==town.under18&&kind>=Sapling40;
                     int ranks=wood&&!forest?8:all;
-                    float fullRange=forest?.78f:lawn&&lush?.18f:hold;
+                    float fullRange=forest&&lush?.78f:lawn&&lush?.18f:hold;
                     int n=Mathf.Min(all,Mathf.CeilToInt(Keep(Mathf.Max(0,gap/limit-fullRange)/(1-fullRange))*gfx15Thin/4f*1.12f*ranks));
                     if(n<=0)continue;
                     float blend=wood?(Valley.Hash01(patch.key.x,patch.key.y,410+kind)<.5f?0:1):gap>farMesh?1:0;
@@ -433,6 +447,7 @@ namespace Amherst {
 #if AMHERST_TESTS
                         if(lawn&&gap<12)plants147Lawn+=n;
                         if(forest){
+                            if(gap>limit*.95f)view171Outer=Mathf.Max(view171Outer,n/(float)all);
                             if(kind==Woods156Fern)woods156Ferns+=n;
                             else if(kind==Woods156Sapling)woods156Saplings+=n;
                             else woods156Branches+=n;
