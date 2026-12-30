@@ -45,7 +45,12 @@ namespace Amherst {
             try{LoadTrees18();plants13=true;}
             catch(Exception e){Debug.LogError("AMHERST plants13 disabled: "+e.Message);}
         }
-        void Flora13Release(){plants13=false;}
+        void Flora13Release(){
+            plants13=false;
+            if(woods156Templates)Destroy(woods156Templates);
+            foreach(var material in woods156Materials)Destroy(material);
+            woods156Materials.Clear();
+        }
         void Flora13Clear(){
             if(plants13)foreach(var k in kinds18)k.far.Clear();
         }

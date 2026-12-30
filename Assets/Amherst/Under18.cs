@@ -9,11 +9,12 @@ using UnityEngine;
 // (polyhaven.com), which are CC0: free to copy, change and publish. Sorrel leaves, without the flowers, stand in for clover.
 namespace Amherst {
     public sealed partial class Neighborhood {
-        const int Under18Fern=0,Under18Nettle=1,Under18Clover=2,Sapling40=3,Branch40=4,Log40=5,Under18Kinds=6;
+        const int Under18Fern=0,Under18Nettle=1,Under18Clover=2,Sapling40=3,Branch40=4,Log40=5,
+            Woods156Fern=6,Woods156Sapling=7,Woods156Branch=8,Under18Kinds=9;
         static readonly string[] under18Names={"Fern","Nettle","Clover"};
         // Height of each model file in metres, in case an importer setting ever changes its size.
         static readonly float[] under18Tall={.426f,.805f,.089f};
-        static readonly int[] under18Caps={44,24,64,4,4,4};     // the most in a patch of 8 m
+        static readonly int[] under18Caps={44,24,64,4,4,4,16,8,4};     // the most in a patch of 8 m
         bool under18Ready,under18Failed;
         Material under18Material;
         Plants18 under18;
@@ -31,9 +32,11 @@ namespace Amherst {
             }
             if(missing!=""){under18Failed=true;Debug.LogError("AMHERST under18 unavailable. Missing:"+missing);return false;}
             under18Material=new Material(template);
-            // Keep the short plants close. Only ferns fill the middle distance.
-            under18=new Plants18(this,"under18",under18Material,new[]{55f,30f,30f,60f,45f,52f},under18Caps,8,14,.5f,.2,Under18Place);
-            for(int id=Sapling40*2;id<meshes.Length;id++)meshes[id]=WoodMesh40(id/2,id%2);
+            // Reuse the low fern and both woody silhouettes for the forest interior.
+            under18=new Plants18(this,"under18",under18Material,new[]{39f,30f,30f,38f,22f,52f,98f,98f,94f},under18Caps,8,14,.5f,.2,Under18Place);
+            for(int id=Sapling40*2;id<Woods156Fern*2;id++)meshes[id]=WoodMesh40(id/2,id%2);
+            meshes[Woods156Fern*2]=meshes[Woods156Fern*2+1]=meshes[Under18Fern*2+1];
+            System.Array.Copy(meshes,Sapling40*2,meshes,Woods156Sapling*2,4);
             for(int id=0;id<meshes.Length;id++){under18.meshes[id]=meshes[id];under18.weight[id]=(int)(meshes[id].GetIndexCount(0)/3);}
             for(int kind=0;kind<under18Names.Length;kind++)under18Unit[kind]=under18Tall[kind]/Mathf.Max(.001f,meshes[kind*2].bounds.size.y);
             Debug.Log("AMHERST under18 ready");
@@ -41,7 +44,7 @@ namespace Amherst {
         }
         // Only the generated meshes belong to us.
         void Under18Release(){
-            if(under18!=null)for(int i=Sapling40*2;i<under18.meshes.Length;i++)Destroy(under18.meshes[i]);
+            if(under18!=null)for(int i=Sapling40*2;i<Woods156Fern*2;i++)Destroy(under18.meshes[i]);
             under18?.Release();
             if(under18Material)Destroy(under18Material);
             under18=null;under18Failed=true;
@@ -173,6 +176,39 @@ namespace Amherst {
             under18.Add(kind,new Tuft18{at=root,turn=turn,slopeX=sx,slopeZ=sz,high=size,own=Valley.Hash01(lo.x,lo.y,408)});
         }
 
+        // Four staggered fans per full square. Let young trees take the dampest pockets.
+        void Woods156Floor(Block block,Vector2Int cell,Vector2 lo,bool wild){
+            var tile=block.tile;
+            float drift=Mathf.PerlinNoise(lo.x*.083f+71,lo.y*.083f+139);
+            if(drift<.28f)return;
+            int fans=drift>.43f?4:2;
+            int young=drift>.56f?2:0;
+            bool fallen=Valley.Hash01(lo.x,lo.y,1564)<.23f;
+            for(int i=0;i<fans+young+(fallen?1:0);i++){
+                int kind=i<fans?Woods156Fern:i<fans+young?Woods156Sapling:Woods156Branch;
+                float x=lo.x+i*.125f,y=lo.y;
+                float own=Valley.Hash01(x,y,1565),turn=6.283185f*Valley.Hash01(x,y,1566);
+                var p=lo+new Vector2(Valley.Hash01(x,y,1567),Valley.Hash01(x,y,1568));
+                if(kind==Woods156Fern){
+                    int slot=(i+Mathf.FloorToInt(4*Valley.Hash01(lo.x,lo.y,1569)))%4;
+                    p=lo+new Vector2(2*(slot&1)+.4f,2*(slot>>1)+.4f)+(p-lo)*1.2f;
+                }else p=lo+Vector2.one*.85f+(p-lo)*2.3f;
+                if(!Under18Woods(tile,p)||Woods156Clearing(p)||Grass9Look(tile,p,true,wild)!=Grass9Woods||
+                    Rally21.Near(p,2,out _)||Data.rural.TrackRoot(tile,p)||!Grass9Clear(block,cell,p,true,1.1f)||YardHouse(p,2))continue;
+                var at=YardPoint(p,out var n);
+                if(n.y<.85f)continue;
+                float sx=-n.x/n.y,sz=-n.z/n.y;
+                float size=kind==Woods156Fern?(1.52f+.68f*own)*under18Unit[Under18Fern]:.81f+.65f*own;
+                if(kind==Woods156Branch){
+                    size=.52f+.26f*own;
+                    var d=new Vector2(Mathf.Cos(turn),Mathf.Sin(turn))*size;
+                    float rise=sx*d.x-sz*d.y;
+                    if(Mathf.Abs(YardPoint(p+d,out _).y-at.y-rise)>.035f||Mathf.Abs(YardPoint(p-d,out _).y-at.y+rise)>.035f)continue;
+                }
+                under18.Add(kind,new Tuft18{at=at,turn=turn,slopeX=sx,slopeZ=sz,high=size,own=own});
+            }
+        }
+
         static bool Under18Woods(WorldData.Tile tile,Vector2 p){byte a=((Color32)tile.At(p)).a;return a==9||a==10||a==13;}
         // Read through tile seams instead of stretching the last row of trees.
         bool OpenSide40(WorldData.Tile tile,Vector2 p){
@@ -213,7 +249,13 @@ namespace Amherst {
             bool road=nearest.distance-nearest.width<9,wild=Grass9Around(cell,centre),lake=Data.lakes.Nearby(cell);
             float gap=nearest.distance-nearest.width;
             var outward=(centre-nearest.point).normalized;
+            bool interior=gap>13&&Under18Woods(tile,centre)&&!WoodEdge40(tile,centre)&&!Woods156Clearing(centre);
             if(under18.lush)WoodPlace40(cell,block,lo,wild);
+            if(interior){
+                Woods156Floor(block,cell,lo,wild);
+                // Only waterside nettles and clover can still qualify this far from an edge.
+                if(!lake)return;
+            }
             // A quarter of the patch's limit for each of its squares.
             bool lush=under18.lush;
             int ferns=lush?under18Caps[Under18Fern]/4:5,nettles=under18Caps[Under18Nettle]/4,clovers=under18Caps[Under18Clover]/4;
@@ -228,7 +270,7 @@ namespace Amherst {
                 bool strip=lush&&depth>.7f&&depth<11&&Plants150Shoulder(tile,p,outward,woods);
                 float drift=strip&&roll<.76f?Plants147Edge(p,depth):0;
                 bool rim=lush&&woods&&roll<.4f&&depth>=11&&WoodEdge40(tile,p);
-                bool fern=ferns>0&&(strip?roll<.39f*drift:
+                bool fern=!interior&&ferns>0&&(strip?roll<.39f*drift:
                     roll<(rim?.35f:lush&&woods?.20f:.13f)&&Mathf.PerlinNoise(p.x*.13f+211,p.y*.13f+37)>(rim?.32f:lush?.38f:.5f));
                 bool nettle=!fern&&nettles>0&&roll<.4f&&Mathf.PerlinNoise(p.x*.17f+83,p.y*.17f+149)>.62f;
                 bool clover=!fern&&!nettle&&clovers>0&&(strip?roll<.76f*drift:

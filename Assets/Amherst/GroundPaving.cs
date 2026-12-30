@@ -379,6 +379,9 @@ namespace Amherst
                     float mat=litter*open;
                     // Overlapping, differently oriented stands break up the half-meter survey grid.
                     float damp=Noise(.19f*mx+.13f*mz,.19f*mz-.13f*mx);
+                    bool woods156=wood>=.99f&&!water&&!path&&!rally&&bed==0&&kept==0&&yard==0&&verge<.04f&&
+                        (s.loose==null||s.loose[k]==0)&&
+                        (new Vector2(mx,mz)-new Vector2(Shelter28Site.MapX,Shelter28Site.MapY)).sqrMagnitude>324;
                     float moss=.66f*Step(.49f,.71f,damp+.36f*(detail-.5f));
                     if(s.plants147Tile!=null&&!water&&!path&&bed==0&&mat>0){
                         int col=Math.Min(35,x>>3),rowIndex=Math.Min(35,z>>3);
@@ -394,10 +397,12 @@ namespace Amherst
                         float depth=line.z+line.x*(x*.5f-col*4-2)+line.y*(z*.5f-rowIndex*4-2);
                         moss=Mathf.Lerp(moss,.84f,Plants147Band(depth)*Plants147Drift(broad,detail)*.83f);
                     }
+                    if(woods156)moss=Mathf.Lerp(moss,.87f,Step(.36f,.65f,.68f*damp+.32f*detail));
                     float humus=.63f*Step(.44f,.68f,broad+.44f*(detail-.5f))*(1-moss);
                     float turf=open-mat;
                     // Terrain Lit restores the sum of the weights after lighting. Keep the leaf detail in deep shade.
                     float shade=1-mat*(.14f*wood+.33f*Step(.32f,.68f,.7f*broad+.3f*damp));
+                    if(woods156)shade*=1-mat*(.13f+.16f*broad);
                     var mix=new Color(turf*(1-hayish)+mat*moss,turf*hayish,mat*(1-moss-humus),plantSoil+mat*humus);
                     weights=Color.LerpUnclamped(weights,mix*shade,s.forms);
                 }
@@ -938,19 +943,41 @@ namespace Amherst
             }
             b.SetFloat("_NumLayersCount",4);
         }
+        int day155Step;
+        internal void Day155Road(float noon){
+            int step=Mathf.RoundToInt(noon*32);
+            if(step==day155Step||dryGround32==null||damp<0)return;
+            day155Step=step;
+            Day155Tint(damp);
+            day155Paint.SetPixel(2,0,Day155Edge(step/32f));
+            day155Paint.Apply(false);
+        }
+        void Day155Tint(float wet){
+            // Road39 and Lit share the same grain. Wear changes brightness alone.
+            float noon=day155Step/32f;
+            var tint=Color.Lerp(Color.white,new Color(1,1.034f,.969f),noon);
+            var asphalt=dryGround32[1].GetColor("_BaseColor")*tint;
+            groundLooks[1].SetColor("_BaseColor",asphalt*groundWet);
+            paving32[1].SetColor("_BaseColor",asphalt*Color.Lerp(Color.white,new Color(.50f,.53f,.57f),wet));
+            asphaltWork.SetColor("_BaseColor",tint*Color.Lerp(Color.white,new Color(.58f,.61f,.65f),wet));
+            fronts[30].SetColor("_BaseColor",Color.Lerp(new Color(.98f,.99f,1.024f),new Color(1,1,.98f),noon)*(1.08f-.48f*wet));
+            fronts[8].SetColor("_BaseColor",Color.Lerp(new Color(.86f,.98f,1.13f),new Color(.96f,.98f,.97f),noon)*(1.12f-.47f*wet));
+        }
         // Rain softens the paving normals for longer reflections without puddles.
         void WetGround(float wet){
             if(stripes39)stripes39.SetFloat("_Smoothness",.31f+wet*.32f);
             groundWet=Color.Lerp(Color.white,new Color(.66f,.70f,.74f),wet);
+            Day155Tint(wet);
             for(int k=1;k<4;k++){
                 var dry=dryGround32[k];
-                Color color=dry.GetColor("_BaseColor");
                 float smooth=dry.GetFloat("_Smoothness");
-                groundLooks[k].SetColor("_BaseColor",color*groundWet);
+                if(k!=1){
+                    var color=dry.GetColor("_BaseColor")*groundWet;
+                    groundLooks[k].SetColor("_BaseColor",color);
+                    if(k==2)paving32[k].SetColor("_BaseColor",color);
+                }
                 groundLooks[k].SetFloat("_Smoothness",Mathf.Lerp(smooth,k==3?.3f:.55f,wet));
                 if(k==3)continue;
-                Color shade=k==1?Color.Lerp(Color.white,new Color(.50f,.53f,.57f),wet):groundWet;
-                paving32[k].SetColor("_BaseColor",color*shade);
                 paving32[k].SetFloat("_Smoothness",Mathf.Lerp(smooth,k==1?.86f:.68f,wet));
                 paving32[k].SetFloat("_BumpScale",Mathf.Lerp(dry.GetFloat("_BumpScale"),k==1?.08f:.14f,wet));
             }

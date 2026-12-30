@@ -17,6 +17,7 @@ namespace Amherst {
             internal readonly List<(Vector3 p,float r)> decks68=new();
             internal readonly List<Vector3> mouths68=new();
             internal Vector3 lamp68,front68;
+            internal bool porch158Sconce;
             internal bool metered68,cooled68,vented68;
         }
         Lot68[] lots68;
@@ -164,7 +165,7 @@ namespace Amherst {
                         break;
                     }
                 }
-                if(lot.front68!=default)Door68(lot,id);
+                if(lot.front68!=default&&!lot.porch158Sconce)Door68(lot,id,built,i);
                 foreach(var p in lot.mouths68)Chimney68(p);
                 Deck68(lot,roll);
                 CheckPart68();current68=null;

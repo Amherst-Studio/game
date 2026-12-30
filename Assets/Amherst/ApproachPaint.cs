@@ -119,7 +119,7 @@ namespace Amherst {
         // The materials are ready only after the horizon, so the renderers are made with the first set.
         void RaiseApproachPaint(){
             var home=new GameObject("Far road paint").transform;home.SetParent(transform,false);
-            for(int i=0;i<PaintTiles;i++)approachViews[i]=Far("Far paint",approach[i],walls);
+            for(int i=0;i<PaintTiles;i++)approachViews[i]=Far("Far paint",approach[i],stripeFinish);
             for(int row=0;row<2;row++)for(int variant=0;variant<3;variant++)
                 junctionViews[row,variant]=Far("Far pavement",junctionSurfaces[row,variant],fronts[30]);
             MeshRenderer Far(string title,Mesh mesh,Material material){

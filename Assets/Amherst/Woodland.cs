@@ -122,6 +122,10 @@ namespace Amherst
             }
             block.grove.AddRange(list);
         }
+        static bool Woods156Clearing(Vector2 p)=>(p-new Vector2(Shelter28Site.MapX,Shelter28Site.MapY)).sqrMagnitude<18*18;
+        static float Woods156Width(float x,float z)=>.7f+.65f*Valley.Hash01(x,z,1561);
+        static float Woods156Height(float x,float z)=>.7f+.65f*Valley.Hash01(x,z,1562);
+
         void PlantStandTrees(WorldData.Tile tile,Vector2 origin,List<Tree> items){
             var cell=tile.cell;
             // The lake's cells have their own list of trees; the old map's last row keeps its own beside it.
@@ -236,6 +240,17 @@ namespace Amherst
                 // Suppress only the generated plant, after its random draws.
                 // Check its offshoot separately so other roots stay put.
                 if(clear&&!Data.rural.TrackRoot(tile,point)&&!FittedLots(point)&&!InsideIsland(point)&&!NorthGround(point)&&!RiverOpening(point)){
+                    // SolidWorld reads these same axes. Keep short brush and trained trees unchanged.
+                    if(woods&&trim==0&&h>=.5f&&meadow&&!Woods156Clearing(point)&&
+                        !Rally21.Near(point,2,out _)&&!WayBlocked(tile,point,1)&&!RuralGround.IsLoose(tile,point-origin,1)){
+                        float width=breadth*Woods156Width(point.x,-point.y);
+                        float height=h*Woods156Height(point.x,-point.y);
+                        // Local roll keeps the forward axis level. Limit drift at head height to 8% of the stem radius.
+                        float limit=Mathf.Min(1.7f,Canopy.Radius[variety]*width*2.29f);
+                        float roll=Valley.Hash01(point.x,-point.y,1563);
+                        float lean=(roll<.5f?-1:1)*limit*(.15f+.85f*Mathf.Abs(2*roll-1));
+                        pose=Matrix4x4.TRS(pose.GetColumn(3),spin*Quaternion.Euler(0,0,lean),new Vector3(width,height,width));
+                    }
                     var tree=new Tree(6+variety,pose,trim:trim);
                     // Conifers in unbuilt C-CAP evergreen stands share their
                     // distant crown's form. Never change seeds, trunk geometry,
