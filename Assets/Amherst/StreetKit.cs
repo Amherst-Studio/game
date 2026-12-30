@@ -26,6 +26,9 @@ namespace Amherst
         int frame;                  // the frame Draw last ran
         public int drawn;
         internal int blur129Wearer;
+#if AMHERST_TESTS
+        internal System.Action<int,MeshRenderer> smear203Wear;
+#endif
         internal MeshRenderer smear180Hat;
         internal bool smear180HatValid;
         readonly Blur129.Slot[][] blur129Slots=new Blur129.Slot[(int)Item.Count*palette.Length][];
@@ -200,6 +203,9 @@ namespace Amherst
             var t=view.transform;
             t.SetPositionAndRotation(pose.GetColumn(3),pose.rotation);t.localScale=pose.lossyScale;
             if(!view.enabled)view.enabled=true;
+#if AMHERST_TESTS
+            smear203Wear?.Invoke(blur129Wearer,view);
+#endif
             used[k]=n+1;drawn++;
         }
         // Only when more of one mesh and colour are worn at once than ever before.
