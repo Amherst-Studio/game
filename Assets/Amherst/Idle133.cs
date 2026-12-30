@@ -29,6 +29,7 @@ namespace Amherst
             internal bool Weight134Mounted=>Weight134Direct||(whole||Weight134Exit)&&elapsed<duration||Weight134Shown.Returning;
             readonly Folk9Body body;
             internal int frame=-2;
+            internal int Axe146TreeFrame=-1;
             internal float gunCheck,draw=1,lean;
             float weight;
             internal Idle133Action last;
@@ -68,6 +69,8 @@ namespace Amherst
                 var at=root.position;
                 var turn=root.rotation;
                 // Record the solved vault for landing. A toe speed limit would pull the palm off the wall.
+                bool tree=action==Idle133Action.Chop&&Axe146TreeFrame==Time.frameCount;
+                bool reach=action is Idle133Action.Door or Idle133Action.Pickup;
                 bool cut=frame!=Time.frameCount-1||dt>.25f||(at-rootAt).sqrMagnitude>16||
                     sampleOnly&&rig==Weight134Game.activePerson&&Weight134Game.Vault144Plant;
                 // Leaving a direct sample can keep the Free action key, including the last swimming stroke.
@@ -85,11 +88,11 @@ namespace Amherst
                     elapsed=0;
                     fromAt=rootAt;fromTurn=rootTurn;
                     entryLeft=left;entryRight=right;
-                    duration=whole?Mathf.Clamp(.48f+Vector3.Distance(at,rootAt)*.32f,.5f,1.25f):
-                        last==Idle133Action.Gesture?.27f:action==Idle133Action.Door?.16f:
-                        action==Idle133Action.Chop?.1f:action==Idle133Action.Stone?.13f:
+                    duration=reach?0:action==Idle133Action.Chop?.1f:whole?Mathf.Clamp(.48f+Vector3.Distance(at,rootAt)*.32f,.5f,1.25f):
+                        last==Idle133Action.Gesture?.27f:
+                        action==Idle133Action.Stone?.13f:
                         action==Idle133Action.Ball?.24f:.32f;
-                    if(!whole&&action!=Idle133Action.Chop){
+                    if(!whole&&!reach&&action!=Idle133Action.Chop){
                         float span=Mathf.Max(Vector3.Distance(lastLeft,rig.left.wrist.position),
                             Vector3.Distance(lastRight,rig.right.wrist.position));
                         duration=Mathf.Max(duration,Mathf.Min(.62f,span*.54f));
@@ -147,7 +150,8 @@ namespace Amherst
                 bool forward=Weight134Exit&&Weight134Game.walking&&Weight134Game.activePerson==rig&&
                     delta.sqrMagnitude<=dt*dt*81;
                 var stride=forward?new Vector3(delta.x,0,-delta.y):default;
-                bool limited=Weight134Shown.Apply(cut,bounded,full,mount,dt,stride);
+                // Record timed contacts without delaying the swing or the reach a second time.
+                bool limited=Weight134Shown.Apply(cut||tree||reach,bounded,full,mount,dt,stride);
                 if(blend||limited)motion.Idle133Record();
                 rootAt=at;rootTurn=turn;last=action;
                 left=rig.left.ankle.position;right=rig.right.ankle.position;
@@ -230,10 +234,18 @@ namespace Amherst
 #endif
         }
 
-        void Idle133Shown(CastRig rig,Idle133Action action,float dt,Transform prop,bool sampleOnly=false){
+        void Idle133Shown(CastRig rig,Idle133Action action,float dt,Transform prop,bool sampleOnly=false,int smoker=-1){
             var wrist=rig.right.wrist;
             var position=wrist.position;var turn=wrist.rotation;
-            if(!Idle133Track(rig).Apply(rig,action,dt,sampleOnly)||!prop||!prop.gameObject.activeSelf)return;
+            if(!Idle133Track(rig).Apply(rig,action,dt,sampleOnly))return;
+            if(action==Idle133Action.Smoke){
+                // Fingers can finish their turn after the wrist stops.
+                var s=break61Sets[smoker<0?break61Sets.Length-1:smoker];
+                if(s!=null&&s.frame==Time.frameCount&&s.paper&&s.paper.gameObject.activeSelf)
+                    Axe146Cigarette(s,rig.right,rig.WorldSize);
+                return;
+            }
+            if(!prop||!prop.gameObject.activeSelf)return;
             var delta=wrist.rotation*Quaternion.Inverse(turn);
             if(action==Idle133Action.Chop){
                 // The shaft runs through both fists even while the leading wrist catches up.
