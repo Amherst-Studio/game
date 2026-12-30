@@ -14,8 +14,16 @@ namespace Amherst
                 for(int i=0;i<doors.Length;i++)for(int d=0;d<doors[i].Length;d++){
                     if(aprons!=null&&aprons[i]!=null&&aprons[i][d]>0)continue;
                     var at=doors[i][d];
-                    if((game.Rooms19Player-at).sqrMagnitude>LoadAt*LoadAt||!game.Rooms19Resident(at))continue;
+                    if((game.Flight197DoorFocus-at).sqrMagnitude>LoadAt*LoadAt||!game.Rooms19Resident(at))continue;
+                    // Warm the destination during the climb, between tile uploads.
+                    if(game.Flight197Busy)break;
+#if AMHERST_TESTS
+                    double start=Time.realtimeSinceStartupAsDouble;
+#endif
                     ApronLength(i,d);
+#if AMHERST_TESTS
+                    game.Flight197Apron((Time.realtimeSinceStartupAsDouble-start)*1000);
+#endif
                     yield return null;
                     if(failed||game==null)yield break;
                 }
