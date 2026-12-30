@@ -39,7 +39,7 @@ namespace Amherst
         }
         sealed partial class StreetFleet
         {
-            readonly List<(int id,int finish,int state,Matrix4x4 pose,Pieces18 parts,Open18 open,int fabric128)> opened18=new List<(int,int,int,Matrix4x4,Pieces18,Open18,int)>();
+            readonly List<(int id,int finish,int state,Matrix4x4 pose,Pieces18 parts,Open18 open,int fabric128,Vector4 film133)> opened18=new();
             readonly List<Pieces18> pieces18=new List<Pieces18>();
             // The near car once more, as objects: the body, and each piece about its own pins.
             sealed class Pieces18
@@ -59,6 +59,7 @@ namespace Amherst
                 internal Open18 blur129Owner;
                 internal readonly Doors18.Panel52[] panels52=new Doors18.Panel52[8];
                 public Transform[] parts;                // in the order of Cars18Body.pieces
+                internal readonly List<MeshRenderer> paint133Panes=new();
                 public readonly List<MeshRenderer> solid=new List<MeshRenderer>();
                 public readonly List<(bool paint,bool trim)> wears=new List<(bool,bool)>();
             }
@@ -102,7 +103,7 @@ namespace Amherst
                     var mesh=shell.Take("Open "+b.name+" "+(p==null?"body":p.part),(paint,coat),(trim,dress));
                     if(mesh){made.solid.Add(Doors18.Stand(home,made.temporary==null?Keep(mesh):made.Own(mesh),ShadowCastingMode.On));made.wears.Add((coat>0,dress>0));}
                     mesh=windows.Take("Open "+b.name+" glass "+(p==null?"body":p.part),(pane,clear));
-                    if(mesh)Doors18.Stand(home,made.temporary==null?Keep(mesh):made.Own(mesh),ShadowCastingMode.Off,glass);
+                    if(mesh)made.paint133Panes.Add(Doors18.Stand(home,made.temporary==null?Keep(mesh):made.Own(mesh),ShadowCastingMode.Off,glass));
                     paint+=coat;trim+=dress;pane+=clear;
                     if(i+1<b.pieces.Length)yield return true;
                 }
@@ -150,6 +151,8 @@ namespace Amherst
 #if AMHERST_TESTS
                     if(open==Player18)Player18.rendered38=made.temporary;
 #endif
+                    foreach(var panel in made.solid)Paint133View(panel,car.id,car.film133);
+                    foreach(var pane in made.paint133Panes)Paint133View(pane,car.id,car.film133);
                     if(made.finish!=car.finish||made.state!=car.state){
                         made.finish=car.finish;made.state=car.state;
                         for(int i=0;i<made.solid.Count;i++){

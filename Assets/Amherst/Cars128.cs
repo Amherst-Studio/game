@@ -418,6 +418,8 @@ namespace Amherst
 
         internal IEnumerable<bool> Blur129Prepare(List<Object> owned){
             var finish=view.sharedMaterial;
+            Paint133Plate(blur129Pixels);
+            yield return true;
             var trim=new Vector4[4][];
             for(int i=1;i<=3;i++){
                 trim[i]=Blur131Trim(blur129Pixels,i-1);
@@ -839,7 +841,7 @@ namespace Amherst
             float metal=258+(style%3)*80;
             for(int side=0;side<2;side++){
                 int sign=side==0?-1:1;
-                var a=Vector3.zero;var b=a;var c=a;
+                var a=Vector3.zero;var b=a;
                 int dent=(style&64)!=0&&side==1?3:-1;
                 for(int j=0;j<SideSamples;j++){
                     var s=fit.sides[side*SideSamples+j];
@@ -847,17 +849,11 @@ namespace Amherst
                     float lip=.015f-inset-(j==dent?.009f:0);
                     var nextA=Cars128Point(pose,bend,new Vector3(sign*(s.y+lip),fit.sill,s.x));
                     var nextB=Cars128Point(pose,bend,new Vector3(sign*(s.z+lip),fit.sill+.036f,s.x));
-                    var nextC=Cars128Point(pose,bend,new Vector3(sign*(s.w+.006f-inset),fit.sill+.145f,s.x));
                     if(j>0){
                         if(sign>0)Quad(a,b,nextB,nextA,metal,114,metal+76,204);
                         else Quad(nextA,nextB,b,a,metal,114,metal+76,204);
-                        if((style&256)!=0){
-                            float x=j*42.5f,y=385+64*((style>>10)&1);
-                            if(sign>0)Quad(b,c,nextC,nextB,x-42.5f,y,x,y+61);
-                            else Quad(nextB,nextC,c,b,x,y,x-42.5f,y+61);
-                        }
                     }
-                    a=nextA;b=nextB;c=nextC;
+                    a=nextA;b=nextB;
                 }
             }
             if(fit.roof==0||(style&8)==0)return;

@@ -89,7 +89,7 @@ namespace Amherst
                 void Make124(int j){
                     var palette=Table(cells,false);
                     for(int k=0;k<3;k++){
-                        var paint=colors[k*liveries+j]=Keep(new Material(template){enableInstancing=true});
+                        var paint=colors[k*liveries+j]=Keep(Paint133.Surface(new Material(template),4));
                         paint.SetShaderPassEnabled("MOTIONVECTORS",true);
                         paint.SetTexture("_BaseMap",palette);
                         paint.SetTexture("_MetallicGlossMap",finish);paint.SetTexture("_OcclusionMap",finish);
@@ -110,7 +110,7 @@ namespace Amherst
                             // The wheels are coloured by the car's own palette, not by the town's.
                             var alloy=colors[own18[i]];
                             var made=parts[i*Levels+k]=new Parts{shell=Keep(Cars18.Import(input,label,k==0,k==0?car:null)),alloy=alloy,
-                              windows=Keep(Cars18.Import(input,label+" glazing",k==0)),tire=Keep(Cars18.Import(input,label+" wheel",false))};
+                              windows=Keep(Cars18.Import(input,label+" glazing",k==0)),tire=Keep(Cars18.Import(input,label+" wheel",false,paint133Rotor:k==0?car.radius:0))};
                             parts[Shapes*Levels+i*Levels+k]=new Parts{shell=made.shell,windows=made.windows,tire=made.tire,alloy=alloy};
                         }
                     }
