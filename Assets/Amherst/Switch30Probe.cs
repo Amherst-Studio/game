@@ -10,6 +10,47 @@ using static Amherst.WorldData;
 
 namespace Amherst {
     public sealed partial class Neighborhood {
+        internal struct Zoom138Part {
+            internal string name;
+            internal double ms;
+            internal Vector2Int cell;
+            internal void Consider(string part,double elapsed,Vector2Int key=default){
+                if(elapsed<=ms)return;
+                name=part;ms=elapsed;cell=key;
+            }
+        }
+        Zoom138Part zoom138Draw,zoom138Attach;
+        double zoom138Start;
+        partial void Zoom138Begin(bool reset){
+            if(reset)zoom138Draw=default;
+            zoom138Start=Time.realtimeSinceStartupAsDouble;
+        }
+        partial void Zoom138Mark(string part){
+            double now=Time.realtimeSinceStartupAsDouble;
+            zoom138Draw.Consider(part,(now-zoom138Start)*1000);
+            zoom138Start=now;
+        }
+        int zoom138Frame=-1;
+        static readonly string[] Zoom138Steps={
+            "ground","roads","pavement","fronts","landmark","things","trees","trim-signals",
+            "posts","wayside","roots","yard","lots-crossing","river-atlas","footprints","finish"
+        };
+        void Zoom138Step(Vector2Int cell,int phase,double start){
+            if(zoom138Frame!=Time.frameCount){zoom138Frame=Time.frameCount;zoom138Attach=default;}
+            zoom138Attach.Consider(Zoom138Steps[phase],(Time.realtimeSinceStartupAsDouble-start)*1000,cell);
+        }
+        internal Zoom138Part Zoom138Attach=>zoom138Frame==Time.frameCount?zoom138Attach:default;
+        internal Zoom138Part Zoom138Draw(){
+            var peak=zoom138Draw;
+            for(int i=Load13.DrawPlants;i<=Load13.DrawBatches;i++){
+                // Compare each group only once, using its separate calls when available.
+                if(i is Load13.DrawPlants or Load13.DrawHomes or Load13.DrawFleet or Load13.DrawShadows
+                    or Load13.DrawHomeLight or Load13.DrawBatches)continue;
+                peak.Consider(Load13.Names[i],Load13.Ms[i]);
+            }
+            return peak;
+        }
+
         // Freeze the denominator before the ring moves. A retired block must still count.
         readonly List<(Bounds box,Vector2Int key,MeshRenderer view,int home,bool fabric,bool cherry)> roofs44=new();
         readonly List<(int roof,int picture,string reason)> misses49=new();
@@ -323,7 +364,9 @@ namespace Amherst {
             castTaps.Add(key);
             yield return null;castTaps.Remove(key);
             Switch30Check(traveler==near&&Switch30Near&&!Switch30Locked&&Switch30Previous==start,"tap, immediate control, near "+Switch30Clock);
-            yield return Switch30Measure("glide",true);
+            Load13.Clear();Load13.On=true;
+            try{yield return Switch30Measure("glide",true);}
+            finally{Load13.On=false;}
             var pics=new RenderTexture[21];
             int w=auditTarget?auditTarget.width:Screen.width,h=auditTarget?auditTarget.height:Screen.height;
             Switch30Capture=new RenderTexture(w,h,0,RenderTextureFormat.ARGB32);
@@ -418,6 +461,8 @@ namespace Amherst {
             float next=0,peak=0,jump=0,clearance=float.PositiveInfinity,highest=0;
             int frames=0,count=0,inside=0,slow=0,hud=0,holes=0,hudPictures=0,holePictures=0;
             var worst=new double[Load13.Count];
+            Neighborhood.Zoom138Part zoom138Draw=default,zoom138Attach=default;
+            float zoom138Clock=0;
             long maxBytes=0,totalBytes=0;
             int collections=GC.CollectionCount(0),lastGC49=collections;
             var was=Switch30Eye;
@@ -434,6 +479,13 @@ namespace Amherst {
                 float ms=frames++==0&&glide?0:(float)(1000*(end-now));
                 peak=Mathf.Max(peak,ms);
                 int gc49=GC.CollectionCount(0);
+                var drawPart=town.Zoom138Draw();
+                var attachPart=town.Zoom138Attach;
+                // Keep the winner from the actual peak frame, even below the slow log threshold.
+                if(Load13.Ms[Load13.Draw]>worst[Load13.Draw]){
+                    zoom138Draw=drawPart;zoom138Clock=Switch30Clock;
+                }
+                if(attachPart.ms>zoom138Attach.ms)zoom138Attach=attachPart;
                 if(ms>25){
                     if(ms>40)slow++;
                     Debug.Log($"AMHERST slow30 {name} at {Switch30Clock:F2} s: {ms:F0} ms stream={Load13.Ms[Load13.Stream]:F1} draw={Load13.Ms[Load13.Draw]:F1} tick={Load13.Ms[Load13.Tick]:F1} late={Load13.Ms[Load13.Late]:F1} arrival={Load13.Ms[Load13.FlightArrive]:F1} "+
@@ -444,14 +496,16 @@ namespace Amherst {
                         $"repair={Load13.Ms[Load13.FlightRepair]:F2} finish={Load13.Ms[Load13.Finish44]:F2} attach={Load13.Ms[Load13.Attach]:F2} solid={Load13.Ms[Load13.SolidCell]:F2} "+
                         $"ground={Load13.Ms[Load13.AttachGround]:F2} roads={Load13.Ms[Load13.AttachRoads]:F2} mesh={Load13.Ms[Load13.AttachMesh]:F2} things={Load13.Ms[Load13.AttachThings]:F2} "+
                         $"trees={Load13.Ms[Load13.AttachTrees]:F2} pages={Load13.Ms[Load13.AttachPages]:F2} blit={Load13.Ms[Load13.AttachBlit]:F2} standBlock={Load13.Ms[Load13.AttachStand]:F2} contactWait={Load13.Ms[Load13.ContactWait]:F2} "+
-                        $"beforeUpdate={1000*(updateStart-now):F2} updateToEnd={1000*(end-updateStart):F2} GCframe={gc49-lastGC49} GC={gc49-collections}");
+                        $"beforeUpdate={1000*(updateStart-now):F2} updateToEnd={1000*(end-updateStart):F2} GCframe={gc49-lastGC49} GC={gc49-collections} "+
+                        $"drawPart={drawPart.name} drawMs={drawPart.ms:F2} eye={lens.transform.position:F1} "+
+                        $"attachPart={attachPart.name??"none"} stepMs={attachPart.ms:F2} cell={attachPart.cell}");
                 }
                 if(!glide){
                     long bytes=GC.GetAllocatedBytesForCurrentThread()-switch31Bytes;
                     totalBytes+=bytes;maxBytes=Math.Max(maxBytes,bytes);
                     for(int k=0;k<worst.Length;k++)worst[k]=Math.Max(worst[k],Load13.Ms[k]);
-                    Load13.Clear();
                 }
+                Load13.Clear();
                 lastGC49=gc49;now=end;
                 if(!Switch30Flying)break;
                 var eye=lens.transform.position;
@@ -513,7 +567,9 @@ namespace Amherst {
                     $"retire={worst[Load13.Retire]:F2} attach={worst[Load13.Attach]:F2} blit={worst[Load13.AttachBlit]:F2} "+
                     $"wait={worst[Load13.ContactWait]:F2} horizon={worst[Load13.Horizon]:F2} fabric={worst[Load13.FabricPublish]:F2} "+
                     $"solid={worst[Load13.SolidCell]:F2} patches={worst[Load13.PatchWait]:F2} tick={worst[Load13.Tick]:F2} draw={worst[Load13.Draw]:F2} "+
-                    $"bytes/frame={totalBytes/Math.Max(1,frames)} maxBytes={maxBytes} GC={GC.CollectionCount(0)-collections}");
+                    $"bytes/frame={totalBytes/Math.Max(1,frames)} maxBytes={maxBytes} GC={GC.CollectionCount(0)-collections} "+
+                    $"drawPart={zoom138Draw.name} drawMs={zoom138Draw.ms:F2} drawAt={zoom138Clock:F3} "+
+                    $"attachPart={zoom138Attach.name} stepMs={zoom138Attach.ms:F2} cell={zoom138Attach.cell}");
             }
             float duration=(float)(now-began)-Switch30Wait,wait=Switch30Wait,slop=Mathf.Max(.08f,peak*.001f+.02f);
             string stats=$"{name} wall={now-began:F3} steps={up25:F1}/{up90:F1}/{top:F1}/{down90:F1}/{down25:F1} range={range:F1}m t={duration:F3} wait={wait:F3} cross={Switch30Cross:F3} peak={peak:F1}ms over40={slow}/{frames} jump={jump:F2}m clearance={clearance:F2}m maxHeight={highest:F1}m inside={inside} shots={count}";
