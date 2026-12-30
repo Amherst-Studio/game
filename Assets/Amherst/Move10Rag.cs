@@ -68,7 +68,10 @@ namespace Amherst
         delegate void Weight134ApproachCall(float dt,ref float yaw,ref float speed,bool strafe);
         delegate float Weight134TreadCall(Vector2 at,Vector2 way,out float step);
         delegate void Weight134EffortCall(ref Weight134Body body);
-        const int Weight134Slices=6;
+        delegate Vector2 Step162Slide(Vector2 at,Vector2 move,float y,float step,out bool hit);
+        delegate void Step162People(Vector2 from,Vector2 to,ref bool blocked);
+        delegate ReadOnlySpan<int> Step162Nearby(Vector2 p,float radius);
+        const int Weight134Slices=9;
         int Weight134Prepared;
 
         System.Collections.IEnumerator Weight134Warm(){
@@ -81,6 +84,17 @@ namespace Amherst
         void Weight134Prepare(int slice){
             switch(slice){
                 case 0:
+                    // A walking spawn can use these before the coroutine resumes.
+                    Move10Compile56((Func<float,Vector2,bool,Vector2>)Weight134Move);
+                    Move10Compile56((Action<Vector2>)Weight134SampleGround);
+                    Move10Compile56((Func<Vector2,Weight134Surface>)Weight134Under);
+                    Move10Compile56((Func<Vector2,float,bool>)Move10House);
+                    Move10Compile56((Func<Vector2,float,bool>)Move10House1);
+                    Move10Compile56((Func<Vector2,bool>)Rooms19Apron);
+                    Move10Travel(default,false,out _);
+                    Move10House(player,0);
+                    break;
+                case 1:
                     // Mono compiles the timed wrapper separately from the first jump search.
                     Move10Compile56((Func<Vector2,bool,bool>)Move10Plan1);
                     Move10Compile56((Func<Vector2,float,bool>)Move10Wall);
@@ -92,7 +106,7 @@ namespace Amherst
                     Move10Compile56((Func<float,Vector2,bool>)Weight134Leave);
                     Move10Compile56((Action)Weight134Fall);
                     break;
-                case 1:
+                case 2:
                     Move10Compile56((Action<string,Vector3>)PlayerBody76);
                     Move10Compile56((Func<int,int,bool,string,Vector3,bool>)Body76);
                     Move10Compile56((Func<string,int,Voice76.Line76>)NextBody76);
@@ -103,35 +117,59 @@ namespace Amherst
                     Move10Compile56((Func<Vector2,float,Vector2>)Weight134Chest);
                     Move10Compile56((Action<Solid8Shape,Vector2,float>)Weight134Hurdle);
                     break;
-                case 2:
+                case 3:
+                    Move10Compile56((Step162Nearby)NearPeople22);
                     Move10Compile56((Action<float,Vector2,bool>)Weight134Balance);
                     Move10Compile56((Func<float,bool>)Weight134Bodies);
                     Move10Compile56((Func<Vector2,bool,bool>)Weight134Meet);
                     Move10Compile56((Func<Neighborhood.Open18,bool>)Weight134Door);
                     Move10Compile56((Action<Vector2,Vector2,float,bool,float>)Weight134ObstacleHit);
                     break;
-                case 3:
+                case 4:
                     Move10Compile56((Action<Folk>)FolkSteer);
                     Move10Compile56((Func<Folk,bool>)FolkSeekCrossing);
                     Move10Compile56((Func<Vector2,bool>)FolkOnRoad);
                     Move10Compile56((Func<Vector2,Vector2,bool,bool>)FolkBumps);
                     Move10Compile56((Func<Vector2,Vector2,float,float>)FolkRun);
                     break;
-                case 4:
+                case 5:
                     Move10Compile56((Action<Folk,float,bool>)Weight134PeopleStart);
                     Move10Compile56((Action<Folk>)Weight134WalkStep);
                     Move10Compile56((Action<Folk,CastRig,float>)Weight134PersonPose);
                     Move10Compile56((Action<int,Folk,float>)FolkStep);
                     break;
-                case 5:
+                case 6:
+                    var footprint=new Footprint{cos=1,half=Vector2.one,poly=Array.Empty<Vector2>()};
+                    footprint.Contains(default,.16f,true);
+                    Move10Compile56((Action<Vector2,float>)Move10Gather);
+                    Move10Compile56((Action<Vector2>)town.Move10Around);
+                    Move10Compile56((Func<Vector2,float,float,float,float>)Move10Top);
+                    Move10Compile56((Func<Vector2,float>)Move10Base);
+                    Move10Compile56((Func<Vector2,float,float>)Move10Base);
+                    Move10Compile56((Action<Vector2,Vector2>)Weight134Anticipate);
+                    Move10Compile56((Action)Weight134Support);
+                    Move10Compile56((Action<Vector2,float,bool>)Walk12Went);
+                    break;
+                case 7:
+                    Move10Compile56((Step162Slide)Move10Slide);
+                    Move10Compile56((Step162Slide)Move10Push);
+                    Move10Compile56((Func<Vector2,float,bool>)Move10Legal);
+                    Move10Compile56((Func<Vector2,bool>)Move10People);
+                    Move10Compile56((Step162People)FolkWalkBlocked);
+                    Move10Compile56((Step162People)MissionsWalkBlocked);
+                    Move10Compile56((Func<Vector2,float,bool>)ParkedAt);
+                    break;
+                case 8:
                     // Prime both finite support and flight without moving a character or reading input.
                     Weight134Body mover=default;
                     mover.Reset(0,default);
-                    var ground=new Weight134Ground(Weight134Surface.Asphalt);
                     var run=new Weight134Request(0,M10SprintSpeed);
-                    mover.Advance(1f/60,default,ground);
-                    for(int i=0;i<14;i++)mover.Advance(1f/30,run,ground);
-                    mover.Advance(1f/30,default,ground);
+                    for(var kind=Weight134Surface.Asphalt;kind<=Weight134Surface.Metal;kind++){
+                        var ground=new Weight134Ground(kind);
+                        mover.Advance(1f/60,default,ground);
+                        mover.Advance(1f/30,run,ground);
+                    }
+                    mover.Advance(1f/30,default,new Weight134Ground(Weight134Surface.Asphalt));
                     mover.React(default,default,1f/30);
                     break;
             }
@@ -143,13 +181,11 @@ namespace Amherst
         void Move10Warm(){
             if(!m10WalkWarm56){
                 m10WalkWarm56=true;
+                if(Rooms19Host.Live!=null)Rooms19Host.Live.StartCoroutine(Rooms19Host.Live.Step162Aprons());
 #if ENABLE_MONO
                 Move10Compile56((Action<float>)Move10Step10);
                 Move10Compile56((Func<float,float>)Move10Grounded);
                 Move10Compile56((Func<float,bool>)Move10Cars);
-                Move10Compile56((Func<float,Vector2,bool,Vector2>)Weight134Move);
-                Move10Compile56((Action<Vector2>)Weight134SampleGround);
-                Move10Compile56((Func<Vector2,Weight134Surface>)Weight134Under);
                 Move10Compile56((Action<Vector2,Vector2,float,bool>)Weight134Resolve);
                 Move10Compile56((Action)Weight134Begin);
                 Move10Compile56((Action<float>)Weight134Safe);
@@ -161,14 +197,11 @@ namespace Amherst
                 Move10Compile56((Move10CarCall58)Move10Car);
                 Move10Compile56((Func<Vector2,float,bool>)Move10Blocked);
                 Move10Compile56((Func<Vector2,float,bool>)town.Blocked);
-                Move10Compile56((Func<Vector2,bool>)Rooms19Apron);
                 Move10Compile56((Action<float>)Swim21Watch);
-                Move10Compile56((Func<Vector2,float,bool>)Move10House1);
                 if(walk12Hits&&Rag10On){
                     Move10Compile56((Func<Vector2,Vector2,Vector2,float,float,float,float,Vector3,bool>)Walk12Knock);
                     Move10Compile56((Action<Vector2,Vector2,Vector2,float,float,float,int>)Walk12Strike);
                 }
-                Move10Travel(default,false,out _);
                 // A walking spawn can skip the driver's loading sequence.
                 if(Weight134Prepared==0)StartCoroutine(Weight134Warm());
 #endif
