@@ -1,6 +1,14 @@
 #ifndef PEOPLE_HAIR_LIT_INCLUDED
 #define PEOPLE_HAIR_LIT_INCLUDED
 
+// Only selected near renderers set this property. The two graphs share the include.
+float _Face132Near;
+float Face132Fade(float3 world)
+{
+    float3 d = GetCameraPositionWS() - world;
+    return 1 - smoothstep(12.25, 20.25, dot(d, d));
+}
+
 // The cards run down V. The sheets pack different lengths into separate rows.
 float HairRoot37(float2 uv, float rows)
 {
@@ -31,6 +39,21 @@ void HairSurface_float(float3 world, float3 normalWS, float3 bitangentWS, float4
     sheen = 0;
     alpha = strand.a;
     cutoff = .35;
+    if (_Face132Near > 0)
+    {
+        // Let the last fine strands through but keep the dense cards at the scalp.
+        float fade = Face132Fade(world);
+        float tips = (1 - root) * fade;
+        cutoff -= .095 * tips;
+        albedo *= 1 + .12 * tips * (1 - strand.a);
+        if (rows == 2)
+        {
+            // The short cards end squarely at the row borders. Vary the taper along each lock.
+            float edge = .5 - abs(frac(uv.y * 2) - .5);
+            float width = .07 + .025 * sin(521 * uv.x);
+            alpha *= lerp(1, saturate(edge / width), fade);
+        }
+    }
 #if !defined(SHADERGRAPH_PREVIEW) && (SHADERPASS != SHADERPASS_SHADOWCASTER) && (SHADERPASS != SHADERPASS_META)
     // No noise in the cutoff: multisampling or the temporal filter softens the edge, noise only left dots on brows and hairlines.
     float3 v = GetWorldSpaceNormalizeViewDir(world);

@@ -110,11 +110,12 @@ namespace Amherst
             var right=Vector3.Cross(Vector3.up,front);
             var frame=new WaitForEndOfFrame();
             var old=auditTarget;
-            var pictures=new Texture2D[16];
+            var pictures=new Texture2D[20];
             var stamps=new int[12];
             var weights=new float[12];
             var gaps=new float[12];
-            var captured=new bool[16];
+            var captured=new bool[pictures.Length];
+            var face132Shots=new[]{"near","blink","caption","four-meters"};
             var baked=new Mesh();
             var points=new List<Vector3>();
             var photo=TestPicture(768,768);
@@ -147,6 +148,8 @@ namespace Amherst
                     deadline=Time.realtimeSinceStartupAsDouble+8;
                     for(int n=0;(n<10||!Face127Ready(actor))&&Time.realtimeSinceStartupAsDouble<deadline;n++)yield return frame;
                     if(!Check(Face127Ready(actor),"ready "+actor.body.name))yield break;
+                    var face=actor.person.face127;
+                    if(i==1)Check(face.skin.sharedMesh.blendShapeCount==6,"Danny retains original shapes");
                     Check(Face127Geometry(actor,i==0?baked:null,points,out int upper,out int lower),"shape motion "+actor.body.name);
                     if(i==0&&!Check(upper>=0&&lower>=0,$"center lip vertices {upper} {lower}"))yield break;
                     for(int t=0;i<lines.Length&&t<(i==0?takes.Length:1);t++){
@@ -210,6 +213,88 @@ namespace Amherst
                         bool speaking=Face127Read(actor,out float jaw,out _);
                         Check(!speaking&&jaw<.01f&&!Voice76.Playing76(key,line),$"closed after {(cut?"cut":"end")} {jaw:F3}");
                     }
+                    if(i==0){
+                        HoldCamera(aim+forward,aim,23);CutHistory();
+                        for(int k=0;k<10;k++)yield return frame;
+                        var block=new MaterialPropertyBlock();
+                        face.skin.GetPropertyBlock(block);
+                        var tile=block.GetTexture("_Face132Pores");
+                        Check(tile&&tile.width==64&&tile.mipmapCount==7&&block.GetFloat("_Face132Near")==1,
+                            "close skin has repeating mipmapped pores");
+                        if(!Check(face.skin.sharedMesh.blendShapeCount==10,"crowd close shapes"))yield break;
+                        // Both eye islands must actually move on the imported mesh.
+                        var mesh=face.skin.sharedMesh;
+                        var uv=mesh.uv;
+                        var delta=new Vector3[mesh.vertexCount];
+                        mesh.GetBlendShapeFrameVertices(8,0,delta,null,null);
+                        int eyeA=-1,eyeB=-1;
+                        for(int j=0;j<uv.Length;j++){
+                            if(uv[j].y<.125f||uv[j].y>.25f||uv[j].x<.5f||uv[j].x>.75f)continue;
+                            if(uv[j].x<.625f){
+                                if(eyeA<0||delta[j].sqrMagnitude>delta[eyeA].sqrMagnitude)eyeA=j;
+                            }else if(eyeB<0||delta[j].sqrMagnitude>delta[eyeB].sqrMagnitude)eyeB=j;
+                        }
+                        if(!Check(eyeA>=0&&eyeB>=0&&delta[eyeA].sqrMagnitude>0&&delta[eyeB].sqrMagnitude>0,
+                            "both eye islands have gaze deltas"))yield break;
+                        float Weight(int index)=>face.skin.GetBlendShapeWeight(index);
+                        void Eyes(out Vector3 a,out Vector3 b){
+                            face.skin.BakeMesh(baked,false);baked.GetVertices(points);
+                            a=points[eyeA];b=points[eyeB];
+                        }
+                        float low=100,high=0,left=100,rightmost=-100,brow=0;
+                        Vector3 a0=default,b0=default;
+                        float firstGaze=0,travel=0;
+                        float start=Valley.Time;
+                        deadline=Time.realtimeSinceStartupAsDouble+15;
+                        while(Valley.Time-start<5.6f&&Time.realtimeSinceStartupAsDouble<deadline){
+                            yield return frame;
+                            low=Mathf.Min(low,Weight(7));high=Mathf.Max(high,Weight(7));
+                            left=Mathf.Min(left,Weight(8));rightmost=Mathf.Max(rightmost,Weight(8));
+                            if(Weight(2)==0&&!captured[16]){
+                                Eyes(out a0,out b0);firstGaze=Weight(8);Capture(16);
+                            }else if(travel<.06f&&Weight(2)==0&&Mathf.Abs(Weight(8)-firstGaze)>10){
+                                Eyes(out var a1,out var b1);
+                                travel=1000*Mathf.Min(face.skin.transform.TransformVector(a1-a0).magnitude,
+                                    face.skin.transform.TransformVector(b1-b0).magnitude);
+                            }
+                            if(Weight(2)>65){
+                                brow=Mathf.Max(brow,Weight(3));
+                                if(!captured[17])Capture(17);
+                            }
+                        }
+                        Check(high-low>55&&rightmost-left>5&&brow>5&&Mathf.Abs(Weight(6))>10,
+                            $"idle breath span {high-low:F1} gaze span {rightmost-left:F1} blink brow {brow:F1}");
+                        Check(travel>=.06f,$"baked movement on both eyes {travel:F3} mm");
+                        const string silent="I said one name. They formed a committee.";
+                        int folk=Events16Host.Face132Role(63,silent,out string tone);
+                        Check(folk==1&&tone=="dry"&&
+                            Events16Host.Face132Role(62,"I've had this foot up since breakfast.",out _)==1&&
+                            Events16Host.Face132Role(56,"That bell used to get me out of chemistry.",out _)==1&&
+                            Events16Host.Face132Role(53,"The pageant wanted a sleigh. I wanted a bag.",out _)==1&&
+                            Events16Host.Face132Role(59,"His left knee needs oil.",out _)==1,
+                            "unrecorded replies use the partner");
+                        Face127Say(1271000+folk,actor.head,actor.head.position,silent,tone,duration:4);
+                        int peaks=0;bool shut=true;
+                        start=Valley.Time;deadline=Time.realtimeSinceStartupAsDouble+9;
+                        while(Valley.Time-start<4.2f&&Time.realtimeSinceStartupAsDouble<deadline){
+                            yield return frame;
+                            if(!Face127Read(actor,out float jaw,out int time)||time!=0)continue;
+                            if(jaw<.13f)shut=true;
+                            if(jaw>.4f&&shut){
+                                peaks++;shut=false;
+                                if(!captured[18])Capture(18);
+                            }
+                        }
+                        Check(peaks>=3&&Weight(0)<1,$"silent reply openings {peaks} final jaw {Weight(0):F2}");
+                        HoldCamera(aim+forward*4,aim,23);CutHistory();
+                        for(int k=0;k<10;k++)yield return frame;
+                        Capture(19);
+                        HoldCamera(aim+forward*6,aim,23);CutHistory();
+                        for(int k=0;k<8;k++)yield return frame;
+                        face.skin.GetPropertyBlock(block);
+                        Check(block.GetFloat("_Face132Near")==0&&Weight(6)==0&&Weight(7)==0&&Weight(8)==0&&Weight(9)==0,
+                            "close detail released at six meters");
+                    }
                     actor.body.gameObject.SetActive(false);
                 }
                 Check(shots==12&&portraits==4,$"sequence {shots}/12 portraits {portraits}/4");
@@ -261,7 +346,7 @@ namespace Amherst
                 Destroy(stage);
                 for(int i=0;i<pictures.Length;i++){
                     if(!captured[i]){if(pictures[i])Destroy(pictures[i]);continue;}
-                    string name=i<12?$"line-{i+1:D2}":$"speaker-{i-11}-{lines[i-12].voice}";
+                    string name=i<12?$"line-{i+1:D2}":i<16?$"speaker-{i-11}-{lines[i-12].voice}":face132Shots[i-16];
                     try{File.WriteAllBytes(Path.Combine(TestFolder,"face127-"+name+".png"),pictures[i].EncodeToPNG());}
                     finally{Destroy(pictures[i]);}
                     if(i<12)Debug.Log($"face127 {name} sample={stamps[i]} open={weights[i]:F3} gap={gaps[i]:F2}mm");

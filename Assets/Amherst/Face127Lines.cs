@@ -86,7 +86,11 @@ namespace Amherst
             var head=Face127EventHead();
             if(!head)return;
             face127Started=face127Text;
-            events16Game.Face127Say(1271000+face127Actor,head,head.position,face127Text,face127Mood,duration:events16SayLeft);
+            // A guest gets five seconds for every caption. Use the original cue length for speech.
+            float duration=events16SayLeft;
+            if(events16Kind is >=53 and <=63)
+                duration=Mathf.Min(duration,events16Kind is >=56 and <=58?3.65f:4);
+            events16Game.Face127Say(1271000+face127Actor,head,head.position,face127Text,face127Mood,duration:duration);
         }
         void Face127EventEnd(){
             if(face127Text==null)return;
@@ -102,10 +106,13 @@ namespace Amherst
                 face127Mood=direction switch{
                     "angry" or "indignant" or "outraged" or "furious" or "stern" or "cross" or
                     "offended" or "exasperated" or "commanding" or "imperious"=>"angry",
+                    "defensive" or "suspicious" or "muttering" or "strained"=>"annoyed",
                     "frightened" or "alarmed" or "panicked" or "worried" or "anxious" or "tense" or
                     "urgent" or "shaken" or "uneasy" or "startled" or "flustered"=>"afraid",
                     "amused" or "delighted" or "pleased" or "cheerful" or "rapturous" or
-                    "proud" or "relieved" or "fond" or "playful"=>"amused",
+                    "proud" or "relieved" or "fond" or "playful" or "satisfied" or "sly" or
+                    "triumphant" or "teasing" or "impressed" or "encouraging"=>"amused",
+                    "tentative" or "hurt" or "wary" or "puzzled" or "breathless" or "awed" or "amazed"=>"tense",
                     _=>null
                 };
             }
@@ -118,16 +125,30 @@ namespace Amherst
             return face127Mood;
         }
 
+        internal static int Face132Role(int kind,string text,out string mood){
+            mood=null;
+            if(Quest84Of(kind) is Civic124Story civic){
+                foreach(var row in civic.Face127Lines)if(row.text==text){mood=row.mood;return row.folk;}
+            }else if(kind is >=56 and <=58){
+                foreach(var row in linesValley127[kind-56])
+                    if(row.text==text){mood=row.mood;return row.who&1;}
+            }else if(kind is 62 or 63){
+                int first=(kind-62)*8;
+                for(int i=first;i<first+8;i++){
+                    var row=linesVerse127[i];
+                    if(row.text==text){mood=row.mood;return row.folk;}
+                }
+            }
+            return -1;
+        }
         int Face127Role(out string mood){
             mood=null;
             if(events16Kind==Lord124Kind){
                 foreach(var row in Lord124Lines)if(row.text==events16Say){mood=row.mood;return row.actor;}
                 return -1;
             }
-            if(Now84 is Civic124Story civic){
-                foreach(var row in civic.Face127Lines)if(row.text==events16Say){mood=row.mood;return row.folk;}
-                return -1;
-            }
+            if(events16Kind is >=40 and <=42 or >=53 and <=63)
+                return Face132Role(events16Kind,events16Say,out mood);
             if(events16Kind is >=43 and <=45){
                 foreach(var row in Routes124Lines)if(row.text==events16Say){mood=row.mood;return row.folk;}
                 return -1;
