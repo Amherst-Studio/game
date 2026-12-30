@@ -206,8 +206,10 @@ namespace Amherst
             return false;
         }
         void Summon124Tick(float dt){
-            // The ordered result or session teardown ends a guest's request.
-            if(summon128Pending>=0)return;
+            if(summon128Pending>=0){
+                if(Coop16Now>=summon133Deadline)Summon124End("Delivery canceled.",false);
+                return;
+            }
             summon124Elapsed+=dt;
             string why=Summon128StopReason();
             if(why!=null){Summon124End(why,false);return;}
@@ -245,9 +247,12 @@ namespace Amherst
             bool waiting=summon128Pending>=0;
             // A delayed receipt cannot charge a different traveler or spend missing cash.
             if(waiting&&arrived){
-                why=c==null||!stand14?"Delivery canceled.":Summon128StopReason();
+                why=c==null||!stand14||Coop16Now>=summon133Deadline?"Delivery canceled.":Summon128StopReason();
                 if(why==null&&summon124Repair&&StreetCash<Summon124Fee)why=Summon124Short;
                 arrived=why==null;
+            }
+            if(waiting&&summon124Repair&&!Summon133Confirm(arrived)){
+                arrived=false;why="Delivery canceled.";
             }
             run14++;
             summon128Pending=-1;

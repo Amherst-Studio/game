@@ -78,9 +78,9 @@ namespace Amherst
                 if(i==Coop16Me||!g.here||!g.heard||Mathf.Abs(g.speed)>2||
                    !Coop29Phone(g)&&(g.flags&(F16Walking|F16Triumph|F16Riding))!=0)continue;
                 float gap=(player-g.map).sqrMagnitude;
-                if(gap<best){best=gap;driver=i;}
+                if(gap<best&&!RideDead124(i)){best=gap;driver=i;}
             }
-            return driver>=0&&best<=own&&!Wreck31Dead(Wreck31Peer(driver));
+            return driver>=0&&best<=own;
         }
 
         // ToggleCar gets first refusal. Never call the door or alarm handlers from paint.

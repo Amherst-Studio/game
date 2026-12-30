@@ -122,6 +122,28 @@ namespace Amherst
             if(!string.IsNullOrEmpty(folder))ScreenCapture.CaptureScreenshot(folder+"/arrest125-"+Screen.width+"-"+name+".png");
         }
 
+        void Arrest133Rides(){
+            var saved=(Coop16Guest[])coop16Guests.Clone();
+            long key=Wreck31Taken(1);
+            try{
+                for(int i=0;i<coop16Guests.Length;i++)coop16Guests[i]=new Coop16Guest();
+                var near=coop16Guests[1];var far=coop16Guests[2];
+                near.here=near.heard=far.here=far.heard=true;
+                near.flags=F16Other;near.loan=-1;
+                near.map=player+Vector2.right;far.map=player+Vector2.right*3;
+                Wreck31Get(new Wreck31Car(key,default,Quaternion.identity)).damage.engine=Wreck31Damage.Breakdown;
+                coop16On=true;
+                bool offered=Arrest125Ride(100),closer=Arrest125Ride(4);
+                far.here=false;
+                bool disabled=Arrest125Ride(100);
+                coop16On=false;
+                Heat21Check(offered&&!closer&&!disabled,"escape hint skips disabled driver",Heat21State());
+            }finally{
+                coop16On=false;
+                Wreck31Forget(key);
+                saved.CopyTo(coop16Guests,0);
+            }
+        }
         void Arrest125Cost(){
             long bytes=0,start=0;
             for(int i=-2;i<32;i++){
@@ -416,6 +438,7 @@ namespace Amherst
                 if(round==0){
                     yield return Arrest125Frame("give-up",Arrest125Cue.Offer,true);
                     Arrest125Cost();
+                    Arrest133Rides();
                     castTaps.Add(Key.E);
                     yield return Arrest125Frame("tap",Arrest125Cue.Hold);
                     castTaps.Remove(Key.E);

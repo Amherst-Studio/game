@@ -355,7 +355,8 @@ namespace Amherst
                 Events16Bag or Events16Visitor or Events16Dog or Events16Wallet or Events16Taxi or Events20Proposal=>phase==2,
                 Events16Stranded or Events16Sprint or Events16Crates or Events16Student or
                     Events20Influencer or Events20LostStudent or Events20Cousin or Events20Prophet=>phase==1,
-                Events20Protest or Events20Tow=>phase==0,
+                Events20Protest=>phase==0||phase==1&&result==Prize.Complete,
+                Events20Tow=>phase==0,
                 Events20Dent=>phase==(result==Prize.Brawl?0:1),
                 Events20Turkey=>phase==(result==Prize.HelpThief?0:2),
                 >=20 and <=24=>phase==31,

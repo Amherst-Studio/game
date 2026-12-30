@@ -20,6 +20,39 @@ namespace Amherst
             ScreenCapture.CaptureScreenshot(Path.Combine(dir,"wreck31-"+step+".png"));
             yield return null;yield return null;
         }
+        void Wreck133Pileup(){
+            Crash8CarsClear();
+            traffic.Clear();
+            var center=player+Vector2.right*20;
+            var victims=new long[2];
+            for(int i=0;i<Crash8Slots;i++){
+                var spot=player+new Vector2(-18+i%4*4,i/4*5);
+                var s=Crash8Spawn(2,data.World(spot),Quaternion.identity,Vector3.zero);
+                s.parked=true;s.wreck31Key=Wreck31Park(spot);
+                if(i>=2)continue;
+                s.age=10+i;s.unseen=2;victims[i]=s.wreck31Key;
+                Wreck31Get(new Wreck31Car(s.wreck31Key,s.body.position,Quaternion.identity,2)).damage.engine=.1f;
+            }
+            for(int i=0;i<2;i++){
+                var n=new Neighbor{type=2,uid=63000+i,lane=center+Vector2.up*(i==0?6:-6),forward=Vector2.right,speed=4};
+                traffic.Add(n);Wreck31Get(Wreck31Lane(n)).damage.engine=.1f;
+            }
+            Wreck31Collect(center,15);
+            foreach(var c in wreck31Targets)if((c.Map-center).sqrMagnitude<225)Wreck31Get(c);
+            var watch=Wreck31Get(new Wreck31Car(-900001,data.World(player),Quaternion.identity));
+            for(int i=0;i<2;i++){
+                var at=center+Vector2.right*i;
+                Wreck31Get(new Wreck31Car(-900002-i,data.World(at),Quaternion.identity,2)).damage.fire=.001f;
+            }
+            int wakes=crash8Woken,blasts=wreck31Blasts;
+            Wreck31Tick(.02f);
+            Wreck31Check(wreck31Blasts==blasts+2&&crash8Woken==wakes+2&&traffic[0].crash8!=0&&traffic[1].crash8!=0&&
+                Wreck31At(victims[0])==null&&Wreck31At(victims[1])==null,"two blasts retire two parked wrecks and wake each car once");
+            Wreck31Check(watch.missing==.02f&&On(Valley.Sys.Play),"survivor ticked once and Play live");
+            var next=new Wreck31Car(-900004,data.World(player),Quaternion.identity,2);
+            Wreck31Apply(next,Damage31.Zone.Front,0,.1f,-1);
+            Wreck31Check(Wreck31At(next.key)?.engine>0,"next car takes damage");
+        }
         IEnumerator Wreck31Probe(){
             while(!ready||!street13On||!folkReady)yield return null;
             testThrottle=false;page=0;mute=true;
@@ -99,6 +132,7 @@ namespace Amherst
             Wreck31Check(next!=null&&next.exploded&&wreck31Blasts==blasts+2,"two blasts total");
             yield return Guns27Wait(6);yield return Wreck31Picture("burnt");
             Wreck31Check(Wreck31Current.exploded&&Wreck31Current.ash==0&&box,"burnt wreck remains");
+            Wreck133Pileup();
             ReleaseCamera();Application.Quit(wreck31Fails==0?0:3);
         }
 
