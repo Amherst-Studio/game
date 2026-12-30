@@ -14,12 +14,13 @@ namespace Amherst
 
         // Keep the original four snapshots intact. Only bring damaged street cars.
         void Bring124(){
-            // The damage import omits clean cars. Declare the sixteen sellable titles once.
-            int mask=0,bit=1;
+            // Clean and unavailable cars still take up space when a quest offers a car.
+            int mask=0,bit=1,room=Capacity124-OwnCount78;
             for(int slot=0;slot<damageKeys78.Length;slot++){
                 int model=ModelOfSlot124(slot);
                 if(!Dealer126Model(model))continue;
                 if(Owned78(model))mask|=bit;
+                else if(room>0&&Dealer126Stored(model)!=null){mask|=bit;room--;}
                 bit<<=1;
             }
             var w=Coop16Begin16(C16Dealer124);
@@ -47,6 +48,14 @@ namespace Amherst
             if(coop16On&&!coop16Client)Wreck31Send(record);
         }
         const int Dealer128Titles=31,Dealer128Release=63;
+        partial void Save133PrizeTitle(int seat){
+            var peer=coop16Guests[seat];
+            int titles=peer.dealer128Titles;
+            if(titles==0||(titles&(1<<2))!=0)return;
+            int count=0;
+            for(int bits=titles;bits!=0;bits&=bits-1)count++;
+            if(count<Capacity124)peer.dealer128Titles|=1<<2;
+        }
         struct Dealer128Grant {
             internal double until;
             internal int dealer,seq,slot,wear,paint,release;
@@ -87,9 +96,10 @@ namespace Amherst
             Coop16Send(w);
         }
         void ClearDamage124(int slot,int wear=0,bool release=false){
+            // A used replacement can create a fresh record for this slot.
+            if(coop16Client)cleared85|=1<<slot;
             Condition124(Coop16Me,slot,wear);
             if(!coop16Client)return;
-            cleared85|=1<<slot;
             // A trade commits both slots together when the incoming title arrives.
             if(!release||dealer128Selling)Dealer128Send(slot,wear,coop29Seq[Coop29Bay85]);
         }

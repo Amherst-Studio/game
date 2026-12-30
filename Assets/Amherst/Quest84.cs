@@ -164,10 +164,14 @@ namespace Amherst
         internal void Won84(Homecoming g,int kind,int dollars,bool leader,Prize result){
             // Both Mark84 and Lord's ending can flush the save immediately.
             if(dollars>0)g.Street13StageCash();
-            if(!leader&&Settles84(kind,result))Mark84(kind);
+            bool helper=!leader&&Settles84(kind,result);
+            // The car can turn into cash. Finish that payment before saving completion.
+            bool carPrize=kind==39&&result==Prize.Keep;
+            if(helper&&!carPrize)Mark84(kind);
             var q=Quest84Of(kind);
             if(q==null)return;
             q.host=this;q.Won(g,dollars,leader);
+            if(helper&&carPrize)Mark84(kind);
         }
 
         // ------------------------------------------------------------ what quests use

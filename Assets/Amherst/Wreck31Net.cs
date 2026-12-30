@@ -152,6 +152,15 @@ namespace Amherst
         }
         int wreck31GuestSeat;
         int cleared85;
+        // Mechanics can arrive a packet before the shape. Keep a private copy until then.
+        void Save133SeedDents(Wreck31Record record){
+            for(int slot=0;slot<damageKeys78.Length;slot++){
+                if(record.car.key!=DamageKey78(wreck31GuestSeat,slot))continue;
+                if(GarageDamage85(slot)?.deform124 is byte[] bytes)
+                    record.damage.deform124=(byte[])bytes.Clone();
+                return;
+            }
+        }
         void Wreck31BeginGuest(){
             cleared85=0;wreck31GuestSeat=Coop16Me; // Net16 clears MyId before the disconnect callback.
             foreach(var r in wreck31Live){
