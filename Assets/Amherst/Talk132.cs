@@ -43,9 +43,9 @@ namespace Amherst
 
         void Talk132Clear(){
             talk132Board=null;
+            Selfie132Clear();
             if(!coop16ServerOn){
                 Talk132CloseMic();
-                Selfie132Clear();
                 if(talk132Outgoing>=0)voice14?.Ringback(false);
                 if(Talk132OnPhone){Lower14(false);Go14(Screen14.Home);}
             }
