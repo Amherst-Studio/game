@@ -120,6 +120,7 @@ namespace Amherst {
 
         // ------------------------------------------------------------ the axe
         void Shelter28ChopPose(float dt,CastRig rig,GameObject axe,float p,bool flat,Vector3 contact){
+            if(flat&&rig.idle133!=null)rig.idle133.Axe146TreeFrame=Time.frameCount;
             var body=rig.body;
             Vector3 f=body.forward,r=body.right,u=Vector3.up,hips=rig.pelvis.position;
 
