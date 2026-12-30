@@ -93,12 +93,14 @@ namespace Amherst
 
         // ---------------------------------------------------------------- save
         partial void MissionsSave(Valley.Store store){
+            Cine132Store(store,true);
             if(missions13==null||coop16Client)return;
             store.SetString("missions13.save",missions13.Save());
             store.SetInt("missions13.day",missions13Day);
         }
         partial void MissionsLoad(Valley.Store store){
             if(missions13==null)return;
+            Cine132Store(store,false);
             if(!store.Has("missions13.save")){CandidoLoaded();return;}
             missions13Day=store.GetInt("missions13.day");
             string trouble=missions13.Load(store.GetString("missions13.save"));
@@ -187,8 +189,9 @@ namespace Amherst
             missions13Rode=aboard14;
         }
         // What the engine said, then the new orders.
-        void Missions13Drain(int retryBy=-1){
+        void Missions13Drain(int retryBy=-1,bool cine132Start=false){
             while(missions13.Take(out var happened)){
+                Cine132Tag(ref happened,cine132Start);
                 if(happened.Kind==A13.EventKind.Say)happened.Text=Heist29Words(happened.Text);      // so guests get the finished words
                 // Bicycle PutPlayer always means driving. Use its C slot for the one rider.
                 if(happened.Kind==A13.EventKind.PutPlayer&&happened.A==Bike29Type)happened.C=retryBy>=0?retryBy:coop29Starter;
@@ -272,6 +275,7 @@ namespace Amherst
         }
 
         void Missions13Buttons(){
+            if(Cine132Active)return;
             var e=missions13;
             for(int i=missions13Declined.Count-1;i>=0;i--){
                 int turned=missions13Declined[i];
@@ -349,7 +353,7 @@ namespace Amherst
             System.Array.Clear(coop16Drove,0,coop16Drove.Length);
             Missions13ClearGivers();
             Missions13ClearCard();
-            Missions13Drain();
+            Missions13Drain(cine132Start:true);
             return true;
         }
         void Missions13Retry(int by=0){
@@ -360,6 +364,7 @@ namespace Amherst
         }
         void Missions13Event(in A13.Event e){
             Coop16MissionEvent(in e);
+            Cine132Event(in e);
             switch(e.Kind){
                 case A13.EventKind.Message:
                     if(coop16ServerOn||missions13Later>=0||missions13Offer>=0&&(calls125Phone||missions13Offer==e.A))break;
@@ -442,6 +447,7 @@ namespace Amherst
             Heist29Reset();
         }
         partial void MissionsDispose(){
+            Cine132Stop();
             if(missions13==null)return;
             CandidoDispose();
             Missions13TricksDispose();

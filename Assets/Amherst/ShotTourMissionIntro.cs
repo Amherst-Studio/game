@@ -44,10 +44,10 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         int introShotIndex=-1;
-        internal bool InTalk36=>introShotIndex>=0;
+        internal bool InTalk36=>introShotIndex>=0||Cine132Active;
         bool HoldNotices36=>InTalk36||Hud.GameOpacity36<1;
         // A first-person player needs a body once the camera has cleared the head.
-        bool ShoulderVisible36=>(InTalk36||returningTalk32)&&Move10Map(lastTalk32.eye-walker.position).sqrMagnitude>.25f;
+        bool ShoulderVisible36=>Cine132Active||(InTalk36||returningTalk32)&&Move10Map(lastTalk32.eye-walker.position).sqrMagnitude>.25f;
         bool introShotVisited;
         Vector2 introShotSite;
         float introShotTime,introShotLength;
@@ -339,6 +339,7 @@ namespace Amherst
         }
 
         internal void IntroShotTick(){
+            if(Cine132Active)return;
             if(introShotVisited&&(player-introShotSite).sqrMagnitude>64)introShotVisited=false;
             if((InTalk36||returningTalk32)&&(!ready||!valleyOn||!On(Valley.Sys.Play)||page!=0||typing)){
                 StopTalk32();
@@ -349,7 +350,7 @@ namespace Amherst
             if(!AllowedTalk32||Switch30Flying||!On(Valley.Sys.Play)){StopTalk32();return;}
             if(introShotIndex<0){
                 int i=missions13Near;
-                if(i<0||introShotVisited||shotCamera||missions13SaidLeft>0||missions13Givers==null||
+                if(i<0||Cine132Viewed(i)||introShotVisited||shotCamera||missions13SaidLeft>0||missions13Givers==null||
                    Missions13Turned(i)||!Missions13Waiting(i)||!missions13.CanStart(i))return;
                 var giver=missions13Givers[i];
                 if(giver?.body?.root==null||!giver.body.root.activeInHierarchy||

@@ -27,6 +27,7 @@ namespace Amherst
         bool cash126First;
 
         void Coop16MissionBegin(){
+            Cine132Stop();cine132Crew=0;cine132RemoteUntil=0;
             coop29Starter=0;coop29CashDue=-1;
             Array.Clear(landing126Air,0,landing126Air.Length);
             coop16Subject=0;coop16Talker=coop16Shooter=-1;coop28Answerer=0;coop16MissionHeard=false;
@@ -43,6 +44,7 @@ namespace Amherst
             }
         }
         void Coop16MissionEnd(bool guest){
+            Cine132Stop();cine132Crew=0;cine132RemoteUntil=0;
             coop29Starter=0;
             coop16Subject=0;
             Heist29Reset();
@@ -178,6 +180,7 @@ namespace Amherst
             if(coop16Talker>=0)best=coop16Talker;else if(coop16Shooter>=0)best=coop16Shooter;
             if(!Coop16Read(best,out var who))Coop16Read(best=0,out who);
             coop16Subject=best;
+            cine132Crew|=1<<best;
             w.Travel126Driver=best;
             for(int k=0;k<e.CastCount;k++)if(coop16Carrier[k]!=best)w.Travel126OtherCarriers|=1<<k;
             if(best>0){
@@ -508,6 +511,7 @@ namespace Amherst
             }
             for(int i=missions13Leaving.Count-1;i>=0;i--){
                 var a=missions13Leaving[i];a.wait+=dt;
+                if(Cine132Active&&a.body==cine132Body)continue;
                 if(a.wait>8){Missions13Destroy(a.body);missions13Leaving.RemoveAt(i);}else Missions13Show(a,dt);
             }
             Missions13GiversTick(dt);

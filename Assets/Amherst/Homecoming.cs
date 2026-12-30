@@ -769,7 +769,7 @@ namespace Amherst
             if(page!=0||cleanFrame)inspecting=false;
             coop16Menu=Coop16Runs&&(page!=0||typing||window16);     // in a session menus and windows do not stop the world
             bool play=(page==0||Coop16Runs)&&!World16Frozen;
-            if(play&&!Switch30Mask){
+            if(play&&!Switch30Mask&&!Cine132Active){
                 InspectControls();
                 GarageControls();BoltwoodLift();
                 Local94(dt);Board18Tick(dt);BailTick70(dt);
@@ -840,11 +840,13 @@ namespace Amherst
             if(event81!=null&&(!play||!GameOwnsInput))StopEvent81();
             if(!GameOwnsInput)P1MenuInput(play);
             else p1MenuBrake=0;
+            if(Cine132Active&&!walking)p1MenuBrake=1;
             if(play){
                 Track();UpdateTraffic();long k13=Load13.Begin();TickHooks(dt);Swim21Tick(dt);Load13.End(Load13.Tick,k13);P1Draw(dt);Street13OtherSubmit(dt);SubmitOwn78(dt);Move10After(dt);Board18Camera();Bike29Draw();
                 if(Time.time>nextSave&&!Switch30Flying){Save();nextSave=Time.time+12;}
             }
             Switch30Neighbors(dt);
+            if(cine132Row>=0)Cine132Tick(dt);
             Switch30Camera();
             DealerCamera78();
             if(active72){long gate72=Load13.Begin();Frame72();Load13.End(Load13.Arrival72,gate72);}
