@@ -100,7 +100,7 @@ namespace Amherst {
                         var origin=new Vector3(center.x,pane.low,center.y)-shift;
                         var normal=new Vector3(pane.n.x,0,pane.n.y);
                         Fronts128Append(r,faces,origin,normal,built,vertices,paint,glass,width,height,i);
-                        if((key-new Vector2(117.24f,1601.51f)).sqrMagnitude<.001f)Fronts129Base(built,origin,pane.t,width,vertices,paint);
+                        if((key-new Vector2(117.24f,1601.51f)).sqrMagnitude<.001f)View133Base(built,origin,pane.t,width,i,vertices,paint);
                         if((key-new Vector2(-337.63f,1025.66f)).sqrMagnitude<.001f)pottery=true;
                         pane.fronts128Fitted=true;
                         break;
@@ -130,7 +130,7 @@ namespace Amherst {
         }
 
         // The foundation follows the slope. Carry the skirt below the lowest exposed course.
-        void Fronts129Base(FabricBuilt built,Vector3 sill,Vector2 along,float width,List<FabricVertex> vertices,List<uint> paint){
+        void View133Base(FabricBuilt built,Vector3 sill,Vector2 along,float width,int bay,List<FabricVertex> vertices,List<uint> paint){
             var right=new Vector3(along.x,0,along.y);
             var front=new Vector3(along.y,0,-along.x);
             int rail=Shops12Colour(new Color32(51,89,81,255)),field=Shops12Colour(new Color32(33,62,58,255));
@@ -146,10 +146,23 @@ namespace Amherst {
             Board(0,-.846f,.171f,span,.128f,.048f,rail);
             Board(0,-.93f,.182f,span,.04f,.078f,stone);
             int panels=Mathf.RoundToInt(width/.90f);
+            // A replaceable kick below each panel. The return at the end loses paint first.
+            int boot=Shops12Colour(new Color32(47,71,63,255)),rub=Shops12Colour(new Color32(105,104,83,255));
+            float pitch=(span-.1f)/panels;
+            Board(0,-1.267f,.166f,span,.095f,.049f,rail);
             for(int j=0;j<=panels;j++){
                 float x=(span-.10f)*(j/(float)panels-.5f);
                 Board(x,-.492f,.171f,.10f,.58f,.048f,rail);
+                if(j==panels)break;
+                float wear=Valley.Hash01(bay,j,133);
+                Board(x+pitch*.5f,-1.086f,.158f,pitch-.012f,.25f,.03f,wear<.42f?field:boot);
+                float length=.042f+.162f*wear;
+                float end=j==0?x+.012f+length*.5f:x+pitch-.012f-length*.5f;
+                Board(end,-1.226f,.191f,length,.013f,.008f,rub);
             }
+#if AMHERST_TESTS
+            built.view133Kicks+=panels;
+#endif
         }
 
         // Cut the sky and two ridges from one sheet so the ink can't flicker at a distance.

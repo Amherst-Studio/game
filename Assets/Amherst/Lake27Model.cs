@@ -67,12 +67,68 @@ namespace Amherst
                     for(int i=0;i<at.Length;i++)normal[i]=Point();
                     for(int i=0;i<at.Length;i++)uv[i]=new Vector2(r.ReadSingle(),r.ReadSingle());
                     for(int i=0;i<order.Length;i++)order[i]=r.ReadUInt16();
+                    if(name=="dock"&&l==0&&look==1)(at,normal,uv,order)=View133Deck(at,normal,uv,order);
                     var mesh=new Mesh{name=$"Lake {name} {parts[part]} {l}",vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
                     mesh.vertices=at;mesh.normals=normal;mesh.uv=uv;mesh.triangles=order;
                     mesh.RecalculateTangents();mesh.RecalculateBounds();mesh.UploadMeshData(true);
                     level[k]=new Piece{part=part,look=look,mesh=mesh};
                 }
             }
+        }
+        // Each tread used the same narrow strip of grain. Cut flush heads into its top,
+        // keeping the original bevel, gaps and shorter boards around the landing corners.
+        static (Vector3[],Vector3[],Vector2[],int[]) View133Deck(Vector3[] at,Vector3[] normals,Vector2[] uv,int[] order){
+            int original=order.Length;
+            bool Top(int i){
+                int a=order[i];
+                return i+5<original&&normals[a].y>.99f&&Mathf.Abs(at[a].y-.3025f)<.0001f&&
+                    order[i+1]==a+2&&order[i+2]==a+1&&order[i+3]==a&&order[i+4]==a+3&&order[i+5]==a+2;
+            }
+            int count=0;
+            for(int i=0;i<order.Length;i+=3)if(Top(i))count++;
+            int vertex=at.Length,index=order.Length;
+            Array.Resize(ref at,vertex+count*40);Array.Resize(ref normals,at.Length);
+            Array.Resize(ref uv,at.Length);Array.Resize(ref order,index+count*60);
+            for(int i=0;i<original;i+=3){
+                if(!Top(i))continue;
+                int a=order[i];
+                var lo=at[a];var hi=at[a+2];
+                float left=lo.x+.068f,right=hi.x-.068f,z=(lo.z+hi.z)*.5f;
+                float seed=Valley.Hash01(a,133),grain=.014f+.207f*seed;
+                float wear=.13f+.13f*Valley.Hash01(a,134);
+                // Reuse the original four corners and indices for the first strip.
+                Quad(a,lo.x,left-.009f,lo.z,hi.z,.034f+.08f*seed,.19f,.016f,.012f);
+                Head(left);
+                Strip(left+.009f,-wear,grain);
+                // Sample the scuffed off-white patch above the ribbed stock.
+                if(seed>.62f)Face(-wear,wear,lo.z,hi.z,.04f+.32f*seed,.47f,.018f,.07f);
+                else Strip(-wear,wear,.151f+.062f*seed);
+                Strip(wear,right-.009f,grain);
+                Head(right);
+                Strip(right+.009f,hi.x,.029f+.073f*seed);
+
+                void Strip(float x,float to,float u)=>Face(x,to,lo.z,hi.z,u,.25f+x*.16f,.016f,(to-x)*.16f);
+                void Head(float x){
+                    Face(x-.009f,x+.009f,lo.z,z-.009f,grain,.24f,.006f,.003f);
+                    Face(x-.009f,x+.009f,z-.009f,z+.009f,.27f,.392f,.004f,.004f);
+                    Face(x-.009f,x+.009f,z+.009f,hi.z,grain+.01f,.24f,.006f,.003f);
+                }
+                void Face(float x,float to,float from,float far,float u,float v,float du,float dv){
+                    Quad(vertex,x,to,from,far,u,v,du,dv);
+                    order[index++]=vertex;order[index++]=vertex+2;order[index++]=vertex+1;
+                    order[index++]=vertex;order[index++]=vertex+3;order[index++]=vertex+2;
+                    vertex+=4;
+                }
+                void Quad(int first,float x,float to,float from,float far,float u,float v,float du,float dv){
+                    for(int j=0;j<4;j++){
+                        bool high=j==1||j==2;
+                        at[first+j]=new Vector3(high?to:x,lo.y,j<2?from:far);
+                        normals[first+j]=Vector3.up;
+                        uv[first+j]=new Vector2(j<2?u:u+du,high?v+dv:v);
+                    }
+                }
+            }
+            return (at,normals,uv,order);
         }
         // One copy: the whole model, or only one of its parts (a piece of dock). "found" gets the moving parts by name.
         internal GameObject Make(Transform home,string only=null,Dictionary<string,Transform> found=null,params float[] sizes){
@@ -101,8 +157,10 @@ namespace Amherst
                     views.Add(view);
                 }
                 lods[l]=new LOD(l<sizes.Length?sizes[l]:l==0?.18f:l==1&&levels.Length>2?.05f:.006f,views.ToArray());
+                if(name=="dock")lods[l].fadeTransitionWidth=l==0?.035f:.006f;
             }
             var group=root.AddComponent<LODGroup>();
+            if(name=="dock")group.fadeMode=LODFadeMode.CrossFade;
             group.SetLODs(lods);group.RecalculateBounds();
             if(found!=null)Blur129.Track(root.transform);
             return root;

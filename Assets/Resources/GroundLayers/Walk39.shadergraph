@@ -20,6 +20,9 @@
         },
         {
             "m_Id": "2543a1e3ba67589fb0aca9b9ac19560e"
+        },
+        {
+            "m_Id": "3ef8072b1de95bd2b18bd2b7db44f682"
         }
     ],
     "m_Keywords": [],
@@ -56,6 +59,9 @@
         },
         {
             "m_Id": "0628ae25cc4455c5ab5d958124cfa46e"
+        },
+        {
+            "m_Id": "b478628c98d859cf8f3de1af8a2bbd72"
         },
         {
             "m_Id": "47b53dbe0119551cb833f8df730e6027"
@@ -203,6 +209,20 @@
         {
             "m_OutputSlot": {
                 "m_Node": {
+                    "m_Id": "b478628c98d859cf8f3de1af8a2bbd72"
+                },
+                "m_SlotId": 0
+            },
+            "m_InputSlot": {
+                "m_Node": {
+                    "m_Id": "90bf2187b39a5061a98d1d4a2ec95e90"
+                },
+                "m_SlotId": 10
+            }
+        },
+        {
+            "m_OutputSlot": {
+                "m_Node": {
                     "m_Id": "90bf2187b39a5061a98d1d4a2ec95e90"
                 },
                 "m_SlotId": 8
@@ -315,6 +335,9 @@
         },
         {
             "m_Id": "2543a1e3ba67589fb0aca9b9ac19560e"
+        },
+        {
+            "m_Id": "3ef8072b1de95bd2b18bd2b7db44f682"
         }
     ]
 }
@@ -396,6 +419,9 @@
             "m_Id": "32ce39a4c53352a29689960d24459557"
         },
         {
+            "m_Id": "99dcdce469c05e928aff8145f9a2859b"
+        },
+        {
             "m_Id": "421e6b18693651d0b0694a1dd25de647"
         },
         {
@@ -417,7 +443,7 @@
     "m_FunctionName": "Walk39",
     "m_FunctionSource": "",
     "m_FunctionSourceUsePragmas": false,
-    "m_FunctionBody": "OutBaseColor = BaseColor.rgb * SAMPLE_TEXTURE2D(BaseMap.tex, BaseMap.samplerstate, UV.xy).rgb;\nOutSmoothness = Smoothness;\n\nfloat2 ddxUV = ddx(UV.xy), ddyUV = ddy(UV.xy);\n\nfloat2 ground = WorldPos.xz;\nfloat2 gx = ddx(ground), gy = ddy(ground);\nfloat3 eye = WorldPos - _WorldSpaceCameraPos;\nfloat fade = 1 - smoothstep(400, 625, dot(eye,eye));\nfloat strength = fade * Scars * Visible * 1;\n[branch] if (strength > .001) {\n    float2 grid = ground * .57735027;\n    float3 h = frac(float3(floor(grid).xyx) * float3(.1031,.1030,.0973) + .3918);\n    h += dot(h, h.yzx + 33.33);\n    float3 rnd = frac((h.xxy + h.yzz) * h.zyx);\n    float2 d = (frac(grid) - .5 - (rnd.xy-.5)*.54) / .57735027;\n    [branch] if (dot(d,d) < .31) {\n        float2 size = float2(.61,.63) * (.75 + .5 * frac(rnd.yz * 31));\n        float s, c;\n        sincos(rnd.z * 6.283185, s, c);\n        float2x2 rot = float2x2(c,s,-s,c);\n        float2 q = mul(rot,d) / size;\n        [branch] if (max(abs(q.x),abs(q.y)) < .5) {\n            // Choose once at the mark center so a slab joint never cuts a leaf in half.\n            float det = gx.x*gy.y - gx.y*gy.x;\n            float2 joint = UV.xy - (ddxUV*(d.x*gy.y-d.y*gy.x) + ddyUV*(gx.x*d.y-gx.y*d.x))\n                         * (sign(det) / max(abs(det), 1e-12));\n            float2 gap = abs(frac(joint*2+.5)-.5);\n            float id = max(gap.x,gap.y)<.21 ? 60+floor(rnd.y*4) : 48+floor(frac(rnd.x*53)*12);\n            float2 uv = (float2(fmod(id,8),floor(id/8)) + .5 + q) / 8;\n            float a = SAMPLE_TEXTURE2D_GRAD(ScarsMap.tex, ScarsMap.samplerstate, uv,\n                      mul(rot,gx)/(8*size), mul(rot,gy)/(8*size)).a;\n            float ink = saturate(strength * a * (.73+.27*rnd.x));\n            float3 tint = id >= 60 ? float3(.64,.32,.09) : float3(.38,.35,.34);\n        OutBaseColor *= lerp(float3(1,1,1),tint,ink);\n        }\n    }\n}"
+    "m_FunctionBody": "float3 stone133 = SAMPLE_TEXTURE2D(BaseMap.tex, BaseMap.samplerstate, UV.xy).rgb;\nOutBaseColor = BaseColor.rgb * stone133;\nOutSmoothness = Smoothness;\n\nfloat2 ddxUV = ddx(UV.xy), ddyUV = ddy(UV.xy);\n\nfloat2 ground = WorldPos.xz;\nfloat3 ddxPos133 = ddx(WorldPos.xyz), ddyPos133 = ddy(WorldPos.xyz);\nfloat2 gx = ddxPos133.xz, gy = ddyPos133.xz;\nfloat3 eye = WorldPos - _WorldSpaceCameraPos;\nfloat fade = 1 - smoothstep(400, 625, dot(eye,eye));\nfloat strength = fade * Scars * Visible * 1;\n[branch] if (strength > .001) {\n    float2 grid = ground * .57735027;\n    float3 h = frac(float3(floor(grid).xyx) * float3(.1031,.1030,.0973) + .3918);\n    h += dot(h, h.yzx + 33.33);\n    float3 rnd = frac((h.xxy + h.yzz) * h.zyx);\n    float2 d = (frac(grid) - .5 - (rnd.xy-.5)*.54) / .57735027;\n    // On curb stone, rough patches collect grit along the upright face.\n    if (View133Curb > .5) {\n        float3 n133 = abs(cross(ddxPos133, ddyPos133));\n        float face133 = saturate(1 - n133.y / max(length(n133), 1e-8));\n        float grit133 = saturate(.5 + (stone133.g - stone133.r) * 2 + (.5 - stone133.g) * 3);\n        float patch133 = smoothstep(.37, .83, rnd.x) * saturate(1 - dot(d,d) * 7);\n        float worn133 = strength * (.09 + .26 * face133 + .38 * patch133) * (.42 + grit133);\n        OutBaseColor *= 1 - worn133 * float3(.76,.85,.93);\n        OutSmoothness *= 1 - .45 * worn133;\n        strength *= 1 - face133;\n    }\n    [branch] if (dot(d,d) < .31) {\n        float2 size = float2(.61,.63) * (.75 + .5 * frac(rnd.yz * 31));\n        float s, c;\n        sincos(rnd.z * 6.283185, s, c);\n        float2x2 rot = float2x2(c,s,-s,c);\n        float2 q = mul(rot,d) / size;\n        [branch] if (max(abs(q.x),abs(q.y)) < .5) {\n            // Choose once at the mark center so a slab joint never cuts a leaf in half.\n            float det = gx.x*gy.y - gx.y*gy.x;\n            float2 joint = UV.xy - (ddxUV*(d.x*gy.y-d.y*gy.x) + ddyUV*(gx.x*d.y-gx.y*d.x))\n                         * (sign(det) / max(abs(det), 1e-12));\n            float2 gap = abs(frac(joint*2+.5)-.5);\n            float id = max(gap.x,gap.y)<.21 ? 60+floor(rnd.y*4) : 48+floor(frac(rnd.x*53)*12);\n            float2 uv = (float2(fmod(id,8),floor(id/8)) + .5 + q) / 8;\n            float a = SAMPLE_TEXTURE2D_GRAD(ScarsMap.tex, ScarsMap.samplerstate, uv,\n                      mul(rot,gx)/(8*size), mul(rot,gy)/(8*size)).a;\n            float ink = saturate(strength * a * (.73+.27*rnd.x));\n            float3 tint = id >= 60 ? float3(.64,.32,.09) : float3(.38,.35,.34);\n        OutBaseColor *= lerp(float3(1,1,1),tint,ink);\n        }\n    }\n}"
 }
 
 {
@@ -1706,5 +1732,97 @@
     "m_StageCapability": 2,
     "m_Value": 1.0,
     "m_DefaultValue": 1.0,
+    "m_Labels": []
+}
+
+{
+    "m_SGVersion": 1,
+    "m_Type": "UnityEditor.ShaderGraph.Internal.Vector1ShaderProperty",
+    "m_ObjectId": "3ef8072b1de95bd2b18bd2b7db44f682",
+    "m_Guid": {
+        "m_GuidSerialized": "3ef8072b-1de9-5bd2-b18b-d2b7db44f682"
+    },
+    "m_Name": "View133Curb",
+    "m_DefaultRefNameVersion": 1,
+    "m_RefNameGeneratedByDisplayName": "View133Curb",
+    "m_DefaultReferenceName": "_View133Curb",
+    "m_OverrideReferenceName": "_View133Curb",
+    "m_GeneratePropertyBlock": true,
+    "m_UseCustomSlotLabel": false,
+    "m_CustomSlotLabel": "",
+    "m_Precision": 0,
+    "overrideHLSLDeclaration": false,
+    "hlslDeclarationOverride": 0,
+    "m_Hidden": false,
+    "m_Value": 0.0,
+    "m_FloatType": 0,
+    "m_RangeValues": {
+        "x": 0.0,
+        "y": 1.0
+    }
+}
+
+{
+    "m_SGVersion": 0,
+    "m_Type": "UnityEditor.ShaderGraph.PropertyNode",
+    "m_ObjectId": "b478628c98d859cf8f3de1af8a2bbd72",
+    "m_Group": {
+        "m_Id": ""
+    },
+    "m_Name": "Property",
+    "m_DrawState": {
+        "m_Expanded": true,
+        "m_Position": {
+            "serializedVersion": "2",
+            "x": -900,
+            "y": 475,
+            "width": 131.00003051757812,
+            "height": 34.0
+        }
+    },
+    "m_Slots": [
+        {
+            "m_Id": "ddd42a3bff445753bb57e2e57fb3337e"
+        }
+    ],
+    "synonyms": [],
+    "m_Precision": 0,
+    "m_PreviewExpanded": false,
+    "m_PreviewMode": 0,
+    "m_CustomColors": {
+        "m_SerializableColors": []
+    },
+    "m_Property": {
+        "m_Id": "3ef8072b1de95bd2b18bd2b7db44f682"
+    }
+}
+
+{
+    "m_SGVersion": 0,
+    "m_Type": "UnityEditor.ShaderGraph.Vector1MaterialSlot",
+    "m_ObjectId": "ddd42a3bff445753bb57e2e57fb3337e",
+    "m_Id": 0,
+    "m_DisplayName": "Out",
+    "m_SlotType": 1,
+    "m_Hidden": false,
+    "m_ShaderOutputName": "Out",
+    "m_StageCapability": 2,
+    "m_Value": 0.8999999761581421,
+    "m_DefaultValue": 0.5,
+    "m_Labels": []
+}
+
+{
+    "m_SGVersion": 0,
+    "m_Type": "UnityEditor.ShaderGraph.Vector1MaterialSlot",
+    "m_ObjectId": "99dcdce469c05e928aff8145f9a2859b",
+    "m_Id": 10,
+    "m_DisplayName": "View133Curb",
+    "m_SlotType": 0,
+    "m_Hidden": false,
+    "m_ShaderOutputName": "View133Curb",
+    "m_StageCapability": 2,
+    "m_Value": 0.0,
+    "m_DefaultValue": 0.0,
     "m_Labels": []
 }
