@@ -56,7 +56,10 @@ namespace Amherst
                 (Valley.Has("-amherstTest")&&!Valley.Probe("-intro30Probe")))return;
             string json=U4Save.Get(SaveKey);
             bool fresh=!testing&&OpeningBusThere&&OpeningDue(json==null?null:JsonUtility.FromJson<Progress>(json),Valley.Has);
-            if(Intro30Shown(fresh,!testing&&Gfx15Read().intro30Off))Intro30Open(fresh);
+            // The intro runs before graphics setup. First launches and unreadable
+            // profiles use the default until Gfx15Choose selects hardware settings.
+            bool movieOff=!testing && Gfx15Read()?.intro30Off==true;
+            if(Intro30Shown(fresh,movieOff))Intro30Open(fresh);
 #endif
         }
 

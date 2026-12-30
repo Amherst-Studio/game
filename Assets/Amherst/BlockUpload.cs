@@ -75,6 +75,14 @@ namespace Amherst {
                 if(at!=n||n==0)throw new InvalidOperationException("Incomplete street mesh");
                 bounds.SetMinMax(low,high);
             }
+            // Collect runs on the reader. A placement adjustment before Publish
+            // can move vertices beyond the original material's culling bounds.
+            public void IncludeMoved(int group,Bounds moved){
+                var box=ranges[group].bounds;
+                box.Encapsulate(moved);
+                ranges[group].bounds=box;
+                bounds.Encapsulate(moved);
+            }
             public Mesh Publish(SurfaceBuffers b,int[] slots){
                 var m=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
                 int n=b.vertexCount;
