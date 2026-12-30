@@ -34,8 +34,16 @@ namespace Amherst
             var filter=face.GetComponent<MeshFilter>();
             waterSheets.Add(new WaterSheet{filter=filter,bounds=filter.sharedMesh.bounds,velocity=velocity,fort=fort});
         }
+        LiveReach reach;
+        bool reachChecked;
+        internal void ReachStrike(Vector2 point,Vector2 along,float power){
+            if(Valley.Headless||!WaterNearby(point))return;
+            if(!reachChecked){reachChecked=true;reach=LiveReach.Create();}
+            reach?.Strike(waterField,point,along,power);
+        }
         void WaterRelease(){
             if(water140Pending&&!water140Done)water140Job.Complete();
+            reach?.Release();reach=null;reachChecked=false;
             if(water140Owner.IsAllocated)water140Owner.Free();
             foreach(var s in waterSheets)Water140Close(s);
             foreach(var patch in water140Pool)patch.Release140();
@@ -100,6 +108,7 @@ namespace Amherst
         // Only the job touches staging until Complete. The live field remains
         // available to feet and spray even when a lake triangle takes several frames.
         sealed class Water140Work {
+            internal LiveReach.Snapshot reach;
             internal readonly WaterField field=new();
             internal readonly float[] stage=new float[WN*WN];
             internal readonly List<WaterSheet> sheets=new();
@@ -145,7 +154,7 @@ namespace Amherst
                 foreach(var s in w.sheets)if(s.wet140)s.patch.Focus(w.centre);
                 Water140Clock(ref stamp,ref w.refine);
             }else w.raster=w.refine=0;
-            foreach(var s in w.sheets)if(s.wet140)s.patch.Waves140(field);
+            foreach(var s in w.sheets)if(s.wet140)s.patch.Waves140(field,w.reach);
             Water140Clock(ref stamp,ref w.waves);
         }
 
@@ -226,6 +235,7 @@ namespace Amherst
             w.rest=waterSettle<=0;
             water140Preparing=false;
             water140Upload=water140Channel=0;
+            reach?.Capture(ref w.reach);
             water140Pending=true;water140Done=false;
             water140Job=new Water140Job{owner=water140Owner}.Schedule();
             Water140Mark("water-schedule");
@@ -340,6 +350,7 @@ namespace Amherst
         void WaterUpdate(Camera cam){
             if(Valley.Headless||waterFrame==Time.frameCount)return;
             waterFrame=Time.frameCount;
+            reach?.Step(Time.deltaTime);
             Water140Begin();
             Water140Draw(cam);
             Water140End();

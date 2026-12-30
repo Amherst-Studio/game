@@ -27,6 +27,23 @@ static class BoltwoodTransitionTests {
         bool Clear(float x,float s,float u,float v,bool outside)=>
             BoltwoodApproach.Clear(x,s,u,v,outside,edge.Left,edge.Right,n,t);
         Check(n==1467&&n<m&&m<t,"apron extent");
+        float clearance=doc.RootElement.GetProperty("design_headroom").GetProperty("metres").GetSingle();
+        bool Warn(float x,float s,float vx,float vs,float top=2.2f)=>
+            BoltwoodApproach.TooTall(edge,x,s,vx,vs,top,clearance);
+        foreach(string lane in new[]{"inbound_x","outbound_x"}){
+            float x=ramp.GetProperty(lane).GetSingle();
+            Check(Warn(x,n-14,0,5),"advance notice");
+            Check(!Warn(x,n-15,0,5),"outside approach");
+            Check(Warn(x,m,0,3,2.77f),"truck on ramp");
+            Check(!Warn(x,m,0,3,1.87f),"van fits");
+            Check(!Warn(x,n,0,5,clearance),"at clearance");
+            Check(!Warn(x,m,0,-2),"retreat");
+            Check(!Warn(x,n,5,0),"cross traffic");
+            Check(!Warn(x,t,0,2),"above the lower deck");
+        }
+        Check(Warn(c-6,n-12,2,4),"diagonal approach");
+        Check(!Warn(c,n-12,2,4),"turning past entrance");
+        Check(!Warn(edge.Right+1,n+1,-2,4),"outside retaining wall");
         foreach(float wall in new[]{edge.Left,edge.Right}){
             float sign=wall<c?-1:1;
             float outX=wall+sign, inX=wall-sign;
