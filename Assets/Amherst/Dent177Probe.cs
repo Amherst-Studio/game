@@ -1,5 +1,6 @@
 #if AMHERST_TESTS
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 
@@ -8,6 +9,44 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         bool dent177Passed;
+        sealed class Dent187Seams {
+            readonly List<Vector3> vertices;
+            readonly Vector3[] drawn;
+            readonly int[] previous;
+            internal Dent187Seams(Crash8Shape_ body){
+                var points=body.dent177.points;
+                drawn=new Vector3[points.Length];
+                previous=new int[points.Length];
+                // Short edges share motion too, but only coincident vertices must meet.
+                var last=new Dictionary<Vector3,int>(points.Length);
+                for(int i=0;i<points.Length;i++){
+                    previous[i]=last.TryGetValue(points[i],out int other)?other:-1;
+                    last[points[i]]=i;
+                }
+                int capacity=0;
+                foreach(var p in body.parts)capacity=Mathf.Max(capacity,p.rest.Length);
+                vertices=new List<Vector3>(capacity);
+            }
+            internal float Gap(Crash8Shape_ body,out float depth){
+                float worst=0;
+                depth=0;
+                foreach(var p in body.parts){
+                    var mesh=p.filter.sharedMesh;
+                    bool stock=mesh==p.stock;
+                    if(!stock)mesh.GetVertices(vertices);
+                    for(int i=0;i<p.rest.Length;i++){
+                        int k=p.dent177Start+i;
+                        var v=stock?p.rest[i]:vertices[i];
+                        drawn[k]=p.toBody.MultiplyPoint3x4(v);
+                        depth=Mathf.Max(depth,p.toBody.MultiplyVector(v-p.rest[i]).sqrMagnitude);
+                        for(int j=previous[k];j>=0;j=previous[j])
+                            worst=Mathf.Max(worst,(drawn[k]-drawn[j]).sqrMagnitude);
+                    }
+                }
+                depth=Mathf.Sqrt(depth);
+                return Mathf.Sqrt(worst);
+            }
+        }
         IEnumerator Dent177Probe(){
             if(Valley.Headless){Debug.LogError("PROBE FAIL dents177 needs graphics");yield break;}
             while(!ready||!street13On||!folkReady)yield return null;
@@ -24,7 +63,9 @@ namespace Amherst
                 if(!crash8Built)Crash8Build();else Crash8Shape();
                 Crash8Repair();
                 yield return null;
-                var body=crash8Bodies[touring?1:0];
+                var body=Crash8Prepare(touring?1:0);
+                while(!body.dent177Weld.IsCompleted)yield return null;
+                var seams=new Dent187Seams(body);
                 var box=body.dent177.solver.bounds;
                 var expanded=new Bounds(box.center,box.size*1.2f);
                 var shells=chassis.GetComponentsInChildren<Collider>();
@@ -40,8 +81,10 @@ namespace Amherst
                     int start=Time.frameCount;
                     Crash8Dent(chassis.position+chassis.rotation*point,chassis.rotation*n,12);
                     int frames=0;
+                    float gap=0;
                     do{
                         yield return null;
+                        gap=Mathf.Max(gap,seams.Gap(body,out _));
                         costs[frames]=dent177Frame==start+frames?dent177Cost:0;
                         frames++;
                     }while(frames<costs.Length&&(dent177Scheduled||crash8Task!=null||crash8Blows.Count>0));
@@ -88,9 +131,39 @@ namespace Amherst
                         peak=System.Math.Max(peak,costs[f]);
                         Debug.Log($"{name} frame={start+f} main={costs[f]:F4} ms");
                     }
-                    bool ok=whole&&outside==0&&depth>.001f&&stretch<=1.25f&&boundsDiff==0&&massDiff==0&&comDiff==0&&peak<=1&&shells.Length>0;
+                    Debug.Log($"{name} worst drawn weld gap={gap:R} m");
+                    bool ok=gap==0&&whole&&outside==0&&depth>.001f&&stretch<=1.25f&&boundsDiff==0&&massDiff==0&&comDiff==0&&peak<=1&&shells.Length>0;
                     passed&=ok;
                     Debug.Log($"PROBE {(ok?"PASS":"FAIL")} {name} 12 m/s depth={depth:F4} stretch={stretch:F5} outside={outside} peak={peak:F4} ms repair={dent177Cost:F4} ms whole={whole} bounds={boundsDiff:R} mass={massDiff:R} com={comDiff:R}");
+                    yield return null;
+                }
+                foreach(bool dispose in new[]{false,true}){
+                    int which=touring?1:0;
+                    var front=new Vector3(box.center.x,.56f,box.max.z);
+                    Crash8Dent(chassis.position+chassis.rotation*front,chassis.rotation*Vector3.back,12);
+                    yield return null;
+                    bool running=crash8Busy==body&&(dent177Scheduled||crash8Task!=null);
+                    Crash8Repair();
+                    if(dispose){
+                        Crash8DamageDispose();
+                        body=Crash8Prepare(which);
+                        while(!body.dent177Weld.IsCompleted)yield return null;
+                        seams=new Dent187Seams(body);
+                    }
+                    var rear=new Vector3(box.center.x,.56f,box.min.z);
+                    Crash8Dent(chassis.position+chassis.rotation*rear,chassis.rotation*Vector3.forward,12);
+                    float gap=0,depth=0;
+                    int frames=0;
+                    do{
+                        yield return null;
+                        gap=Mathf.Max(gap,seams.Gap(body,out depth));
+                        frames++;
+                    }while(frames<costs.Length&&(dent177Scheduled||crash8Task!=null||crash8Blows.Count>0));
+                    bool ok=running&&frames<costs.Length&&gap==0&&depth>.001f&&!Crash8LampBroken(1)&&!Crash8LampBroken(-1);
+                    passed&=ok;
+                    Debug.Log($"PROBE {(ok?"PASS":"FAIL")} dents177 car={which} repair dispose={dispose} running={running} second depth={depth:F4} worst drawn weld gap={gap:R} m frames={frames}");
+                    if(frames==costs.Length)yield break;
+                    Crash8Repair();
                     yield return null;
                 }
             }

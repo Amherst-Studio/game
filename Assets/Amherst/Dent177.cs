@@ -23,13 +23,24 @@ namespace Amherst
             int[] dent184Head,dent184Next,dent184Corners,dent184Queue;
             bool[] dent184Queued;
             int dent184Read,dent184Write,dent184Count;
-            void Dent184Push(int root){
-                if(dent184Queued[root])return;
+            long dent187PushesLeft;
+            bool Dent184Push(int root){
+                if(dent184Queued[root])return true;
+                if(dent187PushesLeft==0){
+                    // Leave the queue empty for the next hit if this one never settles.
+                    dent184Misses++;
+                    Array.Clear(dent184Queued,0,dent184Queued.Length);
+                    dent184Read=dent184Write=dent184Count=0;
+                    return false;
+                }
+                dent187PushesLeft--;
                 dent184Queued[root]=true;
                 dent184Queue[dent184Write++]=root;dent184Count++;
                 if(dent184Write==dent184Queue.Length)dent184Write=0;
+                return true;
             }
             void Dent184Relax(Crash8Shape_ body){
+                dent187PushesLeft=40L*dent184Queue.Length;
                 dent184Misses=0;dent184Ratio=1;dent184Part=dent184A=dent184B=0;
                 int e=0;
                 for(int part=0;part<body.parts.Count;part++){
@@ -41,7 +52,7 @@ namespace Amherst
                         var edge=points[j]-points[i];
                         float sq=(edge+(delta[b]-delta[a])).sqrMagnitude;
                         if(sq<=edge.sqrMagnitude*1.49f)continue;
-                        Dent184Push(a);
+                        if(!Dent184Push(a))return;
                         float ratio=Mathf.Sqrt(sq/edge.sqrMagnitude);
                         if(ratio>1.25f)dent184Misses++;
                         if(ratio<=dent184Ratio)continue;
@@ -64,7 +75,7 @@ namespace Amherst
                             if(bent.sqrMagnitude<=edge.sqrMagnitude*1.49f)continue;
                             var adjust=bent*(.5f*(1-1.2f*Mathf.Sqrt(edge.sqrMagnitude/bent.sqrMagnitude)));
                             delta[a]+=adjust;delta[b]-=adjust;
-                            Dent184Push(a);Dent184Push(b);
+                            if(!Dent184Push(a)||!Dent184Push(b))return;
                         }
                     }
                 }
@@ -133,6 +144,8 @@ namespace Amherst
             }
             // Blend the rail response with local travel so a pole leaves a narrow center.
             internal readonly Vector3[] travel=new Vector3[S.Count];
+            internal readonly Vector3[] dent187Travel=new Vector3[S.Count];
+            internal S.Result dent187Bend;
             Vector3 Sample(Vector3 p){
                 var size=solver.bounds.size;
                 var q=p-solver.bounds.min;
@@ -231,8 +244,6 @@ namespace Amherst
             }
             dent177Cursor+=n;
             if(dent177Cursor<p.work.Length)return false;
-            // Publish only whole panels. Never draw a partially updated seam.
-            (p.copy,p.dent177Back)=(p.dent177Back,p.copy);
             dent177Cursor=0;return true;
         }
 
@@ -243,13 +254,17 @@ namespace Amherst
             var f=body.dent177;
             f.solver.clear=f.clear;f.clear=false;
             f.solver.hit=new Dent177Contact{point=blow.centre,inward=blow.inward,dv=blow.dv};
-            dent177Hit=blow;
+            if(body.dent187Hits>0){
+                f.travel.CopyTo(f.dent187Travel,0);
+                f.dent187Bend=f.steel.bend;
+            }
             dent177Job=f.solver.Schedule();
             dent177Scheduled=true;
         }
         void Dent177Worker(Crash8Shape_ body,Crash8Blow blow){
             bool reset=body.dent177.reset;
             if(reset){
+                body.dent187Rebend=false;
                 body.deepest=0;body.brokenLeft=body.brokenRight=false;
                 body.dent177.reset=false;
             }
