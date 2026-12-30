@@ -20,9 +20,11 @@ namespace Amherst
 
         void Weight134Reset(){
             Weight134Motion=default;
+            Weight134Release();
             Weight134Stride=0;
             Weight134Rounding=default;
-            Weight134Look=false;
+            Weight134Look=Weight134Waiting=false;
+            Weight134Brace=0;
             Weight134Plant=-1;
         }
 
@@ -32,6 +34,7 @@ namespace Amherst
             float height=Mathf.Clamp(Stature27.Hero*scale,1.52f,1.99f);
             float mass=(activePerson!=null&&activePerson.person.female?22.8f:24f)*height*height;
             Weight134Traveler=traveler;
+            Weight134Release();
             int foot=folk9Right.Planted&&!folk9Left.Planted?1:-1;
             Weight134Motion.Reset(bodyAngle,Weight134Map(m10Vel),mass,height,foot);
             Weight134Plant=-1;
@@ -75,9 +78,16 @@ namespace Amherst
             float rise=Move10Top(player+way*span,m10Y,m10Y+M10Step,.04f)-m10Y;
             bool edge=mid<-.46f||rise<-.46f;
             float grade=edge?0:Mathf.Clamp(rise/span,-.42f,.42f);
+            if(Mathf.Abs(grade)<.018f)grade=0;
             float lip=edge||Mathf.Abs(mid*2-rise)<.035f?0:Mathf.Clamp(Mathf.Max(mid,rise-mid),-.22f,.26f);
             var shoe=player+Vector2.ClampMagnitude(Weight134World(body.Anchor-body.Center),.43f);
-            Weight134Floor=new Weight134Ground(Weight134Under(shoe),Weight134Map(way*grade),lip,edge);
+            float tread=town.Weight134Run(player,way,out float step);
+            if(tread>0){
+                grade=Mathf.Clamp(step/tread,-.42f,.42f);
+                lip=step;
+                edge=false;
+            }
+            Weight134Floor=new Weight134Ground(Weight134Under(shoe),Weight134Map(way*grade),lip,edge,tread);
         }
 
         Vector2 Weight134Move(float dt,Vector2 input,bool pushing){
@@ -98,10 +108,12 @@ namespace Amherst
             float goal=pushing?Heading(input):turn?Weight134TurnGoal:bodyAngle;
             Vector2 way=body.Speed>.65f?m10Vel.normalized:Direction(goal);
             Weight134SampleGround(way);
-            var request=new Weight134Request(goal,pushing?demand:0,strafe,turn);
+            if(!pushing)demand=0;
+            Weight134Approach(dt,ref goal,ref demand,strafe);
+            var request=new Weight134Request(goal,demand,strafe,turn);
             int steps=body.Steps;
             float phase=body.Phase;
-            Vector2 delta=Weight134World(body.Advance(dt,request,Weight134Floor));
+            Vector2 delta=Weight134Chest(Weight134World(body.Advance(dt,request,Weight134Floor)),dt);
             Weight134Stride=Mathf.Max(0,body.Steps-steps+body.Phase-phase)*.5f;
             m10Vel=Weight134World(body.Velocity);
             bodyAngle=body.Yaw;
@@ -115,31 +127,6 @@ namespace Amherst
             Weight134Motion.React(Weight134Map(move),Weight134Map(actual),dt);
             m10Vel=Weight134World(Weight134Motion.Velocity);
             Weight134Plant=-1;
-        }
-
-        float Weight134Lift(int foot,float grip){
-            ref var b=ref Weight134Motion;
-            if(!b.Active||b.Support==foot)return 0;
-            float swing=Mathf.Sin(b.Phase*Mathf.PI);
-            return (1-grip)*swing*swing*Mathf.Min(.11f,b.Lift);
-        }
-
-        Vector3 Weight134Hip(Transform root){
-            // Keep the new weight shift out of the previous clip's handoff error.
-            return root.right*Weight134Motion.Shift-Vector3.up*Weight134Motion.Drop;
-        }
-
-        void Weight134Load(CastRig rig,Transform root,ref Move132Load load){
-            ref var body=ref Weight134Motion;
-            // The grade is already included in the body's pitch.
-            load.lean=body.Lean-load.grade*(load.grade>0?16:10);
-            Quaternion bank=Quaternion.AngleAxis(-body.Bank*.55f,root.forward);
-            rig.spine.rotation=bank*rig.spine.rotation;
-            rig.head.rotation=Quaternion.Slerp(Quaternion.identity,Quaternion.Inverse(bank),.8f)*rig.head.rotation;
-            if(body.Spread>.001f&&!Anim125Directed){
-                rig.left.upper.rotation=Quaternion.AngleAxis(-body.Spread*44,root.forward)*rig.left.upper.rotation;
-                rig.right.upper.rotation=Quaternion.AngleAxis(body.Spread*44,root.forward)*rig.right.upper.rotation;
-            }
         }
 
         bool Weight134HoldEdge(Vector2 part){

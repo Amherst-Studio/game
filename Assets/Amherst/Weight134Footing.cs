@@ -47,14 +47,15 @@ namespace Amherst
         internal readonly Weight134Surface Surface;
         internal readonly Weight134Footing Shoe;
         internal readonly Vector2 Gradient;
-        internal readonly float Riser, Normal;
+        internal readonly float Riser, Normal, Tread;
         internal readonly bool Edge;
 
-        internal Weight134Ground(Weight134Surface surface,Vector2 gradient=default,float riser=0,bool edge=false){
+        internal Weight134Ground(Weight134Surface surface,Vector2 gradient=default,float riser=0,bool edge=false,float tread=0){
             Surface=surface;
             Shoe=Weight134Footing.On(surface);
             Gradient=gradient;
             Riser=riser;
+            Tread=tread;
             Edge=edge;
             Normal=1/MathF.Sqrt(1+gradient.LengthSquared());
         }

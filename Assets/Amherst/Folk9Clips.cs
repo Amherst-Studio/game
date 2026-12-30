@@ -312,6 +312,20 @@ namespace Amherst
         Vector3 anchor,offset,from,ankleWas,toeWas;   // the last two: where both were put last time
         float anim128Yaw,anim128Twist,anim128Lip;
         internal Vector3 Step131Ankle=>ankleWas;
+        internal Vector3 Weight134Toe=>toeWas;
+        internal void Weight134Contact(in Weight134Shoe shoe,float y){
+            // Keep the contact read by steps, sound and the slip meter identical to the visible shoe.
+            locked=shoe.Planted&&!shoe.Slipping;
+            heel=!shoe.Toe;
+            air=locked?0:1;
+            step=shoe.Planted?0:Mathf.Clamp(shoe.Swing,.001f,.999f);
+            lift=shoe.Arc;
+            anim124Height=y;
+            anim124Placed=true;
+            anim128Loaded=false;
+            anim124Rate=turn=0;
+            offset=default;
+        }
         internal Quaternion Step131Rotation {get;set;}
         internal Quaternion Foot124Turn(Quaternion target,float dt){
             // A pivot can unwind in the same direction as the incoming stride.

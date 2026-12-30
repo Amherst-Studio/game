@@ -32,15 +32,26 @@ namespace Amherst
         internal float Force, Load, Lift, StepSpeed, StepLength, Stride;
         internal double Distance, Time, LastContact;
         double x,y,tickDebt;
-        int tick,period,stance,driveSteps;
-        float inertia, leg, side, captureTime, startPhase, lastBearing, lastDemand;
+        int tick,period,stance,driveSteps,firstHalf;
+        float inertia, leg, side, captureTime, lastBearing, lastDemand;
         float directionSign,brakeRate;
         double startDistance;
-        bool turning, recovering, starting, landingBrake;
+        bool turning, recovering, starting;
+        int lastBrake;
+        internal bool Caught=>Braking&&!turning&&!recovering&&Steps>=lastBrake;
 
         internal bool Active=>period!=0;
         internal float Speed=>Velocity.Length();
-        internal float Phase=>Active?startPhase+(1-startPhase)*tick/period:0;
+        internal float Phase=>Active?(float)tick/period:0;
+        internal float Duty=>Active?(float)stance/period:1;
+        internal float Remaining=>(period-tick)*Dt;
+        internal bool Starting=>starting;
+        internal bool Turning=>turning;
+        internal float Cycle=>((Steps+firstHalf)%120+Phase)*.5f;
+        internal float Grade {get;private set;}
+        internal float StepYaw {get;private set;}
+        internal bool ShortStep {get;private set;}
+        internal bool LastPlant=>Braking&&!turning&&!recovering&&Steps+1>=lastBrake;
         internal bool Planted=>!Active||tick<stance;
         internal Vector2 Anchor=>Support<0?Left:Right;
         internal Vector2 Center=>new((float)x,(float)y);
@@ -76,6 +87,7 @@ namespace Amherst
             Velocity=velocity;
             driveSteps=velocity==default?0:6;
             Support=loaded;
+            firstHalf=loaded>0?1:0;
             Right=RightOf(Forward(yaw))*side;
             Left=-Right;
             directionSign=1;
@@ -113,6 +125,9 @@ namespace Amherst
             return speed*Max(0,period-tick)*Dt*(Planted?0:1)+speed*speed/(2*Max(.1f,decel));
         }
 
+        // Allow for the last fraction of a running flight before the foot can apply the brake.
+        internal static float WallSpeed(float remaining)=>remaining<.018f?0:Max(0,Sqrt(7.3f*remaining)-.11f);
+
         static float Brake(float speed)=>Blend(4.95f,5.78f,(speed-Walk)/(Jog-Walk));
 
         // Cadence belongs to the requested gait. In flight the COM still travels but there is no push.
@@ -123,7 +138,7 @@ namespace Amherst
             if(recovering)seconds=.232f;
             else if(Braking&&!turning||Reversing){
                 seconds=.335f;
-                duty=Blend(1,.57f,(Speed-Jog)/(Sprint-Jog));
+                duty=Blend(1,.54f,(Speed-Jog)/(Sprint-Jog));
             }
             else if(turning)seconds=.35f;
             else if(starting)seconds=shortStep?.263f:.355f-.025f*jog;
@@ -131,20 +146,20 @@ namespace Amherst
             else{
                 float build=Unit(driveSteps/6f);
                 seconds+=run*.054f*(1-build);
-                duty=1-jog*(.21f+.175f*run)*(.48f+.52f*build);
+                duty=1-jog*(.276f+.173f*run)*(.48f+.52f*build);
                 seconds*=1-.14f*rough;
                 duty=Blend(duty,1,rough);
             }
             tick=0;
-            startPhase=0;
             period=(int)Round(seconds*Hz);
             stance=(int)Round(period*duty);
             startDistance=Distance;
         }
 
         void Settle(){
+            if(Speed<.001f)Velocity=default;
             tick=period=stance=driveSteps=0;
-            Braking=Reversing=Slipping=turning=landingBrake=false;
+            Braking=Reversing=Slipping=turning=false;
             YawRate=0;
         }
 
@@ -174,10 +189,14 @@ namespace Amherst
 
         void AimFoot(Vector2 forward,float speed,float grade,float rough,in Weight134Ground ground){
             // Land ahead to absorb momentum. Shorten the reach before a riser or a drop.
-            float reach=Min(leg*.60f,speed*stance*Dt*(Braking?.61f:.48f));
+            float reach=Min(leg*(Braking?.51f:.44f),speed*stance*Dt*(Braking?.54f:Blend(.47f,.385f,(speed-Walk)/2)));
             if(recovering)reach=Min(.52f*leg,speed*captureTime);
             Vector2 line=speed>.02f?Velocity/speed:forward;
-            float width=side*(1+.65f*Spread+.45f*Abs(Bank)/20);
+            // The shoe outside a bend takes the load. Keep the inside leg below its own hip.
+            float outside=Unit(Support*Bank/18);
+            float width=side*(1+.68f*Spread+.85f*outside+(turning?.34f:0));
+            if(LastPlant)reach=Min(.12f,reach+.055f);
+            if(ShortStep)reach*=.76f;
             NextFoot=Center+line*(reach*(1-.46f*rough))-RightOf(forward)*(Support*width);
             Lift=ground.Shoe.Lift+Max(0,ground.Riser)+.13f*Max(0,grade);
         }
@@ -190,7 +209,7 @@ namespace Amherst
             float goal=error<0?-rate:rate;
             YawRate+=Limit(goal-YawRate,accel*Dt);
             float move=YawRate*Dt;
-            if(Abs(move)>=Abs(error)&&move*error>=0&&Abs(YawRate)<=accel*Dt){move=error;YawRate=0;}
+            if(Abs(move)>=Abs(error)&&move*error>0&&Abs(YawRate)<=accel*Dt*3){move=error;YawRate=0;}
             Yaw+=move;
         }
 
@@ -216,6 +235,8 @@ namespace Amherst
             float goal=input.Goal;
             Vector2 way=input.Way;
             float grade=Vector2.Dot(ground.Gradient,way);
+            ShortStep=input.Strafe;
+            Grade=grade;
             float rough=Unit(Abs(ground.Riser)*4+Abs(grade)*1.45f);
             if(!Active){
                 starting=demand>0&&speed<.2f;
@@ -244,18 +265,20 @@ namespace Amherst
                 (Reversing||speed<.85f&&Abs(error)>(turning?36:70)*Degree));
             bool slow=turning||recovering||demand<=0;
             if(!Braking&&slow){
-                landingBrake=!Planted&&!turning&&!recovering;
                 brakeRate=recovering?4.95f:input.Strafe?6.8f:Brake(speed);
+                // The last plant can absorb the remaining travel in double support.
+                float hold=Min(brakeRate,ground.Shoe.Grip*Gravity*ground.Normal);
+                lastBrake=Steps+Math.Max(1,(int)Ceiling(speed/(.335f*hold)));
                 // Keep the current support and finish any flight before the first braking contact.
                 if(Planted&&!starting&&!input.TurnOnly&&!recovering){
-                    startPhase=Phase;
-                    tick=0;
+                    // Retain the distance already taken out of this leg.
+                    float phase=Phase;
                     period=(int)Round(Hz*.335f);
-                    stance=(int)Round(period*Blend(1,.57f,(speed-Jog)/(Sprint-Jog)));
-                    startDistance=Distance;
+                    tick=(int)Round(period*phase);
+                    stance=(int)Round(period*Blend(1,.54f,(speed-Jog)/(Sprint-Jog)));
                 }
             }
-            if(!slow){brakeRate=0;landingBrake=false;}
+            if(!slow)brakeRate=0;
             Braking=slow;
 
             Vector2 forward=Forward(Yaw);
@@ -269,6 +292,8 @@ namespace Amherst
             float reach=leg*(.48f+.39f*Min(6,driveSteps));
             // A longer first contact buys time to shift weight.
             Stride=slow?0:Min(demand*SecondsPerStep,reach)*shorten;
+            // Transfer one foot per tread even when the stick asks for a run.
+            if(ground.Tread>0)Stride=Min(Stride,ground.Tread);
             float target=Stride/SecondsPerStep;
             float acceleration=Blend(3.18f,1.74f,(speed-2.9f)/2.05f);
             float strength=76/Mass;
@@ -321,11 +346,13 @@ namespace Amherst
                 // A skidding sole travels with the body instead of stretching the leg.
                 if(Support<0)Left+=move;else Right+=move;
             }
+            StepYaw=Yaw+Limit(turning?error:YawRate*Remaining,Min(1.65f,Remaining*5.5f));
             AimFoot(forward,speed,grade,rough,ground);
             float pitch=Vector2.Dot(change,forward)/Dt*2.75f;
             float roll=Vector2.Dot(push,RightOf(forward))/Mass*3.65f;
             if(starting&&!slow)pitch+=Blend(3,13,demand/Sprint)*(1-Phase);
             if(!slow&&demand<=Walk)pitch*=.55f;
+            if(Braking)pitch*=Blend(.13f,1,speed/4.3f);
             if(recovering)pitch=Blend(24,-6,(Recoveries+Phase)*.5f);
             // Let the knee take the load over several frames before lifting the other shoe.
             float transfer=starting?Blend(.1f,1,Phase*6):1;
@@ -333,9 +360,8 @@ namespace Amherst
             float drop=ground.Shoe.Sink+.017f*pressure+.025f*rough+(turning?.054f:0)+(input.Strafe?.036f:0);
             Posture(Limit(pitch,19)+grade*(grade>0?19:13),Limit(roll,27),load,
                 Slipping||recovering?1:0,drop*transfer);
-            // On a release in flight the landing itself was the first brake step.
-            // Once the COM is caught, keep the loaded foot and finish in double support.
-            if(landingBrake&&speed<.001f&&Velocity==default&&demand<=0){
+            // Once the center is caught, leave both feet down.
+            if(Caught&&speed<.001f&&Velocity==default&&demand<=0){
                 if(Support<0)Right=NextFoot;else Left=NextFoot;
                 Settle();
             }else if(++tick>=period)Contact(input,rough);

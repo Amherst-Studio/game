@@ -161,7 +161,9 @@ namespace Amherst
             if(BoltwoodAt(p,out _))return false;
             long began=Stopwatch.GetTimestamp();
             town.swim21Pass=Swim21On;
+            town.Weight134Start(began);
             bool hit=town.Blocked(p,margin);
+            town.Weight134Split(0);
             town.swim21Pass=false;
             if(hit){
                 long door=Stopwatch.GetTimestamp();
@@ -367,6 +369,10 @@ namespace Amherst
         void Move10Sim(float dt){
             if(dt<=0)return;
             m10Longest58=m10Apron58=0;m10BlockedAt58=default;
+#if AMHERST_TESTS
+            Weight134MotorCost=town.Weight134Sections=0;
+            town.Weight134Section=0;
+#endif
             m10TGather=m10TCars=m10TPlan=m10TTravel=0;m10TBase=m10TBlocked=m10THouse=0;m10NBase=m10NBlocked=m10NHouse=0;
             int gc=move10Scripted?GC.CollectionCount(0):0;
             m10Watch.Restart();
@@ -376,6 +382,9 @@ namespace Amherst
             m10CostSum+=ms;m10CostCount++;m10CostWorst=Math.Max(m10CostWorst,ms);
             if(move10Scripted&&ms>1.5){
                 int did=GC.CollectionCount(0)-gc;m10Gc+=did;
+#if AMHERST_TESTS
+                Weight134Spike();
+#endif
                 Debug.Log(FormattableString.Invariant($"AMHERST move10 slow step {ms:F2} ms, step {m10CostCount}, state {m10State}, gather {Move10Ms(m10TGather):F2} cars {Move10Ms(m10TCars):F2} plan {Move10Ms(m10TPlan):F2} travel {Move10Ms(m10TTravel):F2} collections {did} near {m10Count} | walk surface {Move10Ms(m10TBase):F2}/{m10NBase} blocked {Move10Ms(m10TBlocked):F2}/{m10NBlocked} at {m10BlockedAt58} incl apron {Move10Ms(m10Apron58):F2} house {Move10Ms(m10THouse):F2}/{m10NHouse}"));
             }
         }
@@ -497,7 +506,13 @@ namespace Amherst
             bool pushing=input.sqrMagnitude>.01f;
             float speed=m10Vel.magnitude;
             if(boltwoodPose.Surface==BoltwoodSupport.Level.Lower)m10Buffer=0;
+#if AMHERST_TESTS
+            long began134=Stopwatch.GetTimestamp();
+#endif
             var move=Weight134Move(dt,input,pushing);
+#if AMHERST_TESTS
+            Weight134MotorCost=Stopwatch.GetTimestamp()-began134;
+#endif
             if(m10Buffer>0){
                 m10Buffer=0;
                 var face=pushing?input:Direction(bodyAngle);

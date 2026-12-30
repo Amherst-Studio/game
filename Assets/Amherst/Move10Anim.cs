@@ -41,8 +41,8 @@ namespace Amherst
             Step131Shoe step131Left,step131Right;
 #if AMHERST_TESTS
             internal float Step131Weight {get;private set;}
-            internal float Step131StanceWeight=>step131Carry;
 #endif
+            internal float Step131StanceWeight=>step131Carry;
 
             internal void Reset(){source=null;move132Load=default;}
             float Step131Advance(float time)=>entryInterval>0?.045f*(1-Mathf.Exp(-time/.045f))/entryInterval:0;
@@ -208,6 +208,10 @@ namespace Amherst
                 var chest=Quaternion.AngleAxis(pitch,root.right)*Quaternion.AngleAxis(-5*turn,root.forward);
                 rig.spine.rotation=chest*Quaternion.AngleAxis(-6*turn,Vector3.up)*rig.spine.rotation;
                 rig.head.rotation=Quaternion.Slerp(Quaternion.identity,Quaternion.Inverse(chest),.68f)*rig.head.rotation;
+                Weight134TuckBoth(rig,root);
+            }
+            internal void Weight134TuckBoth(CastRig rig,Transform root){
+                float inhale=Mathf.Sin(cycle)*breath;
                 Move132Tuck(rig.left,root,left,inhale);
                 Move132Tuck(rig.right,root,right,inhale);
             }

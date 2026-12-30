@@ -366,7 +366,7 @@ namespace Amherst
             yield return Anim125FolkEdges(lane,way);
             foreach(bool steps in new[]{false,true}){
                 bool found=false;
-                foreach(var area in steps?new[]{new Vector2(733,-1130),move10Areas[2],move10Areas[3]}:move10Areas){
+                foreach(var area in steps?new[]{new Vector2(733,-1130)}:move10Areas){
                     yield return Move10Visit(area);FolkClear();
                     if(!Walk23Rise(area,steps?area.x==733?6:55:60,steps,out var at,out var up,out float grade))continue;
                     found=true;

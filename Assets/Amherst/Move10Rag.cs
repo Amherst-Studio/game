@@ -73,6 +73,11 @@ namespace Amherst
                 Move10Compile56((Action<float>)Move10Step10);
                 Move10Compile56((Func<float,float>)Move10Grounded);
                 Move10Compile56((Func<float,bool>)Move10Cars);
+                Move10Compile56((Func<float,Vector2,bool,Vector2>)Weight134Move);
+                Move10Compile56((Action<Vector2>)Weight134SampleGround);
+                Move10Compile56((Func<Vector2,Weight134Surface>)Weight134Under);
+                Move10Compile56((Action<Vector2,Vector2,float,bool>)Weight134Resolve);
+                Move10Compile56((Action)Weight134Begin);
                 Move10Compile56((Move10CarCall58)Move10Car);
                 Move10Compile56((Func<Vector2,float,bool>)Move10Blocked);
                 Move10Compile56((Func<Vector2,float,bool>)town.Blocked);

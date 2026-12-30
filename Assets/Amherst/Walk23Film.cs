@@ -143,7 +143,7 @@ namespace Amherst
             if(spot)pass&=m.peak>=235&&m.peak<=347&&m.firstTurn<m.peak*.6f;
             pass&=m.plant==(release||name=="jog-turn-180"||name=="sprint-turn-180");
             string full=release||zigzag?"n/a":m.full>0?Move10F($"{m.full:F3}s"):"missed";
-            Move10Line(pass,Move10F($"walk23 {name} over25={m.off} back={m.back:F3}m full={full} first={m.first} visible={m.visible} peak={m.peak:F1}deg/s bank={m.leftBank:F1}/{m.rightBank:F1} plant={m.plant}"));
+            Move10Line(pass,Move10F($"walk23 {name} approach={m.approach:F3}/{target:F3} failed={m.failed} over25={m.off} back={m.back:F3}m full={full} first={m.first} visible={m.visible} peak={m.peak:F1}deg/s bank={m.leftBank:F1}/{m.rightBank:F1} plant={m.plant}"));
         }
 
         // 'warm' frames first; then sixteen pictures, 'every' frames apart, or with 0 spread over one stride.
@@ -182,27 +182,39 @@ namespace Amherst
         // Ground that rises steadily (steps: by treads) along a clear line.
         bool Walk23Rise(Vector2 around,float reach,bool steps,out Vector2 at,out Vector2 way,out float grade){
             at=way=default;grade=0;float best=0;
+            if(steps)return around.x==733&&town.Weight134Flight(out at,out way,out grade);
             for(int i=0;i<900;i++){
                 var p=around+new Vector2((Valley.Hash01(i,31)-.5f),(Valley.Hash01(i,37)-.5f))*(reach*2);
                 var dir=Direction(Valley.Hash01(i,41)*Mathf.PI*2);
                 if(town.Blocked(p,.3f)||data.spans.At(p)!=null)continue;
                 Move10Gather(p,7);
-                float length=steps?2.6f:9,y=Move10Base(p),first=y;int treads=0;bool ok=true;
+                const float length=9;
+                float y=Move10Base(p),first=y;bool ok=true;
                 for(float d=.05f;d<length&&ok;d+=.05f){
                     var q=p+dir*d;float h=Move10Base(q),up=h-y;
-                    if(up>.03f)treads++;
-                    if(up>.3f||up<-.03f||!steps&&Mathf.Abs(up)>.025f||town.Blocked(q,.26f))ok=false;
+                    if(Mathf.Abs(up)>.025f||town.Blocked(q,.26f))ok=false;
                     y=h;
                 }
-                if(!ok||steps&&treads<4)continue;
+                if(!ok)continue;
                 float g=(y-first)/length;
-                if(steps?g>best:g>best&&g<.2f){best=g;at=p-(steps?dir*1.6f:default);way=dir;grade=g;}
+                if(g>best&&g<.2f){best=g;at=p;way=dir;grade=g;}
             }
-            return best>(steps?.2f:.05f);
+            return best>.05f;
         }
         IEnumerator Walk23Film(Vector2 lane,Vector2 way){
             if(coop16ServerOn||Valley.Headless)yield break;
             Time.captureFramerate=60;
+            // A grade or a tree invalidates a comparison to the dry straight-line cap.
+            bool paved=false;
+            foreach(var area in move10Areas){
+                yield return Move10Visit(area);FolkClear();
+                if(!Weight134Lane(area,Weight134Surface.Asphalt,32,out var start,out var forward))continue;
+                lane=start+forward*3;
+                way=forward;
+                paved=true;
+                break;
+            }
+            Move10Line(paved,Move10F($"walk23 clear pavement {lane} bearing {Heading(way):F3}"));
             yield return Move10Visit(lane);FolkClear();
             void Go(Vector2 d,int gait){m10InDir=d;m10InRun=gait==2;m10InJog=gait==1;}
             var side=new Vector2(-way.y,way.x);
@@ -231,11 +243,11 @@ namespace Amherst
                 yield return Walk23Case("level-jog",at,on,90,240,0,n=>Go(on,1));
                 break;
             }
-            foreach(bool steps in new[]{false,true})foreach(var area in steps?new[]{new Vector2(733,-1130),new Vector2(-1021,113),new Vector2(-315,1608),new Vector2(300,500)}:move10Areas){
+            foreach(bool steps in new[]{false,true})foreach(var area in steps?new[]{new Vector2(733,-1130)}:move10Areas){
                 yield return Move10Visit(area);FolkClear();
                 if(!Walk23Rise(area,steps?area.x==733?6:55:60,steps,out var at,out var up,out float grade))continue;
                 Debug.Log(Move10F($"AMHERST walk23 {(steps?"stairs":"slope")} of {grade*100:F0} % at ({at.x:F1},{at.y:F1}) heading {Heading(up):F2}"));
-                yield return Walk23Case(steps?"stairs":"uphill",at,up,steps?20:70,steps?230:290,steps?6:0,n=>Go(up,0));
+                yield return Walk23Case(steps?"stairs":"uphill",at,up,steps?50:70,290,steps?13:0,n=>Go(up,0));
                 if(!steps)yield return Walk23Case("downhill",at+up*8,-up,70,290,0,n=>Go(-up,0));
                 break;
             }

@@ -11,19 +11,10 @@ namespace Amherst
 
         sealed partial class Anim128Motion {
             // Keep the final sample in the same history used for the next interrupted blend.
-            internal void Idle133Record(CastRig rig,float dt,bool whole){
+            internal void Idle133Record(){
                 var joints=source.joints;
-                float minimum=Mathf.Cos(Mathf.Min(90,720*dt)*Mathf.Deg2Rad);
-                for(int i=0;i<joints.Length;i++){
-                    var bone=joints[i];
-                    if(bone==rig.body||bone==rig.pelvis&&whole)continue;
-                    ref var sample=ref history[i];
-                    var now=bone.localRotation;
-                    if(Mathf.Abs(Quaternion.Dot(sample.previous,now))<minimum&&(whole||bone.IsChildOf(rig.spine)))
-                        bone.localRotation=now=Quaternion.RotateTowards(sample.previous,now,1440*dt);
-                    sample.shown=now;
-                }
-                if(!whole)shownHip=rig.pelvis.localPosition;
+                for(int i=0;i<joints.Length;i++)history[i].shown=joints[i].localRotation;
+                shownHip=source.pelvis.localPosition;
             }
         }
 
@@ -31,6 +22,9 @@ namespace Amherst
         // so a new reach starts at the wrist the player saw, even halfway through a swap.
         sealed class Idle133Motion {
             readonly Anim128Motion motion=new();
+            readonly Weight134Transfer Weight134Shown;
+            bool Weight134Direct;
+            internal bool Weight134Mounted=>Weight134Direct||whole&&elapsed<duration;
             readonly Folk9Body body;
             internal int frame=-2;
             internal float gunCheck,draw=1,lean;
@@ -43,11 +37,13 @@ namespace Amherst
             Quaternion rootTurn,fromTurn;
             Vector3 lastLeft,lastRight;
             internal Idle133Motion(Homecoming game,CastRig rig){
+                Weight134Shown=new Weight134Transfer(rig);
                 body=rig.steps48.body??=new Folk9Body(game.folk9Library,rig.person.female?1:0,rig.body,rig.named);
             }
 
             static bool Seated(Idle133Action a)=>a is Idle133Action.Ride or Idle133Action.Cycle or
                 Idle133Action.Boat or Idle133Action.Bus or Idle133Action.Seat or Idle133Action.Smoke;
+            static bool Weight134Whole(Idle133Action a)=>Seated(a)||a is Idle133Action.Lean or Idle133Action.Rise;
 
             // Hand transfers never borrow a knee from the previous step.
             readonly struct Leg {
@@ -61,19 +57,22 @@ namespace Amherst
                     s.ankle.localRotation=ankle;s.toe.localRotation=toe;
                 }
             }
-            internal void Cut(){frame=-2;motion.Reset();duration=weight=lean=0;}
+            internal void Cut(){frame=-2;motion.Reset();duration=weight=lean=0;Weight134Direct=whole=false;}
 
             internal bool Apply(CastRig rig,Idle133Action action,float dt,bool sampleOnly=false){
                 if(dt<=0||frame==Time.frameCount)return false;
                 var root=rig.body;
                 var at=root.position;
                 var turn=root.rotation;
-                bool cut=frame!=Time.frameCount-1||dt>.25f||(at-rootAt).sqrMagnitude>16||sampleOnly;
+                bool cut=frame!=Time.frameCount-1||dt>.25f||(at-rootAt).sqrMagnitude>16;
+                bool placed=sampleOnly||Weight134Direct;
+                bool mount=action==last&&Seated(action)&&elapsed>=duration;
+                Weight134Direct=sampleOnly;
                 frame=Time.frameCount;
-                if(cut){motion.Reset();duration=weight=0;}
+                if(cut){motion.Reset();duration=weight=0;whole=false;}
                 else if(action!=last){
-                    whole=Seated(last)!=Seated(action)||Seated(last)&&Seated(action)&&
-                        last!=Idle133Action.Smoke&&action!=Idle133Action.Smoke||last==Idle133Action.Rise;
+                    whole=placed||(Weight134Whole(last)||Weight134Whole(action))&&
+                        !(Seated(last)&&Seated(action)&&(last==Idle133Action.Smoke||action==Idle133Action.Smoke));
                     elapsed=0;
                     fromAt=rootAt;fromTurn=rootTurn;
                     entryLeft=left;entryRight=right;
@@ -127,33 +126,20 @@ namespace Amherst
                     }
                     at=pivot;turn=facing;
                 }
-                bool bounded=!cut&&(blend||action is Idle133Action.Chop or Idle133Action.Phone or
-                    Idle133Action.Call or Idle133Action.Camera or Idle133Action.Ball or Idle133Action.Gesture);
-                if(bounded){
-                    if(!whole||!blend){
-                        // A two-handed chop can move its target faster than either arm can follow.
-                        Follow(rig.right,lastRight,turn,dt);
-                        Follow(rig.left,lastLeft,turn,dt);
-                    }
-                    motion.Idle133Record(rig,dt,whole&&blend);
+                if(action==Idle133Action.Lean&&(at-rootAt).sqrMagnitude<.0001f&&!cut){
+                    Plant(rig.left,entryLeft,0,1);
+                    Plant(rig.right,entryRight,0,1);
                 }
+                bool bounded=placed||blend||action!=Idle133Action.Free;
+                bool full=placed||whole&&blend||Weight134Whole(action);
+                bool limited=Weight134Shown.Apply(cut,bounded,full,mount,dt);
+                if(blend||limited)motion.Idle133Record();
                 rootAt=at;rootTurn=turn;last=action;
                 left=rig.left.ankle.position;right=rig.right.ankle.position;
                 lastLeft=rig.left.wrist.position;lastRight=rig.right.wrist.position;
-                return bounded;
+                return blend||limited;
             }
-            static void Follow(BodySide arm,Vector3 from,Quaternion turn,float dt){
-                var wrist=arm.wrist;
-                float travel=3.48f*dt;
-                if((wrist.position-from).sqrMagnitude<=travel*travel)return;
-                var orientation=wrist.rotation;
-                var goal=Vector3.MoveTowards(from,wrist.position,travel);
-                var pole=arm.lower.position-arm.upper.position;
-                if(Vector3.Cross(pole,goal-arm.upper.position).sqrMagnitude<.00001f)
-                    pole=turn*new Vector3(arm.sign*.55f,-1,-.25f);
-                Reach(arm.upper,arm.lower,wrist,goal,pole);
-                wrist.rotation=orientation;
-            }
+
             static void Plant(BodySide side,Vector3 pin,float t,float until){
                 if(t>=until||Vector3.Distance(pin,side.ankle.position)>.32f)return;
                 float release=Mathf.SmoothStep(0,1,Mathf.InverseLerp(until*.4f,until,t));
@@ -193,14 +179,22 @@ namespace Amherst
             var rig=activePerson;
             if(!ready||rig==null||!rig.body.gameObject.activeInHierarchy||Valley.Paused||Valley.Dt<=0||
                 rig.idle133?.frame==Time.frameCount||!folk9On)return;
-            if(!walking||Board18Busy||Playing55||Coop16Riding&&!coop29OnBoat||onFootView||active72||
+            if(Board18Busy||!walking&&rig.idle133!=null&&rig.idle133.Weight134Mounted){
+                Idle133Shown(rig,Idle133Action.Free,Valley.Dt,null,Board18Busy);
+                return;
+            }
+            if(!walking||Playing55||Coop16Riding&&!coop29OnBoat||onFootView||active72||
+                Move10Limp&&(m10Doll==null||!m10Doll.rising)||
                 street13Swing>=0||fight30Stomp>=0||hit132Mine!=null&&!Move10Limp||
                 shelter28Doing is Shelter28Job.Saw or Shelter28Job.Hammer){
                 rig.idle133?.Cut();return;
             }
             float dt=Valley.Dt;
+#if AMHERST_TESTS
+            long began134=System.Diagnostics.Stopwatch.GetTimestamp();
+#endif
             var action=Idle133Current();
-            if(action==Idle133Action.Free&&Move10Busy&&(rig.idle133==null||rig.idle133.Free)){
+            if(action==Idle133Action.Free&&Move10Busy){
                 Idle133Track(rig).Apply(rig,action,dt,true);return;
             }
             if(action==Idle133Action.HandsUp&&!arrestShot32)Idle133Surrender(rig);
@@ -215,6 +209,10 @@ namespace Amherst
                 _=>null
             };
             Idle133Shown(rig,action,dt,prop,Move10Limp);
+#if AMHERST_TESTS
+            Weight134ActionCost+=System.Diagnostics.Stopwatch.GetTimestamp()-began134;
+            Weight134ActionSamples++;
+#endif
         }
 
         void Idle133Shown(CastRig rig,Idle133Action action,float dt,Transform prop,bool sampleOnly=false){

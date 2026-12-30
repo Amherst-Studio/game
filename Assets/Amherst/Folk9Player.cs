@@ -62,6 +62,7 @@ namespace Amherst
             var set=folk9Library.sets[body.gender];
             bool snap=dt>.25f||folk9Traveler!=traveler||anim124Weight.Cut(walker.position);
             if(snap){
+                Weight134Release();
                 folk9Traveler=traveler;folk9Metres=0;anim128Player.Reset();folk9Fade.Reset();
                 anim124Weight=default;anim124Floor.Clear();anim124TurnRate=anim124LookTime=folk9TurnWait=0;
                 folk9Gait.Reset48(pace>0?FootSpeed(runWeight>.5f):0,0);folk9Gait.move=pace;folk9Turning=false;
@@ -73,13 +74,18 @@ namespace Amherst
             float actual=folk9Dt>0?metres/folk9Dt:pace*folk9Gait.speed,size=body.ratio;
             bool wants=Move10Active?m10InDir.sqrMagnitude>.01f:actual>.2f;
             // A reversal uses the same stop and start as lifting and pressing the stick.
-            if(Weight134OnFoot&&Weight134Motion.Braking)wants=false;
+            bool physical=Weight134OnFoot;
+            ref var b=ref Weight134Motion;
+            if(physical){
+                if(b.Braking||b.Turning||Weight134Waiting)wants=false;
+                if(b.Starting&&!b.Turning)wants=true;
+            }
             bool started=actual>.1f||Weight134OnFoot&&Weight134Motion.Active;
             bool fast=actual>2.4f||Move10Active&&wants&&(m10InRun||m10InJog);
             folk9Clock+=folk9Dt;step20Rest+=folk9Dt;
             float whole23=folk9Gait.Step(set,null,actual,step20==Step20.Move&&!Weight134OnFoot?metres:0,size,folk9Dt),into=0;
             if(step20==Step20.Move&&Weight134OnFoot&&folk9Dt>0)
-                folk9Gait.Anim128Phase(Mathf.Repeat(folk9Gait.phase+Weight134Stride,60));
+                folk9Gait.Anim128Phase(b.Cycle);
             var step131From=step20;
             switch(step20){
                 case Step20.Rest:
@@ -87,15 +93,25 @@ namespace Amherst
                     else if(!wants&&actual>.8f)Step20Go(Step20.Move,null);      // carried along (a landing, a script)
                     break;
                 case Step20.Start:
-                    // The first step is the clip's; then its strides turn into those of the walk itself, foot for foot.
                     float feet=folk9Gait.phase;
-                    into=Mathf.SmoothStep(0,1,Mathf.InverseLerp(walk23From+walk23In,walk23From+walk23Out,feet));
-                    float own=Mathf.Min(step20Clip.PhaseAt(step20Clip.Travelled(step20Phase)+metres/size),step20Phase+Walk23Rush*folk9Dt/step20Clip.length);
-                    feet+=Mathf.Lerp(Mathf.Max(0,step20Clip.StrideAt(own)-step20Clip.StrideAt(step20Phase)),metres/whole23,into);
-                    folk9Gait.Anim128Phase(feet);step20Phase=Mathf.Max(step20Phase,step20Clip.PhaseOfStride(feet));
+                    float own=Mathf.Min(step20Clip.PhaseAt(step20Clip.Travelled(step20Phase)+metres/size),
+                        step20Phase+Walk23Rush*folk9Dt/step20Clip.length);
+                    if(physical){
+                        // Distance selects the start pose. The supporting shoe selects the loop sample.
+                        float progress=b.Steps-Weight134First+b.Phase;
+                        into=Move10Ease(.54f,fast?1.42f:1.78f,progress);
+                        step20Phase=Mathf.Max(step20Phase,own);
+                        feet=b.Cycle;
+                        folk9Gait.Anim128Phase(feet);
+                    }else{
+                        into=Move10Ease(walk23From+walk23In,walk23From+walk23Out,feet);
+                        feet+=Mathf.Lerp(Mathf.Max(0,step20Clip.StrideAt(own)-step20Clip.StrideAt(step20Phase)),metres/whole23,into);
+                        folk9Gait.Anim128Phase(feet);step20Phase=Mathf.Max(step20Phase,step20Clip.PhaseOfStride(feet));
+                    }
                     if(!wants){
                         into=0;
-                        if(Step20Left(actual)/size<=Step20Room)Step20Brake(set,feet,Step20Left(actual)/size);
+                        if(physical&&actual<.44f)Step20Go(Step20.Rest,null);
+                        else if(Step20Left(actual)/size<=Step20Room)Step20Brake(set,feet,Step20Left(actual)/size);
                         else Step20Go(Step20.Move,null);
                     }else if(into>=1||step20Phase>=.99f){
                         // A short start can run out of clip before it has yielded the whole pose.
@@ -145,15 +161,6 @@ namespace Amherst
 #if AMHERST_TESTS
             anim128Probe?.Anim128Layer(rig,0);
 #endif
-            float stair=0,sprint=Mathf.SmoothStep(0,1,runWeight);
-            if(gaitBlend>0&&floor==null&&sprint<1){
-                float stairs=town.HawthornCadence(walker.position,walker.forward,out float cycle,out float grade);
-                if(stairs>0){
-                    float blend=gaitBlend*(1-sprint)*stairs;
-                    rig.walk.Apply(cycle,blend);
-                    stair=blend*grade;
-                }
-            }
             anim124Weight.Apply(rig,walker,actual,folk9Clock,folk9Dt,ref folk9Left,ref folk9Right,0);
             float seconds=step20==Step20.Rest?.32f:step20==Step20.Start?.18f:.21f;
             bool step131Settle=step131From!=step20&&(step131From==Step20.Rest||step131From==Step20.Stop||step20==Step20.Rest);
@@ -163,9 +170,11 @@ namespace Amherst
 #endif
             Folk9Turn(folk9Dt);
             Anim124Look(folk9Dt);
-            return stair;
+            return physical?b.Grade:0;
         }
+        int Weight134First;
         void Walk23Go(Folk9Library.Set set,bool fast,CastRig rig){
+            Weight134First=Weight134Motion.Steps;
             Step20Go(Step20.Start,StartClip48(rig,set,fast));
             // Not from its first moment: the weight is still being gathered there, and the body is off already.
             step20Phase=step20Clip.PhaseAt(.012f);folk9Gait.phase=walk23From=step20Clip.StrideAt(step20Phase);
@@ -183,9 +192,9 @@ namespace Amherst
                 ref Folk9Foot left,ref Folk9Foot right,float carry){
                 Vector3 f=root.forward,r=root.right;
                 at=root.position;
-                if(forward==default||dt<=0){forward=f;speed=actual;return;}
+                if(forward==default||dt<=0||Game&&root==Game.walker&&Game.Weight134OnFoot){forward=f;speed=actual;return;}
                 float yaw=Mathf.Atan2(Vector3.Dot(Vector3.Cross(forward,f),Vector3.up),Vector3.Dot(forward,f))*Mathf.Rad2Deg;
-                float push=Game&&root==Game.walker&&Game.Weight134OnFoot?0:Mathf.Clamp((actual-speed)/dt,-10,9);
+                float push=Mathf.Clamp((actual-speed)/dt,-10,9);
                 speed=actual;forward=f;
                 float bend=Mathf.Clamp(yaw/(dt*170),-1,1);
                 // The inside shoe opens first. The other catches up after touchdown.
@@ -265,7 +274,9 @@ namespace Amherst
                 float step=Mathf.SmoothDampAngle(0,off*Mathf.Rad2Deg,ref anim124TurnRate,.15f,180,dt);
                 bodyAngle+=step*Mathf.Deg2Rad;
             }
-            if(Mathf.Abs(off)<Mathf.Deg2Rad){folk9Turning=false;anim124TurnRate=0;}
+            if(Mathf.Abs(off)<Mathf.Deg2Rad&&(!Weight134OnFoot||Mathf.Abs(Weight134Motion.YawRate)<.05f)){
+                folk9Turning=false;anim124TurnRate=0;
+            }
         }
 
     }
