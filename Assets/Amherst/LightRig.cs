@@ -79,7 +79,7 @@ namespace Amherst
             // The first green LUT step is already above .018. Use gamma alone after twilight.
             night150Shade.shadows.Override(new Vector4(1,1,1,.85f*(1-night)));
             night150Fabric.gamma.Override(new Vector4(1,1,1,Mathf.Lerp(.19f,.30f,night)));
-            night150Grade.saturation.Override(Mathf.Lerp(-16,-41,night));
+            night150Grade.saturation.Override(Mathf.Lerp(-16,-22,night));
             // Fill shaded surfaces from the sky without raising black or brightening the sky itself.
             RenderSettings.ambientIntensity=Mathf.Lerp(1,5.5f,night);
         }
