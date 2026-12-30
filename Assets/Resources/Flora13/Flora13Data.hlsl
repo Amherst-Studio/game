@@ -38,6 +38,15 @@ void PlantPosition_float(float3 positionOS, float leaf, out float3 result)
     result = TransformWorldToObject(world);
 }
 
+// The forest materials use band.w for ridge, hardwood, birch and evergreen.
+float3 Woods156Bark(float3 rgb, float depth)
+{
+    // The broadleaf map averages .143, .108, .083 linear. Preserve the grain and lift cooler shade.
+    float gray = dot(rgb,float3(.22,.71,.07));
+    float3 bark = lerp(gray * float3(1.12,1.,.85),rgb,.14);
+    return lerp(bark * .56, (.36 * gray).xxx * float3(.94,1.,.92), depth);
+}
+
 void PlantSurface_float(float3 world, float3 normalWS, float3 tangentWS, float3 bitangentWS,
     float4 uv, float4 data, UnityTexture2D atlas, UnityTexture2D bump, float4 tint,
     float scale, float gloss, float cutoff, float transmission, float flora,
@@ -74,6 +83,14 @@ void PlantSurface_float(float3 world, float3 normalWS, float3 tangentWS, float3 
     float3 ts = UnpackNormalScale(SAMPLE_TEXTURE2D(bump.tex,bump.samplerstate,uv.xy),scale);
     n = SafeNormalize(tangentWS * ts.x + bitangentWS * ts.y + n * ts.z);
     albedo *= lerp(1., data.r, .6);
+    if (band.w > .5 && band.w < 1.5)
+    {
+        // Only the brown, low-green parts of the ridge atlas carry bark.
+        float stem = smoothstep(.92,1.12,texel.r / max(.001,texel.g));
+        albedo = lerp(albedo * .72,Woods156Bark(albedo,1.),stem);
+    }
+    else if (band.w > 1.5)
+        albedo *= lerp(1.,.72,smoothstep(16.,94.,length(p)));
 #if !defined(SHADERGRAPH_PREVIEW) && (SHADERPASS != SHADERPASS_SHADOWCASTER) && (SHADERPASS != SHADERPASS_META)
     if (_DisableNearFade < .5)
     {
@@ -111,10 +128,17 @@ void WoodSurface_float(float3 world, float3 normalWS, float3 tangentWS, float3 b
     albedo = (SAMPLE_TEXTURE2D(atlas.tex, atlas.samplerstate, uv.xy) * tint).rgb;
     float3 ts = UnpackNormalScale(SAMPLE_TEXTURE2D(bump.tex,bump.samplerstate,uv.xy),scale);
     n = SafeNormalize(tangentWS * ts.x + bitangentWS * ts.y + SafeNormalize(normalWS) * ts.z);
+    if (band.w > 1.5)
+    {
+        float depth = smoothstep(16.,94.,distance(world,GetCameraPositionWS()));
+        float gain = band.w < 2.5 ? 1. : band.w < 3.5 ? 1.85 : 1.62;
+        albedo = Woods156Bark(albedo,depth) * gain;
+        specular = lerp(.018,.009,depth);
+    }
+    else specular = .04;
     smoothness = gloss;
     alpha = 1;
     threshold = 0;
     through = 0;
-    specular = .04;
 }
 #endif

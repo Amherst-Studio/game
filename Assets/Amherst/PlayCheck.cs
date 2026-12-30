@@ -181,6 +181,7 @@ namespace Amherst
         static readonly string[] ownTests={
             "-gore80Probe",
             "-ground96Probe",
+            "-day155Probe",
             "-night148Probe",
             "-odd84Probe",
             "-plants145Probe",
@@ -471,6 +472,7 @@ namespace Amherst
             }
             if(Valley.Has("-plants145Probe")){yield return ShotGuard(Plants145Probe());Application.Quit();yield break;}
             if(Valley.Has("-shade145Probe")){yield return ShotGuard(Shade145Probe());Application.Quit();yield break;}
+            if(Valley.Has("-day155Probe")){yield return ShotGuard(Day155Probe());Application.Quit(day155Passed?0:3);yield break;}
             if(Valley.Has("-night148Probe")){yield return ShotGuard(Night148Probe());Application.Quit();yield break;}
             if(Valley.Has("-ground96Probe")){
                 Directory.CreateDirectory(TestFolder);

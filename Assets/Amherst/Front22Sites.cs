@@ -44,8 +44,7 @@ namespace Amherst {
     }
 
     sealed partial class FabricReader {
-        // Called before HomePiece, so homeDoors identifies precisely the same first
-        // door as NightHomes. Kit +X is right when looking IN, -Z is out.
+        // Kit +X is right when looking in, -Z is out.
         void FrontKit22(FabricBuilt built,FabricKit kit,int building,float[] datum,in Matrix4x4 pose){
             float ground=datum[building];
             string name=kit.name;
@@ -74,8 +73,6 @@ namespace Amherst {
                     Valley.Hash01(foot.x,foot.z,221),width*.82f,height*.39f,rank:rank);
             }else if(door){
                 if(foot.y-ground>=2.6f||homeDoors.Contains(building))return;
-                var lamp=foot+right.normalized*(width*.5f+.24f)+Vector3.up*2.02f+face*.16f;
-                built.AddFront22(FrontKind22.Porch,lamp,face,pick,rank:(byte)(Valley.Hash01(cell.x*31+cell.y*977,building+11)*255));
                 if(name=="door_patio")return;
                 if(Valley.Hash01(foot.x,foot.z,224)<.21f)built.AddFront22(FrontKind22.Flag,foot-right.normalized*(width*.5f+.29f)+Vector3.up*2.27f,face,pick);
                 if(house<.84f){
