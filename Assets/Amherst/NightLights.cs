@@ -19,7 +19,7 @@ namespace Amherst
             public float power=1,reach=8.2f,halo=.62f,pull=.45f,range=22,angle=144;
             internal float night148Kelvin;
             internal Color night150Spectrum;
-            public float lit;          // weight of the real light standing in this lamp
+            public float lit;          // share of full strength the real light gives now, without dusk; 0 while it is off
             public bool held;
         }
         sealed class Slot{
@@ -121,9 +121,9 @@ namespace Amherst
                 bool keep=false;
                 if(s.lamp!=null)for(int k=0;k<want;k++)if(best[k]==s.lamp){keep=true;best[k]=null;break;}
                 if(s.lamp!=null&&!keep){
-                    s.weight=Mathf.Max(0,s.weight-change);s.lamp.lit=s.weight;
+                    s.weight=Mathf.Max(0,s.weight-change);
                     if(s.weight<=0||snap){s.lamp.held=false;s.lamp.lit=0;s.lamp=null;s.weight=0;}
-                }else if(s.lamp!=null){s.weight=Mathf.Min(1,s.weight+change);s.lamp.lit=s.weight;}
+                }else if(s.lamp!=null)s.weight=Mathf.Min(1,s.weight+change);
             }
             // Free slots take the best lamps that have no light yet.
             int next=0;
@@ -133,7 +133,7 @@ namespace Amherst
                 while(next<want&&(best[next]==null||best[next].held))next++;
                 if(next>=want)break;
                 var lamp=best[next++];
-                s.lamp=lamp;lamp.held=true;s.light.range=lamp.range;s.light.spotAngle=lamp.angle;s.weight=snap?1:change;lamp.lit=s.weight;s.shown=-1;
+                s.lamp=lamp;lamp.held=true;s.light.range=lamp.range;s.light.spotAngle=lamp.angle;s.weight=snap?1:change;s.shown=-1;
                 // Let distance soften the first nine meters before the cone cuts off.
                 s.light.innerSpotAngle=lamp.height<6.5f?126:104;
                 s.light.colorTemperature=lamp.night148Kelvin;
@@ -141,21 +141,57 @@ namespace Amherst
                 if(!snap)reassigned++;
             }
             float intensity=Homecoming.LampLight(Mathf.Lerp(41000,46500,Night150Dark));
+            int budget=MaxLights-Homecoming.ActiveLights73;
+#if AMHERST_TESTS
+            budget=Mathf.Min(budget,night156Budget);
+#endif
             for(int i=0;i<MaxLights;i++){
                 var s=slots[i];
-                float level=0;
+                float share=0;
                 if(s.lamp!=null){
                     float x=s.lamp.lens.x-eye.x,z=s.lamp.lens.z-eye.z;
-                    level=s.weight*up*(1-Ramp(52,73,Mathf.Sqrt(x*x+z*z)));
+                    share=s.weight*(1-Ramp(52,73,Mathf.Sqrt(x*x+z*z)));
                 }
-                bool on=level>.002f&&activeLights<MaxLights-Homecoming.ActiveLights73;
+                float level=share*up;
+                bool on=level>.002f&&activeLights<budget;
                 if(on)activeLights++;
+                // The painted pool gives way by what the real light really adds.
+                if(s.lamp!=null)s.lamp.lit=on?share:0;
                 if(s.light.enabled!=on)s.light.enabled=on;
                 if(on){s.shown=level;s.light.intensity=intensity*level*s.lamp.power;}
             }
             if(activeLights>0||lamps.Count>0)snap=false;
             stepMs=clock.Elapsed.TotalMilliseconds;
         }
+#if AMHERST_TESTS
+        internal int night156Budget=MaxLights;
+        // One lamp, from 80 to 50 m and back: real light and painted pool must add up to one whole all the way.
+        internal static string Night156Handoff(int budget,bool settled){
+            var rig=new NightRig();
+            if(!rig.Init()){rig.Destroy();return "materials missing";}
+            float dt=Valley.RealDt,least=float.MaxValue,most=0,real=0;
+            int frames=0;
+            try{
+                Valley.RealDt=1/60f;rig.night156Budget=budget;rig.snap=false;
+                var lamp=new Lamp{lens=new Vector3(0,7.6f,0)};
+                rig.lamps[Vector2Int.zero]=new[]{lamp};
+                float full=Homecoming.LampLight(Mathf.Lerp(41000,46500,Night150Dark))*Lamps;
+                void Look(float d,Vector3 ahead){
+                    for(int i=0;i<(settled?35:1);i++)rig.Step(new Vector3(0,1.6f,-d),ahead);
+                    float light=0;
+                    foreach(var s in rig.slots)if(s.light.enabled)light+=s.light.intensity/full;
+                    float sum=light+1-lamp.lit;
+                    least=Mathf.Min(least,sum);most=Mathf.Max(most,sum);real=Mathf.Max(real,light);frames++;
+                }
+                // 28 m/s when it is not settled
+                float step=settled?1:28/60f;
+                for(float d=80;d>=50;d-=step)Look(d,Vector3.forward);
+                for(float d=50;d<=80;d+=step)Look(d,Vector3.back);
+            }finally{Valley.RealDt=dt;rig.Destroy();}
+            bool right=least>.995f&&most<1.005f&&(budget>0?real>.5f:real==0);
+            return (right?"PASS":"FAIL")+FormattableString.Invariant($" budget={budget} settled={settled} looks={frames} sum={least:F4}..{most:F4} real light up to {real:F3}");
+        }
+#endif
         public void Destroy(){
             halos?.Release();pools?.Release();shops?.Release();porches?.Release();
             if(pane!=null)UnityEngine.Object.Destroy(pane);
