@@ -307,6 +307,16 @@ namespace Amherst
                     actor.idle.Apply(.2f);
                 }
                 yield return frame;
+                var originalCast=events16Cast;
+                try{
+                    events16Cast=new[]{
+                        new Events16Rig{folk=0,held=cast[0],root=cast[0].body.gameObject},
+                        new Events16Rig{folk=1,held=cast[1],root=cast[1].body.gameObject}
+                    };
+                    foreach(int kind in new[]{56,57,58,62,63})
+                        Check(Events16Host.Live&&Events16Host.Live.Shed133Speakers(kind),
+                            $"leader and observer heads, moods and unknown caption in {kind}");
+                }finally{events16Cast=originalCast;}
                 const string passage="Maybe we can come back before the morning. Please bring the big map. "+
                     "By the time we get to the bridge it might be too late to make out the path between the pines.";
                 for(int i=0;i<cast.Length;i++){
@@ -351,6 +361,46 @@ namespace Amherst
                     finally{Destroy(pictures[i]);}
                     if(i<12)Debug.Log($"face127 {name} sample={stamps[i]} open={weights[i]:F3} gap={gaps[i]:F2}mm");
                 }
+            }
+        }
+    }
+    public sealed partial class Events16Host
+    {
+        // Exercise both caption paths with the same two visible rigs before the next frame.
+        internal bool Shed133Speakers(int kind){
+            if(events16Game==null)return false;
+            var prior=(events16LiveOn,face127Text,face127Mood,face127Actor,face127Started);
+            var state=(events16Kind,events16Folk[0],events16Folk[1],events16Who,events16Say,events16SayLeft,coop29Line);
+            var hints=(events16Near,events16GoalLine,events16AskQ,events16Ask0,events16Ask1,events16Ask2);
+            try{
+                events16Kind=kind;events16LiveOn=true;
+                face127Text=face127Started=null;
+                events16Folk[0]=events16Folk[1]=new Events16Folk{on=true};
+                bool Cue(string text,int actor,string mood){
+                    if(Face132Role(kind,text,out var tone)!=actor||tone!=mood)return false;
+                    var expected=actor<0?null:events16Game.Face127EventRig(actor);
+                    if(actor>=0&&!expected)return false;
+                    Events16Say("",text,4);
+                    if(Face127EventHead()!=expected)return false;
+                    Face127EventEnd();events16Say="";events16SayLeft=0;
+                    Coop29Words("!||"+text+"||||||");
+                    return Face127EventHead()==expected;
+                }
+                if(kind<=58){
+                    foreach(var row in linesValley127[kind-56])
+                        if(!Cue(row.text,row.who-2*(kind-56),row.mood))return false;
+                }else{
+                    int first=(kind-62)*8;
+                    for(int i=first;i<first+8;i++){
+                        var row=linesVerse127[i];
+                        if(!Cue(row.text,row.folk,row.mood))return false;
+                    }
+                }
+                return Cue("Unknown caption",-1,null)&&Cue("All four words. In one go.",kind==62?1:-1,kind==62?"solemn":null);
+            }finally{
+                (events16LiveOn,face127Text,face127Mood,face127Actor,face127Started)=prior;
+                (events16Kind,events16Folk[0],events16Folk[1],events16Who,events16Say,events16SayLeft,coop29Line)=state;
+                (events16Near,events16GoalLine,events16AskQ,events16Ask0,events16Ask1,events16Ask2)=hints;
             }
         }
     }

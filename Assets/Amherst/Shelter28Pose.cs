@@ -260,6 +260,18 @@ namespace Amherst {
             }
             return false;
         }
+        int Shed133HammerTask(Vector2 at){
+            // A repair takes priority even when every part has been placed.
+            if(shelter28State.crooked.Count>0)for(int t=0;t<shelter28Tasks.Count;t++){
+                if(!Shelter28Done(t))continue;
+                foreach(int i in shelter28Tasks[t].parts){
+                    if(!shelter28State.crooked.Contains(shelter28Kit.parts[i].name))continue;
+                    var w=shelter28View.root.transform.TransformPoint(shelter28View.Box(i).center);
+                    if((new Vector2(w.x,-w.z)-at).sqrMagnitude<1.6f*1.6f)return t;
+                }
+            }
+            return Shelter28NextTask();
+        }
         readonly GameObject[,] shelter28Tools=new GameObject[Net16.Net16Session.MaxPeers,3];
         void Shelter28Guest(Coop16Guest guest,CastRig rig,float dt=0){
             if(shelter28View==null)return;
@@ -302,7 +314,7 @@ namespace Amherst {
                 Shelter28ChopPose(dt,rig,held,phase,flat,goal);
             }else if(tool==1)Shelter28SawPose(dt,rig,held,logView,phase*2-1);
             else{
-                int next=Shelter28NextTask();
+                int next=p.pose==26?Shed133HammerTask(guest.map):Shelter28NextTask();
                 if(next>=0)Shelter28HammerPose(dt,rig,held,phase,next);
                 else held.SetActive(false);
             }
