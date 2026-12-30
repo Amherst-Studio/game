@@ -487,7 +487,9 @@ namespace Amherst {
         bool YardCellReady(Vector2Int cell,Vector3 eye){
             if(!active.ContainsKey(cell))return false;
             if(fabric==null||!fabric.cells.ContainsKey(cell)||FabricGap(cell,eye)>FabricNearIn*gfx15Near*.7f)return true;
-            return fabricLive.TryGetValue(cell,out var live)&&live.floors!=null&&cellBeds.ContainsKey(cell);
+            // A finished shell with no kit pieces never schedules foundation beds.
+            return fabricLive.TryGetValue(cell,out var live)&&live.floors!=null&&
+                (live.groups==null||cellBeds.ContainsKey(cell));
         }
         YardPatch MakePatch(Vector2Int key,Vector2Int cell){
             var block=active[cell];
@@ -555,6 +557,9 @@ namespace Amherst {
                         else if(roll<.5f+.4f*near)Put(SparseId+family,even);
                     }else{
                         float gather=near*near*heaped*(.35f+.9f*patchy);
+                        // Thicken existing drifts without adding another litter pass.
+                        if(under18!=null&&under18.lush&&near>0&&Under18Woods(tile,p))
+                            gather+=.36f*near*patchy;
                         if(roll<gather)Put(DenseId+family,even);
                         else if(roll<gather+.05f+.34f*near)Put(SparseId+family,even);
                     }

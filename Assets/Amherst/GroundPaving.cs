@@ -127,12 +127,18 @@ namespace Amherst
             return t;
         }
         static float Noise(float x,float y)=>Mathf.PerlinNoise(x+913.7f,y+871.3f);
+        // Match the green floor to the clumps above it without another control map.
+        internal static float Plants147Band(float gap)=>Mathf.InverseLerp(.7f,1.9f,gap)*Mathf.InverseLerp(11,9,gap);
+        internal static float Plants147Drift(Vector2 p)=>Plants147Drift(Noise(p.x*.14f,p.y*.14f),Noise(p.x*.5f,p.y*.5f));
+        static float Plants147Drift(float broad,float detail)=>Step(.37f,.63f,.74f*broad+.26f*detail);
         static float Step(float from,float to,float v){v=Mathf.Clamp01((v-from)/(to-from));return v*v*(3-2*v);}
         static float Mean(byte[] page,int q,int row,int step)=>(page[q]+page[q+step]+page[q+row]+page[q+row+step])*.25f;
 
         // Surveys and maps, all of them read-only once the town has started.
         internal struct Sources{
             internal float forms;
+            internal WorldData plants153Data;
+            internal WorldData.Tile plants147Tile;
             internal byte[] pixels,survey,lots,walks,mown,shoulder,trails,beds,fields,loose;
             internal Vector2[] bank;
         }
@@ -173,6 +179,10 @@ namespace Amherst
                 if(!any)return;
                 Array.Clear(surface32,0,surface32.Length);
             }
+            // Reuse the nearest road across each four-meter planting square.
+            Span<Vector3> roads147=stackalloc Vector3[36];
+            int row147=-1;
+            ulong known147=0;
             bool rally=Rally21.In(WorldData.Cell(origin+Vector2.one*72))!=null;
             bool lakeside=s.pixels!=null&&Lake27Data.In(WorldData.Cell(origin+Vector2.one*72));
             bool pond=s.trails!=null&&origin.x>=-480&&origin.x<32&&origin.y>=-3264&&origin.y<-2752;
@@ -345,7 +355,17 @@ namespace Amherst
                     float bare=Step(.42f,.74f,.65f*broad+.35f*detail);
                     soil=Mathf.Max(soil,.5f*bare*leaves);
                 }
-                float hayish=field?1:.7f*Step(.42f,.72f,Noise(mx*.085f,mz*.085f)*.7f+Noise(mx*.31f,mz*.31f)*.3f)*(1-.5f*kept);
+                float hayish=1;
+                bool lawn153=!field&&openCover&&green&&woodland==0&&soil==0&&!sand&&!path&&!rally&&bed==0;
+                if(!field){
+                    float dry=Noise(mx*.085f,mz*.085f);
+                    float tuft=lawn153?Noise(.48f*mx-.31f*mz,.48f*mz+.31f*mx):Noise(mx*.31f,mz*.31f);
+                    hayish=.7f*Step(.42f,.72f,dry*.7f+tuft*.3f)*(1-.5f*kept);
+                    // Mix both grass scales even on green lawns. Blades use the same mix.
+                    if(lawn153){
+                        hayish=.08f+.13f*hayish+(.44f-.14f*kept)*Step(.57f,.79f,tuft+.45f*(dry-.5f));
+                    }
+                }
                 float grass=(1-leaves)*(1-soil);
                 float w0=grass*(1-hayish),w1=grass*hayish,w2=leaves*(1-soil),w3=soil;
                 Color weights=new Color(w0,w1,w2,w3);
@@ -360,6 +380,20 @@ namespace Amherst
                     // Overlapping, differently oriented stands break up the half-meter survey grid.
                     float damp=Noise(.19f*mx+.13f*mz,.19f*mz-.13f*mx);
                     float moss=.66f*Step(.49f,.71f,damp+.36f*(detail-.5f));
+                    if(s.plants147Tile!=null&&!water&&!path&&bed==0&&mat>0){
+                        int col=Math.Min(35,x>>3),rowIndex=Math.Min(35,z>>3);
+                        if(row147!=rowIndex){row147=rowIndex;known147=0;}
+                        if((known147&(1UL<<col))==0){
+                            var center=origin+new Vector2(col*4+2,rowIndex*4+2);
+                            var road=s.plants153Data.Nearest(s.plants147Tile,center);
+                            var dir=(center-road.point).normalized;
+                            roads147[col]=new Vector3(dir.x,dir.y,road.distance-road.width);
+                            known147|=1UL<<col;
+                        }
+                        var line=roads147[col];
+                        float depth=line.z+line.x*(x*.5f-col*4-2)+line.y*(z*.5f-rowIndex*4-2);
+                        moss=Mathf.Lerp(moss,.84f,Plants147Band(depth)*Plants147Drift(broad,detail)*.83f);
+                    }
                     float humus=.63f*Step(.44f,.68f,broad+.44f*(detail-.5f))*(1-moss);
                     float turf=open-mat;
                     // Terrain Lit restores the sum of the weights after lighting. Keep the leaf detail in deep shade.
@@ -370,7 +404,8 @@ namespace Amherst
                 cover[k]=weights;
                 if(x<288&&z<288){
                     float blades=(1-leaves)*(1-plantSoil);
-                    var t=lawn*(blades*(1-hayish))+hay*(blades*hayish)+floor*(leaves*(1-plantSoil))+earth*plantSoil;
+                    var fresh=lawn153?new Vector3(.069f,.118f,.026f):lawn;
+                    var t=fresh*(blades*(1-hayish))+hay*(blades*hayish)+floor*(leaves*(1-plantSoil))+earth*plantSoil;
                     tint[z*288+x]=!openCover?new Color32(96,96,98,255):(Color32)new Color(t.x,t.y,t.z,1).gamma;
                 }
             }
@@ -768,7 +803,7 @@ namespace Amherst
         }
         GroundCut.Sources GroundSources43(WorldData.Tile tile){
             shoulders.TryGetValue(tile.cell,out var shoulder);
-            return new GroundCut.Sources{forms=floorForms43,pixels=FitBendEdge(tile),fields=tile.fields,loose=tile.loose,survey=tile.ground,lots=tile.aprons,walks=tile.walkField,
+            return new GroundCut.Sources{forms=floorForms43,plants153Data=Data,plants147Tile=tile,pixels=FitBendEdge(tile),fields=tile.fields,loose=tile.loose,survey=tile.ground,lots=tile.aprons,walks=tile.walkField,
                 // The Mill Street square has never shown its garden beds.
                 mown=tile.cell==millBridge?null:tile.garden?.bed,shoulder=shoulder,trails=trailMap,beds=yardBeds,bank=tile.bank};
         }
