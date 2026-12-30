@@ -156,7 +156,7 @@ namespace Amherst
             m.map=m.goal=Factions28Point(m.yard,s.a,s.b);
             m.face=Factions28Point(m.yard,s.fa,s.fb);
             m.heading=Factions28Heading(m.face-m.map);
-            m.seated=s.does==Faction28Do.Sit;m.pace=0;m.onFoot=false;
+            m.seated=s.does==Faction28Do.Sit&&Sit215Yard(m.map);m.pace=0;m.onFoot=false;
             m.pose=s.does==Faction28Do.Crouch?Life21Pose.Crouch:s.does==Faction28Do.Phone?Life21Pose.Film:Life21Pose.None;   // Film: the phone
         }
 
@@ -352,7 +352,7 @@ namespace Amherst
             float far=(at-m.map).sqrMagnitude;
             m.goal=at;
             // A seat that one who is out has: stand by it.
-            if(s.does==Faction28Do.Sit&&(m.seated||!Factions28Taken(m,at))){
+            if(s.does==Faction28Do.Sit&&Sit215Yard(at)&&(m.seated||!Factions28Taken(m,at))){
                 m.pose=Life21Pose.None;
                 Factions28SitDown(m,at,Factions28Point(m.yard,s.fa,s.fb),1.1f,dt);
                 return;

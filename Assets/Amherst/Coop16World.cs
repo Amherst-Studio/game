@@ -335,6 +335,7 @@ namespace Amherst
                     if(f.vel.sqrMagnitude>36)f.vel=default;
                     f.map=map;f.from=f.goal=map;f.lift=p.y;f.heading=f.want=yaw;
                 }
+                if(f.state==FolkState.Sitting)Sit215Mirror(f,s.map);
                 bool caught=Hit132Mirror(f,s);
                 f.pace=caught||now-coop16FolkLast>.3?0:s.pace;
                 if(!caught&&(s.flags&2)==0)f.phase=Mathf.Abs(Mathf.DeltaAngle(f.phase*360,s.phase*360))>60?s.phase:Mathf.Repeat(f.phase+f.vel.magnitude*dt/(f.jogger?2.36f:1.5f),1);

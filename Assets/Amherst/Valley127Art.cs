@@ -11,7 +11,7 @@ namespace Amherst
             var tr=rig.body;
             var f=tr.forward;var r=tr.right;var up=Vector3.up;
             if(act==1){Wave31(rig,Mathf.Repeat(t,1.55f));return;}
-            if(kind==57&&folk==1||kind==56&&(act is 4 or 5)&&t>=2.2f){
+            if((kind==57&&folk==1||kind==56&&(act is 4 or 5)&&t>=2.2f)&&Events16Host.Sit215Valley(kind)){
                 float sit=kind==57?1:Mathf.SmoothStep(0,1,(t-2.2f)/1.3f);
                 var hip=rig.pelvis.position;
                 rig.seat.Apply(.3f,1,.32f);
@@ -54,6 +54,7 @@ namespace Amherst
         internal Quaternion valley127Turn;
         internal int valley127Frame=-2;
 
+        internal static bool Sit215Valley(int kind)=>Quest84Of(kind) is ShowValley127 s&&s.Visible;
         abstract partial class ShowValley127
         {
             readonly Dictionary<string,Transform> parts=new();

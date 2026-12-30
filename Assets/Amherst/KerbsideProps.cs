@@ -16,11 +16,11 @@ namespace Amherst
     internal sealed partial class KerbsideProps
     {
         public struct Hit{public Vector2 position;public float radius;public bool loose;}
-        public struct Placed{public Vector2 position,forward;public Kind kind;public bool urban;public float lift;public long postKey;}
+        public struct Placed{public Vector2 position,forward;public Kind kind;public bool urban;public float lift;public long postKey;internal Sit215Bench seat215;}
         // Benches within 'radius' metres of a map point. Appends.
         public static void Benches(Vector2 map,float radius,List<Placed> into){
             if(current==null)return;
-            foreach(var pair in current.cells)foreach(var p in pair.Value.placed)
+            foreach(var pair in current.cells)foreach(var p in (pair.Value.previous??pair.Value).placed)
                 if(p.kind==Kind.Bench&&(p.position-map).sqrMagnitude<radius*radius)into.Add(p);
         }
         static KerbsideProps current;
@@ -491,8 +491,9 @@ namespace Amherst
             long postKey=0;
             if(kind==Kind.Hydrant||kind==Kind.Meter)
                 postKey=Homecoming.Key30(Centre30(p,forward.normalized,field.Near((int)kind).bounds.center),Solid8Source.Prop);
-            field.Add(spare13??field.Cell(key),(int)kind,pose,postKey);
-            cell.placed.Add(new Placed{position=p,forward=forward,kind=kind,urban=urban,lift=lift,postKey=postKey});
+            var seat215=kind==Kind.Bench?new Sit215Bench(position,forward):null;
+            field.Add(spare13??field.Cell(key),(int)kind,pose,postKey,seat215);
+            cell.placed.Add(new Placed{position=p,forward=forward,kind=kind,urban=urban,lift=lift,postKey=postKey,seat215=seat215});
             totals[(int)kind]++;instances++;
             return true;
         }

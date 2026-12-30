@@ -89,6 +89,11 @@ namespace Amherst
                     Vector2 at=Factions28Page.At(spot.yard,spot.a,spot.b),to=(Factions28Page.At(spot.yard,spot.faceA,spot.faceB)-at).normalized;
                     var forward=new Vector3(to.x,0,-to.y);
                     factions28Poses[i]=Matrix4x4.TRS(data.World(at,spot.y),Quaternion.LookRotation(forward,Vector3.up),Vector3.one);
+                    if(spot.thing==Factions28Thing.Chair)Sit215YardSpot(at,spot.thing);
+                    if(spot.thing==Factions28Thing.Cafe){
+                        var across=new Vector2(to.y,-to.x)*.75f;
+                        Sit215YardSpot(at+across,spot.thing);Sit215YardSpot(at-across,spot.thing);
+                    }
                     // Chairs are sat on; they are not solid.
                     switch(spot.thing){
                         case Factions28Thing.Crate:if(spot.y==0)solids[spot.yard].Add(Factions28Box(at,to,.21f,.16f,spot.a< -9?.53f:.27f));break;
