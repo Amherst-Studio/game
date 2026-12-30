@@ -6,6 +6,61 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
+        // The cap and the ribbing have separate islands on both crowd atlases.
+        static bool Collar175Band(Vector2 u)=>u.x>.5f&&u.x<.745f&&u.y>.903f&&u.y<.915f;
+        void Collar175Fit(int rig,CastRig person){
+            Mesh Open(Mesh source,bool cards){
+                // Keep the imported vertices, weights and expression indices intact.
+                var mesh=Instantiate(source);
+                folkLooks.Own(mesh);
+                var uv=mesh.uv;
+                for(int s=0;s<mesh.subMeshCount;s++){
+                    var faces=mesh.GetTriangles(s);
+                    int count=0;
+                    for(int i=0;i<faces.Length;i+=3){
+                        var u=uv[faces[i]];
+                        if(u.x>.779f&&u.x<.828f&&u.y>.565f&&u.y<.607f)continue;
+                        // Jorge's solid distant hair pierces the fringe on the close mesh.
+                        if(cards&&u.x>.75f&&u.y>.25f&&u.y<.5f)continue;
+                        for(int j=0;j<3;j++)faces[count++]=faces[i+j];
+                    }
+                    if(count!=faces.Length)mesh.SetTriangles(faces,0,count,s,false);
+                }
+                return mesh;
+            }
+            bool fringe=folk9Prefabs[rig].name=="Jorge";
+            var near=Open(person.person.skin.sharedMesh,fringe);
+            var mid=Open(person.person.mid.sharedMesh,false);
+            Material hair=null;
+            if(fringe&&wardrobe105!=null){
+                // Only Jorge uses the four long rows with this fringe.
+                hair=Instantiate(wardrobe105.hair[rig*folkRigsPerPerson].sharedMaterial);
+                hair.SetFloat("_Rows",4);
+                folkLooks.Own104(hair);
+            }
+            for(int i=0;i<folkRigsPerPerson;i++){
+                if(hair)wardrobe105.hair[rig*folkRigsPerPerson+i].sharedMaterial=hair;
+                var body=folkPool[rig*folkRigsPerPerson+i].person;
+                body.skin.sharedMesh=near;
+                body.mid.sharedMesh=mid;
+            }
+        }
+        // Lock both copies of a UV seam before the 10 cm crowd grid merges them.
+        static bool[] Collar175Pins(Vector3[] p,Vector2[] uv){
+            var seam=new HashSet<Vector3Int>();
+            var band=new Bounds();
+            for(int i=0;i<p.Length;i++)if(Collar175Band(uv[i])){
+                if(seam.Count==0)band.center=p[i];
+                band.Encapsulate(p[i]);
+                seam.Add(Vector3Int.RoundToInt(p[i]*10000));
+            }
+            // A collapsed neck can open a gap even when the shirt stays round.
+            band.Expand(new Vector3(.032f,.064f,.032f));
+            var pins=new bool[p.Length];
+            for(int i=0;i<p.Length;i++)pins[i]=uv[i].x<.5f&&uv[i].y>.5f
+                ?band.Contains(p[i]):seam.Contains(Vector3Int.RoundToInt(p[i]*10000));
+            return pins;
+        }
         // Work in meters while the prefab is still in bind pose.
         sealed class Tailor105 {
             enum Panel { Skin, Hair, Shirt, Sleeve, Arm, Shorts, Leg, Shoe, Skip }
@@ -17,6 +72,7 @@ namespace Amherst
             readonly BoneWeight[] weight;
             readonly int[] tri,weld;
             readonly bool[] front;
+            readonly bool[] collar175;
             readonly Vector3[] shift,seamNormal;
             readonly List<int>[] adjacent;
             readonly Panel[] panel;
@@ -88,6 +144,7 @@ namespace Amherst
                     if(!islands.TryGetValue(uv[i],out int k))islands.Add(uv[i],k=i);
                     island[i]=k;
                 }
+                collar175=Collar175Pins(p,uv);
                 // The turned-back linings are separate, narrow UV islands on every body.
                 for(int i=0;i<tri.Length;i+=3){
                     int a=Root(tri[i]);
@@ -102,7 +159,7 @@ namespace Amherst
                     Panel part=Panel.Skin;
                     if(u.x>.5f&&u.y>.5f){
                         int count=size[Root(a)];
-                        part=count<90?Panel.Skip:count<200?Panel.Sleeve:Panel.Shirt;
+                        part=Collar175Band(u)?Panel.Shirt:count<90?Panel.Skip:count<200?Panel.Sleeve:Panel.Shirt;
                     }else if(u.x>.75f)part=u.y>.25f?Panel.Hair:Panel.Shoe;
                     else if(u.x>.5f&&u.y>.25f)part=size[Root(a)]<90?Panel.Skip:Panel.Shorts;
                     else if(u.x<.5f&&u.y<.5f){
@@ -206,7 +263,7 @@ namespace Amherst
                 return mesh;
             }
             // Keep connected strips intact. Give lashes and brows first pick, then broad coverage.
-            internal void Cards106(SkinnedMeshRenderer view,Wardrobe105 w,int budget){
+            internal void Cards106(SkinnedMeshRenderer view,Wardrobe105 w,int budget,bool collar175Fringe){
                 var source=w.locks[rig]=view.sharedMesh;
                 var v=source.vertices;var faces=source.triangles;
                 var world=view.transform.localToWorldMatrix;var local=world.inverse;
@@ -232,6 +289,7 @@ namespace Amherst
                 foreach(int j in roots){
                     score[j]/=count[j];
                     if(facial[j]&&high[j]<brow.y+.018f)score[j]+=1;
+                    else if(collar175Fringe&&facial[j])score[j]*=1.6f;
                 }
                 roots.Sort((a,b)=>score[b].CompareTo(score[a]));
                 var selected=new bool[v.Length];
@@ -360,6 +418,11 @@ namespace Amherst
                     // Fold the exposed edges back to the exact weighted skin seam.
                     int Rim(int i){
                         int j=original[i];
+                        if(collar175[j]){
+                            // Roll the lip toward the neck with the same weights as the band.
+                            var inward=Vector3.ProjectOnPlane(collar.center-p[j],Vector3.up).normalized;
+                            return Add(p[j]+inward*.003f-Vector3.up*.003f,inward,tex[i],weight[j],j);
+                        }
                         return Add(p[j],-normals[i],tex[i],weight[j]);
                     }
                     int c=Rim(a),d=Rim(b);
@@ -681,7 +744,9 @@ namespace Amherst
             }
 #endif
             internal Mesh Far106(Mesh mesh,out int count){
-                return Reduce105(mesh,skin.ToArray(),distantHead.ToArray(),out count);
+                var pins=new bool[points.Count];
+                for(int i=0;i<pins.Length;i++)pins[i]=original[i]>=0&&collar175[original[i]];
+                return Reduce105(mesh,skin.ToArray(),distantHead.ToArray(),pins,out count);
             }
             internal Mesh Make(Cut104 style){
                 cut=style;
@@ -783,7 +848,7 @@ namespace Amherst
                 return mesh;
             }
         }
-        static Mesh Reduce105(Mesh mesh,int[] skin,int[] head,out int count){
+        static Mesh Reduce105(Mesh mesh,int[] skin,int[] head,bool[] collar175,out int count){
             var p=mesh.vertices;var uv=mesh.uv;
             var subs=new[]{skin,mesh.GetTriangles(0),head};
             var bare=new bool[uv.Length];
@@ -793,9 +858,9 @@ namespace Amherst
             float size=.105f;
             FolkLooks.Reduction reduction;
             do{
-                reduction=new FolkLooks.Reduction(p,uv,subs,new[]{size,size,size},5);
+                reduction=new FolkLooks.Reduction(p,uv,subs,new[]{size,size,size},5,collar175);
                 size*=1.12f;
-            }while(reduction.TriangleCount>930);
+            }while(reduction.TriangleCount>930&&size<2);
             count=reduction.TriangleCount;
             return reduction.Skin105(mesh);
         }
@@ -846,7 +911,7 @@ namespace Amherst
                 start=Time.realtimeSinceStartupAsDouble;
             }
             int total=largest+(int)w.face[rig].GetIndexCount(0)/3;
-            tailor.Cards106(strands,w,6500-total);
+            tailor.Cards106(strands,w,6500-total,folk9Prefabs[rig].name=="Jorge");
             for(int mode=0;mode<3;mode++)w.Keep(folkLooks,w.cards[rig,mode]);
             total+=(int)w.cards[rig,0].GetIndexCount(0)/3;
             w.nearMax=Mathf.Max(w.nearMax,total);

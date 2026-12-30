@@ -158,6 +158,59 @@ namespace Amherst
             return false;
         }
 
+        // Cast up and out through the shirt. Rays through the opening see exposed neck.
+        int Collar175Check(CastRig actor,Mesh scratch,string label,bool dressed){
+            Vector3[] Bake(SkinnedMeshRenderer part){
+                part.BakeMesh(scratch);
+                var p=scratch.vertices;
+                var matrix=part.transform.localToWorldMatrix;
+                for(int i=0;i<p.Length;i++)p[i]=matrix.MultiplyPoint3x4(p[i]);
+                return p;
+            }
+            var skin=actor.person.skin;
+            var body=Bake(skin);
+            var uv=skin.sharedMesh.uv;
+            var cloth=dressed?Bake(actor.person.mid):body;
+            var faces=dressed?actor.person.mid.sharedMesh.GetTriangles(0):skin.sharedMesh.triangles;
+            var center=(actor.left.upper.position+actor.right.upper.position)*.5f;
+            var up=actor.body.up;
+            int samples=0,outside=0;
+            float worst=0;
+            for(int i=0;i<body.Length;i++){
+                if(uv[i].x>=.5f||uv[i].y<=.5f)continue;
+                var delta=body[i]-center;
+                var radial=Vector3.ProjectOnPlane(delta,up);
+                if(radial.sqrMagnitude>.14f*.14f||Mathf.Abs(Vector3.Dot(delta,up))>.12f)continue;
+                var ray=(radial+up*.085f).normalized;
+                float distance=float.NegativeInfinity,penetration=0;
+                for(int j=0;j<faces.Length;j+=3){
+                    int id=faces[j];
+                    if(!dressed&&(uv[id].x<.5f||uv[id].y<.5f))continue;
+                    var a=cloth[id];
+                    if((a-center).sqrMagnitude>.25f*.25f)continue;
+                    var e=cloth[faces[j+1]]-a;
+                    var f=cloth[faces[j+2]]-a;
+                    var normal=Vector3.Cross(e,f);
+                    float det=Vector3.Dot(ray,normal);
+                    if(det<=1e-9f)continue;
+                    var cross=Vector3.Cross(body[i]-a,ray);
+                    float x=-Vector3.Dot(cross,f),y=Vector3.Dot(cross,e);
+                    if(x<0||y<0||x+y>det)continue;
+                    float t=Vector3.Dot(a-body[i],normal)/det;
+                    if(t<=distance)continue;
+                    distance=t;
+                    penetration=-t*det/normal.magnitude;
+                }
+                if(float.IsNegativeInfinity(distance))continue;
+                samples++;
+                worst=Mathf.Max(worst,penetration);
+                if(penetration>.002f)outside++;
+            }
+            Debug.Log($"collar175 {label} outside over 2 mm {outside}/{samples}, worst {1000*worst:F2} mm");
+            Require(samples>0,"collar175 no covered neck vertices "+label);
+            return outside;
+        }
+
         IEnumerator Skin157Probe(){
             double limit=Time.realtimeSinceStartupAsDouble+120;
             while((!ready||!folkReady)&&Time.realtimeSinceStartupAsDouble<limit)yield return null;
@@ -171,7 +224,7 @@ namespace Amherst
             var old=auditTarget;
             var previous=lens.targetTexture;
             var rt=TestPicture(1280,720);
-            var photo=new Texture2D(1280,720,TextureFormat.RGB24,false);
+            var photo=new Texture2D(1280,720,TextureFormat.RGBA32,false);
             var stage=new GameObject("Skin157 portraits");
             var end=new WaitForEndOfFrame();
             int shots=0;
@@ -291,11 +344,16 @@ namespace Amherst
                     var camera=data.World(lit,1.65f+town.WalkLift(lit))-axis*2;
                     Talk16ProbeStand(lit+front*4,Heading(front));
                     yield return Settle();
+                    Require(wardrobe105!=null&&folk9Prefabs.Length==9,"collar175 needs nine dressed rigs");
                     string[] names={"Grace","Jorge","Omari"};
                     for(int i=0;i<3;i++){
                         int index=Array.FindIndex(folk9Prefabs,p=>p.name==names[i]);
                         Require(index>=0,"skin157 missing "+names[i]);
                         var actor=new CastRig(folk9Prefabs[index],stage.transform,index);
+                        actor.person.skin.sharedMesh=wardrobe105.full[index];
+                        foreach(var part in actor.body.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                            if(part.name.EndsWith("_hair",StringComparison.Ordinal))
+                                part.sharedMaterial=wardrobe105.hair[index*folk9PerBody].sharedMaterial;
                         var ray=Quaternion.AngleAxis((i-1)*18,Vector3.up)*axis;
                         Require(Clear(camera+ray*2,camera),"skin157 blocked lineup");
                         actor.body.SetPositionAndRotation(camera+ray*2-Vector3.up*1.65f,Quaternion.LookRotation(-ray));
@@ -305,11 +363,70 @@ namespace Amherst
                     }
                     yield return Frame(camera,camera+axis,30);
                     Save("town");
+                    foreach(Transform child in stage.transform)child.gameObject.SetActive(false);
+                    var sheet=new Texture2D(1440,1440,TextureFormat.RGBA32,false);
+                    var scratch=new Mesh();
+                    int failures=0;
+                    try{
+                        var w=wardrobe105;
+                        for(int rig=0;rig<folk9Prefabs.Length;rig++){
+                            var prefab=folk9Prefabs[rig];
+                            var actor=new CastRig(prefab,stage.transform,rig);
+                            actor.body.SetPositionAndRotation(camera+axis*2-Vector3.up*1.65f,Quaternion.LookRotation(-axis));
+                            actor.body.gameObject.SetActive(true);
+                            var skin=actor.person.skin;
+                            var mid=actor.person.mid;
+                            var hair=Array.Find(actor.body.GetComponentsInChildren<SkinnedMeshRenderer>(true),
+                                r=>r.name.EndsWith("_hair",StringComparison.Ordinal));
+                            Require(hair,"collar175 missing hair "+prefab.name);
+                            hair.sharedMaterial=w.hair[rig*folk9PerBody].sharedMaterial;
+                            int key=rig*folk9Looks;
+                            skin.sharedMaterials=folkLooks.materials[key];
+                            for(int k=0;k<=(int)Cut104.Skirt;k++){
+                                var cut=(Cut104)k;
+                                bool dress=Dressed105(cut);
+                                string outfit=prefab.name+"-"+cut;
+                                skin.sharedMesh=dress?w.face[rig]:w.full[rig];
+                                mid.enabled=dress;
+                                if(dress){
+                                    mid.sharedMesh=w.close[rig,k];
+                                    mid.sharedMaterials=w.sets[key,Finish105(cut)];
+                                }
+                                hair.sharedMesh=dress?w.cards[rig,cut==Cut104.Knit?1:cut==Cut104.Rain?2:0]:w.locks[rig];
+                                actor.idle.Apply(.2f);
+                                var aim=Break61Mouth(actor,out _)-Vector3.up*.015f;
+                                for(int pose=0;pose<2;pose++){
+                                    if(pose==1){
+                                        actor.head.rotation=Quaternion.AngleAxis(60,Vector3.up)*actor.head.rotation;
+                                        failures+=Collar175Check(actor,scratch,outfit+" turn60",dress);
+                                        void Raise(BodySide side){
+                                            var direction=(side.upper.position-actor.spine.position).normalized+Vector3.up;
+                                            side.upper.rotation=Quaternion.FromToRotation(side.lower.position-side.upper.position,direction)*side.upper.rotation;
+                                        }
+                                        Raise(actor.left);Raise(actor.right);
+                                    }
+                                    failures+=Collar175Check(actor,scratch,outfit+(pose==0?" rest":" turn60 arms up"),dress);
+                                    for(int view=0;view<2;view++){
+                                        var direction=Quaternion.AngleAxis(45*view,Vector3.up)*-axis;
+                                        yield return Frame(aim+direction*1.2f,aim,24);
+                                        var src=photo.GetRawTextureData<Color32>();
+                                        var dst=sheet.GetRawTextureData<Color32>();
+                                        for(int row=0;row<720;row++)
+                                            Unity.Collections.NativeArray<Color32>.Copy(src,row*1280+280,dst,
+                                                ((1-pose)*720+row)*1440+view*720,720);
+                                    }
+                                }
+                                File.WriteAllBytes(Path.Combine(dir,"collar175-"+outfit+".png"),sheet.EncodeToPNG());
+                            }
+                            actor.body.gameObject.SetActive(false);
+                        }
+                    }finally{Destroy(sheet);Destroy(scratch);}
+                    Require(failures==0,$"collar175 {failures} vertices over 2 mm");
                     stage.SetActive(false);
                 }
                 Require(shots==8,"skin157 missing portrait");
                 skin157Passed=true;
-                Debug.Log("PROBE PASS skin157 eight frames");
+                Debug.Log("PROBE PASS skin157 eight frames and 108 collar175 sheets");
             }finally{
                 ReleaseCamera();
                 lens.targetTexture=previous;auditTarget=old;

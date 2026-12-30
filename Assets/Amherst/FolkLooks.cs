@@ -211,7 +211,7 @@ namespace Amherst
             public int Count;
             public int TriangleCount{get{int c=0;foreach(var s in triangles)c+=s.Length;return c/3;}}
             // cell: cluster edge in metres per submesh, 0 keeps that submesh whole.
-            public Reduction(Vector3[] pose,Vector2[] uvs,int[][] subs,float[] cell,int tiles=10){
+            public Reduction(Vector3[] pose,Vector2[] uvs,int[][] subs,float[] cell,int tiles=10,bool[] collar175=null){
                 map=new int[pose.Length];for(int i=0;i<map.Length;i++)map[i]=-1;
                 var keys=new Dictionary<(int,int,int,int,int,int),int>(8192);
                 var reps=new List<int>(8192);
@@ -229,7 +229,7 @@ namespace Amherst
                 }
                 int Cluster(int v,int s){
                     if(map[v]>=0)return map[v];
-                    var q=pose[v];var w=uvs[v];float size=cell[s];
+                    var q=pose[v];var w=uvs[v];float size=collar175!=null&&collar175[v]?0:cell[s];
                     var key=size>0?(s,Mathf.FloorToInt(q.x/size),Mathf.FloorToInt(q.y/size),Mathf.FloorToInt(q.z/size),
                         Mathf.FloorToInt(w.x*tiles),Mathf.FloorToInt(w.y*tiles)):(s,v,-1,-1,-1,-1);
                     if(!keys.TryGetValue(key,out int id)){id=reps.Count;keys.Add(key,id);reps.Add(v);}
