@@ -38,7 +38,7 @@ namespace Amherst
             float corner=front?Dent152Ramp(Abs(bend.nose126.x)/width):0;
             return Math.Min(.46f,end*(1.31f-.68f*Dent152Ramp(end/.25f)+.35f*corner));
         }
-        internal Vector3 Dent152Shift(Vector3 p){
+        internal Vector3 Dent152Shift(Vector3 p,float dent208Edge=0){
             Vector3 d=default;
             float sign=p.z<0?-1:1;
             bool front=sign>0;
@@ -59,8 +59,9 @@ namespace Amherst
                 press+=shoulder*(Dent152Ramp((.77f-run)/.48f)-press);
                 // A diagonal ridge runs out into a shorter return fold behind the lamps.
                 float seam=run-(front?.59f:.48f)+.12f*x/width+.13f*corner*p.x;
-                float ridge=Unit(1-Abs(seam)/.44f);
-                float returnFold=Unit(1-Abs(seam+.27f)/.145f);
+                float halfWave=Math.Max(.145f,1.52f*dent208Edge);
+                float ridge=Unit(1-Abs(seam)/Math.Max(.44f,halfWave));
+                float returnFold=Unit(1-Abs(seam+Math.Max(.27f,halfWave))/halfWave);
                 float crown=(.51f-.15f*Dent152Ramp(x/width))*ridge;
                 d.z=-sign*depth*press*(1-.16f*belt);
                 d.y=depth*(belt*(crown-.115f*returnFold+.11f*corner*press)-.09f*(1-belt)*press);

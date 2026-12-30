@@ -99,6 +99,7 @@ namespace Amherst
             int count=0,rejected=0;
             foreach(var p in state.shape.parts){
                 rejected+=p.skin.Dent156Rejected;
+                check(p.skin.Dent208Verify(false,out _,out _),$"{name} {p.copy.name} paint UV range");
                 int mismatch=p.skin.Deform129Mismatch(p.copy);
                 if(mismatch>=0){check(false,$"{name} {p.copy.name} upload mismatch at {mismatch}");return;}
                 count+=p.rest.Length;
@@ -177,7 +178,7 @@ namespace Amherst
                     if(!shell||!pane||!shell.isReadable||!pane.isReadable||Cars18.Have21(id)!=id){
                         check(false,$"body {id} missing near mesh");continue;
                     }
-                    using var skin=new Deform124Skin(shell,Matrix4x4.identity,box);
+                    using var skin=new Deform124Skin(shell,Matrix4x4.identity,box,true);
                     using var glass=new Deform124Skin(pane,Matrix4x4.identity,box);
                     for(int test=1;test<=3;test++){
                         w.cut126.Clear();w.job.bounds=box;

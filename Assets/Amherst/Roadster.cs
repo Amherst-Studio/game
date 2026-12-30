@@ -31,6 +31,7 @@ namespace Amherst
                     }
                     var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name=name+" "+id,indexFormat=count>65535?IndexFormat.UInt32:IndexFormat.UInt16,vertices=pos,normals=norm,uv=uv,triangles=indices};
                     mesh.RecalculateBounds();mesh.RecalculateTangents();
+                    if(coat>=0)Deform124Skin.Dent208Stock(mesh,pos,norm,uv,mesh.tangents);
                     yield return (id,mesh);
                 }
             }
