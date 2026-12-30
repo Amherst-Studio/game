@@ -310,6 +310,16 @@ namespace Amherst {
                 if(!town.Blocked(s.map,.35f)&&Guns27Sight(data.spans.Position(player,floor,1.35f),Guns27Chest(s.map,1)))break;
             }
             var key=Actions.Legacy(Cmd.Traveler);
+            page=Coop16PageId;
+            castHeld.Add(key);castTaps.Add(key);Switch30Input();
+            Switch30Check(!Switch30Pressed&&!Switch30Open,"name page ignores the traveler action");
+            page=0;Switch30Input();
+            Switch30Check(Switch30Pressed,"gameplay starts a hold");
+            Switch30Down-=Switch30Hold;
+            page=Coop16PageId;Switch30Input();
+            Switch30Check(!Switch30Pressed&&!Switch30Open&&traveler==start,"name page cancels a pending hold");
+            page=0;castHeld.Remove(key);castTaps.Remove(key);
+            yield return null;
             castTaps.Add(key);
             yield return null;castTaps.Remove(key);
             Switch30Check(traveler==near&&Switch30Near&&!Switch30Locked&&Switch30Previous==start,"tap, immediate control, near "+Switch30Clock);

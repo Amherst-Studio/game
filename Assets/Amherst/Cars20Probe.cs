@@ -297,9 +297,12 @@ namespace Amherst
             for(int part=1;part<Upgrades20.Parts;part++)me.Upgrades20Sell(part);
             me.Cars20Press("tune-back");
             yield return null;
-            me.Cars20Press("for-sale");
-            yield return null;yield return null;
-            yield return shot("shop-cars");
+            line(me.i3Shop.Root!=null&&me.i3Shop.Root.Q("for-sale")==null,"tuning garage has no sales button","");
+            me.Shops15Close();
+            me.Shops15Open(11);
+            yield return null;
+            line(me.i3Shop.Root!=null&&me.i3Shop.Root.Q("for-sale")==null&&me.i3Shop.Root.Q("upgrades")!=null,
+                "Bay Street upgrades only",Shops15Places.All[11].name);
             me.Shops15Close();
         }
     }
@@ -319,10 +322,11 @@ namespace Amherst
             yield return Cars20Shot("tuning-door");
             StreetPay(5000,"probe");
             yield return Shops15Host.Cars20Page(this,Cars20Line,Cars20Shot);
-            if(DealerUp78){
-                counter78.ProbeSubmit("buy78");
-                Cars20Line(!DealerUp78&&Owned78(OwnModel78)&&Upgrades20Converted,"manual sale uses the garage",OwnName78);
-            }else Cars20Line(false,"manual counter","closed");
+            for(int i=0;i<dealers124.Length;i++){
+                var shop=dealers124[i];
+                int body=Clerk135Body(i,shop);
+                Cars20Line((folk9Female[body]!=0)==DealerVoice127Female(shop.voice),"seller matches recording",shop.name);
+            }
             // Use a separate kept street car for the parking and impact checks.
             var spot=Shops15Places.TuningStreet+Vector2.up*12;
             var car20=new Car20{type=Cars18.Sedan,paint=3,x=spot.x,y=spot.y,manual=1};

@@ -246,12 +246,17 @@ namespace Amherst {
         }
         Vector2 Switch30Stick=>Pad16.On?Pad16.Host.Switch30Stick:Actions.Vector(Cmd.Move);
         void Switch30Input(){
+            if(!Switch30Phone&&(page!=0||typing||I5aKeyboardOpen||window16||Pad16.OverMenu||up14||Actions.Blocked)){
+                if(Switch30Wheel&&!Switch30Open&&Pad16.On)Pad16.Host.Pad16ConsumeWheel();
+                if(Switch30Pressed||Switch30Open)Switch30Finish(-1);
+                return;
+            }
             if(active72||Switch30Flying||Switch30ResumeLeft>0||Switch30Intro||typing)return;
             if(Switch30Wheel&&!Pad16.On){Switch30Finish(-1);return;}
             bool wheel=Pad16.On&&Pad16.Host.Pad16WheelAim()==Cmd.Traveler;
             bool down=Switch30Held(Cmd.Traveler);
             if(!Switch30Pressed&&!Switch30Open){
-                if(up14||!wheel&&!Switch30Tap(Cmd.Traveler)&&!Pad16.Tap(Actions.Legacy(Cmd.Traveler)))return;
+                if(!wheel&&!Switch30Tap(Cmd.Traveler)&&!Pad16.Tap(Actions.Legacy(Cmd.Traveler)))return;
                 Switch30Wheel=wheel;Switch30Pressed=true;Switch30Down=Time.unscaledTime;
             }
             if(Switch30Wheel&&!wheel&&ActionHeld70&&!Switch30Open){Switch30Finish(-1);return;}

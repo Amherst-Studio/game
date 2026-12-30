@@ -115,6 +115,7 @@ namespace Amherst
             if(coop29Bay!=null)Coop29Roster(coop29Bay,seat);
         }
         partial void Coop29SceneGone(int seat){
+            cine132Crew&=~(1<<seat);
             if(coop29Starter==seat){
                 coop29Starter=0;
                 if(coop16ServerOn)for(int i=1;i<coop16Guests.Length;i++)
