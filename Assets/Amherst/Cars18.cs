@@ -285,7 +285,8 @@ namespace Amherst
                     start+=piece.shell;
                 }
             }
-            var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name=name,vertices=p,normals=normals,uv=uv};
+            var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name=name};
+            Deform124Skin.Dent208Stock(mesh,p,normals,uv);
             if(doors52!=null){
                 int index=doors52.bodyIndices,dress=coat+doors52.trimIndices;
                 foreach(var piece in doors52.pieces){

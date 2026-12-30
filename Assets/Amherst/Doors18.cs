@@ -127,10 +127,10 @@ namespace Amherst
         // A mesh to take pieces out of.
         internal sealed class Whole
         {
-            readonly Vector3[] at,normals;readonly Vector4[] tangents;readonly Vector2[] uv;
+            readonly Vector3[] at,normals;readonly Vector4[] tangents;readonly List<Vector4> dent208UV;
             readonly int[] ids,place;
             public Whole(Mesh from){
-                at=from.vertices;normals=from.normals;tangents=from.tangents;uv=from.uv;ids=from.triangles;place=new int[at.Length];
+                at=from.vertices;normals=from.normals;tangents=from.tangents;dent208UV=new List<Vector4>(at.Length);from.GetUVs(0,dent208UV);ids=from.triangles;place=new int[at.Length];
             }
             // Some inner faces were packed with the fixed trim. Move only those
             // indices in the display copy so grip and damage still use the original ranges.
@@ -205,8 +205,12 @@ namespace Amherst
                 if(parts.Count==0)return null;
                 T[] Some<T>(T[] all){var some=new T[from.Count];for(int i=0;i<some.Length;i++)some[i]=all[from[i]];return some;}
                 var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name=name,
-                    indexFormat=from.Count>65535?IndexFormat.UInt32:IndexFormat.UInt16,vertices=Some(at),normals=Some(normals),uv=Some(uv)};
-                if(tangents.Length==at.Length)mesh.tangents=Some(tangents);
+                    indexFormat=from.Count>65535?IndexFormat.UInt32:IndexFormat.UInt16};
+                // Opening a door must preserve the damage on both sides of the cut.
+                using var storage=new Unity.Collections.NativeArray<Vector4>(from.Count,Unity.Collections.Allocator.Temp);
+                var uv=storage;
+                for(int i=0;i<from.Count;i++)uv[i]=dent208UV[from[i]];
+                Deform124Skin.Dent208Stock(mesh,Some(at),Some(normals),uv,tangents.Length==at.Length?Some(tangents):null);
                 mesh.subMeshCount=parts.Count;
                 for(int i=0;i<parts.Count;i++)mesh.SetTriangles(parts[i],i,false);
                 mesh.RecalculateBounds();

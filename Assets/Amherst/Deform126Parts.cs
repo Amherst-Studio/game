@@ -7,6 +7,12 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
+        static readonly VertexAttributeDescriptor[] deform124Layout={
+            new VertexAttributeDescriptor(VertexAttribute.Position),
+            new VertexAttributeDescriptor(VertexAttribute.Normal),
+            new VertexAttributeDescriptor(VertexAttribute.TexCoord0,VertexAttributeFormat.Float32,4)
+        };
+
         Material deform126Metal;
         sealed class Deform126Loose {
             internal Rigidbody rigid;
@@ -59,7 +65,7 @@ namespace Amherst
                 }
                 v.enabled=true;
             }
-            Attach(body.dent152Scuff);Attach(body.gap126);Attach(body.flap126);
+            Attach(body.gap126);Attach(body.flap126);
             if(body.flap126){
                 var paint=body.trim126?body.trim126:parent.GetComponent<MeshRenderer>().sharedMaterial;
                 body.flap126.sharedMaterial=paint;
@@ -73,7 +79,7 @@ namespace Amherst
                 if(!release)return;
                 Destroy(v.GetComponent<MeshFilter>().sharedMesh);Destroy(v.gameObject);
             }
-            Clear(body.dent152Scuff,release);Clear(body.gap126,release);Clear(body.flap126,release);
+            Clear(body.gap126,release);Clear(body.flap126,release);
             body.sprung126=0;
         }
         static void Deform126Layer(Deform124Worker w,Crash8Shape_ body,ref MeshRenderer view,string name,Material material,
@@ -144,9 +150,6 @@ namespace Amherst
                     break;
                 case 6:Deform127Overlay(w,body.screen,cuts.deform127Glass,true);break;
                 case 7:Deform127Overlay(w,body.lamp,cuts.deform127Lens,false);break;
-                case 8:
-                    Deform126Layer(w,body,ref body.dent152Scuff,"Fold scratches",deform126Metal,cuts.dent152Steel);
-                    break;
                 default:return false;
             }
             return true;
