@@ -16,17 +16,63 @@ namespace Amherst
         Vector3 previous;
         bool first,reporting;
         Rigidbody debris;
+        Still163Bone[] still163Bones;
+        Still163Skin[] still163Skins;
+        int still163Frame;
+
+        struct Still163Bone
+        {
+            internal Transform joint;
+            Vector3 position;
+            Quaternion rotation;
+
+            internal bool Sample(ref bool continuous){
+                joint.GetPositionAndRotation(out var p,out var q);
+                float step=(p-position).sqrMagnitude;
+                if(step>=1f)continuous=false;
+                bool changed=step>1e-10f||!q.Equals(rotation);
+                position=p;rotation=q;
+                return changed;
+            }
+        }
+
+        struct Still163Skin
+        {
+            internal SkinnedMeshRenderer skin;
+            Mesh last;
+            bool reporting;
+
+            internal void Sample(bool changed){
+                // Visibility here is from the last render. A hidden part has no reliable history.
+                var current=skin.enabled&&!skin.forceRenderingOff&&skin.gameObject.activeInHierarchy?skin.sharedMesh:null;
+                bool next=changed&&current is not null&&ReferenceEquals(current,last)&&skin.isVisible;
+                last=current;
+                if(next==reporting)return;
+                reporting=next;
+                skin.motionVectorGenerationMode=next?MotionVectorGenerationMode.Object:MotionVectorGenerationMode.Camera;
+            }
+        }
 
         internal static void MaterialPass(Material finish){
             if(finish&&finish.renderQueue<=2500&&!finish.GetShaderPassEnabled("MotionVectors"))
                 finish.SetShaderPassEnabled("MotionVectors",true);
         }
 
-        internal static void Track(Transform root,Rigidbody loose=null){
+        internal static void Track(Transform root,Rigidbody loose=null,Dictionary<string,Transform> bones=null){
             if(Valley.Headless||root.TryGetComponent<Blur129>(out _))return;
             var owner=root.gameObject.AddComponent<Blur129>();
             owner.debris=loose;
             if(owner.parts==null)owner.Blur129Bind();
+            if(bones==null)return;
+            owner.still163Bones=new Still163Bone[]{
+                new(){joint=root},new(){joint=bones["Bip01 Pelvis"]},new(){joint=bones["Bip01 Head"]},
+                new(){joint=bones["Bip01 L Hand"]},new(){joint=bones["Bip01 R Hand"]},
+                new(){joint=bones["Bip01 L Foot"]},new(){joint=bones["Bip01 R Foot"]}
+            };
+            int count=0;
+            foreach(var part in owner.parts)if(part is SkinnedMeshRenderer)count++;
+            owner.still163Skins=new Still163Skin[count];
+            foreach(var part in owner.parts)if(part is SkinnedMeshRenderer skin)owner.still163Skins[--count].skin=skin;
         }
 
         // Garage clones need their own renderer references.
@@ -48,6 +94,20 @@ namespace Amherst
         internal void Blur129Restart()=>first=true;
 
         void LateUpdate(){
+            if(still163Bones!=null){
+                int frame=Time.frameCount;
+                bool continuous=!cut&&!first&&still163Frame==frame-1;
+                bool changed=false;
+                // Sample even on cuts so the next step starts at the new pose.
+                for(int i=0;i<still163Bones.Length;i++)changed|=still163Bones[i].Sample(ref continuous);
+                still163Frame=frame;first=false;
+                for(int i=0;i<still163Skins.Length;i++)still163Skins[i].Sample(continuous&&changed);
+                if(reporting==continuous)return;
+                reporting=continuous;
+                foreach(var part in parts)if(part is MeshRenderer rigid&&rigid)
+                    rigid.motionVectorGenerationMode=continuous?MotionVectorGenerationMode.Object:MotionVectorGenerationMode.Camera;
+                return;
+            }
             var at=anchor.position;
             bool moving=!cut&&!first&&(at-previous).sqrMagnitude<16&&
                 (!debris||!debris.isKinematic&&!debris.IsSleeping());
