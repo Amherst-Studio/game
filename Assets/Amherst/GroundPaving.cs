@@ -971,6 +971,10 @@ namespace Amherst
             ShadeRoots(cut.cover);
             long start=Load13.Begin();
             const MeshUpdateFlags flags=MeshUpdateFlags.DontRecalculateBounds|MeshUpdateFlags.DontValidateIndices;
+#if AMHERST_TESTS
+            int flight233GC=GC.CollectionCount(0);
+            Load13.Hitch130Begin(Load13.Flight233Paving);
+#endif
             var mesh=block.paving=new Mesh{name="Ground",indexFormat=IndexFormat.UInt32,vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
             mesh.SetVertexBufferParams(cut.points.Count,pavingLayout39);
             mesh.SetVertexBufferData(cut.points,0,0,cut.points.Count,0,flags);
@@ -986,8 +990,20 @@ namespace Amherst
             }
             mesh.SetSubMeshes(cut.ranges36,0,cut.parts36,flags);
             mesh.bounds=packet.gridBounds;
+#if AMHERST_TESTS
+            Load13.Hitch130End(Load13.Flight233Paving);
+#endif
+#if AMHERST_TESTS
+            if(GC.CollectionCount(0)!=flight233GC)Hitch36.Current?.Flight233Collection("buffers");
+            flight233GC=GC.CollectionCount(0);
+            Load13.Hitch130Begin(Load13.Flight233Renderer);
+#endif
             var view=Make(block.root.transform,"Ground",mesh,looks[0]).GetComponent<MeshRenderer>();
             view.sharedMaterials=looks;view.shadowCastingMode=ShadowCastingMode.Off;
+#if AMHERST_TESTS
+            Load13.Hitch130End(Load13.Flight233Renderer);
+            if(GC.CollectionCount(0)!=flight233GC)Hitch36.Current?.Flight233Collection("renderer");
+#endif
 #if AMHERST_TESTS
             View132Upload(cut,block);
 #endif

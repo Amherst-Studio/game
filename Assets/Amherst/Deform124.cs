@@ -402,7 +402,11 @@ namespace Amherst
                     if(p==w.deform129Lead&&w.deform127Channel==0)w.deform127Channel=1;
                     if(w.deform127Channel==2&&!p.skin.Deform129Tangents)w.deform127Channel++;
                     Deform129Mark((Deform129Step)((int)Deform129Step.Positions+w.deform127Channel));
-                    if(!p.skin.Deform129Upload(p.copy,p.filter&&!p.moved,ref w.deform127Channel,ref w.deform129At))return true;
+                    bool hidden=p.filter&&!p.moved;
+                    // Leave room for one whole visible panel before starting its upload.
+                    if(!flush&&!hidden&&w.deform127Channel==0&&
+                        Fix132DentLeft-crash8Watch_.ElapsedTicks<Stopwatch.Frequency/10000)return false;
+                    if(!p.skin.Deform129Upload(p.copy,hidden,ref w.deform127Channel,ref w.deform129At))return true;
                     w.cursor++;
                     if(p.lens&&p.skin.Deform127Broken){
                         int mask=r.damage.deform124Parts&(Solver.RightLamp|Solver.LeftLamp);

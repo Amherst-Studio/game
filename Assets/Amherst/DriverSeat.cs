@@ -76,6 +76,16 @@ namespace Amherst {
         internal System.Collections.IEnumerator Hitch131Door(){
             if(coop16ServerOn||Valley.Headless||activePerson==null||!folk9On||folk9Library==null)yield break;
 #if ENABLE_MONO
+            if(Rooms19Host.Live){
+                var rooms=Rooms19Host.Live;
+                rooms.Flight233Door(Move10Compile56);
+                yield return null;
+                Move10Compile56((Func<Rooms19Live,Rooms19Spot,int,Rooms19Guest>)Rooms19MakeGuest);
+                Move10Compile56((Action<Rooms19Guest,float>)Rooms19PoseGuest);
+                Move10Compile56((Action<Rooms19Guest,CastRig,float>)Counter125Look);
+                Move10Compile56((Action<Rooms19Live>)Doors207Seat);
+                yield return null;
+            }
             if(Move10On){
                 var prepare=Weight134Warm();
                 while(prepare.MoveNext())yield return prepare.Current;

@@ -13,6 +13,9 @@ namespace Amherst
         // visitor stay in world coordinates throughout a crossing.
         void PreparePassages()
         {
+#if AMHERST_TESTS
+            Load13.Hitch130Begin(Load13.Flight233Passage);
+#endif
             for (int i = 0; i < live.Length; ++i)
             {
                 var site = live[i];
@@ -28,13 +31,25 @@ namespace Amherst
                 }
                 if (site.aperture == null)
                 {
+#if AMHERST_TESTS
+                    Load13.Hitch130Begin(Load13.Flight233Door);
+#endif
                     site.aperture = new PublicHall(site);
                     site.root.gameObject.SetActive(true);
                     site.leaf = Doorway.Create(site.root,site.World(0,0),site.root.forward,
                         room.doorWidth,room.doorHeight,room.doorType == "sliding");
                     if (room.name == "homedepot" && !cart) cart = ShopCart.Create(site);
+#if AMHERST_TESTS
+                    Load13.Hitch130End(Load13.Flight233Door);
+#endif
                 }
+#if AMHERST_TESTS
+                Load13.Hitch130Begin(Load13.Flight233Facade);
+#endif
                 site.aperture.Tick();
+#if AMHERST_TESTS
+                Load13.Hitch130End(Load13.Flight233Facade);
+#endif
                 site.leaf.Locked = !site.aperture.Ready || (site != inside && !room.Open(Valley.Hour) && !HasVisitor(site));
                 if (site != inside) Rooms19Look.Tend(site);
                 if (game.Rooms19Walking && distance2 < 16)
@@ -50,6 +65,9 @@ namespace Amherst
                     if (guest.body && guest.body.activeInHierarchy)
                         site.leaf.Sense(guest.floor,Vector3.zero,BodyRadius);
             }
+#if AMHERST_TESTS
+            Load13.Hitch130End(Load13.Flight233Passage);
+#endif
         }
 
         static void RetirePassage(Rooms19Live site)

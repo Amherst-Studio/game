@@ -710,11 +710,16 @@ namespace Amherst
         }
 
         internal bool Deform129Upload(Mesh target,bool hidden,ref int channel,ref int at){
+            // A visible copy must change shape and bounds together.
+            if(channel==0&&!hidden){
+                Deform129Reveal(target);
+                channel=1;at=0;
+                return false;
+            }
             pending.Complete();
             // Hidden copies already contain stock streams. Cuts can still change their indices.
             if(hidden&&channel==0&&boxes[0].moved==0)channel=3;
             if(channel<3){
-                // The lead panel is already visible. Limit secondary position writes to 24 KiB.
                 int n=math.min(channel==0?Deform129Batch/2:Deform129Batch,work.Length-at);
                 if(channel==2)target.SetVertexBufferData(tangents,at,at,n,2,Fix132Stream);
                 else target.SetVertexBufferData(channel==0?work:normals,at,at,n,channel,Fix132Stream);
