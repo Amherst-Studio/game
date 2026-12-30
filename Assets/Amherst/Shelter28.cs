@@ -65,7 +65,7 @@ namespace Amherst {
         internal int Shelter28Carrying=>shelter28Carry;
         internal float Shelter28Notched=>shelter28Points;
         // On their own feet: not at the wheel, on the Triumph or in somebody's car.
-        bool Shelter28Afoot=>Events16Afoot;
+        bool Shelter28Afoot=>RacingPond84;
         // The building song (Score17.cs): from the axe to the last nail, for everyone who is there.
         internal bool Shelter28Building=>shelter28View!=null&&shelter28Near&&shelter28State.axe&&!shelter28State.paid&&!Shelter28Built&&!QuestOn84;
         // The hands are taken only while there is something here to use them on; otherwise they can punch as usual.
@@ -206,6 +206,11 @@ namespace Amherst {
                 shelter28Met=true;Shelter28Do(9,0,0,0);
                 Tell("A gazebo, more or less. Someone left an axe in a stump.",6);
             }
+            if(!Shelter28Afoot&&away<36&&Shelter28Use())Hint132Notice(Hint132Walk);
+            // Only stow a weapon on an actual use at a work station.
+            if(arms29Held!=0&&Shelter28Afoot&&Shelter28Use()&&
+               (!shelter28State.axe?Shelter28Close(Shelter28AxeSpot,1.7f):
+                shelter28Site.Inside(player,2.6f)||Shelter28LogNear(1.4f)!=null))Arms29Choose(0);
             if(arms29Held!=0){
                 shelter28OwnAx=false;
                 if(Shelter28Afoot&&!Move10Limp&&!Move10Busy&&!Guns27HandsFull&&!Switch30Mask&&street13Swing<0&&fight30Stomp<0&&
@@ -316,7 +321,7 @@ namespace Amherst {
                         player=lastPose=Shelter28SawSpot;Shelter28Face(Shelter28Horse);
                     }
                 }else{
-                    shelter28Prompt=Pad16.Text("{Use}   Put the log down");
+                    shelter28Prompt=Pad16.Text("Carry to the sawhorse   /   {Use} Drop");
                     if(Shelter28Use())Shelter28Put(player+Direction(bodyAngle)*.9f);
                 }
                 return;
@@ -366,7 +371,7 @@ namespace Amherst {
         string Shelter28Line(int next){
             var s=shelter28State;
             if(next<0)return "";
-            if(!s.axe)return "Find the axe";
+            if(!s.axe)return "Find the axe in the stump beside the gazebo";
             int need=shelter28Need;
             string[] stage={"","floor and steps","posts and beams","roof","half walls","benches and sign"};
             string boards=s.boards>=need?$"{s.boards}, enough":$"{s.boards} of {need}";
@@ -401,7 +406,7 @@ namespace Amherst {
             if(tree==null)return;
             if(Shelter28Standing>=2){Tell("One falling tree at a time is plenty. Two is the limit.",3);return;}
             Vector2 toward=(player-tree.c).normalized;
-            if(!Shelter28Bark(tree,toward,out shelter28Contact,out _,out _))return;
+            if(!Shelter28Bark(tree,toward,out shelter28Contact,out _,out _)){Hint132Notice("Try the other side of the trunk");return;}
             var target=new Vector2(shelter28Contact.x,-shelter28Contact.z);
             // An uneven trunk shifts the stance sideways. Keep the angle the blade used.
             shelter28Toward61=toward;

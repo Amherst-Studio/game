@@ -180,7 +180,15 @@ namespace Amherst
             if(Valley.Paused||Valley.Testing&&!homes16Probe&&!Pad16.Testing)return;
             if(homes16Game.Homes16PhoneUp||homes16Game.Homes16Aboard||homes16Game.Homes16PhoneOver)return;
             homes16Near=Homes16Find();
-            if(homes16Near<0)return;
+            if(homes16Near<0){
+                if(!homes16Game.Homes16Walking&&homes16Game.I3MenuTap(Cmd.Interact)){
+                    foreach(var place in Homes16Places.All)
+                        if((place.door-homes16Game.Homes16Player).sqrMagnitude<Homes16Reach*Homes16Reach){
+                            homes16Game.Hint132Notice(Homecoming.Hint132Walk);break;
+                        }
+                }
+                return;
+            }
             if(homes16Game.QuestOn84){
                 homes16Near=-1;
                 if(homes16Game.I3MenuTap(Cmd.Interact))homes16Game.RefuseOdd84(Homecoming.LaneOdd84.Shop);

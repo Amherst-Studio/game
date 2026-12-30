@@ -80,7 +80,7 @@ namespace Amherst
             if(missions13==null||missions13Starts==null||!On(Valley.Sys.Missions))return;
             var e=missions13;
             if(e.State==A13.State.Idle&&CandidoHere&&CandidoMapVisible&&candidoBeat==CandidoBeat.Waiting)
-                Add31(Kind31.Mission,CandidoSpot,"A man yelling at the CVS","Find out what he wants.","Story",150,id:"cvs",person:true);
+                Add31(Kind31.Mission,CandidoSpot,"A man yelling at the CVS","Talk on foot between 7 AM and 8 PM.","Story",150,id:"cvs",person:true);
             if(candidoMan!=null&&candidoBeat!=CandidoBeat.Waiting&&CandidoOn){
                 if(candidoBeat==CandidoBeat.Carts){
                     foreach(var c in candidoCarts)if(c!=null)Add31(Kind31.Goal,c.at,"Shopping cart","Move it away from the car.","Story",90,active:true);
@@ -107,7 +107,7 @@ namespace Amherst
                 var at=new Vector2(m.X,m.Y);
                 bool repeat=false;
                 for(int j=0;j<i;j++)if((at-new Vector2(e.Markers[j].X,e.Markers[j].Y)).sqrMagnitude<.25f){repeat=true;break;}
-                if(!repeat)Add31(Kind31.Goal,at,e.Now.Texts[e.Now.Title],e.GoalText,Reward31(e.Now),150,
+                if(!repeat)Add31(Kind31.Goal,at,e.Now.Texts[e.Now.Title],m.Kind==A13.Mark.Next?"Next gate. Pass the solid marker first.":Hint132Goal(),Reward31(e.Now),150,
                     active:true,person:m.Kind==A13.Mark.Person,radius:m.Radius,
                     faint:m.Kind==A13.Mark.Next||m.Kind==A13.Mark.Search);
             }
@@ -141,10 +141,11 @@ namespace Amherst
                     eventKind31=ev.Kind31Index;eventHome31=ev.Events16HomeNow;eventHeard31=false;pulse31=0;
                 }
                 for(int i=0;i<events31.Count;i++)
-                    Add31(Kind31.Event,events31[i],ev.Name31,i==0?ev.Description31:"Meet at the destination.","Varies",125,active:ev.Joined31);
+                    Add31(Kind31.Event,events31[i],ev.Name31,i==0?ev.Description31:"Secondary location. Follow the current task first.","Varies",125,active:ev.Joined31);
             }
             if(QuestOn84){
                 if(marks31.Count>0)eventRim31=0;
+                MatchQuest74();
                 return;
             }
             if(ev?.SlipTown84==true)Add31(Kind31.Job,Store30.Approach,"Special order",
@@ -154,20 +155,20 @@ namespace Amherst
                 bool finish=n==1&&event21.Stage>=0;
                 int stage=finish?event21.Stage:i;
                 Add31(finish?Kind31.Goal:Kind31.Rally,Icon21(i),event21.IconName(i),
-                    finish?"Cross the finish line.":"Beat the clock on this stage.",MaxPay31(Rally21Event.Worth(stage,3,1,event21.Records[stage].paid)),125,
-                    finish||!racing&&Busy21()==null,!finish&&event21.Records[i].best>0,finish,best74:event21.Records[stage].best,stars74:event21.Records[stage].stars);
+                    finish?"Cross the finish line.":Busy21()??"Stop a car at the arch to choose a rally car.",MaxPay31(Rally21Event.Worth(stage,3,1,event21.Records[stage].paid)),125,
+                    finish||!racing,!finish&&event21.Records[i].best>0,finish,best74:event21.Records[stage].best,stars74:event21.Records[stage].stars);
             }
-            if(Live23Mark&&!racing&&Busy21()==null){
-                Add31(Kind31.Rally,Organizer30At,"Marge","Talk to the organizer for a race, lap or stage.","Race purse",150,person:true);
-                Add31(Kind31.Race,Circuit23.Arch,live23.MapTitle30(),"Watch the field or join at the grid.",MaxPay31(Race23.Pay(1,true)),135,done:live23.Record>0,best74:live23.Record);
+            if(Live23Mark&&!racing){
+                Add31(Kind31.Rally,Organizer30At,"Marge",Busy21()??"Talk to the organizer for a race, lap or stage.","Race purse",150,person:true);
+                Add31(Kind31.Race,Circuit23.Arch,live23.MapTitle30(),Busy21()??"Stop behind the grid before the start, or see Marge anytime.",MaxPay31(Race23.Pay(1,true)),135,done:live23.Record>0,best74:live23.Record);
             }
             var hoops=Hoops21Host.hoops21Live;
             if(hoops!=null&&!hoops.hoops21Fault&&hoops.hoops21Places!=null)
                 foreach(var p in hoops.hoops21Places)if(p!=null)
-                    Add31(Kind31.Game,p.state==1?p.home:p.anchor,p.name,"Pick up a basketball and shoot.","Score",80,p.state>=0);
+                    Add31(Kind31.Game,p.state==1?p.home:p.anchor,p.name,"Walk up to the ball. Take it near a hoop for games.","Score",80,p.state>=0);
             ReadSkips();
-            Add31(Kind31.Game,new Vector2(-179,-2922),"South Beach","Skip stones across the pond.","Record",80,done:RecordAt(skipRecords,0)>=5);
-            Add31(Kind31.Game,new Vector2(-370,-3014),"North Beach","Skip stones across the pond.","Record",80,done:RecordAt(skipRecords,1)>=5);
+            Add31(Kind31.Game,new Vector2(-179,-2922),"South Beach","Stand on the sand and line up a stone.","Record",80,done:RecordAt(skipRecords,0)>=5);
+            Add31(Kind31.Game,new Vector2(-370,-3014),"North Beach","Stand on the sand and line up a stone.","Record",80,done:RecordAt(skipRecords,1)>=5);
             Rooms19Host.Live?.Markers31(this);
             Shops15Host.Markers31(this);
             foreach(var shop in dealers124)
@@ -209,7 +210,7 @@ namespace Amherst
                 var yard=marks31[^1];yard.yard=true;marks31[^1]=yard;
             }
             if(shelter28View!=null)
-                Add31(Kind31.Job,shelter28Site.centre,"Gazebo in the woods",Shelter28Built?"Repaired, allegedly.":"Broken. Axe included.","$60",110,!shelter28State.paid,shelter28State.paid);
+                Add31(Kind31.Job,shelter28Site.centre,"Gazebo in the woods",Shelter28Built?"Repaired, allegedly.":"Find the axe in the stump. Bring logs to the sawhorse.","$60",110,!shelter28State.paid,shelter28State.paid);
         }
 
         internal bool Visible31(in Mark31 m)=>m.open&&!m.yard&&!m.grouped&&(m.objective||mode31==0||mode31==1&&(m.Rim||m.d2<40*40));
@@ -309,7 +310,7 @@ namespace Amherst
             if(Radar15RaceGate(out var gate))g.Add31(Kind31.Goal,gate,"Race gate","Pass through the next gate.","Race purse",150,active:true);
             if(!s.side15RaceBuilt)return;
             for(int i=0;i<Side15RaceCount;i++)
-                g.Add31(Kind31.Race,s.side15RaceStart[i],Side15RaceName[i],s.side15RaceNight[i]?"Night race. Stop at the grid.":"Stop at the grid to race.",
+                g.Add31(Kind31.Race,s.side15RaceStart[i],Side15RaceName[i],s.side15RaceNight[i]?"Night race. Stop a car at the grid.":"Stop a car at the grid to race.",
                     g.MaxPay31(Mathf.Max(Side15RacePrize[i]-s.side15RacePaid[i],Side15RacePrize[i]/4)),125,Rally21.Running<0&&!s.side15RaceOn&&!s.side15JobOn&&s.side15RacePath[i].Count>1,s.side15RaceWon[i]!=0,best74:s.side15Best[i]);
         }
     }
@@ -324,7 +325,9 @@ namespace Amherst
                 if(room.kind=="library")continue;
                 var entries=Doors(i);
                 if(entries.Length==0)continue;
-                game.Add31(Kind31.Shop,entries[0],room.title,room.kind,"Service",70,room.Open(Valley.Hour));
+                if(room.name==Store30.Room)
+                    game.Add31(Kind31.Shop,entries[0],room.title,"Gun counter in back   /   9 AM to 9 PM",room.Open(Valley.Hour)?"Open":"Closed",70);
+                else game.Add31(Kind31.Shop,entries[0],room.title,room.kind,"Service",70,room.Open(Valley.Hour));
             }
         }
     }
@@ -351,6 +354,22 @@ namespace Amherst
         internal int Kind31Index=>events16Kind;
         internal bool Joined31=>events16Joined;
         internal string Name31=>(uint)events16Kind<names31.Length?names31[events16Kind]:Quest84Of(events16Kind)?.Title??"Encounter";
-        internal string Description31=>events16Joined&&!string.IsNullOrEmpty(events16GoalLine)?events16GoalLine:"See what is happening nearby.";
+        internal string Description31=>events16Joined&&!string.IsNullOrEmpty(events16GoalLine)?
+            events16GoalLine==Events16AnswerPrompt?"Choose a reply.":events16GoalLine:
+            Scene124OnFoot?"Approach on foot.":events16Kind switch{
+            Events16Stranded or Events16Student or Events16Taxi or Events20LostStudent=>"Bring a car and offer a ride.",
+            Events16Dog=>"Follow Biscuit and whistle up close.",
+            Events16Bag or Events20Turkey=>"Catch the thief on foot or slow down alongside.",
+            Events20Influencer=>"Bring a car for the jump.",
+            Events20Prophet=>"Bring $20 to bet or $10 to tip.",
+            20 or 21=>"Meet on foot. The leader places the bet.",
+            28=>"Bring $10 to play.",
+            30 or 31 or 34=>"The leader needs to stop a car here.",
+            35=>"Park your own car by the curb and walk over.",
+            36 or 38 or 39=>"Step out and walk up to the marker.",
+            37=>"Tail him and photograph him three times.",
+            Events16Crates=>"Walk up to each crate before traffic gets there.",
+            Events16Sprint=>"Bring $10 and race on foot.",
+            _=>"Approach the marker to hear the offer."};
     }
 }

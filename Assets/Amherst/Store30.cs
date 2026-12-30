@@ -85,6 +85,9 @@ namespace Amherst
         }
         internal void Store30RackAway()=>store30Props.Finish();
 
+        internal void Hint132Counter(){
+            if(StreetStars==0&&arms29Held!=0)Arms29Draw(0);
+        }
         // Why the clerk will not serve just now, or null.
         internal string Store30Refuses()
             =>StreetStars>0?"The clerk will not serve you while the police are after you":

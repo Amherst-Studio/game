@@ -22,6 +22,7 @@ namespace Amherst
             var host=shops15Live;
             if(host==null||!host.shops15Ready||host.shops15Open||Valley.Failed("shops"))return false;
             var game=host.shops15Game;
+            game.Hint132Counter();
             var no=game.Store30Refuses();
             if(no!=null){game.Shops15Tell(no);return false;}
             host.rooms19Title=title;host.shops15Near=-1;host.shops15Kind=Shops15Places.Food;

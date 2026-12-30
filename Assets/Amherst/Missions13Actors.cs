@@ -393,20 +393,13 @@ namespace Amherst
         // The person close enough to speak to.
         int Missions13Listener(){
             if(missions13.State!=A13.State.Running||aboard14)return -1;
-            // Whoever the step wants spoken to comes before whoever merely stands nearer.
+            // Only a requested conversation can consume the talk button.
             foreach(var c in missions13.Now.Steps[missions13.StepIndex].Need){
                 if(c.Is!=A13.Is.Talk)continue;
                 var a=missions13Actors[c.Actor];
                 if(a.here&&!a.aboard&&Vector2.Distance(player,a.at)<=4)return c.Actor;
             }
-            int best=-1;float near=4;
-            for(int k=0;k<missions13.CastCount;k++){
-                var a=missions13Actors[k];
-                if(!a.here||a.aboard||a.kind!=A13.Stuff.Person)continue;
-                float d=Vector2.Distance(player,a.at);
-                if(d<=near){near=d;best=k;}
-            }
-            return best;
+            return -1;
         }
 
         // ---------------------------------------------------------------- movement

@@ -198,7 +198,8 @@ namespace Amherst
             game.StreetSetStars(0);
             game.Store30TestHold(Arms29.FirstGun);
             Act(counter);
-            Check(!Shops15Host.Store30Up,"gun in hand: not served");
+            Check(Shops15Host.Store30Up&&game.Store30Refuses()==null,"counter puts the gun away");
+            if(Shops15Host.Store30Up)Shops15Host.Rooms19Close();
             game.Store30TestHold(0);
             yield return Seconds(.5f);
 

@@ -1487,12 +1487,31 @@ namespace Amherst
                 Events16Fill(452,228,54,36,Events16Shade);
                 Events16Text(street.Remaining,458,232,48,28,14,Events16Gold,true);
             }
-            if(task&&events16Near.Length>0){
+            // A helper can arrive by bike while the leader is on foot.
+            string prompt=events16Near;
+            if(task&&!asking&&events16MarkOn){
+                var g=events16Game;
+                float d=(g.Events16Player-events16Mark).sqrMagnitude;
+                if(Scene124OnFoot&&d<36){
+                    if(!g.RacingPond84)prompt=Homecoming.Hint132Walk;
+                    else if(coop29Mirror>=0&&!g.Scene124LeaderNear(coop29Mirror,events16Kind,events16At))
+                        prompt="Wait for the leader to come back";
+                }
+                if(events16Kind>=Quest84First&&!events16Joined&&string.IsNullOrEmpty(prompt)&&d<64&&!Events16KeyTaken(g)&&!Events16Reach(g))
+                    prompt="Move closer to the marker";
+                if(events16Joined&&coop29Mirror<0){
+                    if(events16Kind==Events16Crates&&!g.Events16Walking&&d<22*22)prompt=Homecoming.Hint132Walk;
+                    if((events16Kind is Events16Stranded or Events16Student && d<144)||
+                       (events16Kind==Events20LostStudent&&d<169))
+                        prompt=g.Events16Walking?Homecoming.Hint132Car:Homecoming.Hint132Stop;
+                }
+            }
+            if(task&&!string.IsNullOrEmpty(prompt)){
                 events16Game.Task46();
                 float x=26,y=show128?112:228,w=420;
                 Events16Fill(x,y,w,36,Events16Shade);
                 Events16Fill(x,y,3,36,Events16Gold);
-                Events16Text(Events16Prompt(events16Near),x+12,y+4,w-20,28,14,Events16Milk,true);
+                Events16Text(Events16Prompt(prompt),x+12,y+4,w-20,28,14,Events16Milk,true);
             }
             else if(task&&events16Joined&&events16GoalLine.Length>0){
                 events16Game.Task46();

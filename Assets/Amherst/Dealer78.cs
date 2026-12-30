@@ -122,6 +122,12 @@ namespace Amherst
                     }
                 }
             }
+            if(!desk&&near78<0&&!loaned78&&!CandidoBusy&&!CandidoTalkable&&I1Tap(Cmd.Interact)){
+                foreach(var shop in dealers124)if((player-shop.Desk).sqrMagnitude<25){
+                    Hint132Notice(!walking||Bike29Riding||Coop16Riding?Hint132Walk:"Step closer to the desk   {Use}");
+                    break;
+                }
+            }
             if(!desk)greeted78=false;
             if(desk&&near78<0)near78=-2;
             if(QuestOn84&&(desk||near78>=0)){

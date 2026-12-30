@@ -322,7 +322,7 @@ namespace Amherst
             if(Heist29Press())return;
             if(!Tap(Key.E))return;
             if(missions13Near>=0){if(!window16&&!Events16First&&!(Missions13Turned(missions13Near)&&Shops15Host.Events16ShopWantsE))Missions13Ask(missions13Near);}
-            else{int k=Missions13Listener();if(k>=0)e.In.Talk=k;}
+            else{int k=Missions13Listener();if(k>=0)e.In.Talk=k;else Hint132Approach();}
         }
         // The offer engine checks prerequisites and cooldowns. Starting sets the scene.
         bool Missions13Waiting(int i)=>missions13.State==A13.State.Idle&&missions13.Open[i];
