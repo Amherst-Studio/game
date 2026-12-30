@@ -26,7 +26,40 @@ namespace Amherst
             }
             return count;
         }
+        // Recenter between rounds to isolate dispersion from the player's mouse compensation.
+        void Gun132Grouping(){
+            for(int row=Arms29.FirstGun;row<Arms29.Count;row++){
+                ref readonly var gun=ref Arms29.Rows[row];
+                if(!gun.automatic132)continue;
+                for(int mode=0;mode<4;mode++){
+                    bool sight=(mode&2)==0,running=(mode&1)!=0;
+                    float move=running?Mathf.Clamp01(M10JogSpeed/4):0;
+                    float bloom=0,kick=0,interval=1/gun.rate;
+                    int near=0,mid=0,far=0;
+                    bool inside=true;
+                    for(int round=1;round<=30;round++){
+                        float spread=Gun132Spread(in gun,sight,move,0,bloom,kick);
+                        var ray=Arms29Cone(Vector3.forward,spread,round*17);
+                        var slope=new Vector2(ray.x,ray.y)/ray.z;
+                        inside&=slope.magnitude<=Mathf.Tan(spread*Mathf.Deg2Rad)+.00001f;
+                        if(Gun132OnTarget(slope,15))near++;
+                        if(Gun132OnTarget(slope,30))mid++;
+                        if(Gun132OnTarget(slope,50))far++;
+                        bloom=Mathf.Min(gun.spreadMax,bloom+gun.spreadMore);
+                        kick=1;
+                        Gun132Settle(ref bloom,ref kick,interval,interval);
+                    }
+                    WheelCheck70(inside&&near>=mid&&mid>=far,
+                        $"gun132 {gun.hud} {(sight?"aim":"hip")} {(running?"run":"stand")}",
+                        $"15 m {near}/30, 30 m {mid}/30, 50 m {far}/30");
+                }
+            }
+        }
+        static bool Gun132OnTarget(Vector2 slope,float range)=>
+            Mathf.Abs(slope.x)*range<=Arms29.TargetHalfWidth&&Mathf.Abs(slope.y)*range<=Arms29.TargetHeight*.5f;
+
         IEnumerator CrossProbe70(){
+            Gun132Grouping();
             int held=arms29Held;
             bool eyes=onFootView;
             float lastWide=0;

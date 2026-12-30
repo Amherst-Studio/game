@@ -20,14 +20,13 @@ namespace Amherst
         }
         float CrossSpread70(){
             ref readonly var gun=ref Arms29.Rows[arms29Held];
-            float baseAngle=guns27Aiming?gun.spread:gun.hip;
-            // The extra kick falls away with the weapon, bloom settles more slowly.
-            return (baseAngle+crossMove70*(guns27Aiming?.4f:1))*(1-.25f*crossLow70)
-                +arms29Bloom+arms29Kick*gun.kick*.1f;
+            return Gun132Spread(in gun,Gun132Sight,crossMove70,crossLow70,arms29Bloom,arms29Kick);
         }
-        void CrossRay70(Vector3 muzzle,out Vector3 from,out Vector3 dir,out float least){
-            from=muzzle;dir=walker.forward;least=0;
-            if(!guns27Aiming)return;
+        static float Gun132Spread(in Arms29.Row gun,bool sight,float move,float low,float bloom,float kick){
+            float angle=sight?gun.spread:gun.hip;
+            return (angle+move*(sight?.4f:1))*(1-.25f*low)+bloom+kick*gun.kick*.1f;
+        }
+        void CrossRay70(out Vector3 from,out Vector3 dir,out float least){
             from=lens.transform.position;dir=lens.transform.forward;
             least=Mathf.Max(0,Vector3.Dot(walker.position+Vector3.up*(1.4f*PlayerSize)-from,dir));
         }
@@ -46,12 +45,10 @@ namespace Amherst
             blocked=true;
             if(obstruction.kind!=0)return obstruction;
             var hit=Guns27Trace(from,dir,least,range);
-            if(guns27Aiming){
-                // Check the muzzle even when the camera sees clear sky.
-                var line=(hit.kind==0?from+dir*range:hit.point)-muzzle;
-                var near=Guns27Block(muzzle,line.normalized,Mathf.Max(0,line.magnitude-.05f),true);
-                if(near.kind!=0)return near;
-            }
+            // A clear view over a wall still needs a clear path from the barrel.
+            var line=(hit.kind==0?from+dir*range:hit.point)-muzzle;
+            var near=Guns27Block(muzzle,line.normalized,Mathf.Max(0,line.magnitude-.05f),true);
+            if(near.kind!=0)return near;
             blocked=false;
             return hit;
         }
@@ -80,8 +77,8 @@ namespace Amherst
             float radius=0;
             if(!scope){
                 var muzzle=Guns27Muzzle;
-                CrossRay70(muzzle,out var from,out var dir,out float least);
-                int view=guns27Aiming?arms29Held:-arms29Held;
+                CrossRay70(out var from,out var dir,out float least);
+                int view=Gun132Sight?arms29Held:-arms29Held;
                 // Limit the town and crowd queries. Projection still tracks the camera every frame.
                 if(view!=crossMode70||Coop16Now>=crossNext70){
                     crossNext70=Coop16Now+1.0/30;crossMode70=view;
@@ -91,7 +88,6 @@ namespace Amherst
                         (Factions28Member(folks[hit.index])||!Guns27Spared(hit.index,folks[hit.index])))
                         &&(hit.point-muzzle).sqrMagnitude<=gun.range*gun.range;
                 }
-                if(!guns27Aiming)center=CrossProject70(crossTarget70?crossHit70.point:from+dir*gun.range);
                 if(crossBlocked70)stop=CrossProject70(crossHit70.point);
                 radius=H*.5f*Mathf.Tan(CrossSpread70()*Mathf.Deg2Rad)/Mathf.Tan(lens.fieldOfView*.5f*Mathf.Deg2Rad);
                 radius=Mathf.Round(radius*scale)/scale;
@@ -135,8 +131,8 @@ namespace Amherst
                         }
                     }else if(mode70!=0){
                         bool small=mode70==1;
-                        float gap=Mathf.Max(small?5:8,radius70);
-                        Strokes70(p,center70,gap-(edge?1:0),gap+(small?5:9)+(edge?1:0),false);
+                        float gap=radius70;
+                        Strokes70(p,center70,Mathf.Max(0,gap-(edge?1:0)),gap+(small?5:9)+(edge?1:0),false);
                         if(small){
                             p.fillColor=p.strokeColor;
                             p.BeginPath();p.Arc(center70,edge?2.5f:1.5f,ArcAngle70.Degrees(0),ArcAngle70.Degrees(360));p.Fill();

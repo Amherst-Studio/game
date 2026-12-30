@@ -526,11 +526,11 @@ namespace Amherst
                 // Aim allows strafing. Keep the approach and takeoff used by traversal and carried loads.
                 ResetStep33();
                 want=Hoops21Host.Hoops21Speed(want*shelter28Pace);
-                if(guns27Aiming)want=Mathf.Min(want,M10WalkSpeed);
+                if(guns27Aiming)want=Mathf.Min(want,Gun132Pace);
                 want*=drag;
                 float rate=want<.01f?Move10Brake(speed):want<speed-.05f?7f:speed<1.6f?9f:5.5f;
                 m10Vel=Vector2.MoveTowards(m10Vel,input*want,rate*dt);
-                if(pushing)bodyAngle=Mathf.SmoothDampAngle(bodyAngle*Mathf.Rad2Deg,Heading(input)*Mathf.Rad2Deg,ref m10TurnSpeed,.09f,900,dt)*Mathf.Deg2Rad;
+                if(pushing&&!guns27Aiming)bodyAngle=Mathf.SmoothDampAngle(bodyAngle*Mathf.Rad2Deg,Heading(input)*Mathf.Rad2Deg,ref m10TurnSpeed,.09f,900,dt)*Mathf.Deg2Rad;
                 else m10TurnSpeed=0;
                 move=m10Vel*dt;
             }
