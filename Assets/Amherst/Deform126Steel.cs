@@ -12,6 +12,7 @@ namespace Amherst
         internal Vector3 lamp,dent152Tail;
         internal float dent152Axle,dent152Radius,dent156InnerTread;
         internal int flags;
+        internal bool dent214Sport;
         // The first panel can start as soon as the solver finishes.
         internal void Deform129Finish(S.Result result){
             bend=result;
@@ -59,9 +60,10 @@ namespace Amherst
                 press+=shoulder*(Dent152Ramp((.77f-run)/.48f)-press);
                 // A diagonal ridge runs out into a shorter return fold behind the lamps.
                 float seam=run-(front?.59f:.48f)+.12f*x/width+.13f*corner*p.x;
-                float halfWave=Math.Max(.145f,1.52f*dent208Edge);
-                float ridge=Unit(1-Abs(seam)/Math.Max(.44f,halfWave));
-                float returnFold=Unit(1-Abs(seam+Math.Max(.27f,halfWave))/halfWave);
+                // A long diagonal must not push the return fold past the bumper.
+                float halfWave=Math.Min(.21f,Math.Max(.145f,.8f*dent208Edge));
+                float ridge=Unit(1-Abs(seam)/.44f);
+                float returnFold=Unit(1-Abs(seam+.27f)/halfWave);
                 float crown=(.51f-.15f*Dent152Ramp(x/width))*ridge;
                 d.z=-sign*depth*press*(1-.16f*belt);
                 d.y=depth*(belt*(crown-.115f*returnFold+.11f*corner*press)-.09f*(1-belt)*press);

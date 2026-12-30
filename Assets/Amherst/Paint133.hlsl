@@ -178,4 +178,15 @@ if (painted)
     float ground152 = 1 - smoothstep(-.055,.085,reflected152);
     OutOcclusion *= 1 - .64 * ground152 * day152;
 }
+// Detached skins retain the original outward normals and paint on the outside.
+if (Paint133State.w > 0 && dot(OutNormalWS,camDelta) < 0)
+{
+    OutNormalWS = -OutNormalWS;
+    OutBaseColor = float3(.055,.062,.069);
+    OutMetallic = .72;
+    OutSmoothness = .34;
+    OutCoatMask = 0;
+    OutOcclusion = 1;
+    OutEmission = 0;
+}
 

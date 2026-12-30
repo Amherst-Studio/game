@@ -113,6 +113,7 @@ namespace Amherst
     internal struct Deform126Cut : IJob
     {
         [ReadOnly] internal NativeArray<Vector3> rest,work,normals;
+        [ReadOnly] internal NativeArray<Vector3> dent214Flat;
         [ReadOnly] internal NativeArray<Vector4> uv;
         [ReadOnly] internal NativeArray<int> triangles,dent151Island,dent152Outboard;
         [WriteOnly] internal NativeArray<int> visible;
@@ -124,7 +125,7 @@ namespace Amherst
         internal bool pane,lens,flap;
         internal int dent154PaintEnd;
         Deform126Vertex Vertex(int i)=>new Deform126Vertex{point=frame.MultiplyPoint3x4(work[i]),
-            normal=frame.MultiplyVector(normals[i]).normalized,uv=uv.Length>0?uv[i]:default};
+            normal=frame.MultiplyVector(normals[i]).normalized,uv=uv[i]};
         void Deform127Crack(int i,Vector3 center,bool side,float sign){
             var v=Vertex(i);
             v.normal*=sign;
@@ -169,8 +170,21 @@ namespace Amherst
                     if(cap!=0&&cap==form.Tear(b,lens)&&cap==form.Tear(c,lens))torn=cap;
                 }
                 if(!pane){
+                    bool mirror=torn==S.LeftMirror||torn==S.RightMirror;
+                    if(mirror&&form.dent214Sport){
+                        // The door skin and its molding cross the mount but stay inside the mirror cap.
+                        float reach=face<0?Math.Min(Math.Abs(a.x),Math.Min(Math.Abs(b.x),Math.Abs(c.x))):
+                            Math.Abs(frame.MultiplyPoint3x4(rest[dent152Outboard[i]]).x);
+                        if(reach<form.width+.012f)torn=0;
+                    }
                     int hoodStart=output.hood.Length;
                     var x=Vertex(i);var y=Vertex(j);var z=Vertex(k);
+                    if(mirror&&torn!=0){
+                        // Loose faces use their rest positions, so use the matching normals too.
+                        x.normal=frame.MultiplyVector(dent214Flat[i]).normalized;
+                        y.normal=frame.MultiplyVector(dent214Flat[j]).normalized;
+                        z.normal=frame.MultiplyVector(dent214Flat[k]).normalized;
+                    }
                     // A long hood triangle can have its center inside the lamp socket.
                     bool painted=t<dent154PaintEnd;
                     if(painted&&(torn==S.DropL126||torn==S.DropR126))torn=0;

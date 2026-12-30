@@ -297,6 +297,8 @@ namespace Amherst
             if(dent152Indices!=null)mesh.SetIndices(dent152Indices,MeshTopology.Triangles,0);
             else mesh.SetIndices(ids,MeshTopology.Triangles,0);
             if(trim>0)mesh.SetSubMeshes(new[]{new SubMeshDescriptor(0,coat),new SubMeshDescriptor(coat,trim)});
+            // Raw vertex uploads leave single-range glass and shells without a bounds refresh.
+            else mesh.RecalculateBounds();
             mesh.UploadMeshData(!keep);
             return mesh;
         }
