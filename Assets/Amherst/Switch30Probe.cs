@@ -927,7 +927,9 @@ namespace Amherst {
             double began=now-Switch30Clock;
             if(!glide)now=switch31Release;
             // A development build also says what Unity itself did in a long frame.
-            using var hitch=!glide&&Valley.Has("-hitchMarks")?new Hitch36(true):null;
+            // -flightPhases splits every slow frame by engine phase, in a release build too. Its setup is part of the first frame.
+            bool phases=!glide&&Valley.Has("-flightPhases");
+            using var hitch=phases?new Hitch36(true,true):!glide&&Valley.Has("-hitchMarks")?new Hitch36(true):null;
             hitch?.Begin(name,player,0);
             while(true){
                 yield return Switch30Frame;
@@ -1006,6 +1008,10 @@ namespace Amherst {
                 yield return null;
             }
             water140.Report(name);
+            if(phases){
+                hitch.Stop();
+                hitch.Hitch130Report(Path.Combine(TestFolder,"phases-"+name+".txt"),name);
+            }
             if(!glide){
                 Load13.On=false;
                 Debug.Log($"AMHERST flight31 {name} peak ms start={worst[Load13.FlightStart]:F2} floor={worst[Load13.FlightFloor]:F2} "+
