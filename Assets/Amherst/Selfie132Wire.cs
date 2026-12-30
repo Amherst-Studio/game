@@ -1,4 +1,5 @@
 using System;
+using Unity.Collections;
 using Amherst.Net16;
 using UnityEngine;
 
@@ -81,7 +82,7 @@ namespace Amherst
         int Selfie132Video{
             get{
 #if AMHERST_TESTS
-                if(selfie132Testing)return Selfie132TestMask();
+                if(selfie132Testing)return Selfie132TestMask()&selfie138Video;
 #endif
                 return talk132Video&Selfie132Call;
             }
@@ -125,12 +126,14 @@ namespace Amherst
             if(!coop16Client)s.recipients=mask&~1;
         }
 
-        void Selfie132Queue(byte[] jpeg,int audience){
-            if(!coop16On||audience==0||jpeg==null||!Selfie132Jpeg(jpeg,jpeg.Length))return;
+        void Selfie132Queue(NativeArray<byte> jpeg,int audience){
+            if(!coop16On||audience==0||jpeg.Length<128||jpeg.Length>Selfie132Max)return;
             int me=Coop16Me;
             var s=Selfie132Get(me,audience);
             if(s.generation<0||s.recipients!=0&&Coop16Now-s.received<.22)return;
-            Buffer.BlockCopy(jpeg,0,s.ready,0,jpeg.Length);
+            NativeArray<byte>.Copy(jpeg,0,s.building,0,jpeg.Length);
+            if(!Selfie132Jpeg(s.building,jpeg.Length))return;
+            (s.ready,s.building)=(s.building,s.ready);
             s.complete=++selfie132Sequence;s.bytes=jpeg.Length;s.received=Coop16Now;
             s.recipients=coop16Client?1:audience;
         }

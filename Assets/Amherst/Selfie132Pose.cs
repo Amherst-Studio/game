@@ -81,6 +81,10 @@ namespace Amherst
                 Guns27Box(origin,ray,car.position+car.forward*OwnOffset78,f,
                     OwnLength78+.12f,OwnWidth78+.12f,0,ref best,2.1f);
             }
+            return Selfie138Sweep(origin,ray,best,range);
+        }
+
+        float Selfie138Sweep(Vector3 origin,Vector3 ray,float best,float range){
             selfie132Hits??=new RaycastHit[12];
             int count=Physics.SphereCastNonAlloc(origin,.086f,ray,selfie132Hits,best,
                 Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
@@ -105,7 +109,10 @@ namespace Amherst
             var front=Vector3.ProjectOnPlane(frame.forward,up).normalized;
             if(front.sqrMagnitude<.9f)return false;
             var side=Vector3.Cross(up,front);
-            var arm=mounted?front*.56f+side*.16f-up*.055f:front*1.21f+side*.22f+up*.135f;
+            // Stay inside the seat bay even when the car has only a solid hull collider.
+            int seat=Coop16Riding?Coop29SeatNumber(coop16Seat):1;
+            float inward=seat==1?.09f:-.09f;
+            var arm=mounted?front*.38f+side*inward-up*.025f:front*1.21f+side*.22f+up*.135f;
             // Smooth the head in body space so a moving car never leaves the camera behind.
             var local=frame.InverseTransformPoint(eyes);
             float ease=1-Mathf.Exp(-12*Mathf.Clamp(Time.unscaledDeltaTime,.08f,.2f));
@@ -117,7 +124,11 @@ namespace Amherst
             if(selfie132Tracked&&!mounted)desired+=Vector3.ClampMagnitude((selfie132Eye-desired)*.18f,.09f);
             var ray=(desired-eyes).normalized;
             float distance=(desired-eyes).magnitude;
-            if(!mounted)distance=Selfie132Clearance(eyes,ray,distance);
+            if(mounted){
+                // The map's car boxes include the seat. Sweep actual cabin obstacles instead.
+                distance=Mathf.Min(distance,.41f);
+                distance=Selfie138Sweep(eyes,ray,distance,distance);
+            }else distance=Selfie132Clearance(eyes,ray,distance);
             for(int i=0;i<face127Live.Count;i++){
                 var head=face127Live[i].head;
                 if(!head||head==rig.head)continue;
@@ -133,7 +144,7 @@ namespace Amherst
             float drop=Mathf.Min(mounted?.105f:.19f,distance*.16f);
             var direction=Vector3.Lerp(eyes,focus,Mathf.Clamp01(distance)) - up*drop - selfie132Eye;
             selfie132Camera.transform.SetPositionAndRotation(selfie132Eye,Quaternion.LookRotation(direction,up));
-            selfie132Camera.fieldOfView=mounted?68:Mathf.Lerp(80,60,Mathf.InverseLerp(.3f,1,distance));
+            selfie132Camera.fieldOfView=mounted?82:Mathf.Lerp(80,60,Mathf.InverseLerp(.3f,1,distance));
             return true;
         }
     }
