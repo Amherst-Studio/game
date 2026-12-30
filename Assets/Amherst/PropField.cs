@@ -19,6 +19,7 @@ namespace Amherst
             public Vector3 center;
             public int type;
             public long postKey;
+            internal Sit215Bench seat215;
         }
         // The placements of a cell. Taking one out takes its object away in the same frame (SolidWorld, a struck prop).
         public sealed class Items{
@@ -27,16 +28,16 @@ namespace Amherst
             public int Count=>list.Count;
             public Item this[int i]=>list[i];
             public void Add(Item item)=>list.Add(item);
-            public void RemoveAt(int i){list.RemoveAt(i);solid18?.Remove(i);}
+            public void RemoveAt(int i){list[i].seat215?.Remove();list.RemoveAt(i);solid18?.Remove(i);}
         }
         public sealed class Bucket{
             public readonly Items items=new Items();
             internal bool seen18;
             public Bounds bounds;
             public bool empty=true;
-            public void Add(int type,Matrix4x4 pose,float height,float radius,long postKey=0){
+            public void Add(int type,Matrix4x4 pose,float height,float radius,long postKey=0,Sit215Bench seat215=null){
                 var c=new Vector3(pose.m03,pose.m13+height*.5f,pose.m23);
-                items.Add(new Item{pose=pose,center=c,type=type,postKey=postKey});
+                items.Add(new Item{pose=pose,center=c,type=type,postKey=postKey,seat215=seat215});
                 var b=new Bounds(c,new Vector3(radius*2,height,radius*2));
                 if(empty){bounds=b;empty=false;}else bounds.Encapsulate(b);
             }
@@ -84,6 +85,7 @@ namespace Amherst
             var far=Solid18.Stand(near.transform,"Far",k.far,m,item.pose,ShadowCastingMode.Off);
             Solid18.Reach(near.gameObject,near.transform.InverseTransformPoint(item.center),NearRange*scale,near,k.reach*scale,far);
             if(item.postKey!=0&&Homecoming.Game?.solid8?.broken.Contains(item.postKey)==true)near.gameObject.SetActive(false);
+            if(item.seat215!=null&&k.near.vertexCount>0&&k.far.vertexCount>0)item.seat215.Bind(near);
             return near.gameObject;
         });
         public float Height(int type)=>kinds[type].height;
@@ -92,8 +94,8 @@ namespace Amherst
             if(!cells.TryGetValue(key,out var bucket))cells[key]=bucket=new Bucket();
             return bucket;
         }
-        public void Add(Bucket bucket,int type,Matrix4x4 pose,long postKey=0){
-            var k=kinds[type];bucket.Add(type,pose,k.height,k.radius,postKey);
+        public void Add(Bucket bucket,int type,Matrix4x4 pose,long postKey=0,Sit215Bench seat215=null){
+            var k=kinds[type];bucket.Add(type,pose,k.height,k.radius,postKey,seat215);
         }
         internal void Show30(Vector2Int cell,long key,bool stand){
             if(!cells.TryGetValue(cell,out var bucket))return;
@@ -116,13 +118,18 @@ namespace Amherst
                 }
             }
         }
+        static void Release215(Bucket bucket){
+            var items=bucket.items;
+            for(int i=0;i<items.Count;i++)items[i].seat215?.Remove();
+            items.solid18?.Release();
+        }
         public void Drop(Vector2Int key){
-            if(cells.TryGetValue(key,out var old))old.items.solid18?.Release();
+            if(cells.TryGetValue(key,out var old))Release215(old);
             cells.Remove(key);
         }
         internal void Replace13(Vector2Int key,Bucket bucket){Drop(key);cells[key]=bucket;}
         public void Clear(){
-            foreach(var bucket in cells.Values)bucket.items.solid18?.Release();
+            foreach(var bucket in cells.Values)Release215(bucket);
             cells.Clear();
         }
 

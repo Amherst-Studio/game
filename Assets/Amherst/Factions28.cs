@@ -312,9 +312,10 @@ namespace Amherst
             f.pace=walks?1:0;f.speed=walks?Mathf.Max(.6f,factions28Gait[i]):1.1f;
             if(far>0&&!m.seated){f.phase=Mathf.Repeat(f.phase+far/Folk9Stride(f),1);m.phase=f.phase;}
             f.lift=Mathf.MoveTowards(f.lift,folkWalks.Kind(m.map)!=FolkWalks.None?folkWalks.Lift(m.map):0,2*dt);
-            f.state=m.seated?FolkState.Sitting:walks?FolkState.Walking:FolkState.Standing;
+            bool seated215=m.seated&&(m.map-m.goal).sqrMagnitude<.25f&&Sit215Yard(m.goal);
+            f.state=seated215?FolkState.Sitting:walks?FolkState.Walking:FolkState.Standing;
             bool phone=m.pose==Life21Pose.Film;                    // Film means: on the phone
-            f.act=m.seated?Doing.Sit:phone?Doing.Phone:Doing.None;
+            f.act=seated215?Doing.Sit:phone?Doing.Phone:Doing.None;
             var pose=m.down?Life21Pose.Winded:m.seated||phone?Life21Pose.None:m.pose;
             if(f.life21Pose!=pose){f.life21Pose=pose;f.life21PoseIn=0;}
             // The sixth member watches without a guard pose. Save the five rigs for fighters.

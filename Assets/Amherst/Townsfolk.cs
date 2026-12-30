@@ -304,6 +304,7 @@ namespace Amherst
             if(f.near>=0)FolkRelease(f.near);
             if(f.partner>=0&&folks[f.partner].partner==i)folks[f.partner].partner=-1;
             f.wearer105=-1;
+            f.sit215Bench=null;f.sit215Revision=-1;
             f.alive=false;f.partner=-1;folkAlive--;
         }
 
@@ -679,6 +680,7 @@ namespace Amherst
             float wanted=1;
             f.clock-=dt;f.think-=dt;f.look2+=dt;
             if(f.seasonLift22!=0){f.lift-=f.seasonLift22;f.seasonLift22=0;}
+            if(f.state==FolkState.Sitting&&f.faction28==0)Sit215Validate(f);
             if(f.curb100!=default&&f.rag==null){
                 Vector2 way=f.curb100;f.curb100=default;
                 f.heading=FolkTurn(f.heading,Heading(way),6*dt);

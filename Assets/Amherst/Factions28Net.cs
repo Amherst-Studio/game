@@ -575,6 +575,7 @@ namespace Amherst
                 m.swing=(byte)b.swing;m.blow=(byte)b.blow;m.hurt=(byte)b.hurt;m.pace=b.pace>1?0:b.pace;
                 int hit132=Mathf.RoundToInt(b.pace*127)-128;
                 var at=centre+new Vector2(b.x,b.y);
+                if(m.seated)Sit215YardMirror(m,at);
                 var track=factions28NetTracks[i];
                 if(!m.present){track.Clear();continue;}
                 if(!was){

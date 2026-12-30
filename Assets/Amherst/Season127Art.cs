@@ -54,7 +54,7 @@ namespace Amherst
                     nod=10*sway;
                 }
             }else if(folk==0){
-                if(a){
+                if(a&&Events16Host.Sit215Season(kind)){
                     float sit=Mathf.SmoothStep(0,1,(t-1.6f)*.74f);
                     var hips=rig.pelvis.position;
                     rig.seat.Apply(.3f,sit,.32f);
@@ -92,6 +92,7 @@ namespace Amherst
         internal Vector3 Season127Seat=>Season127Point(new Vector3(0,.566f,-.862f));
         internal Vector3 Season127Handle=>Season127Point(new Vector3(.804f+2.07f*Season127Roll,.756f,-.952f));
 
+        internal static bool Sit215Season(int kind)=>Quest84Of(kind) is Season127Story s&&s.Sit215Ready;
         abstract partial class Season127Story
         {
             readonly Dictionary<string,Transform> parts=new();
@@ -103,6 +104,7 @@ namespace Amherst
             Renderer[] imported,near,far;
             int index,high,low,previous=-1;
             bool ready;
+            internal bool Sit215Ready=>ready&&root&&root.gameObject.activeInHierarchy;
             string spoken;
             float T=>host.Season127Time;
             bool A=>Phase is First or ReplyA;

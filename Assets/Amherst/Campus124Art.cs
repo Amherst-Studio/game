@@ -44,7 +44,7 @@ namespace Amherst
                     Grip77(rig.left,rig.left.upper.position+f*.47f+u*(.46f*reach+.07f*Mathf.Sin(t*5)),-r-u,f,u,.03f);
                     if(act==11)tr.position+=u*(.074f*reach);
                     break;
-                case 10:
+                case 10 when Events16Host.Sit215Campus(kind):
                     var hip=rig.pelvis.position;
                     rig.seat.Apply(.3f,1,.32f);
                     tr.position+=hip-rig.pelvis.position-u*.41f;
@@ -82,6 +82,7 @@ namespace Amherst
                 Quaternion.Euler(0,events16Prop[0].face*Mathf.Rad2Deg,0)*new Vector3(-1.38f,1.41f+Campus124Press(Campus124Clock),-.119f);
         }
 
+        internal static bool Sit215Campus(int kind)=>Quest84Of(kind) is StoryCampus124 s&&s.stage?.Visible==true;
         sealed class StageCampus124
         {
             static readonly string[] counter={"Counter","Receiver","Seal","Wheel","Ribbon","Tail","Bell","Pause"};
@@ -225,8 +226,8 @@ namespace Amherst
                     parts[i].localScale=Vector3.one;Show(i,true);
                 }
             }
-#if AMHERST_TESTS
             internal bool Visible=>root&&root.activeSelf&&ready;
+#if AMHERST_TESTS
             internal Vector3 Position(int i)=>parts[i].localPosition;
             internal bool Shown(int i)=>parts[i].gameObject.activeSelf;
 #endif

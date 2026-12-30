@@ -13,10 +13,12 @@ namespace Amherst
             float t=h.Wild127Time,w=Mathf.Sin(t*4);
             bool second=act is 10 or 12,final=act is >=9 and <=12;
             bool sitting=kind==61&&folk==1&&(!second||t<.55f);
-            if(sitting){
+            float sit215=rig.steps48.seat48=Mathf.MoveTowards(rig.steps48.seat48,
+                sitting&&Events16Host.Sit215Chair?1:0,4*dt);
+            if(sit215>0){
                 var hip=rig.pelvis.position;
-                rig.seat.Apply(.3f,1,.32f);
-                b.position+=hip-rig.pelvis.position-u*.408f;
+                rig.seat.Apply(.3f,sit215,.32f);
+                b.position+=hip-rig.pelvis.position-u*(.408f*sit215);
             }
             if(folk==0&&act==0&&kind!=61)Wave31(rig,Mathf.Repeat(t,2.4f));
             else{
@@ -51,6 +53,7 @@ namespace Amherst
 
     public sealed partial class Events16Host
     {
+        internal static bool Sit215Chair=>Quest84Of(61) is ShowWild127 show&&show.Sit215Ready;
         internal float Wild127Time=>events16Prop[0].speed+(events16Phase is 11 or 12?4.6f:0);
         internal Vector3 Wild127World(Vector3 point)=>events16Game.TownData.World(events16At,events16Game.TownView.WalkLift(events16At))+
             events16Game.TownData.Orientation(events16At,events16Prop[0].face)*point;
@@ -74,6 +77,7 @@ namespace Amherst
             int made,cue=-1;
             bool ready;
             Transform chair;
+            internal bool Sit215Ready=>Showing&&chair&&chair.childCount>0&&chair.GetChild(0).gameObject.activeInHierarchy;
             protected abstract string[] Names{get;}
             protected abstract void Animate(Homecoming g);
             internal bool Showing=>ready&&root&&root.gameObject.activeSelf;
