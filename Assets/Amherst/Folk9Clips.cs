@@ -319,7 +319,8 @@ namespace Amherst
     {
         public Folk9Foot left,right;
         public float sink,sinkSpeed;
-        internal Vector3 shift443,shiftRate443;
+        internal Vector3 shift443,shiftRate443,facing443;
+        internal float stageTime443;
         internal float sink347=>-shift443.y;
         public Vector3 was;
         float floor,floorSpeed,anim124Drop,anim124DropRate;
@@ -331,7 +332,11 @@ namespace Amherst
             return anim124Drop=Mathf.Max(anim124Drop,target-slack);
         }
         bool stood;
-        public void Clear(){left.Clear();right.Clear();sink=sinkSpeed=floorSpeed=anim124Drop=anim124DropRate=0;shift443=shiftRate443=default;stood=false;}
+        public void Clear(){
+            left.Clear();right.Clear();
+            sink=sinkSpeed=floorSpeed=anim124Drop=anim124DropRate=stageTime443=0;
+            shift443=shiftRate443=facing443=default;stood=false;
+        }
         // The height the hips stand over: on the line from the shoe behind to the one ahead, a little before the hips, so that
         // a slope stays a slope. Never more than 3.5 cm under the shoe that stands lowest. aheadA, aheadB: metres before the hip.
         public float Floor(float height,in Folk9Step a,in Folk9Step b,float aheadA,float aheadB,float walking,float dt){
@@ -355,7 +360,8 @@ namespace Amherst
         float anim128Yaw,anim128Twist,anim128Lip;
         float swing308,level308,settle335,turnFade335;
         internal float rawFlex321,flex321,change347;
-        internal float error443,rate443;
+        internal float error443,rate443,stride443,shelfFlex443,entryRate443;
+        internal bool brace443;
         internal bool sampled321;
         internal Vector3 pole321;
         bool missed308;
@@ -407,6 +413,7 @@ namespace Amherst
             if(locked){
                 locked=false;
                 swing308=1;
+                stride443=1;
                 // Keep the swing relative to the hips as the other shoe takes the weight.
                 slip328=ankleWas-raw328-(stage?Vector3.zero:hips);
                 turn328=facing308*Quaternion.Inverse(rawTurn328);
@@ -455,7 +462,8 @@ namespace Amherst
         float ground,under;
         bool grounded,anim124WasDown;
         public void Clear(){locked=grounded=anim124WasDown=missed308=sampled321=false;pole321=default;swing308=settle335=turnFade335=step=air=tiptoe=0;offset=default;lift=0;turn=0;pointed=false;
-            error443=rate443=0;
+            error443=rate443=stride443=shelfFlex443=entryRate443=0;
+            brace443=false;
         }
         // The clip twists a planted shoe round its ankle, which sweeps the toe over the ground: hold it still.
         // Call before Solve, and give Solve the turned toe.
