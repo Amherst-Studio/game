@@ -330,11 +330,13 @@ namespace Amherst {
                 if(stage.HasValue&&float.IsNaN(stage.Value))floor=sole;
                 else{
                     var point=onToe?b:a;
-                    var tread=point;
+                    // Move277Tread expects the heel and shifts forward to the sole center.
+                    var tread=a;
                     bool stairs=!stage.HasValue&&town!=null&&town.Move277Tread(ref tread,root.forward);
                     floor=stage??(stairs?tread.y:guest?GuestFloor48(point,root.position.y):FootSurface(point));
                     // A shoe still high in the air, such as over a curb, has not landed yet.
-                    if(sole-floor>.19f)return foot.Release308(a,ref rotation,dt,false);
+                    // A stair tread below the hips can sit past 19 cm within HipRoom335's 28 cm drop.
+                    if(sole-floor>(stairs?.28f:.19f))return foot.Release308(a,ref rotation,dt,false);
                 }
             }
             var goal=foot.Hold(a,b,onToe,floor,sole,dt,ref rotation);
