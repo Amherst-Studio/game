@@ -141,7 +141,7 @@ namespace Amherst
             if(to==Screen14.Home){depth14=0;stack14[0]=to;return;}
             if(fresh){stack14[0]=Screen14.Home;}
             if(stack14[depth14]!=to){if(depth14<stack14.Length-1)depth14++;stack14[depth14]=to;}
-            if(to==Screen14.Journal)Tab74(HasQuest74||Running74||SideRunning74?0:1);
+            if(to==Screen14.Journal)Tab74(HasQuest74||Running74||SideRunning74||QuestOn84?0:1);
             else if(to!=Screen14.Contacts&&to!=Screen14.Messages&&to!=Screen14.Settings&&to!=Screen14.Vehicles){
                 focus14[(int)to]=0;scroll14[(int)to]=0;
             }

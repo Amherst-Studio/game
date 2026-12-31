@@ -106,6 +106,8 @@ namespace Amherst
             if(box.collider&&box.collider.enabled!=near)box.collider.enabled=near;
         }
         void Coop29RefreshBoxes(){
+            // The dedicated server runs this tick without drawing a wardrobe.
+            if(!coop16Client)Lord128Flush();
             int was=coop29SolidCount;coop29SolidCount=0;
             for(int id=0;id<coop16Guests.Length;id++){
                 var g=coop16Guests[id];if(id==Coop16Me||!g.here||!g.heard)continue;

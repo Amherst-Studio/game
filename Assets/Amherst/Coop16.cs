@@ -288,6 +288,7 @@ namespace Amherst
                     case C16Folk:Coop16HearFolk(from,r);break;
                     case C16Police:if(fromHost)Coop16HearPolice(r);break;
                     case C16Mission:if(fromHost)Coop16HearMission(r);break;
+                    case C16Lord124:Lord124Hear(from,r);break;
                     case C16Event:if(fromHost)Coop16HearEvent(r);break;
                     case C16Punch:case C16Crime:case C16Outcome:case C16Hurt:case C16Arrest:
                     case C29Shot:case C29Fired:case C29Ask:case C29Say:case C29Scene:
