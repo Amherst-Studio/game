@@ -349,7 +349,7 @@ namespace Amherst
             Coop28Days();
             if(coop16==null)return;
             coop16.Update(Coop16Now);
-            if(coop16On)Talk132Tick(Time.unscaledDeltaTime);
+            if(coop16On&&coop16.State!=Net16State.Failed)Talk132Tick(Time.unscaledDeltaTime);
             if(coop16==null)return;
             if(coop16.State==Net16State.Searching&&page!=Coop16PageId){Coop16Stop();return;}
             if(coop16.State==Net16State.Failed){

@@ -327,7 +327,7 @@ namespace Amherst
             for(int id=0;id<Net16Session.MaxPeers;id++){
                 string name;float ping;
                 if(host){var p=coop16.Peers[id];if(!p.Live)continue;name=p.Name;ping=p.Ping;}
-                else{var g=coop16Guests[id];if(!g.here&&id!=Coop16Me)continue;name=g.name.Length==0?coop16MyName:g.name;ping=id==Coop16Me?coop16.Peers[0].Ping:g.ping;}
+                else{var g=coop16Guests[id];if(!g.here&&id!=Coop16Me)continue;name=g.name.Length>0?g.name:id==Coop16Me?coop16MyName:"Player";ping=id==Coop16Me?coop16.Peers[0].Ping:g.ping;}
                 var item=i5aPlayers[row];
                 I5aShow(item,true);
                 if(name132Rows[row]!=name||i5aPeerIds[row]!=id){
