@@ -223,7 +223,9 @@ namespace Amherst
             gfx15Mirror.mode.Override(o.reflect==0?ScreenSpaceReflectionVolumeSettings.ReflectionMode.Disabled:
                 ScreenSpaceReflectionVolumeSettings.ReflectionMode.OpaquesAndTransparents);
             gfx15Mirror.maxRayLength.Override(o.reflect==2?90:60);
-            gfx15Mirror.roughnessScale.Override(-3);        // as Unity has it, trees on a wet road melt into one dark smudge beside the car
+            // Keep the existing half-size trace. Give thin hits more tolerance and filter the gaps.
+            gfx15Mirror.objectThickness.Override(.02f);
+            gfx15Mirror.roughnessScale.Override(-1);
             Ao28Apply(o);
             if(!Valley.Has("-quality"))Valley.Quality=o.crowd;
             Neighborhood.gfx15Leaf=o.plants==0?3.5f:o.plants==1?1.6f:1;      // 2: trees change to simpler shapes at 70 % of the distance
