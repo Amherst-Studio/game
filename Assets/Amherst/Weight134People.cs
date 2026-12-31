@@ -117,7 +117,7 @@ namespace Amherst
             }
             Weight134PeopleGround(ref p);
             ref var b=ref p.body;
-            bool stopped=!p.free&&(f.state==FolkState.Standing||f.state==FolkState.Waiting||f.pace<p.pace-.005f);
+            bool stopped=!p.free&&(f.state==FolkState.Standing||f.state==FolkState.Waiting||f.cine132Wait||f.pace<p.pace-.005f);
             bool clear=travel>.0001f;
             float demand=clear&&!stopped?Mathf.Min(4.4f,travel/dt):0;
             float goal=demand>0?Heading(proposal):f.heading;

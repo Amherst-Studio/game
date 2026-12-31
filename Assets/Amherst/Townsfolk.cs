@@ -24,6 +24,7 @@ namespace Amherst
             internal Vector2 curb100,guard100,otherGuard100;
             internal int slot100;
             internal float seekAgain107;
+            internal bool cine132Wait;
         }
         // Four separated crowds, with room for encounters and all twelve faction members.
         internal const int FolkCapacity=352;
@@ -352,6 +353,7 @@ namespace Amherst
             return true;
         }
         bool FolkFree(Vector2 p,float gap){
+            if(cine351Count>0&&Cine351Inside(p))return false;
             for(int i=0;i<folks.Length;i++)if(folks[i].alive&&(folks[i].map-p).sqrMagnitude<gap*gap)return false;
             return (p-player).sqrMagnitude>2.2f*2.2f;
         }
@@ -467,7 +469,7 @@ namespace Amherst
             var f=folks[slot];
             f.alive=true;folkAlive++;f.Rag10Fresh();
             f.id=++folkSerial;
-            f.curb100=f.guard100=f.otherGuard100=default;f.slot100=slot;f.seekAgain107=0;
+            f.curb100=f.guard100=f.otherGuard100=default;f.slot100=slot;f.seekAgain107=0;f.cine132Wait=false;
 #if AMHERST_TESTS
             Hitch36.Current?.Person(f.id);
 #endif
@@ -516,7 +518,7 @@ namespace Amherst
             Load13.End(Load13.Flight301Routine,routine301);
 #endif
             FolkMark105(0);
-            if(coop16Client&&Coop16MirrorFolk(dt)){folkTickCost=folkWatch.Elapsed.TotalMilliseconds;return;}
+            if(coop16Client&&Coop16MirrorFolk(dt)){cine351Count=0;cine351HadWait=false;folkTickCost=folkWatch.Elapsed.TotalMilliseconds;return;}
             Vector2 eye=FolkEye;
             // A camera cut across the same block can leave both views on the same walkers.
             if((eye-folkCentre).sqrMagnitude>240*240){Coop29ResetFolk();folkPrefill=Mathf.Max(folkPrefill,1);}
@@ -578,6 +580,9 @@ namespace Amherst
                     for(int i=0;i<folks.Length;i++){
                         var f=folks[i];
                         if(!f.alive||f.park100!=null||f.rag!=null||f.coop29Down>0||f.life21!=0)continue;
+#if AMHERST_TESTS
+                        if(Cine351Kept(f.id))continue;
+#endif
                         if(Protected22(i,f)||Rage27Driver(f.id)||Coop29Held(i)||Heat21OnPhone(f))continue;
                         float d=coop16On&&Coop29OwnCrowd?Mathf.Sqrt(Coop16Nearest2(f.map)):(f.map-eye).magnitude;
                         // The guest can see the crowd we send even when the host
@@ -615,6 +620,7 @@ namespace Amherst
             long r17=Load13.Begin();Rag10Tick(dt);Load13.End(Load13.FolkRag,r17);r17=Load13.Begin();
             FolkMark105(6);
             peopleNear22.frame=-1;
+            Cine351Refresh();
             for(int i=0;i<folks.Length;i++){
                 var f=folks[i];
                 if(!f.alive)continue;
@@ -701,7 +707,23 @@ namespace Amherst
             StepMark105(0);
             float aside=0;
             bool follows=StreetLife&&StreetFollow(f,ref wanted,ref aside,dt);
-            if(!follows)switch(f.state){
+            bool cine351Wait=false;
+            // Nobody stops in the road or while running away.
+            if(cine351Count>0&&f.flee<=0&&f.state!=FolkState.Sitting&&f.state!=FolkState.Crossing){
+                var dir=f.state==FolkState.Waiting&&(f.goal-f.map).sqrMagnitude>.001f
+                    ?(f.goal-f.map).normalized:Direction(f.heading);
+                if(Cine351Test(f.map,dir,f.speed,f.cine132Wait,out var guard)){
+                    cine351Wait=true;
+                    cine351HadWait=true;
+                }
+                if(guard!=default){
+                    if(f.guard100==default)f.guard100=guard;
+                    else f.otherGuard100=guard;
+                }
+            }
+            f.cine132Wait=cine351Wait;
+            if(cine351Wait){wanted=0;aside=0;}
+            else if(!follows)switch(f.state){
                 case FolkState.Standing:{
                     wanted=0;
                     if(f.partner>=0)f.heading=FolkTurn(f.heading,Heading(folks[f.partner].map-f.map),3*dt);
@@ -747,7 +769,7 @@ namespace Amherst
             // One neighborhood query covers passing, companions and separation.
             var neighbors=NearPeople22(f.map,10);
             float nudge=aside;
-            if(f.state!=FolkState.Standing){
+            if(f.state!=FolkState.Standing&&!cine351Wait){
                 foreach(int j in neighbors){
                     var g=folks[j];
                     if(j==index||!g.alive||j==f.lead||g.lead==index)continue;
@@ -803,12 +825,12 @@ namespace Amherst
             }
             Organizer30Space(ref f.map);
             StepMark105(4);
-            // Never stand inside one another.
-            foreach(int j in neighbors){
+            // Never stand inside one another. Keep a waiting walker planted rather than sliding into a shot.
+            if(!cine351Wait||f.pace>.1f)foreach(int j in neighbors){
                 var g=folks[j];
                 if(j==index||!g.alive||g.state==FolkState.Sitting)continue;
                 Vector2 d=f.map-g.map;float m=d.sqrMagnitude;
-                float room=f.state==FolkState.Waiting?.9f:.68f;
+                float room=f.state==FolkState.Waiting||cine351Wait?.9f:.68f;
                 if(m>room*room)continue;
                 Vector2 push=m>1e-5f?d/Mathf.Sqrt(m):right;
                 Vector2 q=f.map+push*Mathf.Min(room-Mathf.Sqrt(m),1.2f*dt);
