@@ -245,6 +245,7 @@ namespace Amherst
         public float speed;        // smoothed, picks the clips
         public byte contact;
         internal float stairRun450,stairRise450;
+        internal bool turn478;
         Folk9Clip anim128Lead;
         internal void Anim128Phase(float feet){
             phase=feet;
@@ -258,7 +259,7 @@ namespace Amherst
         }
         public void Reset48(float initial,float stride){
             move=initial>.1f?1:0;speed=initial;phase=stride;contact=3;refill48=true;
-            stairRun450=stairRise450=0;
+            stairRun450=stairRise450=0;turn478=false;
         }
         // Where a speed lies among the clips: 'high' of the way from clip 'low' to the next.
         static void Place(Folk9Clip[] gaits,float speed,out int low,out float high){
@@ -388,7 +389,7 @@ namespace Amherst
         float swing308,level308,settle335,turnFade335;
         internal float rawFlex321,flex321,change347;
         internal float error443,rate443,shelfFlex443,entryRate443;
-        internal bool flight450;
+        internal bool flight450,down478;
         internal Vector3 lift450,tread450;
         internal Quaternion takeoff450,landing450;
         internal float progress450,roll450,pitch450;
@@ -408,19 +409,24 @@ namespace Amherst
         internal float Raw370=>raw328.y;
         internal Vector3 Carry443(Vector3 hips,bool stage)=>swing308>0?
             SwingOffset443(hips,Mathf.SmoothStep(0,1,swing308),stage):hips;
+        // Choose the contact point with the same rotation the ankle will use.
+        internal Quaternion Facing478(Quaternion rotation,float dt){
+            if(!locked)turnFade335=flight450?0:swing308;
+            if(turnFade335<=0)return rotation;
+            turnFade335=Mathf.Max(0,turnFade335-dt/.12f);
+            return Quaternion.Slerp(Quaternion.identity,turn328,Mathf.SmoothStep(0,1,turnFade335))*rotation;
+        }
         // Transfer to the last solved tip, never to the incoming clip's raw tip.
-        internal Vector3 Hold(Vector3 ankle,Vector3 toe,bool onToe,float level,float sole,Vector3 hips,float dt,bool stage,Quaternion sample,ref Quaternion rotation){
+        internal Vector3 Hold(Vector3 ankle,Vector3 toe,bool onToe,float level,float sole,Vector3 hips,Vector3 carry,float dt,bool stage,Quaternion sample,Quaternion rotation){
             var point=onToe?toe:ankle;
             rawNow328=ankle;rawTurnNow328=sample;
             if(!locked){
-                Vector3 carry=Carry443(hips,stage);
                 if(flight450){
                     carry=tread450-ankle;
                     carry.y=level-sole;
                     flight450=false;
                     swing308=0;
                 }
-                turnFade335=swing308;
                 anchor=point+carry;level308=level;settle335=sole+carry.y-level;swing308=0;
                 ankleWas=ankle+carry;raw328=ankle;rawTurn328=sample;
             }else{
@@ -434,10 +440,6 @@ namespace Amherst
                 settle335=Mathf.MoveTowards(settle335,0,dt*(settle335<0?.9f:.35f));
             }
             if(!stage)settle335=Mathf.Max(0,settle335);
-            if(turnFade335>0){
-                turnFade335=Mathf.Max(0,turnFade335-dt/.12f);
-                rotation=Quaternion.Slerp(Quaternion.identity,turn328,Mathf.SmoothStep(0,1,turnFade335))*rotation;
-            }
             if(!locked)facing308=rotation;
             locked=true;heel=!onToe;
             var goal=ankle+(anchor-point);
@@ -500,7 +502,7 @@ namespace Amherst
         bool grounded,anim124WasDown;
         public void Clear(){locked=grounded=anim124WasDown=missed308=sampled321=false;pole321=default;swing308=settle335=turnFade335=step=air=tiptoe=0;offset=default;lift=0;turn=0;pointed=false;
             error443=rate443=shelfFlex443=entryRate443=0;
-            flight450=false;roll450=pitch450=0;
+            flight450=down478=false;roll450=pitch450=0;
             brace443=false;
         }
         // The clip twists a planted shoe round its ankle, which sweeps the toe over the ground: hold it still.

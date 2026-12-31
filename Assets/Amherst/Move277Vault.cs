@@ -183,14 +183,45 @@ namespace Amherst
         static Vector3 Point308(People20Library.Grip grip,Vector3 edge,Vector3 forward,float depth,float size)=>
             edge+Vector3.Cross(Vector3.up,forward)*(grip.side*size)+forward*Mathf.Min(grip.depth,depth*.8f);
 
-        // Only the toes bearing weight against the wall need a depth correction.
+        // Approach and leave a brace over neighboring samples without moving its pin.
+        static float BraceWeight478(Folk9Clip clip,float frame,int bit){
+            const int span=5;
+            int at=(int)frame;
+            if((clip.contact[at]&bit)!=0)return 1;
+            float distance=span;
+            for(int i=1;i<=span;i++){
+                if(at>=i&&(clip.contact[at-i]&bit)!=0)distance=Mathf.Min(distance,frame-(at-i+1));
+                if(at+i<clip.shelf&&(clip.contact[at+i]&bit)!=0)distance=Mathf.Min(distance,at+i-frame);
+            }
+            return 1-Move10Ease(0,span,distance);
+        }
         static void Brace308(BodySide leg,Vector3 forward,Vector3 edge,float weight){
+            if(weight<=0)return;
             float offset=Vector3.Dot(edge-leg.toe.position,forward)-leg.toeHeight;
             var ankle=leg.ankle.position;
             var bend=Vector3.ProjectOnPlane(leg.knee.position-leg.thigh.position,ankle-leg.thigh.position);
             var rotation=leg.ankle.rotation;
             Reach(leg.thigh,leg.knee,leg.ankle,ankle+forward*(Mathf.Clamp(offset,-.08f,.08f)*weight),bend);
             leg.ankle.rotation=rotation;
+        }
+
+        static Vector3 ShelfFoot478(BodySide leg,float scale){
+            var point=leg.ankle.position;
+            point.y=Mathf.Min(point.y-leg.heelHeight*scale,leg.toe.position.y-leg.toeHeight*scale);
+            return point;
+        }
+
+        // The body follows the weight transfer while the feet keep their separate marks.
+        static float ShelfLoad478(Folk9Clip clip,float frame){
+            int first=clip.shelf;
+            float right=0,total=0;
+            for(int i=(int)frame-4;i<=(int)frame+5;i++){
+                byte feet=clip.contact[Mathf.Clamp(i,first,clip.contact.Length-1)];
+                float weight=Mathf.Max(0,5-Mathf.Abs(i-frame));
+                if((feet&1)!=0)total+=weight;
+                if((feet&2)!=0){right+=weight;total+=weight;}
+            }
+            return total>0?right/total:0;
         }
 
         // Match the visible root only. The motor owns the capsule and camera.
@@ -216,7 +247,7 @@ namespace Amherst
             var stage=Vector3.Lerp(body.position,target,match);
             if(!climb)stage.y=Mathf.Lerp(body.position.y,target.y,enter*(1-Move10Ease(clip.shelf,clip.contact.Length,frame)));
             body.position=stage;
-            float shoe=enter*Move10Ease(clip.shelf-6,clip.shelf,frame);
+            float shoe=enter*Move10Ease(clip.shelf-(climb?10:6),clip.shelf,frame);
             float left=0,right=0;
             Vector3 lPoint=default,rPoint=default;
             if(hands&&height>=.6f){
@@ -232,10 +263,10 @@ namespace Amherst
                         if(clip.hands[j].first>=grip.last)next=next<0?clip.hands[j].first:Mathf.Min(next,clip.hands[j].first);
                     }
                     // Keep consecutive grips on the same hand disjoint so the next grip cannot overwrite the outgoing one.
-                    float rise=prev>=0&&grip.first-prev<16?Mathf.InverseLerp((prev+grip.first)*.5f,(prev+grip.first)*.5f+9,frame):
+                    float rise=prev>=0&&grip.first-prev<16?Move10Ease((prev+grip.first)*.5f,(prev+grip.first)*.5f+9,frame):
                         Move10Ease(grip.first-8,grip.first,frame);
-                    float fall=next>=0&&next-grip.last<16?1-Mathf.InverseLerp((grip.last+next)*.5f-9,(grip.last+next)*.5f,frame):
-                        1-Move10Ease(grip.last,grip.last+8,frame);
+                    float fall=next>=0&&next-grip.last<16?1-Move10Ease((grip.last+next)*.5f-9,(grip.last+next)*.5f,frame):
+                        1-Move10Ease(grip.last,grip.last+(climb?11:8),frame);
                     float weight=lead*rise*fall;
                     if(weight<=0)continue;
                     // Use the planner's chosen palm point when the default right-hand offset missed a narrow top.
@@ -254,13 +285,11 @@ namespace Amherst
             }
             // Transfer weight to the shelf before solving the last overlapping hand.
             if(shoe>0){
-                var leg=rig.left;
-                byte feet=clip.Contact(Mathf.Min(.99999f,phase));
-                if((feet&1)==0&&(feet&2)!=0)leg=rig.right;
                 float scale=body.lossyScale.y;
-                float bottom=Mathf.Min(leg.ankle.position.y-leg.heelHeight*scale,leg.toe.position.y-leg.toeHeight*scale);
-                var correction=up*((climb?edge.y:end)-bottom);
-                if(climb)correction+=forward*Mathf.Max(0,Mathf.Min(.12f,depth*.5f)-Vector3.Dot(leg.ankle.position-edge,forward));
+                float load=ShelfLoad478(clip,frame);
+                var support=Vector3.Lerp(ShelfFoot478(rig.left,scale),ShelfFoot478(rig.right,scale),load);
+                var correction=up*((climb?edge.y:end)-support.y);
+                if(climb)correction+=forward*Mathf.Max(0,Mathf.Min(.12f,depth*.5f)-Vector3.Dot(support-edge,forward));
                 body.position+=correction*(shoe*(1-Move10Ease(.92f,1,t)));
             }
             // The shelf can move the shoulder past full reach while the palm is still loaded.
@@ -268,12 +297,16 @@ namespace Amherst
             if(right>0)Move10Draw(rig,rig.right,r,right,.08f);
             if(dt>=0){
                 // Pin wall braces at their own height rather than dropping them to the ground below.
-                byte wall=climb&&frame<clip.shelf?clip.Contact(phase):(byte)0;
-                bool brace=wall!=0;
-                // Bring the toes to the wall first, so that the pin holds them there.
-                if((wall&1)!=0)Brace308(rig.left,forward,edge,enter);
-                if((wall&2)!=0)Brace308(rig.right,forward,edge,enter);
-                Support308(rig,dt,guest,down,frame>=clip.shelf?end:brace?float.NaN:floor);
+                var step=new Step443();
+                bool wall=climb&&frame<clip.shelf;
+                if(wall){
+                    step.leftBrace478=enter*BraceWeight478(clip,frame,1);
+                    step.rightBrace478=enter*BraceWeight478(clip,frame,2);
+                    Brace308(rig.left,forward,edge,step.leftBrace478);
+                    Brace308(rig.right,forward,edge,step.rightBrace478);
+                }else if(climb)step.stand478=Move10Ease(clip.contact.Length-12,clip.contact.Length-3,frame);
+                bool brace=wall&&clip.Contact(phase)!=0;
+                Support308(rig,dt,guest,down,frame>=clip.shelf?end:brace?float.NaN:floor,step);
             }
             EdgeArm374(rig.left,l,lPoint,lFlat,edge,forward,depth,left,dt);
             EdgeArm374(rig.right,r,rPoint,rFlat,edge,forward,depth,right,dt);

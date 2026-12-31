@@ -289,8 +289,8 @@ namespace Amherst {
         }
         const float HipShift443=.075f,SupportBend443=12;
         struct Step443 {
-            internal float run,rise,phase,entry;
-            internal bool stage;
+            internal float run,rise,phase,entry,stand478,leftBrace478,rightBrace478;
+            internal bool stage,turn478;
         }
         float ShoeFloor443(Vector3 ankle,Vector3 point,Transform root,bool guest,out bool stairs){
             var tread=ankle;
@@ -299,12 +299,17 @@ namespace Amherst {
             return tread.y;
         }
         // Both stair clips lift at sample 36 of 60 and land at the next stride.
-        void Lift450(BodySide leg,ref Folk9Foot foot,Transform root,in Step443 step,float phase){
+        void Lift450(BodySide leg,ref Folk9Foot foot,Transform root,in Step443 step,float phase,bool guest){
             var forward=root.forward;
             var from=foot.Ankle364;
             var target=root.position+forward*(2*step.run*(1-phase));
             target+=root.right*Vector3.Dot(leg.thigh.position-root.position,root.right);
-            if(!town.Move277Tread(ref target,forward))return;
+            if(!town.Move277Tread(ref target,forward)){
+                // The landing beyond the last nose is pavement, outside the tread array.
+                if(step.rise>=0)return;
+                target.y=guest?GuestFloor48(target,root.position.y):FootSurface(target);
+            }
+            foot.down478=step.rise<0;
             foot.flight450=true;
             foot.lift450=from;
             foot.tread450=target;
@@ -312,21 +317,24 @@ namespace Amherst {
             foot.landing450=root.rotation*leg.restFoot;
             foot.progress450=0;
         }
+        const float Ball478=14;
         static Vector3 Swing450(BodySide leg,in Folk9Foot foot,Transform root,out Quaternion rotation){
             float t=foot.progress450;
-            bool up=foot.tread450.y>foot.Level308;
+            bool up=!foot.down478;
             // Lift before crossing the nose. On descent carry the heel out first.
             float across=Mathf.SmoothStep(0,1,up?t*t*(2-t):t+t*t*(1-t));
             float left=1-t;
-            float rise=up?1-left*left*left*(1+2*t):Mathf.SmoothStep(0,1,t-.6f*t*left);
+            float rise=up?1-left*left*left*(1+2.7f*t):Mathf.SmoothStep(0,1,t-.25f*t*left);
             float arc=Mathf.Sin(Mathf.PI*t);
-            rotation=Quaternion.Slerp(foot.takeoff450,foot.landing450,Mathf.SmoothStep(0,1,t));
-            // The toe reaches each uphill riser before the ankle does.
-            var toe=up?Quaternion.Inverse(leg.ankle.rotation)*(leg.toe.position-leg.ankle.position):Vector3.zero;
+            var land=up?foot.landing450:Quaternion.AngleAxis(Ball478,root.right)*foot.landing450;
+            rotation=Quaternion.Slerp(foot.takeoff450,land,Mathf.SmoothStep(0,1,t));
+            // Follow the ball over the nose and keep its contact point as the heel comes down.
+            var toe=Quaternion.Inverse(leg.ankle.rotation)*(leg.toe.position-leg.ankle.position);
             var start=foot.lift450+foot.takeoff450*toe;
-            var end=foot.tread450+Vector3.up*(leg.heelHeight*root.lossyScale.y)+foot.landing450*toe;
+            var end=foot.tread450+Vector3.up*(leg.heelHeight*root.lossyScale.y)+land*toe;
+            if(!up)end.y=foot.tread450.y+leg.toeHeight*root.lossyScale.y;
             var goal=Vector3.Lerp(start,end,across);
-            goal.y=Mathf.Lerp(start.y,end.y,rise)+.065f*arc*arc;
+            goal.y=Mathf.Lerp(start.y,end.y,rise)+(up?.065f:.04f)*arc*arc;
             return goal-rotation*toe;
         }
         // A change of clip does not move a planted shoe onto another tread.
@@ -338,7 +346,7 @@ namespace Amherst {
             float phase=Mathf.Repeat(step.phase-(leg.sign>0?.5f:0),1);
             const float lift=.6f;
             if(step.stage)foot.flight450=false;
-            else if(step.run>0&&!down&&foot.Planted&&phase>=lift-.0001f)Lift450(leg,ref foot,root,step,phase);
+            else if(step.run>0&&!down&&foot.Planted&&phase>=lift-.0001f)Lift450(leg,ref foot,root,step,phase,guest);
             if(foot.flight450&&!down){
                 // Finish the same step if the stride clock stops at the landing.
                 if(step.run==0)foot.progress450=Mathf.MoveTowards(foot.progress450,1,dt/.16f);
@@ -348,36 +356,45 @@ namespace Amherst {
             var b=leg.toe.position;
             if(!foot.Planted){
                 foot.roll450=foot.flight450?1:0;
-                foot.pitch450=0;
+                foot.pitch450=foot.flight450&&foot.down478?Ball478:0;
             }
             if(foot.roll450>0){
                 // Roll about the pinned toe as the other heel takes the weight.
                 if(step.run>0){
                     float push=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.32f,.64f,phase));
-                    foot.pitch450=push*(step.rise>0?24:16);
+                    float land=1-Move10Ease(0,.24f,phase);
+                    foot.pitch450=foot.down478?Ball478*land+16*push:24*push;
                 }else foot.roll450=Mathf.Max(0,foot.roll450-dt/.12f);
                 var rolled=Quaternion.AngleAxis(foot.pitch450,root.right)*foot.landing450;
                 rotation=Quaternion.Slerp(rotation,rolled,Mathf.SmoothStep(0,1,foot.roll450));
-                b=a+rotation*Quaternion.Inverse(leg.ankle.rotation)*(b-a);
             }
+            rotation=foot.Facing478(rotation,dt);
+            if(rotation!=leg.ankle.rotation)b=a+rotation*Quaternion.Inverse(leg.ankle.rotation)*(b-a);
             float scale=root.lossyScale.y;
             float heel=a.y-leg.heelHeight*scale,toe=b.y-leg.toeHeight*scale;
             float sole=Mathf.Min(heel,toe);
             bool onToe=toe<heel+(foot.OnToe?.008f:-.008f);
             float floor=foot.Level308;
+            Vector3 carry=default;
             if(!foot.Planted){
+                carry=foot.Carry443(hips,step.stage);
+                if(step.turn478&&foot.Swing308){
+                    // A short turn can land before the release arc ends. Pin the reached shoe.
+                    var line=a+carry-leg.thigh.position-hips;
+                    float length=(a-leg.thigh.position).magnitude;
+                    carry+=line.normalized*(length-line.magnitude);
+                }
                 // NaN stage marks a wall brace: pin at the foot's own contact height.
                 foot.brace443=stage.HasValue&&float.IsNaN(stage.Value);
-                if(foot.brace443)floor=sole+foot.Carry443(hips,true).y;
+                if(foot.brace443)floor=sole+carry.y;
                 else if(foot.flight450)floor=foot.tread450.y;
                 else{
                     bool stairs=false;
-                    var carry=foot.Carry443(hips,stage.HasValue);
                     floor=stage??ShoeFloor443(a+carry,(onToe?b:a)+carry,root,guest,out stairs);
                     if(sole-floor>(stairs?.28f:.19f))return foot.Release308(a,ref rotation,hips,dt,false,stage.HasValue);
                 }
             }
-            var goal=foot.Hold(a,b,onToe,floor,sole,hips,dt,stage.HasValue,leg.ankle.rotation,ref rotation);
+            var goal=foot.Hold(a,b,onToe,floor,sole,hips,carry,dt,stage.HasValue,leg.ankle.rotation,rotation);
             // A redirected stride can outrun its mark. Lift once and wait for toe-off.
             float room=HipRoom335(root,foot);
             var reach=goal;
@@ -517,7 +534,7 @@ namespace Amherst {
             return goal;
         }
         // Ease the takeoff after the hands and hips have their marks. Keep the wall toe at its depth.
-        static Vector3 Entry443(BodySide leg,ref Folk9Foot foot,in Knee443 knee,Vector3 goal,float weight,float dt){
+        static Vector3 Entry443(BodySide leg,ref Folk9Foot foot,in Knee443 knee,Vector3 goal,float weight,float dt,float brace478){
             var hip=leg.thigh.position;
             var line=goal-hip;
             // Keep the original reach for the next frame's shelf and hand constraints.
@@ -525,11 +542,12 @@ namespace Amherst {
             foot.shelfFlex443=target;
             float bend=Mathf.SmoothDamp(foot.flex321,target,ref foot.entryRate443,.041f,1080,dt);
             float length2=knee.Length2(Mathf.Lerp(target,bend,weight));
-            if(!foot.Planted)return hip+line*Mathf.Sqrt(length2/Mathf.Max(.000001f,line.sqrMagnitude));
-            // Changing height has little leverage when the ankle is level with the hip.
+            var free=hip+line*Mathf.Sqrt(length2/Mathf.Max(.000001f,line.sqrMagnitude));
+            if(!foot.Planted&&brace478<=0)return free;
+            // Take up the bend vertically before the wall fixes the toe's depth.
             float y=Mathf.Sqrt(Mathf.Max(0,length2-line.x*line.x-line.z*line.z));
             goal.y=Mathf.Lerp(goal.y,hip.y-y,Mathf.SmoothStep(0,1,-line.y/.2f));
-            return goal;
+            return foot.Planted?goal:Vector3.Lerp(free,goal,brace478);
         }
         void Pin308(BodySide leg,ref Folk9Foot foot,in Knee443 knee,Vector3 goal,Quaternion rotation,
             Transform root,float dt,bool guest,in Step443 step,Vector3 hips,Vector3 previous){
@@ -559,7 +577,8 @@ namespace Amherst {
             float before=foot.flex321;
             bool entering=step.entry>0&&foot.sampled321&&dt>0&&(free||foot.brace443);
             if(entering){
-                goal=Entry443(leg,ref foot,knee,goal,step.entry,dt);
+                float brace=leg.sign<0?step.leftBrace478:step.rightBrace478;
+                goal=Entry443(leg,ref foot,knee,goal,step.entry,dt,brace);
                 goal.y=Mathf.Max(goal.y,floor);
                 late=true;
             }
@@ -598,11 +617,11 @@ namespace Amherst {
             float y=data.Height(p)+lift;
             return Mathf.Abs(y-height)<.22f?y:height;
         }
-        void Support308(CastRig rig,float dt,bool guest,byte contact,float? stage=null){
+        void Support308(CastRig rig,float dt,bool guest,byte contact,float? stage=null,Step443 step=default){
             ref var soles=ref (guest?ref rig.steps48.soles:ref anim124Floor);
             var root=guest?rig.body:walker;
             var previous=soles.shift443;
-            var step=new Step443{stage=stage.HasValue};
+            step.stage=stage.HasValue;
             soles.stageTime443=step.stage?soles.stageTime443+dt:0;
             if(step.stage)step.entry=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.28f,.46f,soles.stageTime443));
             else{
@@ -610,6 +629,7 @@ namespace Amherst {
                 step.run=gait.stairRun450;
                 step.rise=gait.stairRise450;
                 step.phase=gait.phase;
+                step.turn478=gait.turn478;
             }
             bool heldLeft=soles.left.Planted,heldRight=soles.right.Planted;
             var left=Plant308(rig.left,ref soles.left,(contact&1)!=0,root,guest,previous,dt,stage,step,out var lt);
@@ -617,8 +637,14 @@ namespace Amherst {
             float room=Mathf.Max(HipRoom335(root,soles.left),HipRoom335(root,soles.right));
             bool l=soles.left.Planted,r=soles.right.Planted;
             float drop=Mathf.Max(l?Folk9Drop(rig.left,left,room):0,r?Folk9Drop(rig.right,right,room):0);
-            // Start transferring weight uphill while the trailing toe can still reach its mark.
-            float support=step.run>0?drop-Mathf.Max(0,step.rise)*.32f:drop;
+            // Bend the supporting knee as the other foot reaches for the lower tread.
+            float support=drop-Mathf.Max(0,step.rise)*.32f;
+            float lower478=0;
+            if(step.rise<0){
+                float stance=.1f+Mathf.Repeat(step.phase-.1f,.5f);
+                lower478=-step.rise*.32f*Move10Ease(.1f,.44f,stance)*(1-Move10Ease(.44f,.56f,stance));
+                support+=lower478;
+            }
             var a=Knee321(rig.left,ref soles.left,left,support,dt,stage.HasValue);
             var b=Knee321(rig.right,ref soles.right,right,support,dt,stage.HasValue);
             // Keep the shelf approach current between climbs.
@@ -628,6 +654,12 @@ namespace Amherst {
                 float low=-.085f,high=room;
                 if(l&&!soles.left.brace443&&soles.left.sampled321&&dt>0)a.ShelfRange(ref low,ref high);
                 if(r&&!soles.right.brace443&&soles.right.sampled321&&dt>0)b.ShelfRange(ref low,ref high);
+                // Take up the last bit of slack before ground support resumes.
+                if(step.stand478>0){
+                    float bend=Mathf.Lerp(5,SupportBend443,step.stand478);
+                    if(l)low=Mathf.Max(low,a.Drop(default,bend));
+                    if(r)low=Mathf.Max(low,b.Drop(default,bend));
+                }
                 // Keep the lower tread reachable during the handoff to the shelf.
                 float sink=Mathf.Max(drop>0?drop:-.085f,Mathf.Min(room,Mathf.Max(low,Mathf.Min(ease,high))));
                 if(dt>0&&sink>high)sink=Mathf.Min(sink,Mathf.Max(high,soles.sink347+dt*.36f));
@@ -655,6 +687,7 @@ namespace Amherst {
                         // Let the pelvis ride through double support without stretching either leg.
                         float limit=l?a.Drop(hips,SupportBend443):b.Drop(hips,SupportBend443);
                         if(l&&r)limit=Mathf.Max(limit,b.Drop(hips,SupportBend443));
+                        if(step.rise<0)hips.y=Mathf.Min(hips.y,-lower478);
                         hips.y=Mathf.SmoothDamp(previous.y,hips.y,ref vertical,.057f,3,dt);
                         float ceiling=-Mathf.Min(room,limit);
                         if(hips.y>ceiling){hips.y=ceiling;vertical=Mathf.Min(0,vertical);}
