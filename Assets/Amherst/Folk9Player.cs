@@ -48,7 +48,7 @@ namespace Amherst
             float metres=0;
             if(folk9Dt>0){metres=folk9Metres;folk9Metres=0;}
             float actual=folk9Dt>0?metres/folk9Dt:pace*folk9Gait.speed,size=body.ratio;
-            bool wants=Move277OnFoot&&!OnThreshold?m10InDir.sqrMagnitude>.01f:actual>.2f;
+            bool wants=Move277OnFoot&&!OnThreshold?m10InDir.sqrMagnitude>.01f&&move277Blocked<=0:actual>.2f;
             bool fast=actual>2.4f||Move10Active&&wants&&(m10InRun||m10InJog);
             folk9Clock+=folk9Dt;
             step20Rest+=folk9Dt;
@@ -101,6 +101,7 @@ namespace Amherst
             pose.Apply(body);
             float rise=walker.position.y-move277LastHeight;
             move277LastHeight=walker.position.y;
+            bool pivot277=motion277.clip is >=Clip277.Stand90 and <=Clip277.Run180;
             motion277.Ground(this,rig,walker,ref folk9Gait,step20,actual,folk9Dt,folk9Clock,Move277Lower,
                 !Anim125Directed&&arms29Held==0&&!Shelter28Hands,snap?0:rise,Hit132World(m10Vel),fast);
             if(m10LandTime<.32f&&!walk12Roll&&tracks277!=null){
@@ -111,6 +112,7 @@ namespace Amherst
             anim128Probe?.Anim128Layer(rig,0);
 #endif
             float seconds=step20==Step20.Rest?.32f:step20==Step20.Start?.18f:.21f;
+            if(pivot277&&!move277Turning)seconds=.095f;
             bool step131Settle=step131From!=step20;
             folk9Gait.contact=anim128Player.Apply(body,100+step20Count+motion277.key,seconds,folk9Dt,folk9Gait.contact,step131Settle);
 #if AMHERST_TESTS

@@ -436,7 +436,13 @@ namespace Amherst
                 bool fall277=Move277Air(rig,root,action==9?M10.Air:action==10?M10.Vault:M10.Mantle,fraction,fraction*.85f,true,speed,stride<.5f);
                 s.body??=new Folk9Body(folk9Library,rig.person.female?1:0,root,rig.named);
                 s.anim128Guest??=new Anim128Motion();
+                if(action==11&&s.Move277Copy is Move277Peer climb)
+                    Move10Climbing(rig,at,climb.forward277,Vector3.Cross(Vector3.up,climb.forward277),Vector3.up,
+                        .94f*s.body.ratio,fraction,climb.edge277,climb.edge277.y-climb.height277,0);
                 s.anim128Guest.Apply(s.body,fall277?-277:action,.14f,dt);
+                if(action==11&&s.Move277Copy is Move277Peer grip){
+                    Move277ClimbHands(rig,grip.edge277,grip.forward277,fraction,grip.height277);
+                }
             }
             Fix132WristStep(rig,"clip");
             if(speech59){

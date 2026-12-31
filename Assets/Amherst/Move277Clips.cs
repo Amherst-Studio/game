@@ -50,11 +50,11 @@ namespace Amherst
                 float b=Mathf.LerpUnclamped(data[other277+column],data[other277+width277+column],blend);
                 return Mathf.LerpUnclamped(a,b,weight277);
             }
-            internal byte Feet=>(byte)data[at+25+(blend>=.5f?width277:0)];
+            internal byte Feet=>(byte)data[(weight277>.5f?other277:at)+25+(blend>=.5f?width277:0)];
         }
 
         // Retarget endpoints in meters. Retain the recorded twist and finger curls.
-        static void Limb277(BodySide side,Transform root,in Sample277 sample,float size,float legs,float arms,bool mirror){
+        static void Limb277(BodySide side,Transform root,in Sample277 sample,float size,float legs,float arms,bool mirror,float pump){
             int k=(side.sign<0)^mirror?9:17;
             var right=root.right;
             if(legs>0){
@@ -74,10 +74,14 @@ namespace Amherst
             var hand=side.wrist;
             shoulder.rotation=Quaternion.Slerp(Quaternion.identity,Quaternion.FromToRotation(elbow.position-shoulder.position,upper),arms)*shoulder.rotation;
             elbow.rotation=Quaternion.Slerp(Quaternion.identity,Quaternion.FromToRotation(hand.position-elbow.position,lower),arms)*elbow.rotation;
-            hand.rotation=Quaternion.AngleAxis(sample.At(k+7)*arms,right)*hand.rotation;
+            if(pump>0){
+                var line=side.digits[2,0].position-hand.position;
+                var target=Quaternion.AngleAxis(sample.At(k+7),right)*lower;
+                hand.rotation=Quaternion.Slerp(Quaternion.identity,Quaternion.FromToRotation(line,target),pump)*hand.rotation;
+            }else hand.rotation=Quaternion.AngleAxis(sample.At(k+7)*arms,right)*hand.rotation;
         }
 
-        static void Shape277(CastRig rig,Transform root,in Sample277 sample,float legs,float arms,float spine,bool mirror,bool airborne=false){
+        static void Shape277(CastRig rig,Transform root,in Sample277 sample,float legs,float arms,float spine,bool mirror,bool airborne=false,float pump=0){
             float size=rig.WorldSize;
             float sign=mirror?-1:1;
             var up=Vector3.up;
@@ -93,8 +97,16 @@ namespace Amherst
                 Quaternion.AngleAxis(-sample.At(3)*sign*spine,root.forward)*Quaternion.AngleAxis(twist,up);
             rig.spine.rotation=bend*rig.spine.rotation;
             rig.head.rotation=Quaternion.Slerp(Quaternion.identity,Quaternion.Inverse(bend),.82f)*rig.head.rotation;
-            Limb277(rig.left,root,sample,size,legs,arms,mirror);
-            Limb277(rig.right,root,sample,size,legs,arms,mirror);
+            if(pump>0){
+                // The base run already leans. Match the chest angle instead of adding to it.
+                var chest=(rig.left.upper.position+rig.right.upper.position)*.5f-rig.pelvis.position;
+                float pitch=Mathf.Atan2(Vector3.Dot(chest,root.forward),chest.y)*Mathf.Rad2Deg;
+                float correction=(sample.At(2)-pitch)*pump;
+                rig.spine.rotation=Quaternion.AngleAxis(correction,right)*rig.spine.rotation;
+                rig.head.rotation=Quaternion.AngleAxis(-correction*.82f,right)*rig.head.rotation;
+            }
+            Limb277(rig.left,root,sample,size,legs,arms,mirror,pump);
+            Limb277(rig.right,root,sample,size,legs,arms,mirror,pump);
         }
 
         struct Motion277 {
@@ -102,12 +114,15 @@ namespace Amherst
             internal float time,grade;
             internal Clip277 clip;
             internal bool mirror;
-            float previous,angle,turn,turnTime,turnSpeed,side,low;
+            float previous,angle,turn,turnTime,turnSpeed,side;
+            internal float low;
             internal bool known;
+            float tread277;
             internal float Cycle277(Homecoming game,Transform root,float speed,float size,Vector3 travel,float crouch){
+                tread277=0;
                 if(speed<.02f)return 0;
-                if(root==game.walker&&game.town!=null){
-                    float run=game.town.Move277Run(game.player,Move10Map(travel).normalized,out _);
+                if(game.town!=null){
+                    float run=game.town.Move277Run(Move10Map(root.position),Move10Map(travel).normalized,out tread277);
                     if(run>.12f)return run*2;
                 }
                 if(crouch>.5f)return size*1.254f;
@@ -147,6 +162,7 @@ namespace Amherst
                 else if(low>.1f)next=Clip277.Low;
                 else if(Mathf.Abs(side)>.5f){next=Clip277.Side;flip=side>0;}
                 else if(dz<-.0001f&&Mathf.Abs(dx)<-dz)next=Clip277.Back;
+                else if(tread277!=0)next=tread277>0?Clip277.Up:Clip277.Down;
                 else if(Mathf.Abs(grade)>.22f)next=grade>0?Clip277.Up:Clip277.Down;
                 else if(Mathf.Abs(grade)>.062f)next=grade>0?Clip277.Rise:Clip277.Descend;
                 else if(step==Step20.Start||step==Step20.Move&&clip==Clip277.Build&&
@@ -165,21 +181,38 @@ namespace Amherst
                 else if(turnTime>0)phase=1-turnTime/(hero?game.move277TurnLength:.38f);
                 else if(next is Clip277.Start or Clip277.Build or Clip277.Stop or Clip277.Brake)
                     phase=time/(next switch{Clip277.Start=>.4f,Clip277.Build=>.9f,Clip277.Stop=>.32f,_=>.5f});
+                GroundShape277(game,rig,root,ref gait,next,phase,speed,free,flip);
+            }
+
+            internal void GroundShape277(Homecoming game,CastRig rig,Transform root,ref Folk9Gait gait,
+                Clip277 next,float phase,float speed,bool free,bool flip){
+                bool idle=next is Clip277.Idle or Clip277.Squat;
+                bool loop=next is Clip277.Walk or Clip277.Jog or Clip277.Sprint;
                 var sample=new Sample277(game.tracks277,next,phase);
-                if(loop){
+                // Let distance drive the limbs even while the launch is still adding lean.
+                bool build=next==Clip277.Build;
+                float drive=build?Move10Ease(.24f,.69f,time):0;
+                if(loop||build){
                     float normalized=speed/Mathf.Max(.5f,rig.WorldSize);
                     bool jog=normalized>M10JogSpeed;
                     float w=jog?Mathf.InverseLerp(M10JogSpeed,M10SprintSpeed,normalized):
                         Mathf.InverseLerp(M10WalkSpeed,M10JogSpeed,normalized);
-                    sample=new Sample277(game.tracks277,jog?Clip277.Jog:Clip277.Walk,phase,jog?Clip277.Sprint:Clip277.Jog,w);
+                    sample=new Sample277(game.tracks277,jog?Clip277.Jog:Clip277.Walk,Mathf.Repeat(gait.phase,1),jog?Clip277.Sprint:Clip277.Jog,w);
                 }
                 bool direction=next is Clip277.Side or Clip277.Back or Clip277.Low or Clip277.Up or Clip277.Down or Clip277.Rise or Clip277.Descend;
-                bool custom=direction||turnTime>0;
-                if(custom)gait.contact=flip?(byte)((sample.Feet>>1)|((sample.Feet&1)<<1)):sample.Feet;
-                float weight=custom?.87f:idle?.43f:loop?.19f:.38f;
-                float legs=custom?.94f:idle?0:loop?.12f:.26f;
+                bool custom=direction||next is >=Clip277.Stand90 and <=Clip277.Run180;
+                if(custom||loop||drive>.5f)gait.contact=flip?(byte)((sample.Feet>>1)|((sample.Feet&1)<<1)):sample.Feet;
+                float weight=custom?.87f:idle?.43f:loop?1:Mathf.Lerp(.38f,1,drive);
+                float legs=custom?.94f:idle?0:loop?1:Mathf.Lerp(.26f,1,drive);
+                float pump=free&&(loop||build)?Move10Ease(3.6f,5.6f,speed/rig.WorldSize):0;
                 if(next is Clip277.Low or Clip277.Squat){weight*=low;legs*=low;}
-                Shape277(rig,root,sample,legs,free?weight*.73f:0,weight,flip);
+                Shape277(rig,root,sample,legs,free?Mathf.Lerp(weight*.73f,1,pump):0,weight,flip,false,pump);
+                if(build){
+                    var launch=new Sample277(game.tracks277,Clip277.Build,phase);
+                    float pitch=(launch.At(2)-sample.At(2))*.58f;
+                    rig.spine.rotation=Quaternion.AngleAxis(pitch,root.right)*rig.spine.rotation;
+                    rig.head.rotation=Quaternion.AngleAxis(-pitch*.8f,root.right)*rig.head.rotation;
+                }
             }
         }
         Motion277 motion277;
