@@ -115,6 +115,8 @@ namespace Amherst
         // Slouch: how far this body has to slide forward and down in this seat to have its head free.
         // Found on the car's own shape when the first such figure is posed (Drivers23Pose).
         bool Drivers23Seat(int type,Seat23 seat,int body,out Vector3 hips,out float size){
+            // The seats of the car that is really there: a stand-in pickup has no second row.
+            type=Cars18.Have21(type);
             var c=Cars18.Body(type);
             hips=seat==Seat23.Driver?c.Seat:Cars18.V(c.passenger);
             hips+=new Vector3(0,.13f,-.04f);
