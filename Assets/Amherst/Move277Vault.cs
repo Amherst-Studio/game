@@ -21,7 +21,7 @@ namespace Amherst
 
         internal struct EdgeHand374 {
             internal float weight,rawFlex,flex,change;
-            internal bool sampled;
+            internal bool sampled,behind;
             internal int frame;
             internal Vector3 pole,edge;
         }
@@ -66,7 +66,8 @@ namespace Amherst
         // Near extension a small shift turns the elbow fast. During release let the hand give way
         // toward the clip's hand without cutting through the wall or ledge.
         static Vector3 ReleaseElbow374(BodySide arm,in EdgeHand374 hand,Vector3 clipWrist,Vector3 goal,
-            float w,Vector3 padOffset,Vector3 edge,Vector3 forward,float depth){
+            float w,Vector3 padOffset,Vector3 edge,Vector3 forward,float depth,out bool behind){
+            behind=false;
             var shoulder=arm.upper.position;
             float u=(arm.lower.position-shoulder).magnitude,v=(clipWrist-arm.lower.position).magnitude;
             var desired=w>0?Vector3.Lerp(clipWrist,goal,w):clipWrist;
@@ -75,7 +76,8 @@ namespace Amherst
             if(far<.0001f||u<.001f||v<.001f)return desired;
             float flex=Mathf.Acos(Mathf.Clamp((far*far-u*u-v*v)/(2*u*v),-1,1))*Mathf.Rad2Deg;
             float held=Mathf.Clamp(flex,Mathf.Max(5,hand.flex-hand.change),Mathf.Min(175,hand.flex+hand.change));
-            if(held==flex)return ClearWall374(desired,padOffset,shoulder,far,false,edge,forward,depth);
+            behind=held!=flex;
+            if(!behind)return ClearWall374(desired,padOffset,shoulder,far,false,edge,forward,depth);
             float target=Mathf.Sqrt(Mathf.Max(0,u*u+v*v+2*u*v*Mathf.Cos(held*Mathf.Deg2Rad)));
             Vector3 eased;
             if(held>flex){
@@ -121,16 +123,16 @@ namespace Amherst
             float rawFlex=Elbow374(arm);
             float change=continuous?Mathf.Abs(rawFlex-hand.rawFlex)+dt*180:180;
             bool late=continuous&&w<=0&&Mathf.Abs(rawFlex-hand.flex)>change;
-            // Limit the elbow while a grip opens or closes: the next one can begin before the arm has caught up.
-            // Full-weight grips stay on the palm point.
-            bool limited=continuous&&(w>0&&w<.999f||late);
+            // Limit the elbow while a grip opens, and into the next one until the arm has caught up.
+            // A hand that only reaches out needs no limit, and full-weight grips stay on the palm point.
+            bool limited=continuous&&(w>0&&w<.999f&&(w<hand.weight||hand.behind)||late);
             if(limited){
                 var clipWrist=arm.wrist.position;
                 var wristLocal=arm.wrist.localRotation;
                 var clipPad=Move277Pad(arm)-clipWrist;
                 var padOffset=w>0?Vector3.Lerp(clipPad,point-goal,w):clipPad;
                 hand.change=change;
-                var target=ReleaseElbow374(arm,hand,clipWrist,goal,w,padOffset,edge,forward,depth);
+                var target=ReleaseElbow374(arm,hand,clipWrist,goal,w,padOffset,edge,forward,depth,out hand.behind);
                 var bend=Vector3.ProjectOnPlane(arm.lower.position-arm.upper.position,clipWrist-arm.upper.position);
                 var fallback=Vector3.Cross(Vector3.up,forward)*arm.sign-forward*.62f-Vector3.up*.24f;
                 if(bend.sqrMagnitude<.0009f)bend=hand.pole==default?fallback:hand.pole;
@@ -151,6 +153,7 @@ namespace Amherst
                 hand.pole=default;
                 hand.flex=rawFlex;
             }
+            hand.behind&=limited;
             hand.rawFlex=rawFlex;
             hand.weight=w;
             hand.change=change;
