@@ -62,7 +62,7 @@ namespace Amherst
             bool legal=Move10Legal(player,m10Y)&&!Move10House(player,.1f)&&Move10Open(player,m10Y,.4f)&&!Move10Thin(player,m10Y)
                 &&Mathf.Abs(m10Y-Move10Top(player,m10Y,m10Y+.1f,.05f))<.06f;
             bool standing=m10State==M10.Ground&&!Move10Limp&&head>1.3f&&Rag10Count()==0;
-            Move10Line(went&&standing&&legal&&stayedOnFoot&&!hidden&&m10BadEye==0&&step<=30.001f,
+            Move10Line(went&&standing&&legal&&stayedOnFoot&&!hidden&&m10BadEye==0&&step<=move300LensLimit,
                 Move10F($"limp {name}: went {went}, thrown {thrown:F1} m, at rest after {m10RestAfter:F1} s, limp {m10LimpFrames/30f:F1} s, stood {standing} (head {head:F2} m) legal {legal}, spot moved {m10SpotShift:F2} m, lens inside something {m10BadEye} frames {(m10BadEye>0?m10EyeWhy:"")}, peak lens speed {step:F2} m/s, on foot throughout {stayedOnFoot}"));
         }
         void Fall271Launch(Vector2 toward,float drift){

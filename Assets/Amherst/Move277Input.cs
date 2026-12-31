@@ -24,14 +24,15 @@ namespace Amherst
     {
         bool Move277Crouched,move277TakeLeft;
         int Move277ReadFrame=-1,Move277Item=-1;
-        float Move277Click,Move277Lower,move277VaultWait,Move277Stick;
+        float Move277Click,Move277Lower,move300VaultTime,Move277Stick;
+        Vector2 move300Approach;
         double Move277Pickup;
         readonly Move277Effort[] Move277Reserves=new Move277Effort[4];
         readonly float[] move277LastEffort=new float[4];
 
         void Move277ClearOrder(){
             Move277Crouched=false;
-            Move277Click=Move277Lower=move277VaultWait=0;
+            Move277Click=Move277Lower=move300VaultTime=0;
             Move277Item=-1;
         }
         void Move277Control(float dt,Vector2 input){

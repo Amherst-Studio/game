@@ -48,7 +48,7 @@ namespace Amherst
                 move277LastEffort[traveler]=0;
             }
             Move277Escape=0;Move277Candidate=Move277Checked=default;
-            Move277CandidateY=m10SafeWait=move277Sign=move277VaultWait=Move277NextPass=0;
+            Move277CandidateY=m10SafeWait=move277Sign=move300VaultTime=Move277NextPass=0;
             move277Curve=default;
             move277Remainder=default;
             move277Angular=move277Recoil=Move277Lower=move277CutEnd=move277Blocked=0;
@@ -121,7 +121,7 @@ namespace Amherst
 
         Vector2 Move277Move(float dt,Vector2 input,bool pushing){
             Move277Person=false;
-            move277VaultWait-=dt;
+            move300VaultTime-=dt;
             move277Blocked-=dt;
             move277CutEnd-=dt;
             move277Recoil-=dt;

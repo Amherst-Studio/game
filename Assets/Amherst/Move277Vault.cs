@@ -52,7 +52,10 @@ namespace Amherst
 
         Vector3 Move277VaultPoint(CastRig rig){
             var forward=Hit132World(m10Dir);
-            return Vault144Point(rig,m10Edge+forward*Mathf.Min(.051f,m10Depth*.38f),forward);
+            return Move300Palm(rig,m10Edge,forward,m10Depth);
+        }
+        static Vector3 Move300Palm(CastRig rig,Vector3 edge,Vector3 forward,float depth){
+            return Vault144Point(rig,edge+forward*Mathf.Min(.051f,depth*.38f),forward);
         }
         static Vector3 Vault144Point(CastRig rig,Vector3 edge,Vector3 forward)=>
             // The existing packet points 51 mm onto the cap. Load the near edge.

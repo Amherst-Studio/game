@@ -115,7 +115,7 @@ namespace Amherst
             float seconds=step20==Step20.Rest?.32f:step20==Step20.Start?.18f:.21f;
             if(pivot277&&!move277Turning)seconds=.095f;
             bool step131Settle=step131From!=step20||previous277!=motion277.key;
-            folk9Gait.contact=anim128Player.Apply(body,100+step20Count+motion277.key,seconds,folk9Dt,folk9Gait.contact,step131Settle,rig.idle133?.Move277Visible);
+            folk9Gait.contact=anim128Player.Apply(body,100+step20Count+motion277.key,motion277.Fade300(seconds),folk9Dt,folk9Gait.contact,step131Settle,rig.idle133?.Move277Visible);
 #if AMHERST_TESTS
             anim128Probe?.Anim128Layer(rig,1);
 #endif

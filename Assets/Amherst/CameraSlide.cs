@@ -243,7 +243,10 @@ namespace Amherst {
             return Move10Base(Move10Map(eye),eye.y);
         }
 
-        bool Wall278(Vector3 eye){
+        bool Wall278(Vector3 eye)=>Wall278(eye,out _,out _);
+        bool Wall278(Vector3 eye,out Solid8Source source,out Vector2 center){
+            source=Solid8Source.Building;
+            center=default;
             var at=Move10Map(eye);
             var host=Rooms19Host.Live;
             if(rooms19Room!=null){
@@ -256,17 +259,21 @@ namespace Amherst {
             bool opening=host!=null&&doorway278&&
                 (host.Apron(at)||host.OpenSight(player,at));
             if(!opening&&!BoltwoodBelow){
-                foreach(var h in slideWalls)if(!h.low&&h.Contains(at,.1f,true))return true;
+                foreach(var h in slideWalls)if(!h.low&&h.Contains(at,.1f,true)){center=h.center;return true;}
             }
             foreach(var post in slidePosts){
                 float radius=post.z+.13f;
-                if((at-new Vector2(post.x,post.y)).sqrMagnitude<radius*radius)return true;
+                if((at-new Vector2(post.x,post.y)).sqrMagnitude<radius*radius){
+                    source=Solid8Source.Post;center=new Vector2(post.x,post.y);return true;
+                }
             }
             if(Move10Active)for(int i=0;i<m10Count;i++){
                 var shape=m10Near[i];
                 if(shape.dead||eye.y<shape.y0-.08f||eye.y>shape.y1+.08f||!Move10Near56(shape,at,.1f))continue;
                 if(opening&&shape.source==Solid8Source.Building)continue;
-                if(shape.Distance(at,out _)<.09f&&eye.y<Move10Height(shape,at)+.08f)return true;
+                if(shape.Distance(at,out _)<.09f&&eye.y<Move10Height(shape,at)+.08f){
+                    source=shape.source;center=shape.c;return true;
+                }
             }
             return false;
         }
@@ -303,16 +310,30 @@ namespace Amherst {
             return last;
         }
 
-        // If a moving prop overtook the lens, find the closest clear exit within this frame.
-        Vector3 EscapeEye278(Vector3 start,Vector3 next,float budget){
+        // A fall can put both the shoulder and lens behind the same face.
+        Vector3 EscapeEye278(Vector3 start,Vector3 next,Vector3 pivot,float budget){
             next.y=Mathf.Max(next.y,Floor278(next));
             if((next-start).sqrMagnitude<=budget*budget&&!Wall278(next))return next;
-            for(int ring=1;ring<=4;ring++){
-                float r=budget*ring*.25f;
-                for(int i=0;i<=8;i++){
-                    var offset=i==0?Vector3.up:Quaternion.Euler(0,i*45,0)*Vector3.forward;
-                    var p=start+offset*r;
-                    if(!Wall278(p)&&p.y>=Floor278(p))return p;
+            bool trapped=Wall278(start,out var source,out var center);
+#if AMHERST_TESTS
+            if(trapped&&move300RecordEye){
+                move300EyeSource=source;move300EyeCenter=center;move300EyeStart=start;
+                move300RecordEye=false;
+            }
+#endif
+            var inward=(pivot-start).normalized;
+            float stride=Mathf.Clamp(budget*.25f,.08f,.16f);
+            for(float r=stride;r<=4.5f;r+=stride){
+                for(int i=0;i<10;i++){
+                    var dir=i==0?inward:i==1?Vector3.up:Quaternion.Euler(0,i*45,0)*Vector3.forward;
+                    var p=start+dir*r;
+                    p.y=Mathf.Max(p.y,Floor278(p));
+                    if(Wall278(p))continue;
+                    // Refine from the clear side so the escape stops just outside the face.
+                    var clear=Sweep278(p,start);
+                    if(!trapped&&(clear-start).sqrMagnitude>budget*budget)continue;
+                    move277BoomEscape=trapped&&(clear-start).sqrMagnitude>budget*budget;
+                    return clear;
                 }
             }
             return Vector3.MoveTowards(start,next,budget);
@@ -356,20 +377,8 @@ namespace Amherst {
                         safe=Sweep278(safe,slide);
                     }
                     goal=safe;
-                }else goal=EscapeEye278(start,next,budget);
-                // A newly occupied lens must leave the solid before extension resumes.
-                if(Wall278(goal)){
-                    // The shoulder may be inside the stair rail too. Search inward along the boom.
-                    for(int i=1;i<=16;i++){
-                        var point=Vector3.Lerp(goal,pivot,i/16f);
-                        point.y=Mathf.Max(point.y,Floor278(point));
-                        if(Wall278(point))continue;
-                        goal=Sweep278(point,goal);
-                        move277BoomEscape=true;
-                        break;
-                    }
-                }
-            }
+                }else goal=EscapeEye278(start,next,pivot,budget);
+            }else if(Wall278(goal))goal=EscapeEye278(goal,goal,pivot,0);
             view.position=boomEye278=goal;
             footDistance=Vector2.Distance(origin,Move10Map(goal));
             boomReady278=true;

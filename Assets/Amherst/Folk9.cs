@@ -467,7 +467,7 @@ namespace Amherst
                     s.body??=new Folk9Body(folk9Library,rig.person.female?1:0,root,rig.named);
                     s.anim128Guest??=new Anim128Motion();
                     bool step131Settle=previous277!=s.motion277.key||(move?s.edge48!=null:s.edge48==null);
-                    s.gait.contact=s.anim128Guest.Apply(s.body,100+s.key48+s.motion277.key,fade59,dt,s.gait.contact,step131Settle,rig.idle133?.Move277Visible);
+                    s.gait.contact=s.anim128Guest.Apply(s.body,100+s.key48+s.motion277.key,s.motion277.Fade300(fade59),dt,s.gait.contact,step131Settle,rig.idle133?.Move277Visible);
                     Fix132WristStep(rig,"Anim128Motion");
                 }
                 if(guest)PlantFeet(rig,dt,true);

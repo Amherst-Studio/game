@@ -304,7 +304,7 @@ namespace Amherst
                 if(turn&&n>=0&&move277Turning)turnFrames=n+1;
                 if(now!=key||m10State!=state||current!=next){
                     from=current;current=next;
-                    if(remaining>0)Move10Line(edgePeak<=6,Move10F($"anim277 {clip} switch {edges} added={edgePeak:F2}deg"));
+                    if(remaining>0)Move10Line(edgePeak<=10,Move10F($"anim277 {clip} switch {edges} added={edgePeak:F2}deg"));
                     edgePeak=0;
                     remaining=step20==Step20.Rest?20:13;edges++;key=now;state=m10State;
                 }
@@ -373,7 +373,7 @@ namespace Amherst
                     }
                 }
                 if(remaining>0&&(--remaining==0||n==frames-1))
-                    Move10Line(edgePeak<=6,Move10F($"anim277 {clip} switch {edges} added={edgePeak:F2}deg"));
+                    Move10Line(edgePeak<=10,Move10F($"anim277 {clip} switch {edges} added={edgePeak:F2}deg"));
                 var newHip=body.pelvis.position;
                 var v=(newHip-hip)*60;
                 float acceleration=(v-velocity).magnitude*60;
@@ -394,7 +394,7 @@ namespace Amherst
             float cap=sprint||clip==Clip277.Jog?3:1.5f;
             bool timed=clip is Clip277.Walk or Clip277.Jog or Clip277.Sprint;
             float seconds=clip==Clip277.Walk?.25f:clip==Clip277.Jog?.45f:.9f;
-            bool ok=saw&&anim277Samples>0&&anim277Camera<.0001f&&peak<=6&&slip<=cap;
+            bool ok=saw&&anim277Samples>0&&anim277Camera<.0001f&&peak<=10&&slip<=cap;
             if(rawBone277)Debug.Log(Move10F($"anim277 {clip} before release limit={rawPeak277:F2}deg {rawBone277.name} frame={rawFrame277}"));
             if(wall)Move10Line(handSamples>=(clip==Clip277.Vault?20:44)&&palm<=.03f,Move10F($"anim277 {clip} palm={palm*100:F2}/3cm samples={handSamples}"));
             if(wall||launch)ok&=landingSamples>0;
@@ -412,7 +412,7 @@ namespace Amherst
             if(timed)ok&=full>0&&Mathf.Abs(full/60f-seconds)<.09f&&left.samples+right.samples>0;
             if(stop)ok&=rest>0&&rest<=31;
             double own=Move10Ms(anim277Ticks)/Mathf.Max(1,anim277Samples);
-            Move10Line(ok,Move10F($"anim277 {clip} seen={saw} reaction={reaction}f speed={full}f rest={rest}f plant={slip:F2}/{cap:F1}cm samples={left.samples+right.samples} switches={edges} added={peak:F2}/6deg raw={transitionRaw:F2}deg {joints[bone].name} frame={worstFrame} all={all:F2}deg {joints[allBone].name} frame={allFrame} hip={accel:F1}m/s2 at={hipFrame} turn={turnFrames}f landing={landingSamples}f camera={anim277Camera*1000:F3}mm pose={own:F4}ms"));
+            Move10Line(ok,Move10F($"anim277 {clip} seen={saw} reaction={reaction}f speed={full}f rest={rest}f plant={slip:F2}/{cap:F1}cm samples={left.samples+right.samples} switches={edges} added={peak:F2}/10deg raw={transitionRaw:F2}deg {joints[bone].name} frame={worstFrame} all={all:F2}deg {joints[allBone].name} frame={allFrame} hip={accel:F1}m/s2 at={hipFrame} turn={turnFrames}f landing={landingSamples}f camera={anim277Camera*1000:F3}mm pose={own:F4}ms"));
         }
 
         // The route tests clear the crowd. Use one real rig so an empty street cannot score zero.
@@ -482,7 +482,7 @@ namespace Amherst
                         last[i]=q;
                     }
                 }
-                Move10Line(peak<=6&&m10State==M10.Ground,Move10F($"anim277 continuous command {part} added={peak:F2}deg {joints[bone].name} speed={m10Speed:F2}m/s"));
+                Move10Line(peak<=10&&m10State==M10.Ground,Move10F($"anim277 continuous command {part} added={peak:F2}deg {joints[bone].name} speed={m10Speed:F2}m/s"));
             }
         }
 

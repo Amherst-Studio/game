@@ -311,7 +311,7 @@ namespace Amherst {
             public readonly Vector3 goal;
             public readonly Quaternion rotation;
             public readonly float bodyRise,settle;
-            internal readonly float Weight134Flex,Move277SwingRate;
+            internal readonly float Weight134Flex,bendStep300,sole300;
             public FootTarget(Homecoming game,BodySide side,CastRig guest,float dt,Anim128Motion motion){
                 Vector3 a=side.ankle.position,b=side.toe.position;
                 float baseY=guest==null?game.walker.position.y:guest.body.position.y;
@@ -329,12 +329,17 @@ namespace Amherst {
                 float stair277=float.NegativeInfinity;
                 var clip277=guest==null?game.motion277.clip:state.motion277.clip;
                 bool up277=clip277==Clip277.Up;
-                Move277SwingRate=clip277 switch{
+                float ankleRate=clip277 switch{
                     Clip277.Walk=>510,
                     Clip277.Stand90 or Clip277.Stand180 or Clip277.Squat or Clip277.Idle=>330,
-                    Clip277.Up=>720,
-                    _=>0
+                    _=>690
                 };
+                bendStep300=dt*(clip277 switch{
+                    Clip277.Walk=>465,
+                    Clip277.Stand90 or Clip277.Stand180 or Clip277.Squat or Clip277.Idle=>420,
+                    Clip277.Up=>660,
+                    _=>0
+                });
                 if(up277&&!down&&!foot.Planted&&game.town!=null){
                     // Sample the next cap during swing, before the heel crosses the riser.
                     float swing=Mathf.Repeat(gait.phase+(left?0:.5f),1);
@@ -379,7 +384,7 @@ namespace Amherst {
                         stance*Mathf.SmoothStep(0,1,Mathf.InverseLerp(.08f,.14f,sole.magnitude)));
                 var turned=turn*side.ankle.rotation;
                 rotation=foot.Foot124Turn(motion.Step131Rotation(left,tilt*turned,foot),dt,
-                    Move277SwingRate>0?Mathf.Min(690,Move277SwingRate):690);
+                    ankleRate);
                 // Use the actual turn for both the planted pivot and ground clearance.
                 tilt=rotation*Quaternion.Inverse(turned);
                 var toeOffset=tilt*(b-a);
@@ -399,7 +404,8 @@ namespace Amherst {
                 float step131Sole=step131Hero?.01479f*Stature27.HeroImport:.003f;
                 if(step131Hero)raise=Mathf.Max(raise,Mathf.Min(.209f,step131Sole-low));
                 goal=a+Vector3.up*Mathf.Max(raise,lift>0?lift-low:raise);
-                var smooth=motion.Step131Goal(left,goal,foot,a.y-low+step131Sole);
+                sole300=a.y-low+step131Sole;
+                var smooth=motion.Step131Goal(left,goal,foot,sole300);
                 smooth.y=foot.Anim124Height(Mathf.Max(smooth.y,stair277),dt,up277?1.55f:5.5f);
                 goal=smooth;
             }
@@ -414,16 +420,14 @@ namespace Amherst {
             var pole=facing*new Vector3(side.sign*.084f,0,1);
             var goal=target.goal;
             goal.y=foot.Anim125Reach(rise,dt);
-            Reach(side.thigh,side.knee,side.ankle,goal,pole,target.Weight134Flex);
-            // A free leg can follow the last visible swing. Never rotate a loaded leg off its pin.
-            if(!foot.Planted&&foot.move277LegKnown&&target.Move277SwingRate>0&&dt>0){
-                float arc=target.Move277SwingRate*dt;
-                side.thigh.localRotation=Quaternion.RotateTowards(foot.move277Thigh,side.thigh.localRotation,arc);
-                side.knee.localRotation=Quaternion.RotateTowards(foot.move277Knee,side.knee.localRotation,arc);
+            if(!foot.Planted&&foot.move300Bend>0&&target.bendStep300>0){
+                // Ease the swing target before solving so the leg and the shoe always agree.
+                Move300Range(side,goal,foot.move300Bend,target.bendStep300,out float low,out float high);
+                goal.y-=Mathf.Clamp(0,low,high);
+                goal.y=Mathf.Max(goal.y,target.sole300);
             }
-            foot.move277Thigh=side.thigh.localRotation;
-            foot.move277Knee=side.knee.localRotation;
-            foot.move277LegKnown=true;
+            Reach(side.thigh,side.knee,side.ankle,goal,pole,target.Weight134Flex);
+            foot.move300Bend=Vector3.Angle(side.knee.position-side.thigh.position,side.ankle.position-side.knee.position);
             side.ankle.rotation=target.rotation;
             foot.Step131Rotation=target.rotation;
             foot.Anim124Solved(side.ankle.position,side.toe.position);
@@ -436,6 +440,11 @@ namespace Amherst {
             var d=hip-goal;
             float height2=a*a+b*b+2*a*b*Mathf.Cos(bend*Mathf.Deg2Rad)-d.x*d.x-d.z*d.z;
             return Mathf.Sqrt(Mathf.Max(0,height2))-d.y;
+        }
+
+        static void Move300Range(BodySide leg,Vector3 goal,float bend,float step,out float low,out float high){
+            low=Move277LegRise(leg,goal,Mathf.Min(180,bend+step));
+            high=Move277LegRise(leg,goal,Mathf.Max(6,bend-step));
         }
 
         void PlantFeet(CastRig rig,float dt,bool guest=false){
@@ -460,8 +469,9 @@ namespace Amherst {
                 load.Move132Torso(rig,root);
                 float drop=Mathf.Max(Folk9Drop(rig.left,left.goal,soles.left.Planted?.17f:.11f),
                     Folk9Drop(rig.right,right.goal,soles.right.Planted?.17f:.11f));
-                rig.pelvis.position=motion.Move132Hip(rig.pelvis.position-Vector3.up*soles.Anim124Drop(drop,dt,0));
+                rig.pelvis.position-=Vector3.up*soles.Anim124Drop(drop,dt,0);
             }
+            float stanceRise300=0;
             var walk277=guest?rig.steps48.motion277:motion277;
             if(walk277.clip==Clip277.Walk&&Mathf.Abs(load.grade)<.06f){
                 var gait=guest?rig.steps48.gait:folk9Gait;
@@ -474,9 +484,26 @@ namespace Amherst {
                 var trail=lead?rig.right:rig.left;
                 if(lead?soles.right.Planted:soles.left.Planted)
                     rise=Mathf.Min(rise,Move277LegRise(trail,lead?right.goal:left.goal,6));
-                rig.pelvis.position+=Vector3.up*(Mathf.Clamp(rise,-.055f,.055f)*weight);
+                stanceRise300=Mathf.Clamp(rise,-.055f,.055f)*weight;
             }
-            var hip=rig.pelvis.position;
+            // With a pin, change the hip height instead. Both shoes must remain reachable.
+            if(left.bendStep300>0){
+                float min=-.055f,max=.055f;
+                for(int i=0;i<2;i++){
+                    ref var foot=ref (i==0?ref soles.left:ref soles.right);
+                    if(!foot.Planted||foot.move300Bend<=0)continue;
+                    var leg=i==0?rig.left:rig.right;
+                    var target=i==0?left:right;
+                    Move300Range(leg,target.goal,foot.move300Bend,target.bendStep300,out float lo,out float hi);
+                    min=Mathf.Max(min,lo);
+                    max=Mathf.Min(max,hi);
+                }
+                stanceRise300=Mathf.Min(max,Mathf.Max(min,stanceRise300));
+            }
+            rig.pelvis.position+=Vector3.up*Mathf.Max(-.055f,stanceRise300);
+            // Carry the final stance height into the next clip, including the straight walking leg.
+            var hip=motion.Move132Hip(rig.pelvis.position);
+            rig.pelvis.position=hip;
             float hipRise=hip.y-soles.anim125HipY;
             soles.anim125HipY=hip.y;
             SetFoot(rig.left,left,facing,ref soles.left,hipRise,dt);
