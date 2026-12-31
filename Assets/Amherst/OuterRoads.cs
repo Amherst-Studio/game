@@ -81,12 +81,35 @@ namespace Amherst {
             return Inside(p.x,p.y);
         }
 
+        // Drive 818 crosses the edge of the campus exclusion. This window
+        // is over two metres inside its surveyed paving. Keep the rest of
+        // the tile excluded, including for loose-surface queries.
+        static void MatchWestDrive(WorldData.Tile tile){
+            var page=tile.ground;
+            var pixels=tile.pixels;
+            for(int y=65;y<75;y++){
+                for(int x=206;x<222;x++){
+                    int g=((y+1)*Aprons.Side+x+1)*4;
+                    if(page[g]!=255||page[g+3]<128||page[g+1]>=128||page[g+2]>=128)continue;
+                    int i=(y*WorldData.Pixels+x)*4;
+                    // Only legacy cover 5 where the tint triggers LooseGround.
+                    if(pixels[i+3]!=5)continue;
+                    if(pixels[i+1]<=pixels[i+2]*1.35f&&pixels[i]<=pixels[i+2]*1.46f)continue;
+                    pixels[i]=76;pixels[i+1]=77;pixels[i+2]=78;
+                }
+            }
+        }
+
         internal static void MatchPaving(WorldData.Tile tile){
-            if(tile.ground==null||!Candidate(tile.cell,out bool whole))return;
+            if(tile.ground==null)return;
+            if(tile.cell.x==-8&&tile.cell.y==-5){
+                MatchWestDrive(tile);
+                return;
+            }
+            if(!Candidate(tile.cell,out bool whole))return;
             var origin=WorldData.Origin(tile.cell);
             var page=tile.ground;
             var pixels=tile.pixels;
-            bool westDrive=tile.cell.x==-8&&tile.cell.y==-5;
             const int side=WorldData.Pixels;
             for(int y=0;y<side;y++){
                 int i=y*side*4;
@@ -95,14 +118,7 @@ namespace Amherst {
                     // R is signed distance in 1/60 m, G concrete, B gravel.
                     // Leave the blended fringe and unowned samples untouched.
                     if(page[g]<=135||page[g+3]<128||page[g+1]>=128||page[g+2]>=128)continue;
-                    if(pixels[i+3]==2)continue;
-                    if(pixels[i]!=146||pixels[i+1]!=155||pixels[i+2]!=67){
-                        // Survey drive 818 has a blend of the old grass tint
-                        // across its mouth. Only replace loose readings in its
-                        // interior, at least two metres from the surveyed edge.
-                        if(!westDrive||x<206||x>=222||y<65||y>=75||page[g]!=255||pixels[i+3]!=5)continue;
-                        if(pixels[i+1]<=pixels[i+2]*1.35f&&pixels[i]<=pixels[i+2]*1.46f)continue;
-                    }
+                    if(pixels[i+3]==2||pixels[i]!=146||pixels[i+1]!=155||pixels[i+2]!=67)continue;
                     if(!whole&&!Inside(origin.x+x*.5f+.25f,origin.y+y*.5f+.25f))continue;
                     pixels[i]=76;pixels[i+1]=77;pixels[i+2]=78;
                 }
