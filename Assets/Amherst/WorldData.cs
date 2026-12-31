@@ -469,6 +469,7 @@ namespace Amherst
                         pos+=n;
                     }
                     BackLane.MatchCourtPaving(tile);
+                    OuterRoads.MatchPaving(tile);
                     if(flight41){
                         lake27?.Fill(tile,this,reuse,groundPage);
                         return tile;
