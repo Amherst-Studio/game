@@ -99,6 +99,7 @@ namespace Amherst {
             Patch(-537,1338,-529,1357); // northwest yard
             Patch(-621,1608,-615,1618); // garage entrance
             Patch(-232,1338,-226,1377); // northeast yard
+            Patch(-232,1335,-208,1351); // parking and turning space
             Patch(-202,1452,-197,1462); // apartment spur
 
             void Patch(int west,int north,int east,int south){
