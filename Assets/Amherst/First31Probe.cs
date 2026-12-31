@@ -121,6 +121,9 @@ namespace Amherst
             bool distant=Calls125Crash();
             life21Stage=stage;life21At=at;
             Missions13Check(!distant,"calls125 bystander 500 m away is free");
+            // Dob starts talking as the player walks up. Leave that conversation first.
+            StopTalk32();Silence278();missions13Offer=missions13Later=-1;
+            for(float left=Time.realtimeSinceStartup+3;(InTalk36||returningTalk32)&&Time.realtimeSinceStartup<left;)yield return null;
             Calls125Friend();
             var e=missions13;
             var focus=InputSystem.settings.backgroundBehavior;
