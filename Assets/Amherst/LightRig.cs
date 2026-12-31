@@ -87,7 +87,16 @@ namespace Amherst
             var t=new RenderTexture(side,side,0,RenderTextureFormat.RGB111110Float){name="Sky",dimension=TextureDimension.Cube,wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Bilinear};
             t.Create();return t;
         }
+        void OnEnable()=>RenderPipelineManager.beginCameraRendering+=Begin;
+        void OnDisable()=>RenderPipelineManager.beginCameraRendering-=Begin;
         void OnDestroy(){Destroy(sky);Destroy(fair);Destroy(mixed);}
+
+        // The sky probe sees nothing but the sky, so the four shadow maps of the sun were drawn for nothing.
+        void Begin(ScriptableRenderContext context,Camera cam){
+            if(!Sky||cam.cameraType!=CameraType.Reflection||cam.cullingMask!=Sky.cullingMask||
+                (cam.transform.position-Sky.transform.position).sqrMagnitude>1)return;
+            cam.GetUniversalAdditionalCameraData().renderShadows=false;
+        }
 
         // height: of the sun, in degrees. cloud: 0 fair to 1 overcast. rain: 0 to 1. now: the clock has jumped.
         internal void Set(Vector3 toSun,Vector3 toMoon,float height,float cloud,float rain,bool now,bool bounced,float moon){

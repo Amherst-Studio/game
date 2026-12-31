@@ -230,6 +230,7 @@ namespace Amherst
             "-board52Probe", "-cabin64Probe",
             "-candidoProbe",
             "-collide16Probe",
+            "-culling398Probe",
             "-danny27Probe",
             "-drivers23Probe",
             "-first31Probe",
@@ -648,6 +649,7 @@ namespace Amherst
             if(Valley.Has("-shade145Probe")){yield return ShotGuard(Shade145Probe());Application.Quit();yield break;}
             if(Valley.Has("-day155Probe")){yield return ShotGuard(Day155Probe());Application.Quit(day155Passed?0:3);yield break;}
             if(Valley.Has("-night148Probe")){yield return ShotGuard(Night148Probe());Application.Quit();yield break;}
+            if(Valley.Has("-culling398Probe")){yield return ShotGuard(Culling398Probe());Application.Quit(culling398Passed?0:3);yield break;}
             if(Valley.Has("-gifs235")){
                 yield return ShotGuard(Gif235Crashes());
                 Application.Quit(gif235Passed?0:3);yield break;
