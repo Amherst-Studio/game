@@ -353,7 +353,7 @@ namespace Amherst {
             var shin=leg.ankle.position-leg.knee.position;
             float flex=Vector3.Angle(thigh,shin);
             float change=Mathf.Abs(flex-foot.rawFlex321)+dt*180;
-            foot.rawFlex321=flex;
+            foot.rawFlex321=flex;foot.change347=change;
             if(!foot.Planted||!foot.sampled321||dt<=0)return;
             var line=leg.thigh.position-goal;
             float u=thigh.magnitude,v=shin.magnitude;
@@ -362,8 +362,26 @@ namespace Amherst {
             low=Mathf.Max(low,line.y-Mathf.Sqrt(Mathf.Max(0,square+2*u*v*Mathf.Cos(min*Mathf.Deg2Rad))));
             high=Mathf.Min(high,line.y-Mathf.Sqrt(Mathf.Max(0,square+2*u*v*Mathf.Cos(max*Mathf.Deg2Rad))));
         }
+        // Near a straight knee one centimeter of lift is 15 degrees of bend. A free shoe gives way so the knee
+        // turns little faster than in the clip. The hips do this for a shoe that stands.
+        static Vector3 FreeKnee347(BodySide leg,in Folk9Foot foot,Vector3 goal){
+            var hip=leg.thigh.position;
+            float u=(leg.knee.position-hip).magnitude,v=(leg.ankle.position-leg.knee.position).magnitude;
+            var line=goal-hip;
+            float far=line.magnitude;
+            if(far<.0001f||u<.001f||v<.001f)return goal;
+            float flex=Mathf.Acos(Mathf.Clamp((far*far-u*u-v*v)/(2*u*v),-1,1))*Mathf.Rad2Deg;
+            float held=Mathf.Clamp(flex,foot.flex321-foot.change347,foot.flex321+foot.change347);
+            if(held==flex)return goal;
+            return hip+line*(Mathf.Sqrt(Mathf.Max(0,u*u+v*v+2*u*v*Mathf.Cos(held*Mathf.Deg2Rad)))/far);
+        }
         static void Pin308(BodySide leg,ref Folk9Foot foot,Vector3 goal,Quaternion rotation,Vector3 forward,float dt){
-            if(foot.Planted||foot.Swing308){
+            bool free=!foot.Planted&&foot.sampled321&&dt>0;
+            // The knee may still be behind the clip when the swing has ended.
+            bool late=free&&!foot.Swing308&&Mathf.Abs(foot.rawFlex321-foot.flex321)>foot.change347;
+            if(late){goal=leg.ankle.position;rotation=leg.ankle.rotation;}
+            if(free&&(late||foot.Swing308))goal=FreeKnee347(leg,foot,goal);
+            if(foot.Planted||foot.Swing308||late){
                 var bend=Vector3.ProjectOnPlane(leg.knee.position-leg.thigh.position,leg.ankle.position-leg.thigh.position);
                 // Close to extension the sampled knee plane can reverse in a single frame.
                 if(bend.sqrMagnitude<.0009f)bend=foot.pole321==default?forward:foot.pole321;

@@ -348,7 +348,7 @@ namespace Amherst
         Vector3 anchor,offset,from,ankleWas,toeWas;   // the last two: where both were put last time
         float anim128Yaw,anim128Twist,anim128Lip;
         float swing308,level308,settle335,turnFade335;
-        internal float rawFlex321,flex321;
+        internal float rawFlex321,flex321,change347;
         internal bool sampled321;
         internal Vector3 pole321;
         bool missed308;
