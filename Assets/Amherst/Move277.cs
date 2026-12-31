@@ -118,6 +118,8 @@ namespace Amherst
             if(guns27Aiming)demand=Mathf.Min(demand,Gun132Pace);
             if(fight)demand=Mathf.Min(demand,M10JogSpeed);
             demand=Mathf.Lerp(demand,Mathf.Min(1.14f,demand),Move277Lower);
+            // Stair clips cover 0.56 m per cycle; moderate walk pace so releases finish before touchdown.
+            if(player308.onStairs&&!m10InRun&&!m10InJog)demand=Mathf.Min(demand,1.12f);
             if(idle133ReachTime>0&&idle133Reach==Idle133Action.Pickup&&idle133Progress<.57f)demand=Mathf.Min(demand,.41f);
             demand=Hoops21Host.Hoops21Speed(demand*shelter28Pace)*Swim21Drag();
             return (demand,strafe);

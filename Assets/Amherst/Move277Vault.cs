@@ -80,11 +80,23 @@ namespace Amherst
             float left=0,right=0;
             Vector3 lPoint=default,rPoint=default;
             if(hands&&height>=.6f){
-                foreach(var grip in clip.hands){
+                for(int i=0;i<clip.hands.Length;i++){
+                    var grip=clip.hands[i];
                     if(!climb&&grip.left)continue;
-                    // A short climb skips source frames. Ease the grip on elapsed time as well.
-                    float lead=climb?Move10Ease(0,15,t*clip.contact.Length):enter;
-                    float weight=lead*Move10Ease(grip.first-8,grip.first,frame)*(1-Move10Ease(grip.last,grip.last+8,frame));
+                    // Wait until the outgoing ground stance releases before hand drag lifts the body.
+                    float lead=climb?Move10Ease(8,22,t*clip.contact.Length):enter;
+                    float prev=-1,next=-1;
+                    for(int j=0;j<clip.hands.Length;j++){
+                        if(j==i||clip.hands[j].left!=grip.left)continue;
+                        if(clip.hands[j].last<=grip.first)prev=Mathf.Max(prev,clip.hands[j].last);
+                        if(clip.hands[j].first>=grip.last)next=next<0?clip.hands[j].first:Mathf.Min(next,clip.hands[j].first);
+                    }
+                    // Keep consecutive grips on the same hand disjoint so the next grip cannot overwrite the outgoing one.
+                    float rise=prev>=0&&grip.first-prev<16?Mathf.InverseLerp((prev+grip.first)*.5f,(prev+grip.first)*.5f+9,frame):
+                        Move10Ease(grip.first-8,grip.first,frame);
+                    float fall=next>=0&&next-grip.last<16?1-Mathf.InverseLerp((grip.last+next)*.5f-9,(grip.last+next)*.5f,frame):
+                        1-Move10Ease(grip.last,grip.last+8,frame);
+                    float weight=lead*rise*fall;
                     if(weight<=0)continue;
                     var point=Point308(grip,edge,forward,depth,rig.WorldSize);
                     if(grip.left){left=weight;lPoint=point;}
@@ -113,14 +125,13 @@ namespace Amherst
                 body.position+=correction*(shoe*(1-Move10Ease(.92f,1,t)));
             }
             if(dt>=0){
-                // Wall braces are not standing contacts.
-                if(climb&&frame<clip.shelf&&clip.Contact(phase)!=0)down=0;
-                Support308(rig,dt,guest,down,frame>=clip.shelf?end:floor);
-            }
-            if(climb&&frame<clip.shelf){
-                byte support=clip.Contact(phase);
-                if((support&1)!=0)Brace308(rig.left,forward,edge,enter);
-                if((support&2)!=0)Brace308(rig.right,forward,edge,enter);
+                // Pin wall braces at their own height rather than dropping them to the ground below.
+                byte wall=climb&&frame<clip.shelf?clip.Contact(phase):(byte)0;
+                bool brace=wall!=0;
+                // Bring the toes to the wall first, so that the pin holds them there.
+                if((wall&1)!=0)Brace308(rig.left,forward,edge,enter);
+                if((wall&2)!=0)Brace308(rig.right,forward,edge,enter);
+                Support308(rig,dt,guest,down,frame>=clip.shelf?end:brace?float.NaN:floor);
             }
             if(left>0)Move277Press(rig.left,l,lFlat,forward,left);
             if(right>0)Move277Press(rig.right,r,rFlat,forward,right);

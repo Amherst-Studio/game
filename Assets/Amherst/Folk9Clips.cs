@@ -347,7 +347,7 @@ namespace Amherst
     {
         Vector3 anchor,offset,from,ankleWas,toeWas;   // the last two: where both were put last time
         float anim128Yaw,anim128Twist,anim128Lip;
-        float swing308,level308;
+        float swing308,level308,settle335,turnFade335;
         internal float rawFlex321,flex321;
         internal bool sampled321;
         internal Vector3 pole321;
@@ -359,14 +359,35 @@ namespace Amherst
         internal bool Missed308=>missed308;
         internal float Level308=>level308;
         // Transfer to the last solved tip, never to the incoming clip's raw tip.
-        internal Vector3 Hold(Vector3 ankle,Vector3 toe,bool onToe,float level,Quaternion rotation){
+        internal Vector3 Hold(Vector3 ankle,Vector3 toe,bool onToe,float level,float sole,float dt,ref Quaternion rotation){
             var point=onToe?toe:ankle;
             rawNow328=ankle;rawTurnNow328=rotation;
-            if(!locked){anchor=point;level308=level;swing308=0;ankleWas=raw328=ankle;facing308=rawTurn328=rotation;}
-            else if(heel==onToe)anchor=onToe?toeWas:ankleWas;
+            if(!locked){
+                Vector3 carry=default;
+                if(swing308>0){
+                    float w=Mathf.SmoothStep(0,1,swing308);
+                    carry=slip328*w+Vector3.up*(.035f*4*w*(1-w));
+                    turnFade335=swing308;
+                }else turnFade335=0;
+                anchor=point+carry;level308=level;settle335=sole+carry.y-level;swing308=0;
+                ankleWas=ankle+carry;raw328=ankle;rawTurn328=rotation;
+            }else{
+                if(heel==onToe)anchor=onToe?toeWas:ankleWas;
+                float gap=sole-level308;
+                // Follow the clip when it is already bringing the shoe to the surface, then ease any remainder.
+                if(settle335>0)settle335=Mathf.Min(settle335,Mathf.Max(0,gap));
+                else if(settle335<0)settle335=Mathf.Max(settle335,Mathf.Min(0,gap));
+                settle335=Mathf.MoveTowards(settle335,0,dt*.35f);
+            }
+            if(turnFade335>0){
+                turnFade335=Mathf.Max(0,turnFade335-dt/.12f);
+                rotation=Quaternion.Slerp(Quaternion.identity,turn328,Mathf.SmoothStep(0,1,turnFade335))*rotation;
+            }
+            if(!locked)facing308=rotation;
             locked=true;heel=!onToe;
-            var shift=anchor-point;shift.y=0;
-            return shift;
+            var goal=ankle+(anchor-point);
+            goal.y=ankle.y+(level308+settle335)-sole;
+            return goal;
         }
         internal Vector3 Release308(Vector3 ankle,ref Quaternion rotation,float dt,bool missed){
             missed308=missed;
@@ -421,7 +442,7 @@ namespace Amherst
         }
         float ground,under;
         bool grounded,anim124WasDown;
-        public void Clear(){locked=grounded=anim124WasDown=missed308=sampled321=false;pole321=default;swing308=step=air=tiptoe=0;offset=default;lift=0;turn=0;pointed=false;
+        public void Clear(){locked=grounded=anim124WasDown=missed308=sampled321=false;pole321=default;swing308=settle335=turnFade335=step=air=tiptoe=0;offset=default;lift=0;turn=0;pointed=false;
         }
         // The clip twists a planted shoe round its ankle, which sweeps the toe over the ground: hold it still.
         // Call before Solve, and give Solve the turned toe.

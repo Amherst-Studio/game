@@ -322,24 +322,31 @@ namespace Amherst {
             var b=leg.toe.position;
             float scale=root.lossyScale.y;
             float heel=a.y-leg.heelHeight*scale,toe=b.y-leg.toeHeight*scale;
+            float sole=Mathf.Min(heel,toe);
             bool onToe=toe<heel+(foot.OnToe?.008f:-.008f);
             float floor=foot.Level308;
             if(!foot.Planted){
-                var point=onToe?b:a;
-                var tread=a;
-                bool stairs=!stage.HasValue&&town!=null&&town.Move277Tread(ref tread,root.forward);
-                floor=stage??(stairs?tread.y:guest?GuestFloor48(point,root.position.y):FootSurface(point));
-                // The mixer can still be showing a flying leg at touchdown.
-                if(Mathf.Min(heel,toe)-floor>(stairs?.19f:.055f))
-                    return foot.Release308(a,ref rotation,dt,false);
+                // NaN stage marks a wall brace: pin at the foot's own contact height.
+                if(stage.HasValue&&float.IsNaN(stage.Value))floor=sole;
+                else{
+                    var point=onToe?b:a;
+                    var tread=point;
+                    bool stairs=!stage.HasValue&&town!=null&&town.Move277Tread(ref tread,root.forward);
+                    floor=stage??(stairs?tread.y:guest?GuestFloor48(point,root.position.y):FootSurface(point));
+                    // A shoe still high in the air, such as over a curb, has not landed yet.
+                    if(sole-floor>.19f)return foot.Release308(a,ref rotation,dt,false);
+                }
             }
-            var goal=a+foot.Hold(a,b,onToe,floor,rotation);
-            goal.y+=floor-Mathf.Min(heel,toe);
+            var goal=foot.Hold(a,b,onToe,floor,sole,dt,ref rotation);
             // A redirected stride can outrun its mark. Lift once and wait for toe-off.
-            if(Folk9Drop(leg,goal,.24f)>.21f)return foot.Release308(a,ref rotation,dt,true);
+            float room=HipRoom335(root,foot);
+            if(Folk9Drop(leg,goal,room+.02f)>room){rotation=leg.ankle.rotation;return foot.Release308(a,ref rotation,dt,true);}
             leg.planted=true;
             return goal;
         }
+        // Only a shoe on a lower tread may pull the hips further down. On level ground it would look like a squat.
+        static float HipRoom335(Transform root,in Folk9Foot foot)=>
+            foot.Planted&&root.position.y-foot.Level308>.08f?.28f:.21f;
         // Find the hip heights that keep the pin without snapping the knee straight.
         static void Knee321(BodySide leg,ref Folk9Foot foot,Vector3 goal,float dt,ref float low,ref float high){
             var thigh=leg.knee.position-leg.thigh.position;
@@ -383,14 +390,15 @@ namespace Amherst {
             var root=guest?rig.body:walker;
             var left=Plant308(rig.left,ref soles.left,(contact&1)!=0,root,guest,dt,stage,out var lt);
             var right=Plant308(rig.right,ref soles.right,(contact&2)!=0,root,guest,dt,stage,out var rt);
-            float drop=Mathf.Max(soles.left.Planted?Folk9Drop(rig.left,left,.22f):0,
-                soles.right.Planted?Folk9Drop(rig.right,right,.22f):0);
-            float low=-.085f,high=.21f;
+            float room=Mathf.Max(HipRoom335(root,soles.left),HipRoom335(root,soles.right));
+            float drop=Mathf.Max(soles.left.Planted?Folk9Drop(rig.left,left,room):0,
+                soles.right.Planted?Folk9Drop(rig.right,right,room):0);
+            float low=-.085f,high=room;
             Knee321(rig.left,ref soles.left,left,dt,ref low,ref high);
             Knee321(rig.right,ref soles.right,right,dt,ref low,ref high);
             // When the two ranges miss, preserve reach on the lower tread.
             float ease=soles.Anim124Drop(drop,dt,0);
-            float sink=Mathf.Max(drop>0?drop:-.085f,Mathf.Min(.21f,Mathf.Max(low,Mathf.Min(ease,high))));
+            float sink=Mathf.Max(drop>0?drop:-.085f,Mathf.Min(room,Mathf.Max(low,Mathf.Min(ease,high))));
             rig.pelvis.position-=Vector3.up*sink;
             Pin308(rig.left,ref soles.left,left,lt,root.forward,dt);
             Pin308(rig.right,ref soles.right,right,rt,root.forward,dt);
