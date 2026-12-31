@@ -667,12 +667,15 @@ namespace Amherst {
             internal double raster,crowd,people,publish,grass,under;
             string step;
             double cost;
+            internal string control312;
+            internal double controlMs312;
             internal void Consider(string label,double elapsed){
                 if(elapsed<=cost)return;
                 step=label;cost=elapsed;
             }
             public override string ToString()=>
                 $"frame={frame} at={clock:F3}s {ms:F2}ms step={step??"unmarked"}/{cost:F2}ms scriptsMs={update:F2} lateScriptsMs={late:F2}"+
+                $" controls={control312}/{controlMs312:F2}ms"+
                 $" stream={stream:F2} attach={attach:F2} kerb={kerb:F2} lots={lots:F2} folk={folk:F2} traffic={traffic:F2} nature={nature:F2} solid={solid:F2}"+
                 $" folkRaster={raster:F2} folkCrowd={crowd:F2} folkStep={people:F2} folkPublish={publish:F2}"+
                 $" grass={grass:F2} under={under:F2} yard={nature-grass-under:F2}";
@@ -698,9 +701,8 @@ namespace Amherst {
             for(int k=0;k<Load13.Count;k++){
                 // Rank individual steps, excluding totals and queue counts.
                 if(k==Load13.Attach||k>=Load13.Stream&&k<=Load13.Late||k==Load13.Hitch130Stream||
-                    k>=Load13.Hitch130NewBuffer&&k<Load13.Hitch131Early||
-                    k==Load13.FlightArrive||k==Load13.FlightReset)continue;
-                double part=parts[k];
+                    k>=Load13.Hitch130NewBuffer&&k<Load13.Hitch131Early)continue;
+                double part=Load13.Flight312Part(parts,0,k);
                 if(k==Load13.SysTick+2){
                     for(int j=Load13.FolkRaster;j<=Load13.FolkPublish;j++)part-=parts[j];
                     part-=parts[Load13.Flight301Park]+parts[Load13.Flight301Routine]+parts[Load13.Flight301Outfits];
@@ -711,7 +713,6 @@ namespace Amherst {
                 if(k==Load13.Hitch130Under)part-=parts[Load13.Hitch130UnderTake];
                 if(k==Load13.DrawLots)part-=parts[Load13.Flight301Lots]+parts[Load13.Flight301Gather];
                 if(k==Load13.Steps268Yard)part-=parts[Load13.Flight301Fronts]+parts[Load13.Flight301Walks];
-                if(k==Load13.Hitch131Control)part-=parts[Load13.Flight301Solid];
                 if(k==Load13.Flight301Solid)part-=parts[Load13.Flight259Gather]+parts[Load13.Flight259Publish];
                 if(k==Load13.FlightStart)part-=parts[Load13.FlightFloor];
                 if(k==Load13.AttachMesh)part-=parts[Load13.Hitch131Front]+parts[Load13.Hitch131Upload];
@@ -723,6 +724,11 @@ namespace Amherst {
                 if(k==Load13.Hitch131HudBefore)part-=parts[Load13.SolidFrame];
                 if(k==Load13.SolidFrame)part-=parts[Load13.SolidCell];
                 if(k==Load13.SolidCell)part-=parts[Load13.Flight259Gather]+parts[Load13.Flight259Publish]+parts[Load13.SolidFaces];
+                if((k==Load13.Hitch131Control||k>=Load13.Begin312&&k<=Load13.Place312||
+                    k>=Load13.Prepare44&&k<=Load13.ResetJobs44||k>=Load13.FlightStart&&k<=Load13.FlightRepair)
+                    &&part>peak.controlMs312){
+                    peak.control312=Load13.Names[k];peak.controlMs312=part;
+                }
                 peak.Consider(Load13.Names[k],part);
             }
             flight259Top[i]=peak;

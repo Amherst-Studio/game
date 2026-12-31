@@ -442,6 +442,8 @@ namespace Amherst {
             Valley.RequestWeather(0,true);
             if(props32BeforeRestart>=0){
                 props32TownFailures=props32BeforeRestart;
+                var distant=Resources.Load<Texture2D>("DistantStreets");
+                Props32TownCheck(distant&&distant.width==8192&&distant.height==8192&&town.HasDistant312(distant),"second scene draws the distant streets");
                 yield return Props32TownFurniture();
                 Debug.Log($"props32-town probe done, {props32TownFailures} failures");
                 yield break;
@@ -489,6 +491,10 @@ namespace Amherst {
             yield return UnityEngine.SceneManagement.SceneManager.LoadSceneAsync(scene.buildIndex);
             throw new System.InvalidOperationException("Old town survived reload");
         }
+    }
+    public sealed partial class Neighborhood
+    {
+        internal bool HasDistant312(Texture2D distant)=>land&&land==distant;
     }
 }
 #endif

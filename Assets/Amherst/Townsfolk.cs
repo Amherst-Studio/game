@@ -319,9 +319,9 @@ namespace Amherst
         }
         Vector2 FolkEye=>active72&&!bus72?player:new Vector2(Valley.CamPos.x,-Valley.CamPos.z);
         // Build the walk raster around the camera, one cell a frame unless asked for all.
-        bool FolkCells(Vector2 eye,bool all){
+        bool FolkCells(Vector2 eye,bool all,double deadline=double.PositiveInfinity){
             var mid=Cell(eye);
-            if(!all&&folkWalks.Busy){folkWalks.Step();return true;}
+            if(!all&&folkWalks.Busy){folkWalks.Step(deadline);return true;}
             for(int ring=0;ring<=1;ring++)for(int i=-ring;i<=ring;i++)for(int j=-ring;j<=ring;j++){
                 if(Mathf.Max(Mathf.Abs(i),Mathf.Abs(j))!=ring)continue;
                 var key=mid+new Vector2Int(i,j);
@@ -533,8 +533,8 @@ namespace Amherst
                 // Use the two settling ticks for the same walk survey the fill will need.
                 if(Flight275High&&folkPrefill>1){
                     long survey=Load13.Begin();
-                    double until=folkWatch.Elapsed.TotalMilliseconds+.75;
-                    while(folkWatch.Elapsed.TotalMilliseconds<until&&FolkCells(eye,false)){}
+                    double until=Time.realtimeSinceStartupAsDouble+.00075;
+                    while(Time.realtimeSinceStartupAsDouble<until&&FolkCells(eye,false,until)){}
                     Load13.End(Load13.FolkRaster,survey);
                 }
                 if(--folkPrefill==0){

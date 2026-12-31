@@ -216,7 +216,7 @@ namespace Amherst {
             Switch30Target=id;Switch30Flying=true;Eye44=player;
             flight259Pending=!Switch30Near&&!Valley.Headless;
             flight259Release=Time.frameCount;
-            flight259Elapsed=0;flight259Scanned=false;
+            flight259Elapsed=0;flight259Scanned=false;flight312Stage=0;
             if(!Switch30Near){
                 long floor31=Load13.Begin();
                 flightPeak41=gfx15.preset==0||Valley.Headless?320:180;
@@ -352,6 +352,17 @@ namespace Amherst {
                     Props32Load(support);
                     break;
                 }
+            }
+            if(Switch30Landing31&&Flight301Solo&&trafficLive&&flight312Stage<2&&Switch30Clock>=.65f&&t<Switch30Up&&!Flight259Cut){
+                double start=Time.realtimeSinceStartupAsDouble;
+#if AMHERST_TESTS
+            long part312=Load13.Begin();
+#endif
+                Flight312Survey(Switch30Stream);
+#if AMHERST_TESTS
+            Load13.End(Load13.Survey312,part312);
+#endif
+                Flight301Charge(start);
             }
             // Have the existing solid worker gather the parked car's neighbors before the cut.
             if(Switch30Landing31&&Flight301Solo&&solid8!=null&&t<Switch30Up&&!Flight259Cut){

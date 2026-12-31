@@ -99,11 +99,11 @@ namespace Amherst
             pending.key=key;pending.dirty=false;pending.furnished=0;job=Build(pending);
             return true;
         }
-        public void Step(){
+        public void Step(double deadline=double.PositiveInfinity){
             if(pending==null)return;
             var town=game.TownView;var key=pending.key;
             if(town.Tile(WorldData.Origin(key)+Vector2.one*72)==null||!town.Resident(key)){spare.Push(pending);pending=null;job=null;return;}
-            sliceStart=Time.realtimeSinceStartupAsDouble;
+            sliceEnd=System.Math.Min(deadline,Time.realtimeSinceStartupAsDouble+.0015);
             if(!job.MoveNext())job=null;
         }
         public void BuildNow(Vector2Int key){
@@ -244,9 +244,9 @@ namespace Amherst
         static float Half(WorldData.Road road,int s)=>road.widths==null?WorldData.HalfWidths[road.type]:.25f*(road.widths[s-1]+road.widths[s]);
         // Buildings, parked cars and trunks.
         static readonly bool slice13=!Valley.Has("-nofolkslice13");
-        double sliceStart;
+        double sliceEnd;
         bool whole13;
-        bool Spent13=>slice13&&!whole13&&Time.realtimeSinceStartupAsDouble-sliceStart>.0015;
+        bool Spent13=>slice13&&!whole13&&Time.realtimeSinceStartupAsDouble>sliceEnd;
         System.Collections.IEnumerator Buildings(Cell cell,Vector2 origin,Neighborhood town){
             if(Streets&&game.DistrictOf(origin+Vector2.one*72)==Valley.District.Commercial){
                 var fronts=Storefronts(cell,origin,town);

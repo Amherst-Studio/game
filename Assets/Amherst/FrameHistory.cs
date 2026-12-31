@@ -292,6 +292,7 @@ namespace Amherst {
             }
             row.scriptsGap-=parts[Load13.Stream]+parts[Load13.Draw]+parts[Load13.Tick]+parts[Load13.Late];
             for(int k=Load13.Hitch131Early;k<=Load13.Hitch131Roads;k++)row.scriptsGap-=parts[k];
+            for(int k=Load13.Begin312;k<=Load13.Track312;k++)row.scriptsGap-=parts[k];
             row.scriptsGap-=parts[Load13.Hitch131Soles]+parts[Load13.Flight259ToStream];
             row.scriptsGap-=parts[Load13.RoomStart]+parts[Load13.RoomPart]+parts[Load13.RoomSeat];
             row.hitch131All=hitch131All<0?-1:sent[hitch131All].value.LastValue;
@@ -332,7 +333,7 @@ namespace Amherst {
                 if(stepNames[i]!="scripts"&&(stepNames[i]!="lateScripts"||Part(Load13.Hitch131HudAfter)==0))
                     Consider(stepNames[i],Part(Load13.Count+i));
             for(int i=Load13.Hitch131Early;i<Load13.Count;i++){
-                double ms=Part(i);
+                double ms=Load13.Flight312Part(hitch130Parts,offset,i);
                 if(i==Load13.Hitch131HudBefore)ms-=Part(Load13.SolidFrame);
                 Consider(Load13.Names[i],ms);
             }
@@ -351,7 +352,7 @@ namespace Amherst {
                 if(i==Load13.DrawFabric||i==Load13.DrawNature||i==Load13.Attach||i==Load13.Hitch130Scan||
                    i==Load13.Hitch130Small||i==Load13.Hitch130Life||i==Load13.Hitch130Stream||
                    i>=Load13.FabricStream&&i<=Load13.Late||i==Load13.ContactAll)continue;
-                double ms=Part(i);
+                double ms=Load13.Flight312Part(hitch130Parts,offset,i);
                 if(i==Load13.AttachBlit)ms-=Part(Load13.GroundMesh)+Part(Load13.GroundMaps);
                 if(i==Load13.GroundMesh)ms-=Part(Load13.Flight259Paving)+Part(Load13.Flight259Renderer);
                 if(i==Load13.SolidFrame)ms-=Part(Load13.SolidCell);

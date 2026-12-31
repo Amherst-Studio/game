@@ -100,7 +100,21 @@ namespace Amherst
         int steps268TrafficFilled=-1;
         partial void TrafficReset(){
             if(!Living)return;
-            SolidClear(coop16On);FillStreets();SolidPlace();
+#if AMHERST_TESTS
+            long part312=Load13.Begin();
+#endif
+            SolidClear(coop16On);
+#if AMHERST_TESTS
+            Load13.Next(Load13.Clear312,ref part312);
+#endif
+            FillStreets();
+#if AMHERST_TESTS
+            part312=Load13.Begin();
+#endif
+            SolidPlace();
+#if AMHERST_TESTS
+            Load13.End(Load13.Place312,part312);
+#endif
             if(Flying44&&!Coop16Runs&&Flight259Cut)steps268TrafficFilled=Time.frameCount;
         }
         partial void TrafficDispose(){ Valley.CarsOwned=false;Valley.CarCount=0;SolidDispose(); }
@@ -175,7 +189,8 @@ namespace Amherst
         }
         // The main roads fill up at going-to-work and going-home time.
         static float Rush(float h)=>!StreetLife?1:1+.25f*Mathf.Max(Mathf.Clamp01(1-Mathf.Abs(h-8)/1.6f),Mathf.Clamp01(1-Mathf.Abs(h-17)/1.8f));
-        int DensityTarget(){
+        struct RoadLengths312 { internal float arterial,collector,local; }
+        RoadLengths312 MeasureRoads312(Vector2 player){
             float arterial=0,collector=0,local=0;
             var centre=WorldData.Cell(player);
             for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++){
@@ -188,6 +203,11 @@ namespace Amherst
                     if(road.type>=3)arterial+=length;else if(road.type==2)collector+=length;else local+=length;
                 }
             }
+            return new RoadLengths312{arterial=arterial,collector=collector,local=local};
+        }
+        int DensityTarget(){
+            var lengths=Flight312Ready?flight312Lengths:MeasureRoads312(player);
+            float arterial=lengths.arterial,collector=lengths.collector,local=lengths.local;
             var district=DistrictOf(player);
             float busy=district==Valley.District.Downtown?1.2f:district==Valley.District.Commercial?1.35f:
                 district==Valley.District.College||district==Valley.District.Campus?1.1f:
@@ -198,7 +218,27 @@ namespace Amherst
         }
 
         // ------------------------------------------------------------ spawning
-        int GatherSites(float near,float far){
+        readonly RoadLink[] flight312Sites=new RoadLink[SiteLimit];
+        readonly float[] flight312Weights=new float[SiteLimit];
+        RoadLengths312 flight312Lengths;
+        Vector2 flight312Map;
+        int flight312Stage,flight312Count;
+        bool flight312Night;
+        bool Flight312Ready=>flight312Stage==2&&Flight301Solo&&Flight259Cut&&traveler==Switch30Target&&player.Equals(flight312Map);
+        // Only roads are stable during ascent. Decide density and spawn order at arrival.
+        void Flight312Survey(Vector2 at){
+            if(flight312Stage==0){
+                flight312Map=at;
+                flight312Lengths=MeasureRoads312(at);
+                flight312Stage=1;
+            }else{
+                flight312Night=Valley.Hour<6||Valley.Hour>22;
+                flight312Count=GatherSites(20,285,flight312Map,flight312Sites,flight312Weights);
+                flight312Stage=2;
+            }
+        }
+        int GatherSites(float near,float far)=>GatherSites(near,far,player,sites,siteWeight);
+        int GatherSites(float near,float far,Vector2 player,RoadLink[] sites,float[] siteWeight){
             int n=0;float total=0;
             var centre=WorldData.Cell(player);
             int reach=Mathf.CeilToInt(far/WorldData.Size);
@@ -218,8 +258,13 @@ namespace Amherst
             }
             return n;
         }
+        int fillCursor312=-1;
         Neighbor FreeCar(){
-            for(int i=0;i<PoolCars;i++)if(!traffic.Contains(carPool[i]))return carPool[i];
+            // Filling only appends. A rejected spawn retries the same slot.
+            for(int i=Mathf.Max(0,fillCursor312);i<PoolCars;i++)if(!traffic.Contains(carPool[i])){
+                if(fillCursor312>=0)fillCursor312=i;
+                return carPool[i];
+            }
             return null;
         }
         // On a narrow road with one lane for both ways a car keeps its wheels just inside the edge of the pavement.
@@ -322,6 +367,9 @@ namespace Amherst
         }
         // After a teleport the streets are already busy.
         void FillStreets(){
+#if AMHERST_TESTS
+            long part312=Load13.Begin();
+#endif
             try{ResetManners22();}catch(System.Exception e){MannersFault22(e);}
             ResetTraffic();
             spawnClock=densityClock=0;
@@ -330,11 +378,34 @@ namespace Amherst
             trafficTarget=StreamTarget(DensityTarget());
             Valley.TrafficCap=trafficTarget;
             if(StreetLife)ParkedFill();
-            StreamFill();
-            int count=GatherSites(20,285);
-            for(int i=0;i<900&&traffic.Count<trafficTarget;i++)TrySpawn(count,true);
+#if AMHERST_TESTS
+            Load13.Next(Load13.Trace312,ref part312);
+#endif
+            fillCursor312=0;
+            try{
+                StreamFill();
+#if AMHERST_TESTS
+            Load13.Next(Load13.Stream312,ref part312);
+#endif
+                int count;
+                if(Flight312Ready&&flight312Night==(Valley.Hour<6||Valley.Hour>22)){
+                    count=flight312Count;
+                    System.Array.Copy(flight312Sites,sites,count);
+                    System.Array.Copy(flight312Weights,siteWeight,count);
+                }else count=GatherSites(20,285);
+#if AMHERST_TESTS
+            Load13.Next(Load13.Sites312,ref part312);
+#endif
+                for(int i=0;i<900&&traffic.Count<trafficTarget;i++)TrySpawn(count,true);
+            }finally{fillCursor312=-1;}
+#if AMHERST_TESTS
+            Load13.Next(Load13.Spawn312,ref part312);
+#endif
             PublishCars();
             SubmitCars(0);
+#if AMHERST_TESTS
+            Load13.End(Load13.Publish312,part312);
+#endif
         }
         void RetireCars(){
             float farthest=0;int spare=-1;

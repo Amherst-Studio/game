@@ -53,7 +53,9 @@ namespace Amherst {
             Flight259Paving=185,Flight259Renderer=186,Flight259Scan=187,Flight259Resume=188,
             Flight301Solid=189,Flight301Take=190,Flight301Beds=191,Flight301Fronts=192,
             Flight301Walks=193,Flight301Park=194,Flight301Lots=195,Flight301Gather=196,
-            Flight301Litter=197,Flight301Cover=198,Flight301Routine=199,Flight301Outfits=200,Count=201;
+            Flight301Litter=197,Flight301Cover=198,Flight301Routine=199,Flight301Outfits=200,
+            Begin312=201,Input312=202,Advance312=203,Menus312=204,Track312=205,Survey312=206,
+            Clear312=207,Trace312=208,Stream312=209,Sites312=210,Spawn312=211,Publish312=212,Place312=213,Count=214;
 #else
             Count=181;
 #endif
@@ -76,7 +78,7 @@ namespace Amherst {
             "glass","wait","scan","retireFabric","destroy","activate","fittings68","ask","shops","small","pool","fill",
             "grass","under","life","director","cars","disputes","heads","crowd","streamWall","grassTake","underTake",
             "uploadOther","newBuffer","newSmall","queued","coldKit","pending","backlog","farCovered","uncovered",
-            "before-controls","controls-to-tick","vehicle-pose","walker-door-start","finish-walk-camera",
+            "before-controls","frame-to-hooks","vehicle-pose","walker-door-start","finish-walk-camera",
             "camera-to-late","street-roads","late-to-gear-hud","late-after-gear-hud",
             "pit-shop-fronts","landmark-upload","garage-ground","footing-to-aim",
             "attach-trim","attach-posts","attach-wayside","attach-roots",
@@ -85,10 +87,25 @@ namespace Amherst {
             ,"late-to-stream","door-apron","solid-gather","solid-publish","paving-buffers","paving-renderer",
             "Step162Aprons-scan","Switch30Run-MoveNext",
             "flight-solid","nature-take","nature-beds","yard-fronts","yard-walks","folk-park","lots-stream","lots-gather",
-            "nature-litter","nature-cover","folk-routine","folk-outfits"
+            "nature-litter","nature-cover","folk-routine","folk-outfits",
+            "controls-begin","switch-input","switch-advance","menus-input","track-traffic","flight-road-survey",
+            "traffic-clear","traffic-trace","traffic-stream-fill","traffic-sites","traffic-spawn","traffic-publish","traffic-place"
 #endif
         };
 #if AMHERST_TESTS
+        // The cut is inside Switch30Advance. Rank its children once in both reports.
+        internal static double Flight312Part(double[] parts,int offset,int k){
+            double ms=parts[offset+k];
+            if(k==FlightArrive||k==FlightReset)return 0;
+            if(k==Input312)ms-=parts[offset+FlightStart];
+            if(k==Advance312){
+                ms-=parts[offset+FlightArrive]+parts[offset+Flight301Solid]+parts[offset+Survey312];
+                if(parts[offset+FlightStart]==0)ms-=parts[offset+FlightFloor];
+            }
+            if(k==ResetTraffic44)
+                for(int j=Clear312;j<=Place312;j++)ms-=parts[offset+j];
+            return ms;
+        }
         static long hitch131Bytes,hitch131Reads,hitch131Cursor,hitch131Arrays;
         static int hitch131Section;
         internal static void Hitch131Read(long bytes,long arrays){
@@ -186,7 +203,7 @@ namespace Amherst {
 #if AMHERST_TESTS
             if(Hitch130Active){
                 if(k==Tick){
-                    Hitch131Step(Hitch131Control,0,from);
+                    Hitch131Step(Track312,0,from);
                     Hitch131Start(Hitch131Car,Stopwatch.GetTimestamp());
                 }else if(k==Late){
                     Hitch131Step(Hitch131After,0,from);
