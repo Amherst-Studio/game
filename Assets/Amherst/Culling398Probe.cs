@@ -38,53 +38,34 @@ namespace Amherst
             }
         }
 
-        // What far objects cost although nobody sees them: the whole program's processor time with and without them.
-        // 0 all, 1 without objects past their own last detail level, 2 also no shadows from objects past the shadow distance.
-        IEnumerator Culling398Cost(){
-            var eye=lens.transform.position;
-            float reach=UniversalRenderPipeline.asset.shadowDistance,view=2*Mathf.Tan(lens.fieldOfView*.5f*Mathf.Deg2Rad);
-            var past=new System.Collections.Generic.List<GameObject>();
-            int groups=0,parts=0;
-            foreach(var g in FindObjectsByType<LODGroup>(FindObjectsInactive.Exclude,FindObjectsSortMode.None)){
-                groups++;
-                var lods=g.GetLODs();
-                if(lods.Length==0)continue;
-                var scale=g.transform.lossyScale;
-                float size=g.size*Mathf.Max(Mathf.Abs(scale.x),Mathf.Abs(scale.y),Mathf.Abs(scale.z));
-                float last=lods[lods.Length-1].screenRelativeTransitionHeight;
-                if(last<=0)continue;
-                float gone=size*QualitySettings.lodBias/(last*view);
-                if((g.transform.TransformPoint(g.localReferencePoint)-eye).magnitude<gone*1.05f)continue;
-                past.Add(g.gameObject);
-                parts+=g.GetComponentsInChildren<MeshRenderer>(false).Length;
-            }
-            var casters=new System.Collections.Generic.List<(MeshRenderer r,ShadowCastingMode mode)>();
-            foreach(var r in FindObjectsByType<MeshRenderer>(FindObjectsInactive.Exclude,FindObjectsSortMode.None))
-                if(r.shadowCastingMode!=ShadowCastingMode.Off&&r.bounds.SqrDistance(eye)>reach*reach)casters.Add((r,r.shadowCastingMode));
-            Debug.Log($"CULLING398 cost groups={groups} past their reach={past.Count} with {parts} renderers, casters past the shadow distance={casters.Count}");
+        // The whole program's processor time with fewer worker threads, with and without a 60 frame limit.
+        // Far objects past their own reach were tried here too: 5,491 fewer of them saved .14 ms.
+        IEnumerator Culling398Workers(){
+            int most=Unity.Jobs.LowLevel.Unsafe.JobsUtility.JobWorkerMaximumCount,usual=Unity.Jobs.LowLevel.Unsafe.JobsUtility.JobWorkerCount;
+            Debug.Log($"CULLING398 workers usual={usual} most={most} processor threads={SystemInfo.processorCount}");
             var process=System.Diagnostics.Process.GetCurrentProcess();
-            var timing=new FrameTiming[1];
-            const int Frames=300;
-            for(int turn=0;turn<6;turn++){
-                int step=turn%3;
-                foreach(var go in past)if(go)go.SetActive(step==0);
-                foreach(var item in casters)if(item.r)item.r.shadowCastingMode=step==2?ShadowCastingMode.Off:item.mode;
-                for(int i=0;i<60;i++){yield return null;if(page!=0)page=0;}
-                process.Refresh();
-                var before=process.TotalProcessorTime;
-                double start=Time.realtimeSinceStartupAsDouble,main=0;int n=0;
-                for(int i=0;i<Frames;i++){
-                    yield return null;
-                    FrameTimingManager.CaptureFrameTimings();
-                    if(FrameTimingManager.GetLatestTimings(1,timing)>0&&timing[0].cpuMainThreadFrameTime>0){
-                        main+=timing[0].cpuMainThreadFrameTime-timing[0].cpuMainThreadPresentWaitTime;n++;
+            int[] counts={usual,16,12,8,6,4,usual};
+            try{
+                for(int limit=0;limit<2;limit++)
+                foreach(int count in counts){
+                    if(count>most)continue;
+                    Application.targetFrameRate=limit==0?-1:60;
+                    Unity.Jobs.LowLevel.Unsafe.JobsUtility.JobWorkerCount=count;
+                    for(int i=0;i<40;i++){yield return null;if(page!=0)page=0;}
+                    process.Refresh();
+                    var before=process.TotalProcessorTime;
+                    double start=Time.realtimeSinceStartupAsDouble,worst=0;int frames=0;
+                    while(Time.realtimeSinceStartupAsDouble-start<3){
+                        yield return null;frames++;
+                        worst=Math.Max(worst,Time.unscaledDeltaTime*1000);
                     }
+                    process.Refresh();
+                    double wall=Time.realtimeSinceStartupAsDouble-start,used=(process.TotalProcessorTime-before).TotalSeconds;
+                    Debug.Log(FormattableString.Invariant($"CULLING398 workers={count} limit={(limit==0?"none":"60")} threadsBusy={used/wall:F2} programMs={used*1000/frames:F1} frameMs={wall*1000/frames:F2} worst={worst:F1}"));
                 }
-                process.Refresh();
-                Debug.Log(FormattableString.Invariant($"CULLING398 cost step={step} round={turn/3} programMs={(process.TotalProcessorTime-before).TotalMilliseconds/Frames:F2} mainMs={main/Math.Max(1,n):F2} frameMs={(Time.realtimeSinceStartupAsDouble-start)*1000/Frames:F2}"));
+            }finally{
+                Unity.Jobs.LowLevel.Unsafe.JobsUtility.JobWorkerCount=usual;Gfx15Uncap();
             }
-            foreach(var go in past)if(go)go.SetActive(true);
-            foreach(var item in casters)if(item.r)item.r.shadowCastingMode=item.mode;
         }
 
         // -amherstTest -detail -gfx High -culling398Probe: counts cameras, shadow lights, and render counters at 12:00 and 22:00.
@@ -246,7 +227,7 @@ namespace Amherst
 
                     Debug.Log(FormattableString.Invariant(
                         $"CULLING398 {labels[h]} summary frames={Frames} cameras={activeCams} camRendersPerFrame={(double)totalCamRenders/Frames:F3} shadowLightsPerFrame={(double)lightReachSum/Frames:F3} shadowCasters={Avg(scSum,scN):F1} setPass={Avg(spSum,spN):F1} drawCalls={Avg(dcSum,dcN):F1} batches={Avg(baSum,baN):F1} triangles={Avg(trSum,trN):F0} mainMs={AvgDouble(mainSum,mainN):F2} renderMs={AvgDouble(renderSum,renderN):F2} frameMs={wallSum/Frames:F2}"));
-                    if(h==0)yield return Culling398Cost();
+                    if(h==0)yield return Culling398Workers();
                 }
 
                 culling398Passed=true;
