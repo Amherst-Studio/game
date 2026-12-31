@@ -10,6 +10,7 @@ namespace Amherst
             if(active72||Board18Busy||Move10Limp||Coop16Riding||
                 (p.flags&(F16Walking|F16Riding|F16Down|F16Triumph))!=F16Walking)return;
             if(Move10Active&&m10State==M10.Air&&p.pose.pose==9){
+                p.speed=m10Vel.magnitude;
                 p.stride=Mathf.Clamp((int)(Mathf.Repeat(folk9Gait.phase,1)*256),0,255);
                 return;
             }
@@ -29,39 +30,85 @@ namespace Amherst
         }
 
         sealed class Move277Peer:Move277Playback {
+            Player308 player;
+            int previous=-1;
+            bool jumped,leap,left;
+            float peak,airTime;
             internal float phase,speed,low;
             internal bool fast,stopping;
-            int frame=-3,stamp277;
+            int frame=-3;
             internal Vector3 edge277,forward277;
             internal float height277;
 
-            internal void Read(int stamp,int person,float speed,int stride,in Coop29Pose pose,bool feet){
-                stamp277=stamp;
-                int flags=pose.pose==0&&pose.aim==90&&(pose.phase&128)!=0?pose.phase:
-                    pose.pose==28&&pose.aim is >=1 and <=64?7:
-                    speed<.04f?0:pose.pose is 5 or 6 or 7?8:speed>3.7f?3:speed>1.7f?2:1;
-                if(Store(stamp,person,speed,stride,flags,feet))frame=-3;
-            }
-
-            internal Move277Peer Show(Homecoming game,Coop16Guest g,CastRig rig,float dt){
-                if(!Empty&&g.pose.pose==11&&g.elapsed52<0&&dt>0&&g.steer>.4f&&g.steer<3.3f&&
-                    g.track.At(stamp277*.001,out var at)){
+            internal void Read(int stamp,int person,float speed,int stride,in Coop29Pose pose,bool feet,Coop16Guest g,Vector3 at){
+                if(pose.pose==11&&g.steer>.4f&&g.steer<3.3f&&(g.pose.pose!=11||pose.phase<g.pose.phase)){
                     forward277=Hit132World(Direction(g.heading));
                     edge277=at+forward277*Mathf.Clamp(g.pitch,-1,1.2f)+Vector3.up*Mathf.Clamp(g.roll,-.3f,3.3f);
                     height277=g.steer;
-                    speed=0;
-                    return this;
                 }
-                if(Empty||g.elapsed52>=0||dt<=0||!(g.pose.pose is >=0 and <=8||g.pose.pose==28&&g.pose.aim is >=1 and <=64))return null;
-                var packet=Sample(g.track.Shown);
-                phase=packet.phase;speed=packet.speed;
-                fast=(packet.flags&7) is 2 or 3;
-                stopping=(packet.flags&7)==4;
-                float crouch=(packet.flags&16)!=0?1:0;
-                low=frame==Time.frameCount-1?Mathf.MoveTowards(low,crouch,dt*4):crouch;
-                frame=Time.frameCount;
-                return this;
+                int flags=pose.pose==0&&pose.aim==90&&(pose.phase&128)!=0?pose.phase:
+                    pose.pose==28&&pose.aim is >=1 and <=64?7:
+                    speed<.04f?0:pose.pose is 5 or 6 or 7?8:speed>3.7f?3:speed>1.7f?2:1;
+                int action=pose.pose==28&&pose.aim!=0?0:pose.pose;
+                if(Store(stamp,person,speed,stride,flags,feet,action,pose.phase/255f)){
+                    frame=-3;previous=-1;player=default;
+                }
             }
+
+            internal void Pose308(Homecoming game,Coop16Guest g,CastRig rig,float dt){
+                var s=rig.steps48;
+                if(dt<=0||s.frame48==Time.frameCount)return;
+                var root=rig.body;
+                var delta=root.position-s.at48;
+                if(s.frame48!=Time.frameCount-1||delta.sqrMagnitude>1){
+                    player=default;previous=-1;s.Clear48();s.gait.Reset48(0,g.stride);delta=default;
+                }
+                s.at48=root.position;s.frame48=Time.frameCount;s.facing48=root.rotation;
+                var packet=Sample(g.track.Shown);
+                var set=game.folk9Library.players[rig.person.female?1:0];
+                var pose=game.folk9Blend;
+                int action=Empty?g.pose.pose:packet.action;
+                float t=Empty?g.pose.phase/255f:packet.progress;
+                if(action is 9 or 10 or 11 or 28){
+                    if(action==9){
+                        airTime=previous==9&&t>=1?Mathf.Max(.85f,airTime+dt):.85f*t;
+                        if(previous!=9){
+                            peak=g.at.y-delta.y;
+                            jumped=false;leap=s.gait.speed>2||packet.speed>2;left=packet.phase<.5f;
+                        }
+                        peak=Mathf.Max(peak,g.at.y);
+                        jumped|=delta.y>.002f&&t<.46f;
+                    }
+                    M10 state=action switch{9=>M10.Air,10=>M10.Vault,11=>M10.Mantle,_=>M10.Stagger};
+                    var clip=Air308(set,pose,s.fade48,ref player,state,t,action==9?airTime:t,jumped,leap,left,dt,height277);
+                    pose.Apply(rig.person);
+                    s.soles.Clear();s.gait.contact=0;
+                    if(action==11&&height277>.4f&&(edge277-g.at).sqrMagnitude<30)
+                        game.Edge308(rig,clip,t,edge277,forward277,true,edge277.y-height277,true,false);
+                    if(action==10&&g.Vault144Forward!=default&&(g.Vault144Edge-g.at).sqrMagnitude<30)
+                        game.Edge308(rig,clip,t,g.Vault144Edge-g.Vault144Forward*.051f,g.Vault144Forward,false,g.Vault144Ground,true,false);
+                }else{
+                    if(previous==9)player.Land(set,peak-g.at.y);
+                    float distance=new Vector2(delta.x,delta.z).magnitude;
+                    bool follow=!Empty&&g.elapsed52<0&&action is >=0 and <=8;
+                    var peer=follow?this:null;
+                    phase=packet.phase;speed=packet.speed;
+                    fast=(packet.flags&7) is 2 or 3;
+                    stopping=(packet.flags&7)==4;
+                    float crouch=(packet.flags&16)!=0?1:0;
+                    low=frame==Time.frameCount-1?Mathf.MoveTowards(low,crouch,dt*4):crouch;
+                    frame=Time.frameCount;
+                    float actual=peer?.speed??distance/dt;
+                    bool moving=actual>.055f&&peer?.stopping!=true;
+                    player.Ground(game,rig,root,set,pose,s.fade48,ref s.gait,actual,distance,rig.stepSize48,g.idle,
+                        dt,delta,moving,actual>2.4f||peer?.fast==true,peer?.low??0,peer,false);
+                    pose.Apply(rig.person);
+                    if(action is 12 or 13 or 27 or Coop29PronePose)s.soles.Clear();
+                    else game.PlantFeet(rig,dt,true);
+                }
+                previous=action;
+            }
+
         }
     }
 }

@@ -73,7 +73,7 @@ namespace Amherst
                 port.play.SetTime(layer.phase*layer.clip.length);
                 // Unity's foot goals bend the knees by 6 to 12 degrees more than the walker's were. A walk or run does without
                 // them where the game puts the shoes on the ground itself; everywhere else they keep the shoes from sliding.
-                port.play.SetApplyFootIK(!pose.planted||layer.clip.cycle<=0);
+                port.play.SetApplyFootIK(!pose.player&&(!pose.planted||layer.clip.cycle<=0));
                 ports[at]=port;
             }
             for(int i=0;i<ports.Count;i++)mixer.SetInputWeight(i,ports[i].weight);
@@ -233,6 +233,7 @@ namespace Amherst
         // For the editor script that measures the clips.
         public void Sample(AnimationClip clip,float time,string name=""){
             var pose=new Folk9Pose();
+            if(name.StartsWith("own_",System.StringComparison.Ordinal))pose.Begin(true,true);
             pose.Add(Known(clip,name),Mathf.Min(time/clip.length,.9999f),1);
             Play(pose);
         }

@@ -209,7 +209,7 @@ namespace Amherst
             "-shade145Probe",
             "-day155Probe",
             "-night148Probe",
-            "-anim277Probe",
+            "-play308Probe","-playGifs308",
             "-wild127Probe",
             "-woods128Probe",
             "-campus124Probe",
@@ -529,9 +529,9 @@ namespace Amherst
                 yield return ShotGuard(SoundProbe75());
                 Application.Quit(soundPassed75?0:3);yield break;
             }
-            if(Valley.Has("-anim277Probe")){
+            if(Valley.Has("-play308Probe")||Valley.Has("-playGifs308")){
                 yield return ShotGuard(Move10Probe());
-                Application.Quit(anim277Finished&&move10Fails==0?0:3);yield break;
+                Application.Quit(play308Finished&&move10Fails==0?0:3);yield break;
             }
             if(Valley.Has("-ground96Probe")){
                 Directory.CreateDirectory(TestFolder);

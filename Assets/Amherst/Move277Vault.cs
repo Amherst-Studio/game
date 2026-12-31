@@ -24,67 +24,95 @@ namespace Amherst
             var hand=arm.wrist.rotation;
             var upper=arm.upper.rotation;
             var elbow=arm.lower.localRotation;
-            var pole=Vector3.Cross(Vector3.up,forward)*(arm.sign*1.12f)-forward*.62f-Vector3.up*.24f;
+            var pole=Vector3.ProjectOnPlane(arm.lower.position-arm.upper.position,arm.wrist.position-arm.upper.position);
+            if(pole.sqrMagnitude<.0001f)pole=Vector3.Cross(Vector3.up,forward)*arm.sign-forward*.62f-Vector3.up*.24f;
             Reach(arm.upper,arm.lower,arm.wrist,goal,pole);
             arm.upper.rotation=Quaternion.Slerp(upper,arm.upper.rotation,w);
             arm.lower.localRotation=Quaternion.Slerp(elbow,arm.lower.localRotation,w);
             arm.wrist.rotation=Quaternion.Slerp(hand,flat,w);
         }
 
-        static Vector3 Move277ClimbPoint(CastRig rig,Vector3 edge,Vector3 forward,int sign)=>
-            edge+forward*.024f+Vector3.Cross(Vector3.up,forward)*(.23f*sign*rig.WorldSize);
+        // Test the same supporting palm the animation will use on angled rails.
+        Vector3 VaultPalm308(CastRig rig,Vector3 edge,Vector3 forward,float depth){
+            var clip=folk9Library.players[rig.person.female?1:0].clips["own_vault"];
+            foreach(var grip in clip.hands)if(!grip.left)
+                return Point308(grip,edge,forward,depth,rig.WorldSize);
+            throw new System.InvalidOperationException("Missing vault palm");
+        }
 
-        static void Move277ClimbHands(CastRig rig,Vector3 edge,Vector3 forward,float t,float height){
-            float w=Move10Ease(.04f,.23f,t)*(1-Move10Ease(.66f,.82f,t))*Move10Ease(.55f,.9f,height);
-            if(w<=0)return;
-            var l=Move277Wrist(rig.left,Move277ClimbPoint(rig,edge,forward,-1),forward,out var left);
-            var r=Move277Wrist(rig.right,Move277ClimbPoint(rig,edge,forward,1),forward,out var right);
-            Move10Draw(rig,rig.left,l,w,float.PositiveInfinity);
-            Move10Draw(rig,rig.right,r,w,float.PositiveInfinity);
-            // Recheck both reaches after the second shoulder moved the torso.
-            if(w>=.999f){
-                Move10Draw(rig,rig.left,l,1,float.PositiveInfinity);
-                Move10Draw(rig,rig.right,r,1,float.PositiveInfinity);
+        static Vector3 Point308(People20Library.Grip grip,Vector3 edge,Vector3 forward,float depth,float size)=>
+            edge+Vector3.Cross(Vector3.up,forward)*(grip.side*size)+forward*Mathf.Min(grip.depth,depth*.8f);
+
+        // Only the toes bearing weight against the wall need a depth correction.
+        static void Brace308(BodySide leg,Vector3 forward,Vector3 edge,float weight){
+            float offset=Vector3.Dot(edge-leg.toe.position,forward)-leg.toeHeight;
+            var ankle=leg.ankle.position;
+            var bend=Vector3.ProjectOnPlane(leg.knee.position-leg.thigh.position,ankle-leg.thigh.position);
+            var rotation=leg.ankle.rotation;
+            Reach(leg.thigh,leg.knee,leg.ankle,ankle+forward*(Mathf.Clamp(offset,-.08f,.08f)*weight),bend);
+            leg.ankle.rotation=rotation;
+        }
+
+        // Match the visible root only. The motor owns the capsule and camera.
+        void Edge308(CastRig rig,Folk9Clip clip,float t,Vector3 edge,Vector3 forward,bool climb,
+            float floor,bool hands,bool measure,float depth=9,float? landing=null){
+            float height=edge.y-floor;
+            float phase=climb?clip.ClimbPhase(t,height):t;
+            float frame=phase*clip.contact.Length;
+            float end=landing??(climb?edge.y:floor);
+            var up=Vector3.up;
+            var body=rig.body;
+            float plant=clip.hands[0].first;
+            float enter=Move10Ease(0,plant,t*clip.contact.Length);
+            float leave=Move10Ease(clip.shelf,clip.contact.Length,frame);
+            float match=enter*(1-leave);
+            var target=edge+forward*clip.Forward(phase);
+            // The vault's lift is in the hips. The climb also moves the stage.
+            target.y=climb?edge.y+clip.Rise(phase)-clip.height:
+                Mathf.Lerp(floor,end,t)+Mathf.Max(height-clip.height,0);
+            body.position=Vector3.Lerp(body.position,target,match);
+            float shoe=enter*Move10Ease(clip.shelf-6,clip.shelf,frame);
+            float left=0,right=0;
+            Vector3 lPoint=default,rPoint=default;
+            if(hands&&height>=.6f){
+                foreach(var grip in clip.hands){
+                    if(!climb&&grip.left)continue;
+                    float weight=enter*Move10Ease(grip.first-6,grip.first,frame)*(1-Move10Ease(grip.last,grip.last+5,frame));
+                    if(weight<=0)continue;
+                    var point=Point308(grip,edge,forward,depth,rig.WorldSize);
+                    if(grip.left){left=weight;lPoint=point;}
+                    else{right=weight;rPoint=point;}
+                }
             }
-            Move277Press(rig.left,l,left,forward,w);
-            Move277Press(rig.right,r,right,forward,w);
-        }
-
-        Vector3 Move277VaultPoint(CastRig rig){
-            var forward=Hit132World(m10Dir);
-            return Move300Palm(rig,m10Edge,forward,m10Depth);
-        }
-        static Vector3 Move300Palm(CastRig rig,Vector3 edge,Vector3 forward,float depth){
-            return Vault144Point(rig,edge+forward*Mathf.Min(.051f,depth*.38f),forward);
-        }
-        static Vector3 Vault144Point(CastRig rig,Vector3 edge,Vector3 forward)=>
-            // The existing packet points 51 mm onto the cap. Load the near edge.
-            edge-forward*.03f+Vector3.Cross(Vector3.up,forward)*(.286f*rig.WorldSize);
-
-        static void Vault144Hand(CastRig rig,float t,Vector3 point,Vector3 forward){
-            float w=Move10Ease(.03f,.24f,t)*(1-Move10Ease(.60f,.79f,t));
-            if(w<=0)return;
-            var arm=rig.right;
-            var goal=Move277Wrist(arm,point,forward,out var flat);
-            var side=Vector3.Cross(Vector3.up,forward);
-            float size=rig.WorldSize;
-            float pass=Move10Ease(.20f,.67f,t);
-            // Pass over the loaded arm while the legs sweep past on the left.
-            var above=goal+(Vector3.up*.49f+forward*Mathf.Lerp(-.17f,.16f,pass)-side*.055f)*size;
-            rig.body.position+=(above-arm.upper.position)*w;
-            Move10Draw(rig,arm,goal,w,float.PositiveInfinity);
-            Move277Press(arm,goal,flat,forward,w);
-            float clear=Move10Ease(.18f,.39f,t)*(1-Move10Ease(.62f,.82f,t));
-            if(clear<=0)return;
-            for(int i=0;i<2;i++){
-                var leg=i==0?rig.left:rig.right;
-                var target=point+size*(side*(i==0?-.72f:-.49f)+forward*(Mathf.Lerp(-.56f,.59f,pass)-.11f*leg.sign)
-                    +Vector3.up*(.23f-.044f*leg.sign));
-                var shoe=leg.ankle.rotation;
-                Reach(leg.thigh,leg.knee,leg.ankle,Vector3.Lerp(leg.ankle.position,target,clear),forward-side*.55f);
-                leg.ankle.rotation=shoe;
+            Vector3 l=default,r=default;
+            Quaternion lFlat=default,rFlat=default;
+            if(left+right>0){
+                if(left>0)l=Move277Wrist(rig.left,lPoint,forward,out lFlat);
+                if(right>0)r=Move277Wrist(rig.right,rPoint,forward,out rFlat);
+                var error=((l-rig.left.wrist.position)*left+(r-rig.right.wrist.position)*right)/(left+right);
+                body.position+=error*(Mathf.Max(left,right)*(1-shoe));
+                if(left>0)Move10Draw(rig,rig.left,l,left,.08f);
+                if(right>0)Move10Draw(rig,rig.right,r,right,.08f);
             }
+            // Transfer weight to the shelf before solving the last overlapping hand.
+            if(shoe>0){
+                var leg=rig.left;
+                byte feet=clip.Contact(Mathf.Min(.99999f,phase));
+                if((feet&1)==0&&(feet&2)!=0)leg=rig.right;
+                float bottom=Mathf.Min(leg.ankle.position.y-leg.heelHeight,leg.toe.position.y-leg.toeHeight);
+                var correction=up*((climb?edge.y:end)-bottom);
+                if(climb)correction+=forward*Mathf.Max(0,Mathf.Min(.12f,depth*.5f)-Vector3.Dot(leg.ankle.position-edge,forward));
+                body.position+=correction*(shoe*(1-Move10Ease(.92f,1,t)));
+            }
+            if(climb&&frame<clip.shelf){
+                byte support=clip.Contact(phase);
+                if((support&1)!=0)Brace308(rig.left,forward,edge,enter);
+                if((support&2)!=0)Brace308(rig.right,forward,edge,enter);
+            }
+            if(left>0)Move277Press(rig.left,l,lFlat,forward,left);
+            if(right>0)Move277Press(rig.right,r,rFlat,forward,right);
+            if(measure&&left>=.999f)Move10Measure(Vector3.Distance(Move277Pad(rig.left),lPoint));
+            if(measure&&right>=.999f)Move10Measure(Vector3.Distance(Move277Pad(rig.right),rPoint));
         }
-
     }
 }

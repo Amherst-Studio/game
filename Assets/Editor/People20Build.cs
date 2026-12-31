@@ -31,7 +31,7 @@ public static class People20Build
 
     // -------------------------------------------------------------- which clip
     // Name in the game, Epic's file, mirrored, loops.
-    struct Use { public string name,file;public bool mirror,loop;public int gender; }
+    struct Use { public Marks marks;public string stamp,measurement; public string name,file;public bool mirror,loop;public int gender; }
     static IEnumerable<Use> Clips(){
         Use E(string n,string f,bool loop=true,bool mirror=false)=>new Use{name=n,file=Work+"Clips/"+f+".fbx",loop=loop,mirror=mirror,gender=2};
         const string N="metahuman/AS_MH_Neutral_";
@@ -46,13 +46,7 @@ public static class People20Build
             file="metahuman/"+Path.GetFileNameWithoutExtension(file);
             yield return E(n,file,false);yield return E(n+"_other",file,false,true);
         }
-        yield return E("jump","manny/MM_Jump",false);
-        yield return E("fall_loop","manny/MM_Fall_Loop");
-        yield return E("land","manny/MM_Land",false);
         yield return E("crouch_idle",Find("MM_Unarmed_Crouch_Idle"));
-        yield return E("crouch_in",Find("MM_Unarmed_Crouch_Entry"),false);
-        yield return E("crouch_out",Find("MM_Unarmed_Crouch_Exit"),false);
-        yield return E("vault",Find("VaultOver"),false);
         yield return E("hit",Find("MM_HitReact_Front_Hvy_01"),false);
         // Epic ships one way to stand and one to walk, and no sitting, phoning, chatting or limping: Microsoft Rocketbox
         // motion (MIT) on the same bodies. Its walks are made for
@@ -62,6 +56,34 @@ public static class People20Build
             "idle_neutral_02","idle_neutral_05","idle_breathe_01","sit_chair_idle_look_around"})
             for(int g=0;g<2;g++)yield return new Use{name=n,file=Seats+(g==0?"m_":"f_")+n+".fbx",loop=true,gender=g};
         foreach(var u in Gaits())yield return u;
+        foreach(var u in PlayerClips())yield return u;
+    }
+
+    [Serializable] sealed class PlayerSheet { public Marks[] clips; }
+    [Serializable] sealed class Marks {
+        public string name,feet;
+        public bool loop;
+        public int fps,shelf;
+        public float cycle,speed,height,exitPhase;
+        public float[] forward,left,up,turn;
+        public People20Library.Grip[] hands;
+    }
+    static IEnumerable<Use> PlayerClips(){
+        const string folder=Work+"Clips/own/";
+        var rows=JsonUtility.FromJson<PlayerSheet>(File.ReadAllText(folder+"marks.json")).clips;
+        if(rows.Length!=26||rows.Select(r=>r.name).Distinct().Count()!=rows.Length)
+            throw new InvalidDataException("Expected 26 distinct player clips");
+        foreach(var row in rows){
+            string name=row.name,path=folder+name+".fbx";
+            string stamp="play308-2-"+Hash128.Compute(File.ReadAllBytes(path))+"-"+row.loop;
+            var use=new Use{name=name,file=path,loop=row.loop,gender=2,marks=row,stamp=stamp,
+                measurement=stamp+"-"+Hash128.Compute(JsonUtility.ToJson(row))};
+            yield return use;
+            if(name.EndsWith("_l")||name.EndsWith("_start")||name.EndsWith("_stop")||name is "own_leap" or "own_pivot_180"){
+                use.name+="_other";use.mirror=true;
+                yield return use;
+            }
+        }
     }
     // Epic's walk is a hurry (2.3 m/s) and its run a fast one (5.7). For the speeds at which people stroll, walk and jog: Rocketbox (MIT).
     static IEnumerable<Use> Gaits(){
@@ -434,16 +456,41 @@ public static class People20Build
         try{Moves();EditorApplication.Exit(0);}
         catch(Exception e){Debug.LogException(e);EditorApplication.Exit(1);}
     }
+    public static void Play308Batch(){
+        try{
+            var library=AssetDatabase.LoadAssetAtPath<People20Library>(Out+"library.asset");
+            if(!library||!library.hero?.prefab||library.clips==null)throw new InvalidOperationException("Restore the people library first");
+            var uses=PlayerClips().ToArray();
+            var saved=library.clips.Where(c=>c.name.StartsWith("own_",StringComparison.Ordinal)).ToDictionary(c=>c.name);
+            bool Changed(Use u)=>!saved.TryGetValue(u.name,out var c)||!c.clip||c.measurement!=u.measurement||
+                AssetDatabase.GetAssetPath(c.clip)!=u.file||AssetImporter.GetAtPath(u.file)?.userData!=u.stamp;
+            var changed=uses.Where(Changed).ToArray();
+            Import(library,changed);
+            foreach(var u in changed)saved[u.name]=Taken(null,u);
+            var keep=library.clips.Where(c=>!c.name.StartsWith("own_",StringComparison.Ordinal)&&
+                c.name is not ("jump" or "fall_loop" or "land" or "vault" or "crouch_in" or "crouch_out"));
+            var updated=keep.Concat(uses.Select(u=>saved[u.name])).ToArray();
+            if(changed.Length>0||updated.Length!=library.clips.Length){
+                library.clips=updated;
+                EditorUtility.SetDirty(library);
+                AssetDatabase.SaveAssetIfDirty(library);
+            }
+            Debug.Log($"PLAY308 measured {changed.Length} of {uses.Length} player takes");
+            EditorApplication.Exit(0);
+        }catch(Exception e){Debug.LogException(e);EditorApplication.Exit(1);}
+    }
     static void Import(People20Library library,Use[] uses){
         string biped="Assets/Folk9/skeleton.fbx";
-        string manny=Directory.GetFiles(Work+"Clips","body_manny*.fbx").First(),mover=Directory.GetFiles(Work+"Clips","body_mover*.fbx").FirstOrDefault()??manny;
+        string manny=Directory.GetFiles(Work+"Clips","body_manny*.fbx").FirstOrDefault(),mover=Directory.GetFiles(Work+"Clips","body_mover*.fbx").FirstOrDefault()??manny;
         string epic=$"{Work}People/{(library.hero.name)}/{library.hero.name}_near.fbx";
         foreach(var file in uses.GroupBy(u=>u.file)){
             string kind=Path.GetFileName(Path.GetDirectoryName(file.Key));
             bool rocket=file.Key.StartsWith(Seats);
-            string reference=rocket?biped:kind=="metahuman"?Body(epic):kind=="mover"?Body(mover):Body(manny);
+            string reference=rocket?biped:kind is "metahuman" or "own"?Body(epic):kind=="mover"?Body(mover):Body(manny);
+            if(!AssetImporter.GetAtPath(file.Key))AssetDatabase.ImportAsset(file.Key,ImportAssetOptions.ForceSynchronousImport);
             var m=(ModelImporter)AssetImporter.GetAtPath(file.Key);
-            if(m.userData=="people20-5")continue;
+            string stamp=file.First().stamp??"people20-5";
+            if(m.userData==stamp)continue;
             Plain(m);m.importAnimation=true;m.animationCompression=ModelImporterAnimationCompression.Optimal;m.SaveAndReimport();
             // Made on another body: the T pose of that body with this file's own bone lengths.
             var top=AssetDatabase.LoadAssetAtPath<GameObject>(file.Key).transform;
@@ -467,8 +514,8 @@ public static class People20Build
             m.clipAnimations=file.Select(u=>u.mirror).Distinct().Select(mirror=>new ModelImporterClipAnimation{
                 name=mirror?"mirrored":"plain",takeName=take.takeName,firstFrame=take.firstFrame,lastFrame=take.lastFrame,loopTime=file.First().loop,mirror=mirror,
                 lockRootRotation=true,keepOriginalOrientation=true,lockRootHeightY=true,keepOriginalPositionY=true,
-                lockRootPositionXZ=kind=="metahuman"||rocket&&!file.First().name.StartsWith("walk")&&!file.First().name.StartsWith("run"),keepOriginalPositionXZ=true}).ToArray();
-            m.userData="people20-5";
+                lockRootPositionXZ=kind is "metahuman" or "own"||rocket&&!file.First().name.StartsWith("walk")&&!file.First().name.StartsWith("run"),keepOriginalPositionXZ=true}).ToArray();
+            m.userData=stamp;
             Human(m,d);
         }
     }
@@ -490,8 +537,48 @@ public static class People20Build
     static People20Library.Clip Taken(People20Rig rig,Use u){
         var clip=AssetDatabase.LoadAllAssetsAtPath(u.file).OfType<AnimationClip>().First(c=>c.name==(u.mirror?"mirrored":"plain"));
         var made=new People20Library.Clip{name=u.name,gender=u.gender,clip=clip,contact=new byte[0],travel=new float[0]};
-        if(u.name.StartsWith("walk")||u.name.StartsWith("run"))Steps(rig,made,u.loop);
+        if(u.name.StartsWith("own_")){
+            if(!clip.isHumanMotion||clip.length<=0)throw new InvalidDataException(u.file);
+            PlayerMarks(made,u);
+        }else if(u.name.StartsWith("walk")||u.name.StartsWith("run"))Steps(rig,made,u.loop);
         return made;
+    }
+    // These roots stay fixed. Stage travel and shoe holds came from the 60 Hz export.
+    static void PlayerMarks(People20Library.Clip c,Use u){
+        var m=u.marks;
+        int n=m.feet.Length-1;
+        if(n<1||m.fps<=0||Mathf.Abs(c.clip.length*m.fps-n)>.51f||c.clip.isLooping!=m.loop)
+            throw new InvalidDataException("Unexpected duration or loop "+c.name);
+        foreach(var line in new[]{m.left,m.forward,m.up,m.turn})
+            if(line!=null&&line.Length!=0&&line.Length!=n+1)throw new InvalidDataException(c.name);
+        c.measurement=u.measurement;
+        c.cycle=m.cycle;c.offset=u.mirror&&m.cycle>0?.5f:0;
+        c.exitPhase=Mathf.Repeat(m.exitPhase+(u.mirror?.5f:0),1);
+        c.height=m.height;c.shelf=m.shelf;c.hands=m.hands;
+        c.forward=m.forward;c.up=m.up;
+        c.turn=m.turn==null?null:m.turn.Select(angle=>u.mirror?angle:-angle).ToArray();
+        c.contact=new byte[n];c.travel=new float[n+1];c.stride=new float[n+1];
+        float lastX=0,lastZ=0;
+        for(int i=0;i<=n;i++){
+            float x=m.left?.Length>0?m.left[i]:0,z=m.forward?.Length>0?m.forward[i]:m.speed*i/m.fps;
+            if(i>0)c.travel[i]=c.travel[i-1]+new Vector2(x-lastX,z-lastZ).magnitude;
+            lastX=x;lastZ=z;
+            if(i==n)break;
+            int bits=m.feet[i]-'0';
+            if((uint)bits>3)throw new InvalidDataException(c.name);
+            c.contact[i]=(byte)(u.mirror?((bits&1)<<1)|(bits>>1):bits);
+        }
+        // A start joins the loop on its second touchdown. The opening hold is not a step.
+        int touch=0;
+        if(m.name.EndsWith("_start",StringComparison.Ordinal)){
+            while(touch<n&&((m.feet[touch]-'0')&1)!=0)touch++;
+            while(touch<n&&((m.feet[touch]-'0')&1)==0)touch++;
+            if(touch==n)throw new InvalidDataException(c.name);
+        }
+        for(int i=0;i<=n;i++)
+            c.stride[i]=m.cycle>0?c.travel[i]/m.cycle:
+                (u.mirror?.5f:0)+m.exitPhase*Mathf.InverseLerp(touch,n,i);
+        Debug.Log($"PLAY308 {c.name} {c.clip.length:F3}s cycle={c.cycle:F3} travel={c.travel[n]:F3}");
     }
     // The template bodies come as they were exported; the person is imported already.
     static readonly HashSet<string> plain=new HashSet<string>();

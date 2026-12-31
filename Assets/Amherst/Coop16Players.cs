@@ -530,6 +530,7 @@ namespace Amherst
                     g.Door149Goal=at+Vector3.ClampMagnitude(new Vector3(p.pitch,p.roll,p.steer),3);
                 pitchNow=rollNow=steer=0;
             }
+            if(p.pose.pose==10&&p.pose.aim!=Vault144Aim)g.Vault144Forward=default;
             if(p.pose.pose==10&&p.pose.aim==Vault144Aim&&(flags&(F16Walking|F16Riding|F16Down))==F16Walking){
                 // Latch once so packet rounding and the delayed root cannot drag the hand.
                 if(g.pose.pose!=10||g.pose.aim!=Vault144Aim||p.pose.phase<g.pose.phase){
@@ -545,7 +546,7 @@ namespace Amherst
             g.last=Coop16Now;g.track.Add(stamp,Coop16Now,at,yaw,id,weapon,(p.ride&64)!=0?-1:0);
             Hear85(g,in p);
             g.Move277Track.Read(stamp,person,speedNow,p.stride,p.pose,
-                (flags&(F16Walking|F16Down|F16Riding|F16Triumph))==F16Walking);
+                (flags&(F16Walking|F16Down|F16Riding|F16Triumph))==F16Walking,g,at);
             g.Move277Hit.Receive(p.pose);g.pose=p.pose;g.ride=p.ride;Coop29Protection(id,(flags&F16Down)!=0);Coop29HearPose(id,p.pose);
             // Only the authority knows which join owns this seat.
             if(!coop16Client&&Coop16MayPassOn(id,Coop29Channel.Movement)){
@@ -941,19 +942,7 @@ namespace Amherst
             if(water){rig.steps48.Clear48();rig.idle.Apply(g.idle/rig.idle.duration);}
             else if(g.pose.pose==16)rig.steps48.Clear48();
             else{
-                rig.steps48.Move277Copy=g.Move277Track.Show(this,g,rig,dt);
-                bool vault144=g.pose.pose==10&&g.pose.aim==Vault144Aim&&g.Vault144Forward!=default&&
-                    (g.Vault144Edge-g.at).sqrMagnitude<30;
-                float t=g.pose.phase/255f;
-                float fraction=vault144?Mathf.Lerp(M10VaultFrom,M10VaultTo,t):t;
-                FolkSteps48(rig,g.idle,dt,Mathf.Abs(g.speed),stride:g.stride,
-                grounded:!(g.pose.pose is 11 or 12 or 13 or 27 or Coop29PronePose),action:g.pose.pose==28&&g.pose.aim is >=1 and <=64?0:g.pose.pose,fraction:fraction,guest:true);
-                rig.steps48.Move277Copy=null;
-                if(vault144){
-                    var edge=g.Vault144Edge;
-                    rig.body.position+=Vector3.up*(Vault144Rise(fraction,g.Vault144Ground,edge.y)-rig.body.position.y);
-                    Vault144Hand(rig,t,Vault144Point(rig,edge,g.Vault144Forward),g.Vault144Forward);
-                }
+                g.Move277Track.Pose308(this,g,rig,dt);
             }
             Swim30PeerPose(g.swim30??=new Swim30Peer(),rig,point,g.at,facing,wet?level:g.at.y,g.pose.pose,dt);
         }

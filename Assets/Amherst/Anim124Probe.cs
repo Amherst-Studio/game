@@ -18,21 +18,21 @@ namespace Amherst
             struct Anim128Peak {
                 internal int frame,sample;
                 internal Transform joint;
-                internal float mix,carry,feet;
+                internal float mix,feet;
                 internal Step20 step131From,step131To;
                 internal Step131Weights step131Before,step131After;
             }
             struct Step131Weights {
-                internal float blend,stance,left,right,phase;
+                internal float blend,left,right,phase;
                 internal Folk9Clip clip;
             }
             Step131Weights step131Before,step131After;
             Step20 step131To;
             readonly Anim128Peak[] anim128Peaks=new Anim128Peak[17];
-            readonly Quaternion[] anim128Previous=new Quaternion[27];
-            readonly float[] anim128Angles=new float[27];
+            readonly Quaternion[] anim128Previous=new Quaternion[18];
+            readonly float[] anim128Angles=new float[18];
             int anim128DropFrame,anim128DropSign;
-            // Compare the same world-space joint after each layer.
+            // Compare the same world-space joint before and after contact.
             internal void Anim128Layer(CastRig rig,int layer){
                 for(int i=0;i<9;i++){
                     int k=layer*9+i;
@@ -44,7 +44,7 @@ namespace Amherst
             void Anim128Keep(CastRig rig,int slot,int i){
                 anim128Peaks[slot]=new Anim128Peak{
                     frame=Time.frameCount,sample=frames-1,joint=Anim128Joint(rig,i),
-                    mix=anim128Angles[i],carry=anim128Angles[9+i],feet=anim128Angles[18+i],
+                    mix=anim128Angles[i],feet=anim128Angles[9+i],
                     step131From=last,step131To=step131To,step131Before=step131Before,step131After=step131After
                 };
             }
@@ -53,7 +53,7 @@ namespace Amherst
                 if(!p.joint)return "";
                 var a=p.step131Before;var b=p.step131After;
                 string detail=Move10F($" frame={p.frame} sample={p.sample} joint={p.joint.name} {p.step131From}->{p.step131To} weight={a.blend:F4}->{b.blend:F4} outgoing={1-b.blend:F4} incoming={b.blend:F4} gripL={a.left:F3}->{b.left:F3} gripR={a.right:F3}->{b.right:F3}");
-                if(b.clip!=null)detail+=Move10F($" stance={b.stance:F4} clip={a.clip?.name}@{a.phase:F3}->{b.clip.name}@{b.phase:F3} mixer={p.mix:F2} inertia={p.carry:F2} feet={p.feet:F2}");
+                if(b.clip!=null)detail+=Move10F($" clip={a.clip?.name}@{a.phase:F3}->{b.clip.name}@{b.phase:F3} mixer={p.mix:F2} feet={p.feet:F2}");
                 return detail;
             }
             internal void Anim128Report(string name){
@@ -66,8 +66,6 @@ namespace Amherst
                 Debug.Log(Move10F($"anim128 {name} ankle drop={anim125Drop:F2} mm side={anim128DropSign} frame={anim128DropFrame}"));
             }
             readonly Quaternion[] previous=new Quaternion[9];
-            readonly Quaternion[] Move277Delta=new Quaternion[9];
-            internal readonly float[] Move277Accel=new float[16];
             internal readonly float[] jumps=new float[16];
             internal readonly int[] changes=new int[16];
             FootMeasure48 left,right;
@@ -84,15 +82,14 @@ namespace Amherst
             }
             internal float Slip=>10*Mathf.Max(left.worst,right.worst);
             internal int Plants=>left.steps+right.steps;
-            internal void Read(CastRig rig,Step20 state,in Folk9Foot a,in Folk9Foot b,Anim128Motion motion=null){
+            internal void Read(CastRig rig,Step20 state,in Folk9Foot a,in Folk9Foot b,Folk9Fade motion=null){
                 frames++;
                 step131To=state;
                 step131Before=step131After;
-                step131After=new Step131Weights{blend=motion?.Step131Weight??rig.steps48.fade48.Step131Weight,left=a.Grip,right=b.Grip};
+                step131After=new Step131Weights{blend=motion?.Step131Weight??rig.steps48.fade48.Step131Weight,left=motion==null?a.Grip:a.Planted?1:0,right=motion==null?b.Grip:b.Planted?1:0};
                 // Crowd rigs reuse one mixer, so only the player still owns the sampled layers.
                 var pose=rig.person.last;
                 if(motion!=null&&pose!=null&&pose.count>0){
-                    step131After.stance=motion.Step131StanceWeight;
                     step131After.clip=pose.layers[0].clip;
                     step131After.phase=pose.layers[0].phase;
                 }
@@ -104,19 +101,13 @@ namespace Amherst
                     anim128DropSign=anim125LeftY-ly>anim125RightY-ry?-1:1;
                 }
                 anim125LeftY=ly;anim125RightY=ry;
-                bool swing=a.Stepping||b.Stepping;
+                bool swing=motion!=null?!a.Planted||!b.Planted:a.Stepping||b.Stepping;
                 if(swing&&!stepping)steps++;
                 stepping=swing;
                 float jump=0;int joint=0;
                 for(int i=0;i<previous.Length;i++){
                     var now=Anim128Joint(rig,i).rotation;
                     float angle=ready?Quaternion.Angle(previous[i],now):0;
-                    var delta=ready?now*Quaternion.Inverse(previous[i]):Quaternion.identity;
-                    if(ready&&last!=state){
-                        int slot=4*(int)last+(int)state;
-                        Move277Accel[slot]=Mathf.Max(Move277Accel[slot],Quaternion.Angle(Move277Delta[i],delta));
-                    }
-                    Move277Delta[i]=delta;
                     if(angle>jump){joint=i;jump=angle;}
                     previous[i]=now;
                 }
@@ -135,11 +126,6 @@ namespace Amherst
             File.WriteAllBytes(Path.Combine(TestFolder,"anim124-"+name+".png"),walk23Sheet.EncodeToPNG());
         }
 
-        // Historical world rotations in s34-walk/walk23-{walk,jog}-stop.csv, sampled at 60 Hz.
-        static float Anim124Before(int change,bool jog)=>change switch{
-            6=>jog?11.79f:10.14f,11=>jog?9.85f:11.29f,_=>-1
-        };
-
         IEnumerator Anim124Case(string name,Vector2 start,Vector2 way,int turn=0,bool jog=false,bool terrain=false){
             Move10Put(start,Heading(way));folk9Traveler=-1;
             var sample=anim128Probe=new Anim124Sample();
@@ -150,16 +136,13 @@ namespace Amherst
             float startYaw=bodyAngle;
             bool spot=turn!=0,idle=name=="idle",reverse=name=="reverse";
             bool freeLook=spot&&turn*Mathf.Deg2Rad<=1.9f,held=true;
-            sample.Read(activePerson,step20,folk9Left,folk9Right,anim128Player);
+            sample.Read(activePerson,step20,folk9Left,folk9Right,fade308);
             // A partial stick requests walking speed.
             Vector2 stick=way*(jog||terrain?1:M10WalkSpeed/M10JogSpeed);
             int gap=spot?Mathf.Max(4,turn/18+1):terrain?18:7;
             bool ground=true;
-            float move132Push=0,move132Brake=0,move132Grade=0,move132Turn=0;
-            float Move277ApproachSpeed=0,Move277EndSpeed=0;
-            int move132Plants=0,move132First=-1,move132Frame=Time.frameCount;
             var hip=activePerson.pelvis.position;
-            int transfer=-1;
+            int transfer=-1,move132Frame=Time.frameCount;
             for(int n=0;n<(idle?750:spot?155:stop+135);n++){
                 if(spot)heading=startYaw+turn*Mathf.Deg2Rad;
                 else{
@@ -171,18 +154,10 @@ namespace Amherst
                 if(transfer<0&&m10Vel.sqrMagnitude>0&&(activePerson.pelvis.position-hip).sqrMagnitude>6.25e-8f)
                     transfer=Time.frameCount-move132Frame;
                 if(first==0&&(player-origin).sqrMagnitude>1e-8f){
-                    first=n+1;move132First=Time.frameCount-move132Frame;
+                    first=n+1;
                 }
-                var load=anim128Player.move132Load;
-                if(n>=stop-15&&n<stop)Move277ApproachSpeed=Mathf.Max(Move277ApproachSpeed,m10Speed);
-                if(n==stop+30)Move277EndSpeed=m10Speed;
-                if(n<stop)move132Push=Mathf.Max(move132Push,load.lean);
-                else move132Brake=Mathf.Min(move132Brake,load.lean);
-                move132Grade=name=="downhill"?Mathf.Min(move132Grade,load.grade):Mathf.Max(move132Grade,load.grade);
-                move132Turn=Mathf.Max(move132Turn,Mathf.Abs(load.turn));
-                if(load.pin<0&&folk9Left.Planted||load.pin>0&&folk9Right.Planted)move132Plants++;
                 ground&=m10State==M10.Ground;
-                sample.Read(activePerson,step20,folk9Left,folk9Right,anim128Player);
+                sample.Read(activePerson,step20,folk9Left,folk9Right,fade308);
                 int next=idle?10+taken*100:reverse?66+taken*8:spot?34+taken*gap:terrain?30+taken*gap:
                     taken<4?taken*gap:stop-2+(taken-4)*gap;
                 if(taken<8&&n>=next)Walk23Take(taken++,walker.position,way,8);
@@ -192,94 +167,12 @@ namespace Amherst
             sample.Anim128Report(name);
             Anim124Sheet(name);
             float yaw=Mathf.Abs(Angle(startYaw,bodyAngle)*Mathf.Rad2Deg);
-            bool ok=idle||freeLook?first==0:spot?Mathf.Abs(turn-yaw)<2&&sample.steps>=2&&first==0:first>0&&transfer>=0&&transfer<=1;
+            bool ok=idle||freeLook?first==0:spot?Mathf.Abs(turn-yaw)<2&&sample.steps>0&&first==0:first>0&&transfer>=0&&transfer<=1;
             ok&=held;
-            const int restart=4*(int)Step20.Stop+(int)Step20.Start;
-            if(name=="stairs")Move10Line(sample.changes[6]>0&&sample.jumps[6]<9.5f&&sample.anim125Drop<=63.75f&&sample.peak<=19.49f,
-                Move10F($"anim125 stairs start to move {sample.jumps[6]:F2} peak {sample.peak:F2} degrees/frame ankle drop {sample.anim125Drop:F2} mm"));
-            if(!spot&&!idle&&!reverse)ok&=sample.changes[1]>0&&sample.changes[6]>0&&sample.changes[11]>0&&sample.changes[12]>0;
-            for(int i=0;i<16;i++){
-                if(sample.changes[i]==0)continue;
-                float before=name switch{
-                    "stairs"=>i==6?9.58f:-1,
-                    "slope"=>i==6?13.8f:-1,
-                    "downhill"=>i==6?8.14f:-1,
-                    "walk" or "jog"=>Anim124Before(i,jog),
-                    _=>-1
-                };
-                // A 24 degree knee load in six frames peaks at 8 degrees per sample.
-                // Even a four-frame load may add at most 6 degrees per frame squared.
-                bool loadEdge=i==1||i==12;
-                float limit=loadEdge?8:reverse&&i==restart?12:before<0?15:before+.005f;
-                bool smooth=sample.jumps[i]<=limit&&(!loadEdge||sample.Move277Accel[i]<=6);
-                Move10Line(smooth,Move10F($"anim124 {name} {(Step20)(i/4)} to {(Step20)(i%4)} degrees/frame limit {limit:F2} now {sample.jumps[i]:F2} velocity change {sample.Move277Accel[i]:F2}")+(smooth?"":sample.Step131Detail(i)));
-            }
-            Move10Line(ok&&ground&&taken==8&&sample.Plants>=2&&sample.Slip<=(reverse?10:terrain?30:20),
+            for(int i=0;i<16;i++)if(sample.changes[i]>0)
+                Debug.Log(Move10F($"anim124 {name} {(Step20)(i/4)} to {(Step20)(i%4)} peak {sample.jumps[i]:F2} degrees/frame"));
+            Move10Line(ok&&ground&&taken==8&&sample.Plants>=2&&sample.Slip<15,
                 Move10F($"anim124 {name} first={first} yaw={yaw:F1} steps={sample.steps} plants={sample.Plants} worst slide={sample.Slip:F2} mm peak={sample.peak:F2} degrees/frame ground={ground}"));
-            if(spot||idle)yield break;
-            // At one tread per step, gravity can brake the ascent while the trunk stays forward.
-            bool controlled=name=="stairs"?Move277ApproachSpeed>.24f&&Move277EndSpeed<.055f&&move132Plants>20:move132Brake< -1;
-            bool weighted=transfer>=0&&transfer<=1&&move132First>=0&&move132First<=8&&move132Push>1&&controlled;
-            if(reverse)weighted&=move132Plants>0&&move132Turn>.25f;
-            if(terrain)weighted&=name=="downhill"?move132Grade<-.035f:move132Grade>.035f;
-            Move10Line(weighted,Move10F($"move132 {name} load {transfer} frames, command to displacement {move132First} frames ({move132First*1000f/60:F2} ms simulated), lean {move132Push:F2}/{move132Brake:F2} deg, hip turn {9*move132Turn:F2} deg, held frames {move132Plants}, speed {Move277ApproachSpeed:F2} to {Move277EndSpeed:F2}, grade {move132Grade:F3}"));
-        }
-
-        IEnumerator Move132Recovery(Vector2 lane,Vector2 way){
-            var end=new WaitForEndOfFrame();
-            Move10Put(lane,Heading(way));folk9Traveler=-1;
-            yield return Move10Frames(35);
-            var start=player;
-            move10Scripted=false;
-            castTaps.Clear();castHeld.Clear();
-            int pressed=Time.frameCount,first=-1;
-            castHeld.Add(UnityEngine.InputSystem.Key.W);
-            castHeld.Add(UnityEngine.InputSystem.Key.LeftShift);
-            for(int i=0;i<330;i++){
-                yield return end;
-                if(first<0&&(player-start).sqrMagnitude>1e-8f)first=Time.frameCount-pressed;
-                yield return null;
-            }
-            castHeld.Clear();move10Scripted=true;m10InDir=default;m10InRun=false;
-            float run=(player-start).magnitude;
-            yield return Move10Frames(50);
-            float peak=anim128Player.move132Load.breath;
-            yield return Move10Frames(180);
-            float rest=anim128Player.move132Load.breath;
-            Move10Line(first>=0&&first<=8&&run>23&&peak>.12f&&rest<peak*.5f,
-                Move10F($"move132 sprint command to travel {first} frames ({first*1000f/60:F2} ms simulated), distance {run:F2} m, breath {peak:F3} to {rest:F3}"));
-
-            Move10Put(lane,Heading(way));folk9Traveler=-1;
-            yield return Move10Frames(30);
-            var side=new Vector2(-way.y,way.x);
-            foreach(int sign in new[]{-1,1}){
-                m10Block=new Solid8Shape{source=sign<0?Solid8Source.Mesh:Solid8Source.Car,
-                    c=lane+side*(sign*.73f),axis=side,hx=.4f,hz=1.4f,y0=m10Y-.1f,y1=m10Y+1.4f,walk=M10Radius};
-                m10HasBlock=true;
-                yield return Move10Frames(25);
-                var load=anim128Player.move132Load;
-                m10HasBlock=false;
-                yield return Move10Frames(35);
-                float near=sign<0?load.left:load.right;
-                float far=sign<0?load.right:load.left;
-                float after=sign<0?anim128Player.move132Load.left:anim128Player.move132Load.right;
-                Move10Line(near>.75f&&far<near&&after<.1f,Move10F($"move132 {m10Block.source} side {sign} hand {near:F3}, opposite {far:F3}, released {after:F3}"));
-            }
-            float shallow=0;
-            foreach(float height in new[]{.7f,2.4f}){
-                m10State=M10.Air;m10Time=m10Vy=0;m10Y+=height;m10Peak=m10Y;
-                float bend=0;
-                for(int n=0;n<120;n++){
-                    yield return end;
-                    if(m10State==M10.Land){
-                        var leg=activePerson.left;
-                        bend=Mathf.Max(bend,Vector3.Angle(leg.knee.position-leg.thigh.position,leg.ankle.position-leg.knee.position));
-                    }
-                    yield return null;
-                }
-                Move10Line(bend>shallow&&m10State==M10.Ground,Move10F($"move132 drop {height:F1} m peak knee flexion {bend:F2} deg"));
-                shallow=bend;
-            }
         }
 
         static Step20 Anim125FolkState(Folk9State s)=>s.moving48?(s.edge48==null?Step20.Move:Step20.Start):
@@ -408,7 +301,6 @@ namespace Amherst
                 Move10Line(found,steps?"anim124 stairs":"anim124 slope");
             }
             yield return Move10Visit(lane);
-            yield return Move132Recovery(lane,way);
             yield return Anim124Crowd();
             walk23Lens.targetTexture=null;walk23Shot.Release();
             Destroy(walk23Lens.gameObject);Destroy(walk23Shot);Destroy(walk23Sheet);

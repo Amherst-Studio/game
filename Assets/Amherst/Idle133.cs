@@ -22,7 +22,6 @@ namespace Amherst
         // so a new reach starts at the wrist the player saw, even halfway through a swap.
         sealed class Idle133Motion {
             readonly Anim128Motion motion=new();
-            internal Anim128Motion Move277Visible=>frame==Time.frameCount-1?motion:null;
             internal readonly Move277Transfer Move277Shown;
             bool Move277Direct,Move277Exit;
             readonly Homecoming Move277Game;
@@ -156,13 +155,7 @@ namespace Amherst
                 bool forward=Move277Exit&&Move277Game.walking&&Move277Game.activePerson==rig&&
                     delta.sqrMagnitude<=dt*dt*81;
                 var stride=forward?new Vector3(delta.x,0,-delta.y):default;
-                // Bound wrist travel on approach, then leave the solved contact alone.
-                bool vault=wall&&Move277Game.Vault144Plant;
-                float phase=vault?Move277Game.m10Time/Move277Game.m10Length:0;
-                bool loaded=vault&&phase>=.22f&&phase<=.60f;
-                bool settle=ground&&rig==Move277Game.activePerson&&Move277Game.step20==Step20.Rest;
-                bool limited=Move277Shown.Apply(cut||tree||reach&&Door149Contact,bounded,full,mount,dt,stride,
-                    ground,vault,loaded,settle);
+                bool limited=Move277Shown.Apply(cut||tree||reach&&Door149Contact,bounded,full,mount,dt,stride,ground);
                 if(blend||limited)motion.Idle133Record();
                 rootAt=at;rootTurn=turn;last=action;
                 left=rig.left.ankle.position;right=rig.right.ankle.position;
@@ -225,7 +218,9 @@ namespace Amherst
 #endif
             var action=Idle133Current();
             if(action==Idle133Action.Free&&Move10Busy){
-                Idle133Track(rig).Apply(rig,action,dt,true);return;
+                if(m10State is M10.Air or M10.Vault or M10.Mantle or M10.Land or M10.Roll)rig.idle133?.Cut();
+                else Idle133Track(rig).Apply(rig,action,dt,true);
+                return;
             }
             if(action==Idle133Action.HandsUp&&!arrestShot32)Idle133Surrender(rig);
             if(action==Idle133Action.Gesture)Idle133Act(rig,idle133Gesture,idle133Phase);

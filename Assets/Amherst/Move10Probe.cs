@@ -128,9 +128,10 @@ namespace Amherst
                 }
                 yield break;
             }
+            if(Valley.Has("-play308Probe")||Valley.Has("-playGifs308"))ChooseTraveler(0);
             yield return Move10Visit(move10Areas[0]);
             FolkClear();folkCheck=1e9f;anchorClock=1e9f;folkTarget=0;
-            Debug.Log($"AMHERST move10 probe start on={Move10On} folk9={folk9On} clips={folk9Library.sets[0].clips.ContainsKey("crouch_in")}");
+            Debug.Log($"AMHERST move10 probe start on={Move10On} folk9={folk9On} clips={folk9Library.players[0].clips.ContainsKey("own_walk")}");
             // The longest clear line for the speed and jump tests.
             Vector2 lane=default,way=default;float best=0;
             foreach(int a in new[]{0,2,4,1}){
@@ -146,8 +147,8 @@ namespace Amherst
             }
             yield return Move10Visit(lane);
             Debug.Log(Move10F($"AMHERST move10 clear line {best:F0} m at ({lane.x:F1},{lane.y:F1}) heading {Heading(way):F2}"));
-            if(Valley.Has("-anim277Probe")){
-                yield return Anim277Probe(lane,way);
+            if(Valley.Has("-play308Probe")||Valley.Has("-playGifs308")){
+                yield return Play308Probe(lane,way);
                 Time.captureDeltaTime=old;yield break;
             }
             if(Valley.Has("-movePose")){
@@ -199,7 +200,7 @@ namespace Amherst
             castTaps.Add(down);yield return null;castTaps.Clear();
             yield return Move10Frames(18);
             Move10Line(down!=Key.None&&low>.96f&&Move277Lower<.01f,
-                Move10F($"anim277 crouch command {down} depth={low:F2} released={Move277Lower:F2}"));
+                Move10F($"play308 crouch command {down} depth={low:F2} released={Move277Lower:F2}"));
             move10Scripted=true;Move277Keys=false;
         }
         IEnumerator Move10Speeds(Vector2 lane,Vector2 way){

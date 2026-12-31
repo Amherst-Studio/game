@@ -37,7 +37,7 @@ namespace Amherst
         Vector2 m10InDir;bool m10InRun,m10InJump,m10InDrop,m10InJog;
 
         bool Move10On{get{
-            if(!move10Known){move10Known=true;move10On=!Valley.Off("move10")&&(!testing||Valley.Probe("-start72Probe")||Valley.Probe("-switch30Probe")||Valley.Has("-moveProbe")||Valley.Has("-anim277Probe")||Valley.Has("-moveGifs")||Valley.Has("-store30Probe")||Valley.Has("-town84Probe")||Valley.Has("-guns30Coop")||Valley.Has("-fight30Probe")||Valley.Has("-swim30Probe")||Valley.Has("-pieces33Probe")||Valley.Has("-pad16Probe")||Valley.Has("-guns27Probe")||Valley.Has("-arms30Probe")||Valley.Has("-wheel70Probe")||Valley.Has("-swim21Probe")||Valley.Has("-rooms19Probe")||Valley.Has("-height27Probe")||Valley.Has("-lake27Probe")||Valley.Has("-seenCoop")||Valley.Has("-shotsCoop")||Valley.Has("-lawCoop")||Valley.Has("-sceneCoop")||Valley.Probe("-hoops21Probe")||Valley.Probe("-shelter28Probe")||Valley.Has("-shelter28Coop"));}
+            if(!move10Known){move10Known=true;move10On=!Valley.Off("move10")&&(!testing||Valley.Probe("-start72Probe")||Valley.Probe("-switch30Probe")||Valley.Has("-moveProbe")||Valley.Has("-play308Probe")||Valley.Has("-playGifs308")||Valley.Has("-moveGifs")||Valley.Has("-store30Probe")||Valley.Has("-town84Probe")||Valley.Has("-guns30Coop")||Valley.Has("-fight30Probe")||Valley.Has("-swim30Probe")||Valley.Has("-pieces33Probe")||Valley.Has("-pad16Probe")||Valley.Has("-guns27Probe")||Valley.Has("-arms30Probe")||Valley.Has("-wheel70Probe")||Valley.Has("-swim21Probe")||Valley.Has("-rooms19Probe")||Valley.Has("-height27Probe")||Valley.Has("-lake27Probe")||Valley.Has("-seenCoop")||Valley.Has("-shotsCoop")||Valley.Has("-lawCoop")||Valley.Has("-sceneCoop")||Valley.Probe("-hoops21Probe")||Valley.Probe("-shelter28Probe")||Valley.Has("-shelter28Coop"));}
             return move10On;
         }}
         bool Move10Active=>move10Live&&walking&&Move10On;
@@ -466,15 +466,7 @@ namespace Amherst
             int was=g.movePose76,phase=g.movePhase76;
             g.footFrame76=frame;g.footMask76=down;g.movePose76=pose;g.movePhase76=g.pose.phase;g.movePerson76=g.person;
             float y=g.at.y,prior=g.lastHeight76;g.lastHeight76=y;
-            if(fresh){g.peak76=y;g.runSeconds76=0;rig.move132Fall=0;return;}
-            if(was==9&&(pose==0||pose==28)){
-                rig.move132Fall=Mathf.Max(0,g.peak76-y);
-                rig.move132Landing=0;
-            }
-            if(rig.move132Fall>0){
-                if(pose!=0&&pose!=28||rig.move132Landing>=1)rig.move132Fall=0;
-                else Move132PeerLand(rig,dt);
-            }
+            if(fresh){g.peak76=y;g.runSeconds76=0;return;}
             string effort=null;
             if(pose==9){
                 if(was!=9)g.peak76=prior;
@@ -888,9 +880,9 @@ namespace Amherst
                 }
                 // An angled rail meets the palm farther along than the center of the chest.
                 var forward=Hit132World(f);
-                var palm=Move10Map(Move300Palm(activePerson,Hit132World(edge),forward,depth));
-                bool supported=false;
-                for(int i=0;i<=8;i++){
+                var palm=Move10Map(VaultPalm308(activePerson,Hit132World(edge),forward,depth));
+                bool supported=rise<.6f;
+                for(int i=0;!supported&&i<=8;i++){
                     float offset=((i+1)/2)*(i%2==0?-.03f:.03f);
                     if(near+offset<=0||offset>=depth)continue;
                     if(Move10Top(palm+f*offset,y,peak+.03f,.025f)<peak-.03f)continue;

@@ -5,7 +5,8 @@ namespace Amherst
     internal struct Move277Packet
     {
         internal double time;
-        internal float phase,speed;
+        internal float phase,speed,progress;
+        internal int action;
         internal int flags;
     }
 
@@ -16,14 +17,14 @@ namespace Amherst
         int count,head,player=-1;
         protected bool Empty=>count==0;
 
-        internal bool Store(int stamp,int person,float speed,int stride,int flags,bool onFoot){
+        internal bool Store(int stamp,int person,float speed,int stride,int flags,bool onFoot,int action=0,float progress=0){
             double time=stamp*.001;
             bool reset=!onFoot||player!=person||count>0&&(time<=samples[head].time||time-samples[head].time>.48);
             if(reset)count=0;
             if(!onFoot)return true;
             player=person;
             head=(head+1)&15;
-            samples[head]=new Move277Packet{time=time,phase=stride/256f,speed=Math.Abs(speed),flags=flags};
+            samples[head]=new Move277Packet{time=time,phase=stride/256f,speed=Math.Abs(speed),flags=flags,action=action,progress=progress};
             count=Math.Min(16,count+1);
             return reset;
         }
@@ -35,6 +36,8 @@ namespace Amherst
                 var prev=samples[(head-i)&15];
                 if(time<prev.time){next=prev;continue;}
                 float a=Math.Clamp((float)((time-prev.time)/(next.time-prev.time)),0,1);
+                if(prev.action==next.action)next.progress=prev.progress+(next.progress-prev.progress)*a;
+                else if(a<.5f){next.action=prev.action;next.progress=prev.progress;}
                 float d=next.phase-prev.phase;
                 d-=MathF.Floor(d);
                 // A new start can choose the opposite foot at rest, without having traveled half a cycle.
