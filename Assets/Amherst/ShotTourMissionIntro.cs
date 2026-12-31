@@ -269,7 +269,7 @@ namespace Amherst
             var adjust=Turn(head)*Quaternion.Inverse(Turn(nod));
             rig.head.rotation=adjust*rig.head.rotation;
             var look=Turn(eyes)*adjust*Quaternion.Inverse(Turn(glance))*Quaternion.Inverse(adjust);
-            rig.left.Blink(0,look);rig.right.Blink(0,look);
+            rig.left.Look(look);rig.right.Look(look);
         }
 
         float blendTime278;
@@ -552,7 +552,8 @@ namespace Amherst
 
         void Silence278(){
             if(missions13SaidLeft<=0)return;
-            Voice76.Hush76(200000+Caller76(missions13Speaker));
+            Face127Stop(missions13Said1);Voice76.Hush76(Voice133Channel);
+            face127MissionPending=false;
             missions13SaidLeft=0;
         }
 

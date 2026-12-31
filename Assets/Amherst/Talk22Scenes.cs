@@ -169,8 +169,9 @@ namespace Amherst
             }
             if (c.pause>0) {
                 c.pause=Mathf.Max(0,c.pause-dt);
-                if(c.pause==0)StartTalk76(ref c);
-                else return;
+                if(c.pause>0)return;
+                StartTalk76(ref c);
+                if(c.record76==null)Face127Talk(c);
             }
             c.elapsed+=dt;
             if (c.elapsed<c.Duration76) return;

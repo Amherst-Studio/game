@@ -328,6 +328,8 @@ namespace Amherst
                 seconds=Homecoming.Named76(304,text,seconds,events16Game.TownData.World(events16Folk[folk].at,1.6f));
             if(events16Kind==Events20Protest&&folk>=0&&events16Game!=null&&events16Folk[folk].role==Events20RoleProtester)
                 seconds=Homecoming.Named76((folk&1)==0?317:318,text,seconds,events16Game.TownData.World(events16Folk[folk].at,1.6f));
+            var face127Head=events16Game?.Face127EventRig(folk);
+            if(face127Head)events16Game.Face127Say(1271000+folk,face127Head,face127Head.position,text,null,duration:seconds);
             for(int i=0;i<Events20BubbleMax;i++){
                 if(events20Bubbles[i].on&&events20Bubbles[i].folk==folk){
                     events20Bubbles[i]=new Events20Bubble{on=true,folk=folk,text=text,left=seconds,duration=seconds};

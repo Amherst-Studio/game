@@ -74,6 +74,7 @@ namespace Amherst
             }
             string root=Path.Combine(Application.streamingAssetsPath,"Sound","voices");
             if(!Directory.Exists(root))return;
+            Homecoming.Face127LoadSpeech();
             var folders=Directory.GetDirectories(root);
             Array.Sort(folders,StringComparer.Ordinal);
             foreach(string folder in folders){
@@ -90,7 +91,7 @@ namespace Amherst
                     if(!groups76.TryGetValue(line.group,out var all))groups76[line.group]=all=new List<Line76>();
                     all.Add(line);
                     if(!string.IsNullOrEmpty(line.text))texts76.TryAdd(line.text,line);
-                    if(People76(line)&&!string.IsNullOrEmpty(line.text)){
+                    if((People76(line)||line.voice is >=1400 and <1500)&&!string.IsNullOrEmpty(line.text)){
                         if(line.group=="people.phone.calm")phone76=line;
                         if(line.group=="people.listen.calm"&&phone76?.voice==line.voice)phone76.reply76=line;
                         cast76.TryAdd((line.text,line.voice),line);
@@ -195,12 +196,13 @@ namespace Amherst
 
         // speaker: any number of its own per person or car, 0 for effects. A person says one thing at a time;
         // a higher rank cuts in (0 chatter, 1 warning, 2 shout, 3 pain). False: nothing is heard.
-        internal static bool Play76(Line76 line,int speaker,int rank,Vector3 at,float reach=45,Transform follow=null,bool radio76=false,bool breaking=false){
+        internal static bool Play76(Line76 line,int speaker,int rank,Vector3 at,float reach=45,Transform follow=null,bool radio76=false,bool breaking=false,int face127Actor=0){
             if(!live76||line==null||!line.clip||Valley.Muted||line.world80&&Homecoming.Game&&Homecoming.Game.InterfaceMuted76)return false;
             var ear=Valley.CamPos;
             float gap=(at-ear).sqrMagnitude;
             if(gap>reach*reach)return false;
-            bool crowd=People76(line);
+            // Scripted dialogue can repeat on a retry, even during a chase.
+            bool crowd=speaker!=Homecoming.Voice133Channel&&People76(line);
             if(crowd&&Valley.Time<Homecoming.fearUntil80&&line.group?.EndsWith(".afraid",System.StringComparison.Ordinal)!=true)return false;
             if(crowd&&!Fresh76(line))return false;
             bool full=crowd&&Count76(out _)>=3;
@@ -228,6 +230,8 @@ namespace Amherst
             s.transform.position=at;s.clip=line.clip;s.minDistance=line.near;s.maxDistance=reach;
             s.volume=line.gain*(rank<0?MixBus.AmbienceVolume*(Duck80?.58f:1):Mathf.Max(.25f,MixBus.AmbienceVolume))*(free.filter76.enabled?.38f:1);
             s.pitch=1;s.Play();
+            if(line.voice<400&&speaker!=0&&speaker is not (>=2100 and <3000)&&(!radio76||follow||speaker==1))
+                Homecoming.Game?.Face127Say(face127Actor!=0?face127Actor:speaker,follow,at,line.text,line.group,s,take:line);
             line.last=Time.unscaledTime;
             Spoken76++;Last76=line.group;
             return true;

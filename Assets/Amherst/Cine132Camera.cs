@@ -99,6 +99,7 @@ namespace Amherst
             if(first!=0)(cine132Shots[0],cine132Shots[first])=(cine132Shots[first],cine132Shots[0]);
 
             // The existing subtitle owns the voice, including any line already in progress.
+            if(missions13SaidLeft>0&&missions13Speaker==cine132Who)face127MissionPending=true;
             float speech=line!=null?A13.Engine.Reading(a.Texts[line.Text]):0;
             cine132Length=Mathf.Clamp(Mathf.Max(speech,missions13SaidLeft)+1.9f,cine132Count==3?7.2f:5.8f,12);
             return true;

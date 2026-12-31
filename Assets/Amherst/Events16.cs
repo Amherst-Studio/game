@@ -1232,6 +1232,7 @@ namespace Amherst
         static float Events16Angle(float from,float to)=>Mathf.DeltaAngle(from*Mathf.Rad2Deg,to*Mathf.Rad2Deg)*Mathf.Deg2Rad;
 
         internal void Events16Clear(string why){
+            Face127EventEnd();
             search49=default;
             if(pending49){
                 pending49=false;
@@ -1292,12 +1293,7 @@ namespace Amherst
         internal static bool Events16Offers=>events16Live!=null&&events16Live.events16LiveOn&&(events16Live.events16Near.Length>0||events16Live.Events16Asking);
         internal bool Events16Asking=>events16LiveOn&&(events16Kind==Events16Visitor&&events16Phase==2||Events20IsAsking());
         internal bool Local278=>coop29Mirror<0;
-        internal int Speaker278=>events16Who switch {
-            "Thief" or "Driver B" or "Partner" or "Parking officer" or "Pedestrian"=>1,
-            "Owner" when events16Kind==Events20Tow=>1,
-            "Mugger"=>Mathf.Max(0,Events16FindFolk(Events20RoleMugger)),
-            _=>0
-        };
+        internal int Speaker278=>Mathf.Max(0,Face127Role());
         internal string Question278=>Events16Asking&&events16AskQ.Length>0&&
             events16Game!=null?events16AskQ:null;
         internal string Option278(int row)=>row==0?events16Ask0:row==1?events16Ask1:events16Ask2;
@@ -1350,6 +1346,7 @@ namespace Amherst
             Events16BindCast();
             events16Game.Events16CastEnd();
             Events20DrawWorld(data);
+            Face127EventLine();
             for(int i=0;i<Events16FolkMax;i++){
                 if(!events16Folk[i].on||events16Folk[i].aboard)continue;
                 if(events16Folk[i].role==4)Events16DrawDog(data,events16Folk[i]);

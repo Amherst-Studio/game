@@ -283,6 +283,7 @@ namespace Amherst
             for(int i=1;i<coop16Guests.Length;i++)if(i!=from&&Coop29Keeper(i)==from)coop16.Send(i,w.Data,w.Length,true);
         }
         void Coop29ShowLine(in Coop29Say say,bool conversation76=false){
+            if(coop29Line.speaker==1&&Coop16Now<coop29LineUntil)Face127Stop(coop29Line.text);
             coop29Line=say;coop29LineUntil=Coop16Now+say.tenths*.1;
             int slot=say.speaker==1?Coop29FolkSlot(say.index):-1;
             if(slot<0)return;
@@ -291,7 +292,7 @@ namespace Amherst
             if(duration>0){
                 coop29LineUntil=0;
                 if(!conversation76)RememberBubble76(slot,line,duration);
-            }
+            }else Face127Say(~folks[slot].id,null,default,say.text,line?.group,duration:say.tenths*.1f);
         }
         internal bool Coop29Bubble(out Vector3 head,out string words,out float fade){
             head=default;words=coop29Line.text;fade=0;

@@ -31,7 +31,7 @@ namespace Amherst {
         sealed class BodySide {
             internal int frame79=-2;
             internal Vector3 elbow79;
-            public readonly Transform upper,lower,wrist,thigh,knee,ankle,toe,lid,bottom,eye;
+            public readonly Transform upper,lower,wrist,thigh,knee,ankle,toe,eye;
             public readonly Transform[,] digits=new Transform[5,3];
             public readonly float heelHeight,toeHeight;
             // Distal joints have no child. Keep the last measured direction in bind space.
@@ -62,19 +62,14 @@ namespace Amherst {
                     digits[i,j]=Find("Finger"+i+(j==0?"":j.ToString()));
                 for(int i=0;i<5;i++)
                     distal77[i]=digits[i,2].InverseTransformDirection((digits[i,2].position-digits[i,1].position).normalized);
-                lookup.TryGetValue(side+"EyeBlinkTop",out lid);
-                lookup.TryGetValue(side+"EyeBlinkBottom",out bottom);
                 lookup.TryGetValue(side+"Eye",out eye);
                 // Different sole thicknesses. Sample the cooked neutral pose once.
                 heelHeight=body.InverseTransformPoint(ankle.position).y;
                 toeHeight=body.InverseTransformPoint(toe.position).y;
                 restFoot=Quaternion.Inverse(body.rotation)*ankle.rotation;
             }
-            public void Blink(float t,Quaternion look){
+            public void Look(Quaternion look){
                 if(eye)eye.rotation=look*eye.rotation;
-                if(t<=0||!lid||!bottom)return;
-                var gap=bottom.position-lid.position;
-                lid.position+=gap*(.74f*t);bottom.position-=gap*(.21f*t);
             }
             public void RestArm(Vector3 right,float elbow,float rest){
                 upper.rotation=Quaternion.AngleAxis(elbow*.4f*rest,right)*upper.rotation;
@@ -87,8 +82,9 @@ namespace Amherst {
             internal Vector3 last79;
             internal float plant79;
             public readonly Transform body,pelvis,head,spine;
-            public int glance,blink;
-            public float lookTime,blinkTime,posture;
+            internal readonly Quaternion face61;          // from the head bone to where the face looks
+            public int glance;
+            public float lookTime,posture;
             public Vector2 eyes,nod;
             public readonly MotionTrack idle,walk,run,seat;
             public readonly Dictionary<string,Transform> named=new Dictionary<string,Transform>();
@@ -109,7 +105,8 @@ namespace Amherst {
                 stature=hero?Stature27.HeroImport:Stature27.Worn(person);
                 person.Name(named);
                 pelvis=named["Bip01 Pelvis"];head=named["Bip01 Head"];spine=named["Bip01 Spine1"];
-                glance=Mathf.Abs(id)*2%glances.Length;blink=Mathf.Abs(id)%blinkGaps.Length;blinkTime=2.27f+blink*.85f;posture=id*2.1f;
+                face61=Quaternion.Inverse(head.rotation)*body.rotation;
+                glance=Mathf.Abs(id)*2%glances.Length;posture=id*2.1f;
                 left=new BodySide(named,body,-1);right=new BodySide(named,body,1);
                 // Centimeter rigs carry a scale of 100 below the body. Measure it once in bind pose.
                 boneScale48=pelvis.lossyScale.y/body.lossyScale.y;
@@ -119,12 +116,14 @@ namespace Amherst {
                 steps48.gait.Prepare48(set);
                 idle=new MotionTrack(person,set["idle_neutral_01"]);walk=new MotionTrack(person,set["walk_easy"]);
                 run=new MotionTrack(person,set["run_easy"]);seat=new MotionTrack(person,set["sit_chair_idle_neutral_01"]);
-                Cull(body,pelvis);
+                var skins=body.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+                if(!Valley.Headless)person.face127=new Face127Actor(person,head,face61,named,skins);
+                Cull(skins,pelvis);
             }
             // Traveler 0 is the hero, the others are townspeople.
             public CastRig(int id,Transform store):this(People20Traveler(id),store,id){if(id==3)person.Wear(0);}   // Candido: white shirt, jeans
-            static void Cull(Transform body,Transform pelvis){
-                foreach(var skin in body.GetComponentsInChildren<SkinnedMeshRenderer>(true)){
+            static void Cull(SkinnedMeshRenderer[] skins,Transform pelvis){
+                foreach(var skin in skins){
                 skin.updateWhenOffscreen=false;
                 skin.skinnedMotionVectors=true;
                 skin.motionVectorGenerationMode=MotionVectorGenerationMode.Object;
@@ -144,6 +143,7 @@ namespace Amherst {
             castStore=new GameObject("Travelers at rest").transform;
             castStore.gameObject.SetActive(false);
             Folk9Load(source);
+            if(!Valley.Headless&&!coop16ServerOn)gameObject.AddComponent<Face127>().game=this;
             travelers=new CastRig[CandidoTravelers()];
             for(int i=0;i<travelers.Length;i++)travelers[i]=new CastRig(i,castStore);
             ChooseTraveler(0);
@@ -216,14 +216,12 @@ namespace Amherst {
         }
 
         // Yaw, pitch and seconds to hold. Eyes lead a change of attention,
-        // then settle back as the head catches up. The blink clock stays
-        // independent of clip wraps, so a short looping idle can't reset it.
+        // then settle back as the head catches up.
         static readonly Vector3[] glances={
             new Vector3(6,2,1.9f),new Vector3(0,0,2.7f),new Vector3(-9,3,1.5f),
             new Vector3(-13,-2,1.2f),new Vector3(-2,1,3.1f),new Vector3(3,5,1.4f),
             new Vector3(14,-1,1.7f),new Vector3(0,2,2.4f),new Vector3(-5,3,1.1f)
         };
-        static readonly float[] blinkGaps={3.71f,2.68f,4.43f,3.09f,2.05f,4.78f};
         void Attention(CastRig rig,float dt,float stair){
             rig.lookTime+=dt;
             if(rig.lookTime>=glances[rig.glance].z){
@@ -245,16 +243,7 @@ namespace Amherst {
             var eye=Vector2.ClampMagnitude(rig.eyes-head,9);
             if(stair<0)eye.y=Mathf.Min(9,eye.y-.18f*stair);
             var look=frame*Quaternion.Euler(eye.y,eye.x,0)*inverse;
-            rig.blinkTime-=dt;
-            if(rig.blinkTime<-.195f){
-                rig.blink=(rig.blink+1)%blinkGaps.Length;
-                rig.blinkTime+=.195f+blinkGaps[rig.blink];
-            }
-            float blink=rig.blinkTime>-.07f?Mathf.SmoothStep(.055f,1,-rig.blinkTime/.06f)
-                :Mathf.SmoothStep(1,.055f,(-rig.blinkTime-.07f)/.125f);
-            // The standing idle clip already contains one complete blink.
-            if(walking)blink=Mathf.Lerp(.055f,blink,pace);
-            rig.left.Blink(blink,look);rig.right.Blink(blink,look);
+            rig.left.Look(look);rig.right.Look(look);
         }
 
         // Rigid two-link solver. Preserve the sampled twist and skin bind
