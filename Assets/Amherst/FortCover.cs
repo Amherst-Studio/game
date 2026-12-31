@@ -6,11 +6,11 @@ namespace Amherst
     public sealed partial class Neighborhood
     {
         // The reader owns the uncut survey and the road index. Sample each corner once.
-        void Steps268PrepareGravel(WorldData.Tile tile,ReadBuffers packet){
-            if(!riverTiles.TryGetValue(tile.cell,out var batches)||!batches.Exists(static b=>b.kind==0))return;
+        void Flight275PrepareBed(WorldData.Tile tile,ReadBuffers packet,Flight275River river){
+            var cells=new List<Vector2Int>();
             const int side=WorldData.Size/3;
             var start=tile.cell*side;
-            var groups=packet.steps268Gravel=new List<Matrix4x4>[BankShapes];
+            var groups=new List<Matrix4x4>[BankShapes];
             System.Span<bool> row=stackalloc bool[side+1];
             for(int j=0;j<=side;j++){
                 bool left=false,previous=false;
@@ -19,11 +19,22 @@ namespace Amherst
                     bool low=RiverAtlasLevel(new Vector2(v.x,-v.z),out float h)&&v.y<h;
                     // Match the four corners of the shelf, in the same order as the terrain faces.
                     if(j>0&&i>0&&(previous||row[i]||left||low))
-                        Steps268Scatter(tile,start+new Vector2Int(i-1,j-1),true,groups);
+                        cells.Add(start+new Vector2Int(i-1,j-1));
                     previous=j>0?row[i]:false;
                     row[i]=left=low;
                 }
             }
+            if(cells.Count==0)return;
+            // Keep one tangent rebuild small even where the whole tile is submerged.
+            const int strip=384;
+            river.beds=new List<Flight275Bed>((cells.Count+strip-1)/strip);
+            for(int i=0;i<cells.Count;i+=strip){
+                var bed=Flight275BuildBed(cells,i,Mathf.Min(cells.Count,i+strip),true);
+                if(bed!=null)river.beds.Add(bed);
+            }
+            foreach(var key in cells)Steps268Scatter(tile,key,true,groups);
+            river.shingle=Flight275Pack(groups);
+            Flight275Stones(river.shingle,ref river.stones);
         }
         void Steps268Scatter(WorldData.Tile tile,Vector2Int key,bool atlas,List<Matrix4x4>[] groups){
             var start=(Vector2)key*3;
@@ -48,21 +59,25 @@ namespace Amherst
                 (groups[rng.Next(BankShapes)]??=new List<Matrix4x4>()).Add(pose);
             }
         }
-        void FortGravel(Block block,List<Vector2Int> cells,bool atlas=false){
-            var cell=block.tile.cell;
-            var groups=atlas?block.tile.scratch.steps268Gravel:new List<Matrix4x4>[stones.Length];
-            if(!atlas){
-                foreach(var key in cells)Steps268Scatter(block.tile,key,false,groups);
-                WaterOutcrops(block,groups);
-            }
+        static List<(int,Matrix4x4[])> Flight275Pack(List<Matrix4x4>[] groups){
+            List<(int,Matrix4x4[])> result=null;
+            for(int i=0;i<groups.Length;i++)
+                if(groups[i]!=null)(result??=new List<(int,Matrix4x4[])>()).Add((i,groups[i].ToArray()));
+            return result;
+        }
+        void FortGravel(Block block,List<Vector2Int> cells){
+            var groups=new List<Matrix4x4>[stones.Length];
+            foreach(var key in cells)Steps268Scatter(block.tile,key,false,groups);
+            WaterOutcrops(block,groups);
+            var shingle=Flight275Pack(groups);
+            Flight275Stones(shingle,ref block.waterStones);
+            Flight275StandGravel(block,shingle);
+        }
+        void Flight275StandGravel(Block block,List<(int shape,Matrix4x4[] poses)> shingle){
+            if(shingle==null)return;
             var prior=block.shingle;
-            block.shingle=null;
-            for(int i=0;i<groups.Length;i++){
-                if(groups[i]==null)continue;
-                (block.shingle??=new List<(int,Matrix4x4[])>()).Add((i,groups[i].ToArray()));
-            }
-            WaterStones(block);
-            BedStones18(block,WorldData.Origin(cell));
+            block.shingle=shingle;
+            BedStones18(block,WorldData.Origin(block.tile.cell));
             block.shingle=prior;
         }
 

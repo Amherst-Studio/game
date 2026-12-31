@@ -841,7 +841,9 @@ namespace Amherst
                         if(!YardRules(block,slice,until))phase49=11;
                         Load13.Steps268Page(Load13.Steps268Yard,ref t21);break;
                     case 12:Lots10Trees(block);FortCrossing(block);Load13.Steps268Page(Load13.Steps268Lots,ref t21);break;
-                    case 13:RiverAtlasTile(block);Load13.Steps268Page(Load13.Steps268River,ref t21);break;
+                    case 13:
+                        if(!RiverAtlasTile(block,slice?System.Math.Min(until,Time.realtimeSinceStartupAsDouble+.001):until))phase49=13;
+                        Load13.Steps268Page(Load13.Steps268River,ref t21);break;
                     case 14:Pages261Footprints(block,origin);Load13.Steps268Page(Load13.Steps268Footprints,ref t21);break;
                     default:
                         building49=null;

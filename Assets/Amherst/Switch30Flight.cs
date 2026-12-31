@@ -127,6 +127,47 @@ namespace Amherst {
         int flight259Heavy=-1;
         internal bool Flight259Cut=>flight259Heavy==Time.frameCount;
         float Switch30End=>Switch30Near?.7f:Switch30Up+Switch30Cross+Switch30DownTime;
+        // Near is fixed at takeoff. Resume full updates before a long flight reaches street level.
+        bool Flight275High=>Flying44&&!Coop16Runs&&Switch30Clock>=.48f&&
+            Switch30End-Switch30Clock>.48f*Switch30DownTime/Switch30Up;
+        bool flight275FolkTurn;
+        float flight275Folk,flight275Traffic,flight275Kerb;
+        int flight275Cars;
+
+        void Flight275Folk(float dt){
+            if(Flight275High&&!flight275FolkTurn&&flight275Folk==0&&dt<=.033f){
+                flight275Folk=dt;
+                return;
+            }
+            float held=flight275Folk;
+            flight275Folk=0;
+            // A hitch can push two frames past the normal simulation limit.
+            if(held+dt>.066f){FolkTick(held);held=0;}
+            FolkTick(dt+held);
+        }
+
+        void Flight275Traffic(float dt){
+            if(steps268TrafficFilled==Time.frameCount)return;
+            if(Flight275High&&flight275FolkTurn&&flight275Traffic==0&&dt<=.033f&&trafficLive){
+                flight275Traffic=dt;
+                // Missions and the player's cars append fresh poses after this hook.
+                var cars=town.passing;
+                if(cars.Count>flight275Cars)cars.RemoveRange(flight275Cars,cars.Count-flight275Cars);
+                return;
+            }
+            float held=flight275Traffic;
+            flight275Traffic=0;
+            if(held+dt>.066f){TrafficTick(held);held=0;}
+            TrafficTick(dt+held);
+        }
+
+        void Flight275Kerb(float dt){
+            if(Flight275High&&flight275FolkTurn&&dt>0){flight275Kerb+=dt;return;}
+            float held=flight275Kerb;
+            flight275Kerb=0;
+            KerbsideLate(dt+held);
+        }
+
         bool Switch30Park(){
             if(Bike29Riding)Bike29Off(false);
             else if(TriumphRiding)return TriumphDismount();

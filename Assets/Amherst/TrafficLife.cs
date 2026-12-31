@@ -772,8 +772,6 @@ namespace Amherst
 
         // ------------------------------------------------------------ the step
         partial void TrafficTick(float dt){
-            // FillStreets already published the new cars. Start driving next frame.
-            if(steps268TrafficFilled==Time.frameCount)return;
             if(StreetLife&&Living)ParkedStep(dt);
             if(!trafficLive)return;
             if(coop16Client){Coop16MirrorCars(dt);return;}
@@ -1162,6 +1160,7 @@ namespace Amherst
                 town.passing.Add(new Neighborhood.PassingCar{type=car.type,paint=car.color,travel=car.traveled,braking=car.braking,
                     reverse79=car.backing79&&car.crash8==0,rack79=car.crash8==0?car.steer79.wheel79:null,dent=Crash8Shell(car),pose=pose,own=ModelOwn14(car,pose)});
             }
+            flight275Cars=town.passing.Count;
         }
         void PublishCars(){
             int n=0;
