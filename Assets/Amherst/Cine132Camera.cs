@@ -25,8 +25,7 @@ namespace Amherst
         Vector3 cine132Face,cine132Hero,cine132Axis,cine132Mark;
         Missions13Body cine132Body;
         bool cine132Own,cine132Camera;
-        string cine132Who,cine132Title,cine132Line;
-        float cine132LineLeft;
+        string cine132Who,cine132Title;
 
         Missions13Actor Cine132Actor(string who){
             if(candidoMan?.body?.rig!=null&&candidoMan.name==who)return candidoMan;
@@ -56,7 +55,6 @@ namespace Amherst
             if(person==null)return false;
             cine132Who=person.Name;
             cine132Title=a!=null?a.Texts[a.Title]:"The Vintage";
-            cine132Line=null;cine132LineLeft=0;
             var actor=Cine132Actor(cine132Who);
             Vector2 mark=cine132Site;
             int place=a!=null?missions13Book.FindPlace(cine132End?row.finish:row.start):-1;
@@ -83,19 +81,27 @@ namespace Amherst
             cine132Face=EyesTalk32(cine132Body.rig);
             Cine134Obstacles();
             cine132Count=0;
-            if(!Cine132Add(cine132End?Cine132Angle.Portrait:Cine132Angle.Wide))return false;
+            Cine132Add(cine132End?Cine132Angle.Portrait:Cine132Angle.Wide);
             if(walking&&direction.sqrMagnitude>=1&&direction.sqrMagnitude<=16)
                 Cine132Add(Cine132Angle.Shoulder);
-            if(!Cine132Add(cine132End?Cine132Angle.Wide:Cine132Angle.Portrait))return false;
+            Cine132Add(cine132End?Cine132Angle.Wide:Cine132Angle.Portrait);
+            if(cine132Count==0)return false;
 
-            // Let the actual Say event drive the mouth and subtitles. A phone offer
-            // has no Say, and might already be playing when the player accepts.
-            if(a!=null&&(line==null||cine132FirstWords!=null)&&missions13SaidLeft<=0){
-                cine132Line=cine132FirstWords??a.Texts[a.Message];
-                cine132LineLeft=A13.Engine.Reading(cine132Line);
-                cine132LineLeft=Voice133Line(cine132Who,cine132Line,cine132LineLeft,cine132Body.rig.head);
-            }else if(missions13SaidLeft>0&&missions13Speaker==cine132Who)face127MissionPending=true;
-            float speech=cine132LineLeft>0?cine132LineLeft:line!=null?A13.Engine.Reading(a.Texts[line.Text]):0;
+            // Enter on the nearest clear angle. Keep the other angles for internal cuts.
+            var start=returningTalk32?lastTalk32:new ViewTalk32(lens);
+            float best=float.PositiveInfinity;
+            int first=0;
+            for(int i=0;i<cine132Count;i++){
+                var view=cine132Shots[i].view;
+                float travel=Mathf.Max(Vector3.Distance(start.eye,view.eye)/travelLimit278,Quaternion.Angle(start.turn,view.turn)/turnLimit278);
+                if(travel>=best||!ClearTalk32(start.eye,view.eye))continue;
+                first=i;best=travel;
+            }
+            if(first!=0)(cine132Shots[0],cine132Shots[first])=(cine132Shots[first],cine132Shots[0]);
+
+            // The existing subtitle owns the voice, including any line already in progress.
+            if(missions13SaidLeft>0&&missions13Speaker==cine132Who)face127MissionPending=true;
+            float speech=line!=null?A13.Engine.Reading(a.Texts[line.Text]):0;
             cine132Length=Mathf.Clamp(Mathf.Max(speech,missions13SaidLeft)+1.9f,cine132Count==3?7.2f:5.8f,12);
             return true;
         }
@@ -118,7 +124,7 @@ namespace Amherst
             body.root.SetActive(true);
             body.root.transform.SetPositionAndRotation(cine132Mark,Quaternion.LookRotation(cine132Axis));
             var rig=body.rig;
-            bool speaking=missions13SaidLeft>0?missions13Speaker==cine132Who:cine132LineLeft>0;
+            bool speaking=Missions13Speaking(cine132Who);
             string clip=speaking?(cine132End?"gestic_talk_relaxed_01":"gestic_talk_neutral_01"):
                 (cine132End?"gestic_listen_accept_02":"gestic_listen_neutral_01");
             body.clock+=dt;
@@ -184,11 +190,9 @@ namespace Amherst
             return !Cine132Crowded(from,Move10Map(cine132Hero),.32f)&&
                 ClearTalk32(cine132Hero,eye)&&ClearTalk32(middle,eye);
         }
-        bool Cine132Add(Cine132Angle angle){
+        void Cine132Add(Cine132Angle angle){
             var shot=new Cine132Shot{angle=angle};
-            if(!Cine132Place(ref shot))return false;
-            cine132Shots[cine132Count++]=shot;
-            return true;
+            if(Cine132Place(ref shot))cine132Shots[cine132Count++]=shot;
         }
         bool Cine132Place(ref Cine132Shot shot){
             // Match eyelines across the cut. Try the reverse side before tightening the frame.
@@ -224,20 +228,16 @@ namespace Amherst
             if(button!=cine132Button){cine132Button=button;cine132Held=0;}
             if(button!=null)cine132Held+=Time.unscaledDeltaTime;
             cine132Time+=dt;
-            cine132LineLeft-=dt;
+            if(cine132Camera&&Escape278(dt))return false;
             if(cine132Held>=.8f){
                 // The east button is also the driver's view control.
                 StartCoroutine(Cine132Release(button));
-                if(missions13SaidLeft>0&&missions13Speaker==cine132Who){
-                    Face127Stop(missions13Said1);
-                    Voice76.Hush76(Voice133Channel);
-                    missions13SaidLeft=0;
-                }
+                if(missions13Speaker==cine132Who)Silence278();
                 return false;
             }
             if(cine132Time>=cine132Length||(player-cine132Site).sqrMagnitude>3600)return false;
             float t=cine132Time/cine132Length;
-            int cut=cine132Count==2?(t<(cine132End?.58f:.36f)?0:1):
+            int cut=cine132Count==1?0:cine132Count==2?(t<(cine132End?.58f:.36f)?0:1):
                 t<(cine132End?.42f:.26f)?0:t<(cine132End?.68f:.56f)?1:2;
             ref var shot=ref cine132Shots[cut];
             bool changed=cut!=cine132Cut;
@@ -253,8 +253,9 @@ namespace Amherst
             }
             cine132Cut=cut;
             var v=shot.view;
-            HoldCamera(v.eye,v.eye+v.turn*Vector3.forward*10,v.fov);
-            if(changed)Cine134Cut();
+            if(!cine132Camera)StartBlend278();
+            else if(changed){Cine134Cut();lastTalk32=v;blendTime278=easeTalk32;}
+            if(!Scene278(v,dt))return false;
             cine132Camera=true;
             FocusTalk32((v.eye-cine132Face).magnitude,shot.angle==Cine132Angle.Wide?0:.72f);
             return true;
@@ -269,19 +270,13 @@ namespace Amherst
         void Cine132Stop(){
             cine132Row=-1;cine136StartStamp=-1;
             if(cine132Camera){
-                ReleaseCamera();Cine134Cut();FocusTalk32(0,0);
+                Exit278();
                 cine132Camera=false;
             }
             if(cine132Body==null)return;
             if(cine132Own)Missions13Destroy(cine132Body);
             else cine132Body.rig?.steps48.Clear48();
             cine132Body=null;
-            if(cine132Line!=null){
-                Face127Stop(cine132Line);
-                Voice76.Hush76(Voice133Channel);
-                cine132LineLeft=0;
-                cine132Line=null;
-            }
         }
     }
 }

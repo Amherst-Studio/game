@@ -126,7 +126,7 @@ namespace Amherst
                 if(saved){page=3;yield return Settle(20);yield return end;SchoolFrame(95);page=0;}
             }
             intro30Root=null;
-            // Walk up to the first three people with a mission: each must introduce it once, and then ask.
+            // The choices should already be live while the giver speaks.
             int met=0,asked=0,offered=0;
             for(int i=0;missions13Starts!=null&&i<missions13Starts.Length&&offered<3;i++){
                 if(!Missions13Waiting(i)||!missions13.CanStart(i))continue;
@@ -135,18 +135,18 @@ namespace Amherst
                 for(int k=0;k<8&&town.Blocked(missions13Starts[i]+side,.3f);k++)side=new Vector2(Mathf.Sin(k*.785f),Mathf.Cos(k*.785f))*2.6f;
                 Place(missions13Starts[i]+side,Heading(-side));walking=true;parked=player+new Vector2(9,9);
                 bool seen=false;
-                for(float t=0;t<14&&!(seen&&introShotIndex<0);t+=Time.unscaledDeltaTime){
+                for(float t=0;t<5&&!seen;t+=Time.unscaledDeltaTime){
                     if(!seen&&introShotIndex==i){
                         seen=true;met++;
                         yield return new WaitForSecondsRealtime(.6f);yield return end;SchoolFrame(300+i*2);
                     }
                     yield return null;
                 }
-                if(missions13Offer>=0)asked++;
+                if(Intro278&&missions13Offer==i&&Count278==2)asked++;
                 yield return end;SchoolFrame(301+i*2);
-                missions13Offer=-1;
+                Silence278();missions13Offer=-1;StopTalk32();
             }
-            Line(offered>0&&met>0,"mission introductions",$"{met} of {offered} shown, {asked} then asked");
+            Line(offered>0&&met>0&&asked==met,"mission introductions",$"{met} of {offered} shown, {asked} in scene");
             Debug.Log("AMHERST opening probe done: "+(passed?"0 failed":"FAILED"));
             Application.Quit(passed?0:3);
         }

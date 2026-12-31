@@ -65,19 +65,27 @@ namespace Amherst
         double cine136SnapshotAt;
         int cine136StartStamp=-1,cine136RemoteCrew;
         Vector2 cine136RemoteSite;
-        string cine132FirstWords;
-        bool Cine132Viewed(int job){
-            if(cine132Seen==null)return false;
-            int row=Cine132Find(missions13Book.Activities[job].Id);
-            return row>=0&&cine132Seen[2*row]==missions13Day+1;
-        }
-        void Cine132Remember(string who,string words){
-            if(cine132Row<0||Cine132Active||cine132FirstWords!=null)return;
-            var row=Cine132Book[cine132Row];
-            if(row.id=="cvs"||!row.step&&!cine132End)return;
-            var a=missions13Book.Activities[missions13Book.Find(row.id)];
-            var l=cine132End?a.Ending[0]:a.Steps[0].Lines[0];
-            if(missions13Book.People[l.Who].Name==who)cine132FirstWords=words;
+        int[] heard278;
+        int candidoDay278;
+        // Guests receive the weekday in the host clock, never the solo save's day.
+        int Day278=>1+(coop16Client?routineGuestDay22:missions13Day);
+        bool Heard278(int job)=>heard278!=null&&heard278[job]==Day278;
+
+        // IDs survive book reordering and distinguish jobs offered by the same person.
+        void Store278(Valley.Store store,bool save){
+            if(!save){
+                heard278=null;
+                candidoDay278=store.Has("cine132.cvs.hello")?store.GetInt("cine132.cvs.hello"):0;
+            }else store.SetInt("cine132.cvs.hello",candidoDay278);
+            for(int i=0;i<missions13Book.Activities.Length;i++){
+                if(save&&(heard278==null||heard278[i]==0))continue;
+                string key="cine132."+missions13Book.Activities[i].Id+".offer";
+                if(save)store.SetInt(key,heard278[i]);
+                else if(store.Has(key)){
+                    heard278??=new int[missions13Book.Activities.Length];
+                    heard278[i]=store.GetInt(key);
+                }
+            }
         }
         internal bool Cine132Active=>cine132Body!=null;
         bool Cine132Safe=>coop29Away?Cine132Remote(Coop29Quarry):Cine132Active;
@@ -109,6 +117,7 @@ namespace Amherst
         }
         int Cine132Key=>2*cine132Row+(cine132End?1:0);
         void Cine132Store(Valley.Store store,bool save){
+            Store278(store,save);
             if(save&&cine132Seen==null)return;
             if(!save)cine132Seen=null;
             for(int i=0;i<Cine132Book.Length;i++){
@@ -134,16 +143,12 @@ namespace Amherst
                 if(missions13.Now.Id=="rides"&&missions13.CastCount>0)
                     at=new Vector2(missions13.Cast[0].X,missions13.Cast[0].Y);
                 cine132Crew=1<<coop29Starter;
-                if(coop16On&&Coop16Read(coop29Starter,out var lead)){
-                    // This engine has one shared job. Friends present for acceptance form its party.
-                    for(int i=0;i<coop16Guests.Length;i++)
-                        if(Coop16Read(i,out var peer)&&(peer.map-lead.map).sqrMagnitude<=3600)cine132Crew|=1<<i;
-                }
+                // Only the initiator borrows a camera. Nearby friends keep control.
                 // Goal's spare slot uses the same host clock as mission snapshots.
                 e.B=job+1;e.C=Coop16Stamp;e.X=at.x;e.Y=at.y;
             }else if(e.Kind==A13.EventKind.Done){
                 e.X=missions13.In.X;e.Y=missions13.In.Y;
-                cine132Crew|=1<<coop16Subject;
+                cine132Crew=1<<coop16Subject;
             }else return;
             e.Heading=cine132Crew;
             if(start)e.Seconds=missions13Day+1;
@@ -169,7 +174,10 @@ namespace Amherst
             Cine132Stop();
             int index=end?e.A:e.B-1;
             if((uint)index>=missions13Book.Activities.Length||(cine132Crew&(1<<Coop16Me))==0)return;
-            if(!end)cine132Day=Mathf.Max(1,(int)e.Seconds);
+            if(!end){
+                cine132Day=Mathf.Max(1,(int)e.Seconds);
+                if(freedJob278==index){freedJob278=-1;return;}
+            }
             Cine132Queue(Cine132Find(missions13Book.Activities[index].Id),end,cine136RemoteSite,end?-1:e.C);
         }
         void Cine132Queue(int row,bool end,Vector2 at,int startStamp=-1){
@@ -177,7 +185,7 @@ namespace Amherst
             if(Cine132Active)Cine132Stop();
             cine132Row=row;cine132End=end;cine132Site=at;cine132Online=coop16On;
             cine136StartStamp=startStamp;
-            cine132Wait=0;cine132FirstWords=null;
+            cine132Wait=0;
             if(!coop16Client||cine132Day==0)cine132Day=missions13Day+1;
             if(cine132Seen!=null&&cine132Seen[Cine132Key]==cine132Day)cine132Row=-1;
             if(end&&(player-at).sqrMagnitude>3600)cine132Row=-1;
@@ -213,7 +221,9 @@ namespace Amherst
                 if(cine132End&&cine132Wait>5){Cine132Stop();return;}
                 if(page!=0||typing||inspecting||(player-cine132Site).sqrMagnitude>3600||!walking&&(cruise||Mathf.Abs(speed)>1.5f)||
                     Bike29Riding||TriumphRiding||aboard14||Coop16Riding||Swim21Swimming||up14||
-                    returningTalk32||shotCamera||missions13FadeLeft>0||!folk9On||folk9Library==null)return;
+                    shotCamera&&!Intro278||missions13FadeLeft>0||!folk9On||folk9Library==null)return;
+                if(Intro278)IntroShotEnd();
+                if(returningTalk32){KeyOff36();speakerTalk32=null;}
                 if(!Cine132Prepare()){Cine132Stop();return;}
                 // The fight tick already ran. Clear the swing before publishing this pose.
                 if(bat132Active)Bat132Cancel();

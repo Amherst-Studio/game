@@ -282,7 +282,6 @@ namespace Amherst
         // After the walking camera has settled (Homecoming.Pose): over the right shoulder, level and still.
         Vector3 eyeShift119;bool eyeSeen119;
         void Guns27Camera(float dt,bool eyes){
-            Weight134Eyes(dt,eyes);
             guns27AimW=Mathf.MoveTowards(guns27AimW,Gun132Sight?1:0,Mathf.Max(0,dt)*Guns27AimBlend);
             // Sight from the stock pocket so the butt stays clear of the chest.
             bool own=eyes&&onFootView&&walking;
@@ -290,7 +289,7 @@ namespace Amherst
             // Another weapon in the hand: the head moves over, it does not jump.
             eyeShift119=own&&eyeSeen119?Vector3.MoveTowards(eyeShift119,shift,Mathf.Max(0,dt)*.25f):shift;
             eyeSeen119=own;
-            if(own)lens.transform.position+=Quaternion.Euler(0,yaw*Mathf.Rad2Deg,0)*eyeShift119*PlayerSize;
+            if(own)lens.transform.position=SafeEye278(lens.transform.position+Quaternion.Euler(0,yaw*Mathf.Rad2Deg,0)*eyeShift119*PlayerSize);
             if(!walking)return;
             if(guns27AimW<=0){
                 if(gun132Climb>0)lens.transform.Rotate(-gun132Climb,0,0);
@@ -308,10 +307,10 @@ namespace Amherst
 #endif
             if(scoped){
                 // Through the scope: from the eye, and the body out of the way.
-                at=walker.position+Vector3.up*(1.6f*PlayerSize)+walker.forward*.12f;
+                at=anchor278+Vector3.up*(1.6f*PlayerSize)+turn*Vector3.forward*.12f;
                 eyes=true;walker.gameObject.SetActive(false);
             }else if(!eyes){
-                var shoulder=walker.position+Vector3.up*(Guns27CamUp*PlayerSize)+Quaternion.Euler(0,yaw*Mathf.Rad2Deg,0)*Vector3.right*Guns27CamSide;
+                var shoulder=anchor278+Vector3.up*(Guns27CamUp*PlayerSize)+Quaternion.Euler(0,yaw*Mathf.Rad2Deg,0)*Vector3.right*Guns27CamSide;
                 var goal=shoulder;
                 for(float back=Guns27CamBack;back>.2f;back-=.2f){
                     goal=shoulder-turn*Vector3.forward*back;
@@ -321,7 +320,7 @@ namespace Amherst
                 at=Vector3.Lerp(at,goal,w);
                 walker.gameObject.SetActive(true);
             }
-            view.SetPositionAndRotation(at,Quaternion.Slerp(view.rotation,turn,w)*Quaternion.Euler(-gun132Climb,0,0));
+            view.SetPositionAndRotation(SafeEye278(at),Quaternion.Slerp(view.rotation,turn,w)*Quaternion.Euler(-gun132Climb,0,0));
             lens.fieldOfView=Mathf.Lerp(lens.fieldOfView,eyes&&(!gun.scope||scoped)?gun.eyeFov:gun.fov,w);
         }
     }

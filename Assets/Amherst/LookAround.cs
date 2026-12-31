@@ -27,7 +27,7 @@ namespace Amherst {
                 if(moving)Tell("Stop to look around the car");
                 else {
                     inspecting=!inspecting;
-                    orbit=(walking?bodyAngle:heading)-(walking?.34f:touring?.86f:.56f);
+                    orbit=(walking?yaw:heading)-(walking?.34f:touring?.86f:.56f);
                     tilt=walking?.054f:touring?.198f:.268f;
                     detail=0;
                 }
@@ -78,8 +78,8 @@ namespace Amherst {
             return result;
         }
         void InspectCamera(){
-            Vector3 focus=walking?walker.position+Vector3.up*.872f:car.position+car.up*.63f;
-            Vector3 head=TravelerBone("Bip01 Head").position;
+            Vector3 focus=walking?anchor278+Vector3.up*.872f:car.position+car.up*.63f;
+            Vector3 head=walking?anchor278+Vector3.up*(1.62f*PlayerSize):TravelerBone("Bip01 Head").position;
             focus=Vector3.Lerp(focus,head+Vector3.up*(walking?-.086f:.009f),detail);
             float radius=walking?Mathf.Lerp(3.21f,1.88f,detail):Mathf.Lerp(6.08f,3.55f,detail);
             // Glide past the left A-pillar when moving to the driver's face.

@@ -806,7 +806,7 @@ namespace Amherst
         // A call and a loudspeaker can overlap. Leave room for both with one dip.
         internal float Radio125SpeechGain=>Mathf.Min(Radio125PatrolGain,
             Radio15PhoneUp||Radio15PhoneTalk||Radio15MissionSaid>0?.18f:1);
-        internal float Radio15MissionSaid=>Cine132Active?Mathf.Max(missions13SaidLeft,cine132LineLeft):missions13SaidLeft;
+        internal float Radio15MissionSaid=>missions13SaidLeft;
         internal bool Radio15HasFriend=>rideCar14!=null;
         internal bool Radio15Mask(Key key)=>Mask14(key);
         internal bool Radio15OverPhone=>Over14();

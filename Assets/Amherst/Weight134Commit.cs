@@ -6,7 +6,7 @@ namespace Amherst
     {
         Weight134Action Weight134Order;
         bool Weight134Crouched;
-        float Weight134Click,Weight134Eye,Weight134Take,Weight134Reach,Weight134VaultWait;
+        float Weight134Click,Weight134Take,Weight134Reach,Weight134VaultWait;
         double Weight134Pickup;
         Vector2 Weight134Previous;
         int Weight134Item=-1,Weight134ReadFrame=-1;
@@ -15,7 +15,7 @@ namespace Amherst
 
         void Weight134ClearOrder(){
             Weight134Order=default;
-            Weight134Click=Weight134Eye=Weight134Take=Weight134Reach=Weight134VaultWait=0;
+            Weight134Click=Weight134Take=Weight134Reach=Weight134VaultWait=0;
             Weight134Previous=default;
             Weight134Crouched=Weight134Touch=false;
             Weight134Item=-1;
@@ -118,10 +118,5 @@ namespace Amherst
             Weight134Reach=Mathf.MoveTowards(Weight134Reach,w,dt*7);
         }
 
-        void Weight134Eyes(float dt,bool eyes){
-            float height=Weight134OnFoot?Weight134Lower*.295f:0;
-            Weight134Eye=Mathf.MoveTowards(Weight134Eye,height,dt*1.35f);
-            if(eyes&&walking&&Weight134Eye>0)lens.transform.position-=Vector3.up*Weight134Eye;
-        }
     }
 }

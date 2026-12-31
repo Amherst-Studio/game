@@ -106,6 +106,7 @@ namespace Amherst
                         }
                         if(walking&&CandidoBoxed())parked=CandidoKerb+new Vector2(-9.6f,-10.6f);
                         yield return Missions13Press(Key.E);
+                        if(candidoAsk278)yield return Missions13Press(missions13Digits[0]);
                         yield return Missions13Wait(1);
                         break;
                     case CandidoBeat.Carts:
@@ -123,6 +124,7 @@ namespace Amherst
                     case CandidoBeat.Start:
                         yield return Missions13Travel(candidoRide.at+new Vector2(-2.2f,0),true,.8f);
                         yield return Missions13Press(Key.E);
+                        if(candidoAsk278)yield return Missions13Press(missions13Digits[0]);
                         yield return Missions13Wait(1);
                         break;
                     case CandidoBeat.Push:{

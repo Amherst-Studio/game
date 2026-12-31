@@ -268,7 +268,7 @@ namespace Amherst
             "-icons29Probe",
             "-market15Probe",
             "-missions13Probe","-hint132Probe","-cine132Probe",
-            "-life82Probe","-breakaway30Probe","-breakaway30PairProbe","-wreck31Probe","-talk32Film",
+            "-life82Probe","-breakaway30Probe","-breakaway30PairProbe","-wreck31Probe","-talk278Probe",
             "-organizer30Probe","-pad16Probe","-senseProbe","-padmap30Probe",
             "-parking17Probe",
             "-phone31Probe",
@@ -450,6 +450,10 @@ namespace Amherst
         }
 
         IEnumerator DriveTest(){
+            if(Valley.Has("-talk278Probe")){
+                yield return ShotGuard(Talk278Probe());
+                Application.Quit(talkFailures278==0?0:3);yield break;
+            }
             if(Valley.Has("-cine132Probe")){
                 yield return ShotGuard(Cine132Probe());
                 Application.Quit(cine132Failures==0?0:3);yield break;
