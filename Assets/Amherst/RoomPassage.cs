@@ -26,6 +26,8 @@ namespace Amherst
                     if (site.aperture != null) RetirePassage(site);
                     continue;
                 }
+                // Cutting an opening into a facade takes 6 ms. During a character switch it waits for the landing.
+                if (site.aperture == null && site != inside && game.Switch30Transition) continue;
                 if (site.aperture == null)
                 {
                     site.aperture = new PublicHall(site);
