@@ -709,8 +709,7 @@ namespace Amherst
             yield return Shelter28Wait(.5f);
         }
         IEnumerator Shelter28SawOne(){
-            yield return Shelter28Walk(Shelter28Horse+(Shelter28Horse-shelter28Site.centre).normalized*1.3f,.5f,60);
-            yield return Shelter28Wait(.5f);
+            yield return Shelter28Go(Shelter28Horse+(Shelter28Horse-shelter28Site.centre).normalized*1.3f,Shelter28Horse);
             yield return Shelter28Press(GamepadButton.DpadRight);
             yield return Shelter28Wait(.3f);
             for(int i=0;i<Shelter28Strokes+4&&shelter28Doing==Shelter28Job.Saw;i++){Shelter28Stick(new Vector2(i%2==0?-1:1,0));yield return Shelter28Wait(.3f);}
