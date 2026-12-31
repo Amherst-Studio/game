@@ -101,6 +101,9 @@ namespace Amherst {
             Patch(-232,1338,-226,1377); // northeast yard
             Patch(-232,1335,-208,1351); // parking and turning space
             Patch(-202,1452,-197,1462); // apartment spur
+            Patch(-197,1390,-190,1403); // apartment parking, north row
+            Patch(-198,1439,-190,1446); // apartment parking, south row
+            Patch(-463,1689,-457,1703); // south service yard parking
 
             void Patch(int west,int north,int east,int south){
                 const int size=WorldData.Pixels;

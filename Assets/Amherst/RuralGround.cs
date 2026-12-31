@@ -207,10 +207,17 @@ namespace Amherst {
             return false;
         }
         internal static bool IsLoose(WorldData.Tile tile,Vector2 local,float margin=0){
-            if(tile?.loose==null)return false;
+            if(tile==null)return false;
             int i=Mathf.RoundToInt(local.x*2),j=Mathf.RoundToInt(local.y*2);
             if((uint)i>=GroundCut.Side||(uint)j>=GroundCut.Side)return false;
-            if(Groundwork.Owns(tile.ground,local,out int k)&&tile.ground[k+1]>=128)return false;
+            // The surveyed gravel channel also covers driveways missing
+            // from the loose road list. Walks keep priority at crossings.
+            if(Groundwork.Owns(tile.ground,local,out int k)){
+                if(tile.ground[k+1]>=128)return false;
+                if(tile.ground[k+2]>=128&&tile.ground[k+2]>tile.ground[k]&&
+                   OuterRoads.Includes(tile.cell))return true;
+            }
+            if(tile.loose==null)return false;
             return tile.loose[j*GroundCut.Side+i]>=Mathf.Max(1,128-margin*120);
         }
 
