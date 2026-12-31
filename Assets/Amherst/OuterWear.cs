@@ -122,16 +122,22 @@ namespace Amherst {
                 var v=new Vector2(-u.y,u.x);
                 float Noise(int i)=>Valley.Hash01(p.x,p.y,647+i);
                 if(gravel){
-                    // Discontinuous compacted wheel paths with a little
-                    // exposed aggregate. They add no physics geometry.
+                    // Leave the underlying gravel texture visible. Scatter dark,
+                    // tapered chips in the two wheel paths, fading at both ends.
                     for(int side=-1;side<=1;side+=2){
                         var start=p+v*(.76f*side);
-                        for(int i=0;i<13;i++){
-                            int seed=37+side*13+i;
-                            if(Noise(seed)<.24f)continue;
-                            var a=start+u*(i*.54f-3.5f)+v*(Noise(seed+61)-.5f)*.06f;
-                            var b=a+u*(.24f+.29f*Noise(seed+127));
-                            Line(a,b,.08f+.09f*Noise(seed+95),Noise(seed+7)<.5f?0x726554:0x817362,.012f,true);
+                        for(int i=0;i<160;i++){
+                            int seed=100+(side+1)*800+i*10;
+                            float along=(Noise(seed)-.5f)*7;
+                            if(Mathf.Abs(along)>2.4f+Noise(seed+1)*1.1f)continue;
+                            float across=(Noise(seed+2)+Noise(seed+3)-1)*.15f;
+                            var c=start+u*along+v*across;
+                            var d=u*(.018f+.066f*Noise(seed+4));
+                            var e=v*(.008f+.023f*Noise(seed+5));
+                            float lift=.008f+.003f*Noise(seed+6);
+                            int tint=Noise(seed+7)<.45f?0x756957:0x8b7d6e;
+                            Quad(data.World(c-d-e*.25f,lift),data.World(c-e,lift),
+                                data.World(c+d+e*.3f,lift),data.World(c+e-d*.24f,lift),tint);
                         }
                     }
                     return;
