@@ -53,7 +53,7 @@ namespace Amherst
             m10CamYaw=yaw;m10CamEye=lens.transform.position;
             // The ordinary camera may not have caught up with a jump across town yet.
             if((m10CamEye-walker.position).sqrMagnitude>81){var behind=Direction(yaw);m10CamEye=walker.position+new Vector3(-behind.x*3.4f,2.1f,behind.y*3.4f);}m10CamLook=walker.position+Vector3.up*1.1f;m10LookSpeed=default;
-            m10CamRange=Mathf.Clamp(Vector2.Distance(new Vector2(m10CamEye.x,-m10CamEye.z),player),1.5f,3.6f);m10CamBlend=0;m10CamLift=0;
+            m10CamRange=Mathf.Clamp(Vector2.Distance(new Vector2(m10CamEye.x,-m10CamEye.z),player),1.5f,3.6f);m10CamBlend=0;m10CamLift=0;fall263Stuck=fall263Late=0;
             m10Knocks++;m10LastKnock=why;
             Debug.Log(FormattableString.Invariant($"AMHERST move10 limp: {why} at ({player.x:F1},{player.y:F1}) speed {velocity.magnitude:F1}"));
             return true;
@@ -355,7 +355,7 @@ namespace Amherst
             m10Safe=lost;m10SafeY=lostY;
             m10Y=m10ViewY=m10CamY=m10RiseY;
             if(!Move10Legal(player,m10Y)||Move10House(player,0))Move10Restore("got up out of bounds");
-            m10CamBlend=1;m10Recovered++;steady=false;
+            m10CamBlend=1;fall263Late=0;m10Recovered++;steady=false;
         }
         // One person never sinks into a house or through a wall. Called from Rag10Settle.
         void Move10Fence(Rigidbody[] body,int count){
@@ -534,6 +534,8 @@ namespace Amherst
             lens.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(m10CamLook-eye));
             lens.fieldOfView=58;
         }
+        // Seconds the eye has waited behind a wall, and seconds the arc has run over its time.
+        float fall263Stuck,fall263Late;
         void Fall263Recover(float dt){
             var view=lens.transform;
             var target=view.position;
@@ -549,7 +551,8 @@ namespace Amherst
             var next=left==0?target:new Vector3(at.x,Mathf.Lerp(m10CamEye.y,target.y,t),-at.y);
             var eye=Fall263Step(next,dt,false);
             // Finish the arc before releasing the lens on a long turn.
-            if(left==0&&(eye-target).sqrMagnitude>.0001f&&Fall263Clear(target))left=m10CamBlend;
+            // The walking camera moves on, so a few centimeters are close enough, and it never waits long.
+            if(left==0&&fall263Late<.5f&&(eye-target).sqrMagnitude>.0025f&&Fall263Clear(target)){fall263Late+=dt;left=m10CamBlend;}
             // A point on the walking sight line gives the exact walking rotation at the end.
             var focus=target+view.forward*Mathf.Max(1,to.magnitude);
             m10CamLook=Vector3.Lerp(m10CamLook,focus,t);
@@ -564,14 +567,23 @@ namespace Amherst
             for(int i=0;i<6;i++){
                 var at=Move10Map(eye);
                 eye.y=Mathf.Max(eye.y,data.Height(at)+.26f);
-                if((eye-m10CamEye).sqrMagnitude<=travel*travel+.00001f&&Fall263Clear(eye))
-                    return m10CamEye=eye;
+                if((eye-m10CamEye).sqrMagnitude<=travel*travel+.00001f&&Fall263Clear(eye)){
+                    if((eye-goal).sqrMagnitude<(m10CamEye-goal).sqrMagnitude-.0001f||(eye-goal).sqrMagnitude<.25f)fall263Stuck=0;
+                    else fall263Stuck+=dt;
+                    if(fall263Stuck<.4f)return m10CamEye=eye;
+                    break;
+                }
                 if(i==2){
                     // Retract around a corner instead of waiting against the wall.
                     eye=Vector3.MoveTowards(m10CamEye,new Vector3(player.x,m10CamEye.y,-player.y),travel);
                 }else eye=Vector3.Lerp(m10CamEye,eye,.5f);
             }
-            if(Fall263Clear(m10CamEye))return m10CamEye;
+            if(Fall263Clear(m10CamEye)){
+                // A wall between the eye and the player: cut to the free side instead of staying behind.
+                if((fall263Stuck+=dt)<.4f||!Fall263Clear(goal))return m10CamEye;
+                fall263Stuck=0;
+                return m10CamEye=goal;
+            }
             // A moving obstacle may have covered the previous eye.
             var center=new Vector3(player.x,m10CamLook.y+.5f,-player.y);
             for(int i=0;i<=24;i++){
