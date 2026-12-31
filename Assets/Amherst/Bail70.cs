@@ -40,7 +40,7 @@ namespace Amherst
             doors18Side=BailFleet70?-1:0;
             townAudio?.CarDoor23(car.position,DriverVehicle23(),0,1.25f);
             Burnout20Reset();
-            braking=false;throttle=reverseDelay=footDrive21=0;
+            braking=false;throttle=footDrive21=0;pedals=default;
             p1Gas.Clear();p1Turn.Clear();p1Hand.Clear();
         }
 

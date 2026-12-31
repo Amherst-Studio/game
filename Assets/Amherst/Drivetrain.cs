@@ -94,7 +94,7 @@ namespace Amherst {
                 torque*=pull;
             }
             // Lift-off: the engine holds the car back harder the faster it spins.
-            if(gas==0&&!handbrake&&v>=.5f)
+            if(pedals.Coasting&&!handbrake&&v>=DrivePedals.Stopped)
                 brake=Mathf.Lerp(tune18.Coast[0],tune18.Coast[1],Mathf.InverseLerp(set.idle,set.redline*.85f,rpm));
         }
         partial void CarFeelStep(float step){

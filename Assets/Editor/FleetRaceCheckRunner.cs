@@ -45,7 +45,8 @@ namespace AmherstEditor
                     Time.captureDeltaTime=.05f;
                     Application.SetStackTraceLogType(LogType.Log,StackTraceLogType.None);
                     Application.logMessageReceived+=OnLog;
-                    game.MeasureFleetRaces();
+                    if(Array.IndexOf(Environment.GetCommandLineArgs(),"-drivingSafety")>=0)game.MeasureDrivingSafety();
+                    else game.MeasureFleetRaces();
                 }
                 if(failed||game.FleetRacesDone)Finish(!failed&&game.FleetRacesValid?0:2);
             }catch(Exception ex){Debug.LogException(ex);Finish(2);}
