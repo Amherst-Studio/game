@@ -114,15 +114,16 @@ namespace Amherst
         }
 
         static void EdgeArm374(BodySide arm,Vector3 goal,Vector3 point,Quaternion flat,
-            Vector3 edge,Vector3 forward,float depth,float w,bool release,float dt){
+            Vector3 edge,Vector3 forward,float depth,float w,float dt){
             ref var hand=ref arm.edge374;
             int now=Time.frameCount;
             bool continuous=dt>0&&hand.sampled&&hand.frame==now-1&&(edge-hand.edge).sqrMagnitude<.01f;
             float rawFlex=Elbow374(arm);
             float change=continuous?Mathf.Abs(rawFlex-hand.rawFlex)+dt*180:180;
             bool late=continuous&&w<=0&&Mathf.Abs(rawFlex-hand.flex)>change;
-            // Limit the elbow only while releasing (and catching up after). Full-weight grips stay on the palm point.
-            bool limited=continuous&&(release&&w>0&&w<.999f||late);
+            // Limit the elbow while a grip opens or closes: the next one can begin before the arm has caught up.
+            // Full-weight grips stay on the palm point.
+            bool limited=continuous&&(w>0&&w<.999f||late);
             if(limited){
                 var clipWrist=arm.wrist.position;
                 var wristLocal=arm.wrist.localRotation;
@@ -204,7 +205,6 @@ namespace Amherst
             body.position=stage;
             float shoe=enter*Move10Ease(clip.shelf-6,clip.shelf,frame);
             float left=0,right=0;
-            bool lRelease=false,rRelease=false;
             Vector3 lPoint=default,rPoint=default;
             if(hands&&height>=.6f){
                 for(int i=0;i<clip.hands.Length;i++){
@@ -227,8 +227,8 @@ namespace Amherst
                     if(weight<=0)continue;
                     // Use the planner's chosen palm point when the default right-hand offset missed a narrow top.
                     var point=!climb&&!grip.left&&palm.HasValue?palm.Value:Point308(grip,edge,forward,depth,rig.WorldSize);
-                    if(grip.left){left=weight;lPoint=point;lRelease=fall<.999f;}
-                    else{right=weight;rPoint=point;rRelease=fall<.999f;}
+                    if(grip.left){left=weight;lPoint=point;}
+                    else{right=weight;rPoint=point;}
                 }
             }
             Vector3 l=default,r=default;
@@ -261,8 +261,8 @@ namespace Amherst
                 if((wall&2)!=0)Brace308(rig.right,forward,edge,enter);
                 Support308(rig,dt,guest,down,frame>=clip.shelf?end:brace?float.NaN:floor);
             }
-            EdgeArm374(rig.left,l,lPoint,lFlat,edge,forward,depth,left,lRelease,dt);
-            EdgeArm374(rig.right,r,rPoint,rFlat,edge,forward,depth,right,rRelease,dt);
+            EdgeArm374(rig.left,l,lPoint,lFlat,edge,forward,depth,left,dt);
+            EdgeArm374(rig.right,r,rPoint,rFlat,edge,forward,depth,right,dt);
             if(measure&&left>=.999f)Move10Measure(Vector3.Distance(Move277Pad(rig.left),lPoint));
             if(measure&&right>=.999f)Move10Measure(Vector3.Distance(Move277Pad(rig.right),rPoint));
         }
