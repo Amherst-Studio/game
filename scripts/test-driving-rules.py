@@ -46,6 +46,27 @@ class DrivingRules(unittest.TestCase):
             Debug.Log("Drive10Step()"); /* f.stiffness=0; */
         """))
 
+    def test_single_authority(self):
+        for field in lint["CHANNELS"]:
+            for op in ["=", "*=", "+=", "-=", "++"]:
+                body = lint["driving_code"](f"tyres[i] /* contact */ .{field} {op} a;")
+                self.assertTrue(list(lint["wheel_errors"]("Assets/Amherst/ExtraCheck.cs", body)))
+        self.assertFalse(list(lint["wheel_errors"]("Input.cs", "if (wheel.brakeTorque == 0) return;")))
+        for extra in ("p1Gas.Sample(1, false);", "p1MenuBrake += .2f;", "p1Turn.Sample(auto, false);"):
+            self.assertTrue(list(lint["wheel_errors"]("Assets/RoadCheck.cs", extra)))
+        self.assertTrue(list(lint["raised_limits"]({}, {"chassisForce": {"Tuning.cs": 1}})))
+        self.assertFalse(list(lint["raised_limits"]({"chassisForce": {"Tuning.cs": 2}}, {})))
+        for name, code in [
+            ("Handling", "bool opposite = gas * u < -.12f;"),
+            ("Vehicles13/Vehicle", "bool opposite = u * gas < 0;"),
+            ("VehicleWheelDrive", "wheel.brakeTorque += hillHold;"),
+            ("ClubWheelDrive", "vehicleNative = false;"),
+            ("Drive10", "pedals.Sample(gas,u,0,dt);"),
+        ]:
+            path = "Assets/Amherst/" + name + ".cs"
+            with self.subTest(name=name):
+                self.assertTrue(list(lint["driving_errors"]({**files, path: files[path] + code})))
+
     def test_contract(self):
         self.assertEqual([], list(lint["driving_errors"](files)))
         for name, token in [
@@ -57,6 +78,12 @@ class DrivingRules(unittest.TestCase):
             ("Handling", "if(vehicleNative)VehicleWheels"),
             ("VehicleHandlingDrive", "Profile.Simulation"),
             ("ClubWheelDrive", "VehicleHandling.Register"),
+            ("Handling", "pedals.Sample"),
+            ("Handling", "settingsForVehicle.stability"),
+            ("Handling", "braking=true"),
+            ("Handling", "if(pedals.Coasting)torque=0;"),
+            ("Vehicles13/Vehicle", "pedals.Demand"),
+            ("Drivetrain", "pedals.Coasting"),
         ]:
             with self.subTest(name=name, token=token):
                 key = "Assets/Amherst/" + name + ".cs"

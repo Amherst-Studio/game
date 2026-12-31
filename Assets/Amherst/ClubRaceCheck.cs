@@ -159,6 +159,7 @@ namespace Amherst
         }
 
         internal void ClubCheckInput(){
+            if(safetyInput){SafetySample();return;}
             float gas=0,turn=0;
             if(clubPad){
                 if(fleetStraight)gas=1;
