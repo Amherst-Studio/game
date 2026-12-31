@@ -89,9 +89,13 @@ namespace Amherst
                 var corner=Vector2.one*reach;
                 var first=WorldData.Cell(p-corner);
                 var last=WorldData.Cell(p+corner);
-                if(!Move321Ready(first)||first!=last&&(!Move321Ready(last)||
-                    !Move321Ready(new Vector2Int(first.x,last.y))||
-                    !Move321Ready(new Vector2Int(last.x,first.y))))Solid8Ensure(p,reach);
+                var beside=new Vector2Int(first.x,last.y);
+                var below=new Vector2Int(last.x,first.y);
+                if(!solid8.cells.ContainsKey(first)||first!=last&&(!solid8.cells.ContainsKey(last)||
+                    !solid8.cells.ContainsKey(beside)||!solid8.cells.ContainsKey(below)))Solid8Ensure(p,reach);
+                // An older copy still carries the walker while the worker gathers the new one.
+                else if(!Move321Ready(first)||first!=last&&(!Move321Ready(last)||
+                    !Move321Ready(beside)||!Move321Ready(below)))Solid8Ensure(p,reach,1);
                 Door149Split("solid cell lookup and ensure");
                 int found=solid8.Query(p,reach,solid8Found);
                 Door149Split("solid query");

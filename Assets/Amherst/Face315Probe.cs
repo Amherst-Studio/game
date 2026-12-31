@@ -190,8 +190,8 @@ namespace Amherst
             for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
                 var q=p+new Vector2(i,j)*.48f;
                 if(folkWalks.Kind(q)!=FolkWalks.Walk||town.Paving(q)!=2||
-                    Mathf.Abs(data.Height(q)+town.WalkLift(q)-y)>.01f||
-                    Mathf.Abs(Folk9Surface(q,y)-y)>.01f)return false;
+                    Mathf.Abs(data.Height(q)+town.WalkLift(q)-y)>.025f||
+                    Mathf.Abs(Folk9Surface(q,y)-y)>.025f)return false;
             }
             return true;
         }
@@ -205,7 +205,7 @@ namespace Amherst
                 var across=side*(.55f*i);
                 for(int n=0;n<=7;n++){
                     var q=p+d*(n*.5f)+across;
-                    if(town.Paving(q)!=2||!StreetClear(q)||town.InBuilding(q))return false;
+                    if(!StreetClear(q)||town.InBuilding(q))return false;
                 }
                 for(int j=0;j<3;j++)
                     if(!ClearTalk32(center+Hit132World(across)+Vector3.up*(.04f+j*.95f),eye))return false;

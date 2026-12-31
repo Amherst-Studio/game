@@ -352,14 +352,17 @@ namespace Amherst
         internal bool sampled321;
         internal Vector3 pole321;
         bool missed308;
-        Quaternion facing308;
+        Quaternion facing308,rawTurn328,turn328;
+        Vector3 raw328,rawNow328,slip328;
+        Quaternion rawTurnNow328;
         internal bool Swing308=>swing308>0;
         internal bool Missed308=>missed308;
         internal float Level308=>level308;
         // Transfer to the last solved tip, never to the incoming clip's raw tip.
         internal Vector3 Hold(Vector3 ankle,Vector3 toe,bool onToe,float level,Quaternion rotation){
             var point=onToe?toe:ankle;
-            if(!locked){anchor=point;level308=level;swing308=0;ankleWas=ankle;facing308=rotation;}
+            rawNow328=ankle;rawTurnNow328=rotation;
+            if(!locked){anchor=point;level308=level;swing308=0;ankleWas=raw328=ankle;facing308=rawTurn328=rotation;}
             else if(heel==onToe)anchor=onToe?toeWas:ankleWas;
             locked=true;heel=!onToe;
             var shift=anchor-point;shift.y=0;
@@ -370,16 +373,21 @@ namespace Amherst
             if(locked){
                 locked=false;
                 swing308=1;
+                // Fade out the correction, not the old spot. At a sprint the body leaves that spot
+                // by a full stride within the fade, and the leg would stretch and snap back.
+                slip328=ankleWas-raw328;
+                turn328=facing308*Quaternion.Inverse(rawTurn328);
             }
             if(swing308<=0)return ankle;
-            swing308=Mathf.Max(0,swing308-dt/.12f);
+            swing308=Mathf.Max(0,swing308-dt/Mathf.Lerp(.12f,.24f,slip328.magnitude/.3f));
             float w=Mathf.SmoothStep(0,1,swing308);
-            rotation=Quaternion.Slerp(rotation,facing308,w);
-            return Vector3.Lerp(ankle,ankleWas,w)+Vector3.up*(.035f*4*w*(1-w));
+            rotation=Quaternion.Slerp(Quaternion.identity,turn328,w)*rotation;
+            return ankle+slip328*w+Vector3.up*(.035f*4*w*(1-w));
         }
         internal void Solved308(Vector3 ankle,Vector3 toe,Quaternion rotation){
             if(!locked)return;
             Anim124Solved(ankle,toe);facing308=rotation;
+            raw328=rawNow328;rawTurn328=rawTurnNow328;
         }
         bool pointed;
         internal void Anim124Solved(Vector3 ankle,Vector3 toe){
