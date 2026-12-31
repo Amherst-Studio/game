@@ -379,7 +379,8 @@ namespace Amherst
                 // Follow the clip when it is already bringing the shoe to the surface, then ease any remainder.
                 if(settle335>0)settle335=Mathf.Min(settle335,Mathf.Max(0,gap));
                 else if(settle335<0)settle335=Mathf.Max(settle335,Mathf.Min(0,gap));
-                settle335=Mathf.MoveTowards(settle335,0,dt*.35f);
+                // Out of the ground quickly, down onto it gently.
+                settle335=Mathf.MoveTowards(settle335,0,dt*(settle335<0?.9f:.35f));
             }
             if(turnFade335>0){
                 turnFade335=Mathf.Max(0,turnFade335-dt/.12f);

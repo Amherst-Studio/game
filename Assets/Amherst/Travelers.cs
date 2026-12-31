@@ -424,6 +424,8 @@ namespace Amherst {
             // When the two ranges miss, preserve reach on the lower tread.
             float ease=soles.Anim124Drop(drop,dt,0);
             float sink=Mathf.Max(drop>0?drop:-.085f,Mathf.Min(room,Mathf.Max(low,Mathf.Min(ease,high))));
+            // Reach may lower the hips faster than a straight knee can bend. Spread that over a few frames.
+            if(dt>0&&sink>high)sink=Mathf.Min(sink,Mathf.Max(high,soles.sink347+dt*.36f));
             soles.sink347=sink;
             rig.pelvis.position-=Vector3.up*sink;
             Pin308(rig.left,ref soles.left,left,lt,root,dt);
