@@ -1,11 +1,6 @@
-// The driving core without Unity types: twin of ../core.py, floats, no memory per step. C# 9, .NET Standard 2.1.
-// Numbers per vehicle come from VehicleTables.cs, which ../to_csharp.py writes out of ../../specs.json.
-//
-// In the game: fill Body from the Rigidbody and each Wheel (Grounded, Point, Normal, Force, GroundSpeed, Surface) from its
-// WheelCollider, call Drive.Step, give Body.Force, Body.Torque and Body.Spin (an angular acceleration) to the Rigidbody, simulate, call Drive.After.
-// VehicleSim does the same with its own springs and body: for tests, and for traffic that needs no engine physics.
-// Steering, anti-lock brakes, engine braking and the place of the contact have moved on in Drive10.cs and Handling.cs since; to try
-// a change to the game's cars outside Unity, compile those files themselves (_builds/next30/steersim does).
+// Offline C# vehicle simulator for checks. DrivePedals is shared with the game.
+// Registered player cars use Handling and VehicleWheelDrive in the Unity fixed step.
+// Run the Play Mode tests for tyre, steering, contact and braking behavior.
 using System;
 namespace Amherst {
     public struct Vec {
@@ -123,12 +118,12 @@ namespace Amherst {
     /// <summary>Keys and wheel contacts in, forces out. gas and way are -1..1 (S and A negative); hand is the handbrake.</summary>
     public sealed class Drive {
         const int Sub=8;public readonly VehicleTable T;public readonly Wheel[] Wheels;public readonly Gearbox Box;
-        public float Steering,Throttle,SteerAngle;public bool Braking;readonly float wheelbase,half;float delay,rackWay,rackAge;bool fresh;public float Loose=.5f,Foot,Boost,Ease;public bool Keys;readonly float[] extra=new float[8];
+        public float Steering,Throttle,SteerAngle;public bool Braking;readonly float wheelbase,half;DrivePedals pedals;float rackWay,rackAge;bool fresh;public float Loose=.5f,Foot,Boost,Ease;public bool Keys;readonly float[] extra=new float[8];
         public Drive(VehicleTable t){
             T=t;Wheels=new Wheel[t.Radius.Length*2];for(int i=0;i<Wheels.Length;i++)Wheels[i]=new Wheel();Box=new Gearbox(t);
             var S=t.Sockets;int n=S.Length;wheelbase=.5f*(S[0].Z+S[1].Z-S[n-2].Z-S[n-1].Z);half=.5f*(S[0].X-S[1].X)/wheelbase;Reset();
         }
-        public void Reset(){Steering=Throttle=SteerAngle=delay=rackWay=rackAge=0;Braking=false;fresh=true;foreach(var w in Wheels)w.Rest();}
+        public void Reset(){Steering=Throttle=SteerAngle=rackWay=rackAge=0;pedals=default;Braking=false;fresh=true;foreach(var w in Wheels)w.Rest();}
         void Rack(float way,float v,float slide,float dt){
             float command=way==0?0:Num.Sign(way);rackAge=command==rackWay?MathF.Min(.1f,rackAge+dt):dt;rackWay=command;var r=T.Rack;
             float rate=way*Steering<0?r[0]:way==0?Num.Lerp(r[1],r[2],rackAge*10):Num.Lerp(r[3],r[4],rackAge*10);
@@ -144,12 +139,15 @@ namespace Amherst {
         public void Step(Body b,float gas,float way,bool hand,float wet,float dt,float gripScale=1){
             Vec com=b.Position+b.Rotation*T.Com,ahead=b.Rotation*new Vec(0,0,1),right=b.Rotation*new Vec(1,0,0),up=b.Rotation*new Vec(0,1,0);
             float u=Vec.Dot(b.Velocity,ahead),v=MathF.Abs(u),slide=u<3?0:MathF.Atan2(Vec.Dot(b.Velocity,right),u)*Num.Deg;
-            Rack(way,v,slide,dt);bool opposite=gas*u<-.12f;delay=opposite?.205f:gas==0?0:MathF.Max(0,delay-dt);
-            Braking=hand||opposite||delay>0;if(T.Rally)Braking=opposite||delay>0;Throttle=Num.Toward(Throttle,Braking?0:gas,dt*(Braking?22:T.ThrottleRate));
+            Rack(way,v,slide,dt);
+            pedals.Sample(gas,u,0,dt);
+            bool opposite=pedals.Service;
+            Braking=pedals.Brake>0||hand&&!T.Rally;
+            Throttle=Num.Toward(Throttle,Braking?0:gas,dt*(Braking?22:T.ThrottleRate));
             bool back=Throttle<0;float torque=Throttle*(back?T.ReverseTorque:T.Torque)*Num.Sat(1-v/(back?T.ReverseFade:T.Fade));
             float vd=v;if(T.Rally){vd=0;float share=0;for(int i=0;i<Wheels.Length;i++){vd+=MathF.Abs(Wheels[i].Omega)*T.Radius[i>>1]*T.Drive[i>>1];share+=T.Drive[i>>1];}vd/=share;Box.Vd=vd;}
             if(T.Power>0){float cap=T.Power*T.Radius[T.Radius.Length-1]/(4*MathF.Max(vd,1));torque=Num.Clamp(torque,-cap,cap);}
-            float brake=opposite||delay>0?T.Brake*(T.AnalogBrake?MathF.Abs(gas):1):gas==0?(v<.5f?T.Hold:92):0;
+            float brake=pedals.Demand(u,T.Brake,T.AnalogBrake,T.Hold);
             if(T.Rally&&Keys){
                 if(opposite&&u>0||Foot>0){float front=0;for(int i=0;i<2;i++)front=MathF.Max(front,-Wheels[i].SlipX/MathF.Max(.01f,Wheels[i].Peak));Ease=Rally21Rows.Press(Ease,front,way,dt);if(opposite)brake*=Ease;}else Ease=.3f;
             }else Ease=1;
@@ -160,7 +158,8 @@ namespace Amherst {
             if(T.Rally&&hand)torque*=T.Drive[0]>0?T.Drive[1]>0?.6f:1:.5f;
             if(torque>0&&T.Governor>0)torque*=Num.Sat((T.Governor-v)/.6f);
             if(T.Stability>0&&!hand)torque*=Num.Sat(1-(MathF.Abs(slide)-T.Stability)/6);  // stability control: less engine in a slide
-            if(gas==0&&!hand&&v>=.5f)brake=Box.Coast();
+            if(pedals.Coasting)torque=0;
+            if(pedals.Coasting&&!hand&&v>=DrivePedals.Stopped)brake=Box.Coast();
             b.Force+=b.Velocity*(-T.Drag*b.Velocity.Length);bool down=false;float h=dt/Sub;
             for(int i=0;i<Wheels.Length;i++){                                        // spring travel for the anti-roll bars: where the body is now over the contact it had
                 var w=Wheels[i];float far=T.Travel[i>>1];w.Travel=w.Grounded?(1-Num.Sat((Vec.Dot(up,b.Position+b.Rotation*T.Sockets[i]-w.Point)-T.Radius[i>>1])/far))*far:0;

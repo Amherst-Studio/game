@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Fail if a file or folder under Assets/ is in Git without its .meta file.
+"""Fail if a file or folder under Assets/ is in Git without its .meta file, or a script's .meta without its script.
 
   python3 scripts/check-meta.py            check the last commit
   python3 scripts/check-meta.py <commit>   check another commit or branch
 
 Reads Git only, so it needs neither Unity nor the downloaded assets.
-Exit code: 0 all there, 1 some are missing.
+Exit code: 0 all there, 1 some are missing or left over.
 """
 import subprocess
 import sys
@@ -37,6 +37,13 @@ def missing(paths):
     return sorted(p for p in need if p + ".meta" not in paths)
 
 
+def leftover(paths):
+    # Scripts are always in Git, so a .cs.meta alone belongs to a deleted script. restore-assets would copy
+    # that script back from another checkout. Other lone .meta files belong to art that is not in Git.
+    paths = set(paths)
+    return sorted(p for p in paths if p.endswith(".cs.meta") and p[:-5] not in paths)
+
+
 def main():
     commit = sys.argv[1] if len(sys.argv) > 1 else "HEAD"
     out = subprocess.run(["git", "ls-tree", "-r", "-z", "--full-tree", "--name-only", commit, "--", "Assets"],
@@ -48,6 +55,13 @@ def main():
     if private:
         print(f"NOT ALLOWED: {len(private)} files from Assets/PrivateClothes are in Git, first {private[0]}")
         print("Their licence (Fab) does not allow a public repository. They belong in Amherst-Studio/clothes, see PEOPLE.md.")
+        sys.exit(1)
+    old = leftover(paths)
+    if old:
+        print(f"LEFT OVER: {len(old)} .meta files belong to scripts that are no longer in Git:\n")
+        for path in old:
+            print("  " + path.replace("\n", "?").replace("\r", "?"))
+        print("\nDelete each with git rm, together with its script. restore-assets brings the old script back otherwise.")
         sys.exit(1)
     lost = missing(paths)
     if not lost:

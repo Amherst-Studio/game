@@ -556,8 +556,23 @@ namespace Amherst
             Move10Line(hit&&slide==new Vector2(0,.04f)&&away==new Vector2(.005f,0),
                 $"slide between overlapping cars without moving deeper or snapping out, slide {slide:F4} away {away:F4}");
         }
+        // Every crossing in a trial is looked at: one of something else may come before one of the thing itself.
+        // elsewhere only excuses the final height.
+        static void Move10Crossed(float off,ref bool climbed,ref bool elsewhere){
+            if(off<.3f)climbed=true;else elsewhere=true;
+        }
+        void Move10CrossedCheck(){
+            bool good=true;
+            foreach(var (first,second,want) in new[]{(1f,.1f,true),(.1f,1f,true),(1f,1f,false),(.1f,.1f,true)}){
+                bool climbed=false,elsewhere=false;
+                Move10Crossed(first,ref climbed,ref elsewhere);
+                if(!climbed)Move10Crossed(second,ref climbed,ref elsewhere);
+                good&=climbed==want;
+            }
+            Move10Line(good,"two crossings in one trial, in either order");
+        }
         IEnumerator Move10Refusals(){
-            Move10Overlap();
+            Move10Overlap();Move10CrossedCheck();
             int tried=0,good=0;
             Solid8Source[] kinds={Solid8Source.Building,Solid8Source.Tree,Solid8Source.Pole};
             for(int a=0;a<move10Areas.Length&&tried<15;a++){
@@ -573,8 +588,8 @@ namespace Amherst
                         for(int side=0;side<(s.circle?4:2)&&!found;side++)found=Move10Face(s,side,out start,out dir);
                         if(!found||skip-->0)continue;
                         Move10Put(start,Heading(dir));yield return Move10Frames(5);
-                        int v=m10Vaults+m10Mantles;float y=m10Y;
-                        // A run past a tree may step over something low farther on. Only a climb right here counts.
+                        int v=m10Vaults+m10Mantles,seen=v;float y=m10Y;
+                        // A run past a tree may step over something low beside it. Only this thing's own edge counts.
                         bool climbed=false,elsewhere=false;
                         m10InDir=dir;m10InJump=true;
                         for(int f=0;f<80;f++){
@@ -582,8 +597,12 @@ namespace Amherst
                             if(f==60){m10InDir=default;m10InRun=false;}
                             var before=player;
                             yield return null;
-                            if(climbed||elsewhere||m10Vaults+m10Mantles==v)continue;
-                            if(s.Distance(before,out _)<1.2f)climbed=true;else elsewhere=true;
+                            if(climbed||m10Vaults+m10Mantles==seen)continue;
+                            seen=m10Vaults+m10Mantles;
+                            var edge=new Vector2(m10Edge.x,-m10Edge.z);
+                            float off=s.Distance(edge,out _);
+                            Move10Crossed(off,ref climbed,ref elsewhere);
+                            Debug.Log(Move10F($"AMHERST move10 refusal {s.source} at ({start.x:F1},{start.y:F1}) took an edge {off:F2} m from it, top {m10Edge.y-y:F2} m up, player {s.Distance(before,out _):F2} m away"));
                         }
                         bool ok=!climbed&&!Move10House(player,0)&&(elsewhere||Mathf.Abs(m10Y-y)<.5f)&&s.Distance(player,out _)>0;
                         tried++;if(ok)good++;

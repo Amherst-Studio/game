@@ -344,7 +344,7 @@ namespace Amherst
             Drive10Rest();
             for(int i=0;i<4;i++)extDrive21[i]=-1;
             player=lastPose=map;floor=null;heading=bodyAngle=yaw=bearing;gaze=pitch=0;this.speed=speed;
-            steering=steerDegrees=throttle=reverseDelay=0;braking=false;
+            steering=steerDegrees=throttle=0;pedals=default;braking=false;
             crash8Safe=at;crash8SafeTurn=turn;crash8Flipped=0;crash8Told=false;
             done=true;
         }

@@ -290,7 +290,7 @@ namespace Amherst
             public Vector2 lower,upper;
             public GameObject root;
             public WorldData.Tile tile;
-            public Mesh boltwoodShell,boltwoodPaint;
+            public Mesh boltwoodShell,boltwoodPaint,laneMesh;
             public Material tunnelLamp;
             public List<Vector4> waterStones;
             public Mesh ground,details,striping,water,bridgeContact,repairs;
@@ -331,6 +331,7 @@ namespace Amherst
             }
             public void Release(){
                 grove21?.Drop();grove21=null;
+                if(laneMesh!=null)Object.Destroy(laneMesh);
                 if(tunnelLamp!=null)Object.Destroy(tunnelLamp);
                 if(boltwoodShell!=null)Object.Destroy(boltwoodShell);
                 if(boltwoodPaint!=null)Object.Destroy(boltwoodPaint);
@@ -822,7 +823,7 @@ namespace Amherst
                 switch(phase49++){
                     case 0:Ground49(block,origin,player,ref t21);break;
                     case 1:AttachRoads(block);Load13.Next(Load13.AttachRoads,ref t21);break;
-                    case 2:AttachPavement(block);Load13.Next(Load13.AttachRoads,ref t21);break;
+                    case 2:AttachPavement(block);AttachBackLane(block);Load13.Next(Load13.AttachRoads,ref t21);break;
                     case 3:
                         Load13.Hitch130Begin(Load13.Hitch131Front);
                         Hitch131Fronts(block);

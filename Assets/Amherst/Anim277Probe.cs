@@ -93,8 +93,10 @@ namespace Amherst
         // Sample each input alone at its two actual play times on an identical avatar.
         sealed class Film308 {
             readonly Transform[] joints,reference;
-            readonly Quaternion[] previous,from;
-            float natural;
+            readonly Quaternion[] previous,from,turned;    // turned: what each joint turned in the frame before
+            readonly Quaternion[] before;
+            readonly float[] naturalSnap;                // and its largest change of speed there
+            readonly float[] natural;                    // each joint's own largest step in the source clips
             readonly Folk9Pose prior=new(),single=new();
             readonly Folk9Body actor;
             Folk9Clip last,lead;
@@ -108,7 +110,9 @@ namespace Amherst
             internal float camera,added,jump;
             internal Transform worst;
             internal int worstFrame;
-            internal float gameStep,sourceStep;
+            internal float gameStep,sourceStep,snap;     // snap: the largest change of a joint's speed from one frame to the next
+            internal Transform snapJoint;
+            internal int snapFrame,snaps;
             internal string Hold {
                 get {
                     bool useLeft=right.samples==0||left.samples>0&&left.worst>=right.worst;
@@ -122,7 +126,8 @@ namespace Amherst
             internal Film308(Folk9Body source,Folk9Body actor){
                 this.actor=actor;joints=source.joints;
                 reference=new Transform[joints.Length];
-                previous=new Quaternion[joints.Length];from=new Quaternion[joints.Length];
+                previous=new Quaternion[joints.Length];from=new Quaternion[joints.Length];turned=new Quaternion[joints.Length];natural=new float[joints.Length];
+                before=new Quaternion[joints.Length];naturalSnap=new float[joints.Length];
                 for(int i=0;i<joints.Length;i++){
                     foreach(var bone in actor.joints)if(joints[i].name==bone.name){reference[i]=bone;break;}
                     if(!reference[i])throw new System.InvalidOperationException(joints[i].name);
@@ -130,7 +135,7 @@ namespace Amherst
             }
             internal void Sample(Folk9Pose pose,int state){
                 key=state;samples++;support=pose.Support();lead=null;
-                natural=0;
+                System.Array.Clear(natural,0,natural.Length);System.Array.Clear(naturalSnap,0,naturalSnap.Length);
                 float weight=0;
                 for(int k=0;k<pose.count;k++){
                     var layer=pose.layers[k];
@@ -146,11 +151,18 @@ namespace Amherst
                         if(d<nearest){nearest=d;phase=old.phase;}
                     }
                     if(phase==layer.phase)continue;
-                    single.Begin(true,true);single.Add(layer.clip,phase,1);single.Apply(actor);
+                    float earlier=phase-(layer.phase-phase-(layer.clip.Loops?Mathf.Round(layer.phase-phase):0));
+                    earlier=layer.clip.Loops?Mathf.Repeat(earlier,1):Mathf.Max(0,earlier);
+                    single.Begin(true,true);single.Add(layer.clip,earlier,1);single.Apply(actor);
+                    for(int i=0;i<joints.Length;i++)before[i]=reference[i].localRotation;
+                    single.layers[0].phase=phase;single.Apply(actor);
                     for(int i=0;i<joints.Length;i++)from[i]=reference[i].localRotation;
                     single.layers[0].phase=layer.phase;single.Apply(actor);
-                    for(int i=0;i<joints.Length;i++)
-                        natural=Mathf.Max(natural,Quaternion.Angle(from[i],reference[i].localRotation));
+                    for(int i=0;i<joints.Length;i++){
+                        var now=reference[i].localRotation;
+                        natural[i]=Mathf.Max(natural[i],Quaternion.Angle(from[i],now));
+                        naturalSnap[i]=Mathf.Max(naturalSnap[i],Quaternion.Angle(from[i]*Quaternion.Inverse(before[i]),now*Quaternion.Inverse(from[i])));
+                    }
                 }
                 prior.count=pose.count;
                 System.Array.Copy(pose.layers,prior.layers,pose.count);
@@ -162,6 +174,8 @@ namespace Amherst
             int told348;
             static string Leg348(in Folk9Foot f)=>
                 Move10F($"{(f.Planted?(f.OnToe?"down/toe":"down/heel"):f.Swing308?"swing":"free")}{(f.Missed308?"!":"")} raw={f.rawFlex321:F1} bend={f.flex321:F1} may={f.change347:F1} level={f.Level308:F3} settle={f.Settle335:F3} shoe={f.Ankle364.y:F3} clip={f.Raw370:F3}");
+            static string Snap433(in Folk9Foot f)=>
+                Move10F($"{(f.Planted?(f.OnToe?"toe":"heel"):f.Swing308?"swing":"free")}/{f.rawFlex321:F1}/{f.flex321:F1}");
             static Hand374 ReadHand374(BodySide arm){
                 if(arm.edge374.frame==Time.frameCount)
                     return new Hand374{w=arm.edge374.weight,raw=arm.edge374.rawFlex,bend=arm.edge374.flex};
@@ -171,12 +185,23 @@ namespace Amherst
             static string HandText374(in Hand374 h)=>Move10F($"w={h.w:F2} raw={h.raw:F1} bend={h.bend:F1}");
             internal void Read(Homecoming game){
                 bool change=frames>0&&(key!=oldKey||lead!=last);
-                float peak=0;Transform joint=null;
+                // A joint is held against its own source, never against a faster one elsewhere in the body.
+                float peak=0,over=float.MinValue,moved=0,own=0;Transform joint=null;
                 for(int i=0;i<joints.Length;i++){
                     var q=joints[i].localRotation;
                     if(frames>0){
                         float step=Quaternion.Angle(previous[i],q);
-                        if(step>peak){peak=step;joint=joints[i];}
+                        peak=Mathf.Max(peak,step);
+                        if(step-natural[i]>over){over=step-natural[i];moved=step;own=natural[i];joint=joints[i];}
+                        // A fast leg turns as far in each frame. A jerk turns far in one and not in its neighbor.
+                        var turn=q*Quaternion.Inverse(previous[i]);
+                        float hit=frames>1?Quaternion.Angle(turned[i],turn):0;
+                        turned[i]=turn;
+                        if(hit>6&&hit-naturalSnap[i]>4&&!joints[i].name.EndsWith("_Eye",System.StringComparison.Ordinal)){
+                            snaps++;
+                            Debug.Log(Move10F($"play308 snap frame={frames} {joints[i].name} game={hit:F1} source={naturalSnap[i]:F1} speed={Quaternion.Angle(Quaternion.identity,turn):F1} clip={lead?.name} L {Snap433(soles348.left)}>{Snap433(game.anim124Floor.left)} R {Snap433(soles348.right)}>{Snap433(game.anim124Floor.right)} sink={soles348.sink347:F3}>{game.anim124Floor.sink347:F3}"));
+                            if(hit>snap){snap=hit;snapJoint=joints[i];snapFrame=frames;}
+                        }
                     }
                     previous[i]=q;
                 }
@@ -203,13 +228,13 @@ namespace Amherst
                 var soles=game.anim124Floor;
                 var leftHand=ReadHand374(game.activePerson.left);
                 var rightHand=ReadHand374(game.activePerson.right);
-                if(frames>0&&peak-natural>4&&told348<40){
+                if(frames>0&&over>4&&told348<40){
                     told348++;
-                    Debug.Log(Move10F($"play308 jerk frame={frames} {joint.name} game={peak:F1} source={natural:F1} clip={lead.name} hips={hips-hips348:F3} sink={soles348.sink347:F3}->{soles.sink347:F3} y={bodyY364:F3}/{walkerY364:F3}->{body.position.y:F3}/{game.walker.position.y:F3} body=({bodyFwd354:F1},{bodySide354:F1})->({bodyFwd:F1},{bodySide:F1})cm yaw={bodyYaw354:F1}->{bodyYaw:F1} L {Leg348(soles348.left)} -> {Leg348(soles.left)} R {Leg348(soles348.right)} -> {Leg348(soles.right)} LH {HandText374(leftHand374)} -> {HandText374(leftHand)} RH {HandText374(rightHand374)} -> {HandText374(rightHand)}"));
+                    Debug.Log(Move10F($"play308 jerk frame={frames} {joint.name} game={moved:F1} source={own:F1} clip={lead.name} hips={hips-hips348:F3} sink={soles348.sink347:F3}->{soles.sink347:F3} y={bodyY364:F3}/{walkerY364:F3}->{body.position.y:F3}/{game.walker.position.y:F3} body=({bodyFwd354:F1},{bodySide354:F1})->({bodyFwd:F1},{bodySide:F1})cm yaw={bodyYaw354:F1}->{bodyYaw:F1} L {Leg348(soles348.left)} -> {Leg348(soles.left)} R {Leg348(soles348.right)} -> {Leg348(soles.right)} LH {HandText374(leftHand374)} -> {HandText374(leftHand)} RH {HandText374(rightHand374)} -> {HandText374(rightHand)}"));
                 }
                 hips348=hips;soles348=soles;leftHand374=leftHand;rightHand374=rightHand;bodyY364=body.position.y;walkerY364=game.walker.position.y;bodyFwd354=bodyFwd;bodySide354=bodySide;bodyYaw354=bodyYaw;
-                if(peak-natural>added){
-                    added=peak-natural;worst=joint;worstFrame=frames;gameStep=peak;sourceStep=natural;
+                if(joint&&over>added){
+                    added=over;worst=joint;worstFrame=frames;gameStep=moved;sourceStep=own;
                 }
                 // Takeoff marks precede lift in the source. The motor has already left the ground.
                 if(game.m10State==M10.Air)support=0;
@@ -295,7 +320,8 @@ namespace Amherst
         IEnumerator Play308Probe(Vector2 lane,Vector2 way){
             bool film=Valley.Has("-playGifs308");
             if(Valley.Headless||coop16On){Move10Line(false,"play308 needs offline graphics");yield break;}
-            Time.captureFramerate=60;
+            Time.captureFramerate=60;yield return null;
+            Debug.Log(Move10F($"play308 timestep {Time.deltaTime*1000:F2} ms"));
             cleanFrame=showStats=onFootView=false;
             trafficNone=crash8NoParked=true;Valley.TrafficCap=0;
             ResetTraffic();SolidClear();FolkClear();
@@ -427,7 +453,7 @@ namespace Amherst
                     "climb" or "low-climb"=>measure.Saw("own_climb"),"vault" or "low-vault"=>measure.Saw("own_vault"),_=>false
                 };
                 Move10Line(expected&&action&&clean&&measure.samples>=frames-1&&measure.changes>0&&measure.Holds>0&&measure.Slide<=.02f&&measure.added<=4&&measure.camera==0,
-                    Move10F($"play308 {name} expected={expected} action={action} clean={clean} jpg={count} samples={measure.samples} holds={measure.Holds} slide={100*measure.Slide:F3}cm hold={measure.Hold} extra={measure.added:F2}deg {measure.worst?.name} frame={measure.worstFrame} game={measure.gameStep:F2} source={measure.sourceStep:F2} changes={measure.changes} jump={measure.jump:F2}deg camera={measure.camera*1000:F3}mm"));
+                    Move10F($"play308 {name} expected={expected} action={action} clean={clean} jpg={count} samples={measure.samples} holds={measure.Holds} slide={100*measure.Slide:F3}cm hold={measure.Hold} extra={measure.added:F2}deg {measure.worst?.name} frame={measure.worstFrame} game={measure.gameStep:F2} source={measure.sourceStep:F2} snap={measure.snap:F1}deg {measure.snapJoint?.name} frame={measure.snapFrame} snaps={measure.snaps} changes={measure.changes} jump={measure.jump:F2}deg camera={measure.camera*1000:F3}mm"));
                 if(take!=null){
                     string path=Path.Combine(TestFolder,"play308",name);
                     Directory.CreateDirectory(path);

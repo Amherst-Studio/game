@@ -7,7 +7,7 @@ namespace Amherst
     {
         internal static readonly Vector2 Center78=new(-1641,2737.5f);
         // Leave the two forecourt bays and the path from the door clear.
-        internal static bool Reserved78(Vector2 p)=>Homecoming.Reserve124(p)||Mathf.Abs(p.x+1641)<8.6f&&Mathf.Abs(p.y-2727.5f)<3.4f;
+        internal static bool Reserved78(Vector2 p)=>MechanicBay.Reserved(p)||Homecoming.Reserve124(p)||Mathf.Abs(p.x+1641)<8.6f&&Mathf.Abs(p.y-2727.5f)<3.4f;
         internal static bool NearPlants124(Vector2 center,float radius){
             float reach=radius+30;
             if((center-Center78).sqrMagnitude<reach*reach)return true;
@@ -39,8 +39,9 @@ namespace Amherst
             }
             Wall78(-8.5f,0,.2f,13.2f);Wall78(8.5f,0,.2f,13.2f);
             Wall78(0,-6.5f,17.2f,.2f);Wall78(3,0,.16f,13);
-            Wall78(-6.2f,6.5f,4.8f,.2f);Wall78(3.6f,6.5f,10,.2f);
-            Wall78(5.8f,0,4,7);
+            Wall78(-6.2f,6.5f,4.8f,.2f);Wall78(1.12f,6.5f,5.04f,.2f);
+            Wall78(8.28f,6.5f,.64f,.2f);
+            foreach(float x in new[]{3.83f,7.77f})Wall78(x,0,.35f,.65f);
         }
     }
 
@@ -91,7 +92,7 @@ namespace Amherst
     {
         internal static bool DealerOpen78=>Valley.Hour>=9&&Valley.Hour<18;
         internal static readonly Vector2 Desk78=new(-1643.6f,2740.7f),Delivery78=new(-1647,2727);
-        internal static Vector2 DisplayAt78(int i)=>i==0?new(-1646.7f,2736.1f):i==1?new(-1640.5f,2736.1f):new(-1635,2727);
+        internal static Vector2 DisplayAt78(int i)=>i==0?new(-1646.7f,2736.1f):i==1?new(-1640.5f,2736.1f):new(-1631.6f,2727);
         internal Transform DisplayBody78(int i)=>Original124(i)?show78[i]:OfferAt124(i).body;
         readonly Transform[] show78=new Transform[3];
         readonly Material[] coats78=new Material[2];
@@ -244,12 +245,12 @@ namespace Amherst
             Box78(-2.6f,3.02f,6.5f,2.4f,.45f,.12f,black);
             // The two-post lift stands behind the service door.
             foreach(int side in new[]{-1,1}){
-                float x=5.8f+side*1.6f;
+                float x=5.8f+side*1.97f;
                 Box78(x,1.87f,0,.34f,3.74f,.4f,red);
                 Box78(x,.06f,0,.64f,.12f,.7f,black);
                 Box78(x-side*.21f,1.1f,0,.16f,1,.28f,grey);
-                Box78(x-side*.53f,.65f,0,.8f,.18f,.27f,black);
-                Box78(x-side*.8f,.7f,0,.29f,.15f,3.8f,Live23.Ink.Yellow);
+                Box78(x-side*.23f,.09f,0,.42f,.15f,.27f,black);
+                Box78(x-side*.32f,.09f,0,.29f,.15f,3.8f,Live23.Ink.Yellow);
             }
             Box78(5.8f,3.76f,0,3.54f,.24f,.43f,red);
             Box78(5.8f,.58f,-5.96f,4.5f,1.16f,.78f,red);
@@ -269,7 +270,6 @@ namespace Amherst
             var gate=new Live23.Shape();
             for(int i=0;i<16;i++){
                 float y=.1f+i*.204f;
-                gate.Box(new(5.8f,y,6.5f),new(4.35f,.195f,.12f),grey);
                 if(i<14)gate.Box(new(-2.6f,y,6.5f),new(2.43f,.195f,.12f),grey);
                 if(i%2==0)gate.Box(new(-2.7f,y,6.56f),new(11.5f,.043f,.042f),black);
             }

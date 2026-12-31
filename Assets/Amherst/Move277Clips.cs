@@ -11,6 +11,7 @@ namespace Amherst
             internal bool onStairs;
             Folk9Clip mode,turn;
             float gradeRate,yaw,turnAngle,turned,turnTime,rest,landing,landingEnd,distance,stopDistance,previousSpeed;
+            float settle450,remaining450,advance450;
             int key;
             bool seen,idleB;
             Folk9Clip leftPlant,rightPlant;
@@ -33,31 +34,6 @@ namespace Amherst
             internal byte Support(Folk9Pose pose){
                 int down=pose.Support();
                 return (byte)(Contact308(pose,1,down,ref leftPlant)|Contact308(pose,2,down,ref rightPlant));
-            }
-
-            struct Lead321 {
-                Quaternion upper,lower,thigh,knee,ankle;
-                bool ready,catching;
-                static bool Ease(Transform bone,ref Quaternion last,float limit){
-                    var sample=bone.localRotation;
-                    if(limit>=180||Quaternion.Angle(last,sample)<=limit){last=sample;return false;}
-                    bone.localRotation=last=Quaternion.RotateTowards(last,sample,limit);
-                    return true;
-                }
-                internal void Sample(BodySide leg,bool blend,float rate,float dt){
-                    float limit=ready&&(blend||catching)&&dt>0?rate*dt:180;
-                    // Sample every joint even when the first one still has ground to cover.
-                    catching=Ease(leg.upper,ref upper,limit)|Ease(leg.lower,ref lower,limit)|
-                        Ease(leg.thigh,ref thigh,limit)|Ease(leg.knee,ref knee,limit)|Ease(leg.ankle,ref ankle,limit);
-                    ready=true;
-                }
-            }
-            Lead321 leftLead,rightLead;
-            internal void Lead(CastRig rig,Folk9Fade fade,float dt){
-                // Only bound the lead-in. Give a running stride room to swing at speed.
-                float rate=Mathf.Lerp(290,1020,Mathf.InverseLerp(0,M10SprintSpeed,previousSpeed));
-                leftLead.Sample(rig.left,fade.Blending48,rate,dt);
-                rightLead.Sample(rig.right,fade.Blending48,rate,dt);
             }
 
             internal void Land(Folk9Library.Set set,float fall){
@@ -96,7 +72,7 @@ namespace Amherst
                 return turn.TurnPhase(turned/turnAngle);
             }
 
-            void Transition(Folk9Library.Set set,ref Folk9Gait gait,float speed,float metres,float size,
+            void Transition(Folk9Library.Set set,Folk9Fade fade,ref Folk9Gait gait,float speed,float metres,float size,
                 float dt,bool wants,bool fast){
                 if(wants&&speed>.01f&&step is Step20.Rest or Step20.Stop){
                     bool other=gait.contact==1;
@@ -106,7 +82,7 @@ namespace Amherst
                     bool other=gait.contact==2||gait.contact!=1&&Mathf.Repeat(gait.phase+.25f,1)>=.5f;
                     edge=set.clips[previousSpeed>2.4f?(other?"own_run_stop_other":"own_run_stop"):(other?"own_walk_stop_other":"own_walk_stop")];
                     stopDistance=BrakeDistance308(previousSpeed);
-                    step=Step20.Stop;distance=phase=0;
+                    step=Step20.Stop;distance=phase=settle450=remaining450=advance450=0;
                 }
                 if(edge==null)return;
                 distance+=metres;
@@ -116,11 +92,25 @@ namespace Amherst
                 // The last part of a stop shifts weight without traveling.
                 float target=edge.PhaseAt(Mathf.Min(goal,travel-.00001f));
                 if(start)phase=goal>=travel?1:target;
-                else if(speed<.06f)phase=Mathf.MoveTowards(phase,1,dt*Walk23Rush/edge.length);
-                else phase=Mathf.Max(phase,target);
+                else if(speed<.06f||remaining450>0){
+                    // Match the last moving sample's speed and still finish on the same tick.
+                    if(remaining450==0)remaining450=1-phase;
+                    settle450+=dt*Walk23Rush/edge.length;
+                    float left=Mathf.Max(0,remaining450-settle450);
+                    float tail=left/Mathf.Max(.00001f,remaining450);
+                    phase=1-left-settle450*tail*tail*tail*(1-advance450);
+                }else{
+                    float next=Mathf.Max(phase,target);
+                    if(dt>0)advance450=Mathf.Clamp01((next-phase)*edge.length/(dt*Walk23Rush));
+                    phase=next;
+                }
                 if(start)gait.phase=edge.StrideAt(phase);
                 if(phase<1)return;
-                if(start)gait.phase=edge.exitPhase;
+                if(start){
+                    gait.phase=edge.exitPhase;
+                    bool run=edge==set.clips["own_run_start"]||edge==set.clips["own_run_start_other"];
+                    fade.Continue(edge,set.clips[run?"own_jog":"own_walk"],gait.phase);
+                }
                 else{idleB=false;rest=0;}
                 step=start?Step20.Move:Step20.Rest;
                 edge=null;
@@ -150,13 +140,18 @@ namespace Amherst
                 // Clear stair grade quickly once back on level ground so stair clips do not linger.
                 if(dt>0)grade=Mathf.SmoothDamp(grade,slope,ref gradeRate,tread==0&&Mathf.Abs(slope)<.02f?.06f:.19f,4,dt);
                 Folk9Clip direction=null;
+                gait.stairRun450=gait.stairRise450=0;
                 if(low>0){
                     direction=set.clips[speed<=.08f?"own_crouch_idle":"own_crouch_walk"];
                     turn=null;
                 }else if(turn==null&&speed>.05f){
                     if(Mathf.Abs(x)>Mathf.Abs(z))direction=set.clips[x>0?"own_side_l_other":"own_side_l"];
                     else if(z<0)direction=set.clips["own_back"];
-                    else if(tread!=0||Mathf.Abs(grade)>.22f)direction=set.clips[(tread!=0?tread:grade)>0?"own_stairs_up":"own_stairs_down"];
+                    else if(tread!=0||Mathf.Abs(grade)>.22f){
+                        direction=set.clips[(tread!=0?tread:grade)>0?"own_stairs_up":"own_stairs_down"];
+                        gait.stairRun450=runLength;
+                        gait.stairRise450=tread;
+                    }
                 }
 
                 gait.speed=Mathf.MoveTowards(gait.speed,speed,dt*12);
@@ -173,7 +168,7 @@ namespace Amherst
                 }else if(priorTurn!=null){
                     gait.phase=priorTurn.exitPhase;
                     step=wants?Step20.Move:Step20.Rest;
-                }else Transition(set,ref gait,speed,metres,size,dt,wants,fast);
+                }else Transition(set,fade,ref gait,speed,metres,size,dt,wants,fast);
                 previousSpeed=speed;
                 if(peer!=null)gait.phase=peer.phase;
 

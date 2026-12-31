@@ -594,6 +594,7 @@ namespace Amherst
         }
         void Solid312Finish(Solid8World w,Vector2Int key,Solid8World.CellShapes into,List<Vector2> stems,List<WorldData.Footprint> solid){
             var tile=active[key].tile;
+            LaneContacts(w,key,into);
             // Fences, rails and walls known only to the walking and driving tests.
             Vector2 from=WorldData.Origin(key);
             bool Mine(Vector2 p)=>WorldData.Cell(p)==key;

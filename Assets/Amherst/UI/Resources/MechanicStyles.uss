@@ -1,0 +1,64 @@
+@import url("Screens.uss");
+#shade { background-color: transparent; }
+#work, #speech {
+    position: absolute;
+    background-color: rgba(9, 22, 32, .97);
+    border-top-width: 4px;
+    border-top-color: var(--gold);
+    padding: 19px 25px 13px;
+}
+#work { right: 25px; top: 50%; margin-top: -336px; width: 526px; height: 672px; }
+#speech { left: 30px; bottom: 32px; width: 480px; border-top-color: var(--mint); }
+#work Label, #speech Label, #work Button {
+    -unity-font-definition: initial;
+    -unity-font: var(--regular);
+    -unity-font-style: normal;
+    font-size: 17px;
+    color: var(--milk);
+    padding: 0;
+    margin: 0;
+    -unity-text-align: middle-left;
+}
+#work .tag, #speech .tag { color: var(--gold); -unity-font: var(--heavy); font-size: 15px; }
+#speech .tag { color: var(--mint); }
+#speech #advice { font-size: 20px; white-space: normal; margin-top: 7px; margin-bottom: 6px; }
+#work .line { flex-direction: row; align-items: center; justify-content: space-between; }
+#work .muted { color: var(--muted); font-size: 15px; }
+#work #vehicle, #work #cash { font-size: 32px; -unity-font: var(--heavy); }
+#work #cash { color: var(--mint); font-size: 26px; }
+#work #carline { height: 43px; margin-bottom: 10px; }
+#work Button {
+    background-color: rgb(31, 53, 65);
+    border-width: 1px;
+    border-color: rgb(64, 86, 96);
+    border-radius: 4px;
+    -unity-text-align: middle-center;
+    -unity-font: var(--heavy);
+    height: 39px;
+    width: 90px;
+    font-size: 16px;
+}
+#work .categories { margin-bottom: 6px; }
+#work #selectline { height: 43px; margin-top: 8px; }
+#work #job { font-size: 23px; -unity-font: var(--heavy); flex-grow: 1; }
+#work #selectline Button { width: 44px; margin-left: 6px; font-size: 26px; }
+#work #fitted { height: 20px; margin-bottom: 12px; }
+#work .stat { height: 36px; border-bottom-width: 1px; border-bottom-color: var(--rule); }
+#work .stat Label { flex-grow: 1; font-size: 18px; }
+#work .stat .value { width: 127px; flex-grow: 0; -unity-text-align: middle-right; }
+#work .header { height: 29px; background-color: var(--slate); }
+#work .header Label { font-size: 14px; -unity-font: var(--heavy); color: var(--muted); padding-left: 6px; }
+#work .header .value { padding-right: 6px; }
+#work .stat .gain { color: var(--mint); }
+#work .stat .loss { color: rgb(255, 146, 114); }
+#work #details { height: 39px; font-size: 14px; white-space: normal; }
+#work #invoice { height: 42px; }
+#work #bill { color: var(--gold); }
+#work #actions Button { height: 48px; width: 120px; font-size: 18px; }
+#work Button.selected, #work #actions #checkout { background-color: var(--gold); color: rgb(14, 29, 39); border-color: var(--gold); }
+#work #actions #checkout { width: 345px; font-size: 19px; }
+#work Button:hover, #work Button:focus, #work #actions #checkout:focus, #work #actions #checkout:hover {
+    border-width: 3px; border-color: rgb(241, 251, 255);
+}
+#work #actions #checkout:disabled { background-color: var(--slate); color: var(--muted); border-color: var(--slate); }
+#work #close-hint { margin-top: 10px; -unity-text-align: middle-center; font-size: 14px; }
