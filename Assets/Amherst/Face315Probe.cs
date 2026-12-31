@@ -186,6 +186,74 @@ namespace Amherst
             one.pose.Restore(rig);two.pose.Restore(other);
         }
 
+        bool Face315Level(Vector2 p,float y){
+            for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
+                var q=p+new Vector2(i,j)*.48f;
+                if(folkWalks.Kind(q)!=FolkWalks.Walk||town.Paving(q)!=2||
+                    Mathf.Abs(data.Height(q)+town.WalkLift(q)-y)>.01f||
+                    Mathf.Abs(Folk9Surface(q,y)-y)>.01f)return false;
+            }
+            return true;
+        }
+
+        bool Face315View(Vector3 center,Vector2 d){
+            var p=Move10Map(center);
+            var side=new Vector2(-d.y,d.x);
+            var eye=center+Hit132World(d)*3.4f+Vector3.up*1.18f;
+            // Low planters can miss both center rays.
+            for(int i=-1;i<=1;i++){
+                var across=side*(.55f*i);
+                for(int n=0;n<=7;n++){
+                    var q=p+d*(n*.5f)+across;
+                    if(town.Paving(q)!=2||!StreetClear(q)||town.InBuilding(q))return false;
+                }
+                for(int j=0;j<3;j++)
+                    if(!ClearTalk32(center+Hit132World(across)+Vector3.up*(.04f+j*.95f),eye))return false;
+            }
+            return StreetClear(p+d*5);
+        }
+
+        // Pick the curb before turning. A failed step must never select a different test.
+        void Face315Curb(CastRig rig,Vector2 near){
+            var root=rig.body;
+            float Surface(Vector2 q)=>data.Height(q)+(folkWalks.Kind(q)==FolkWalks.None?0:folkWalks.Lift(q))+.004f;
+            var turn=Face315Spin(46);
+            var l=turn*(rig.left.ankle.position-root.position);
+            var r=turn*(rig.right.ankle.position-root.position);
+            var lt=turn*(rig.left.toe.position-root.position);
+            var rt=turn*(rig.right.toe.position-root.position);
+            for(int i=0;i<12000;i++){
+                var p=near+new Vector2(Valley.Hash01(i,315)-.5f,Valley.Hash01(i,316)-.5f)*60;
+                var a=p+Move10Map(l);var b=p+Move10Map(r);
+                if(Mathf.Abs(folkWalks.Lift(a)-folkWalks.Lift(b))<.065f||
+                    (folkWalks.Kind(a)==FolkWalks.None&&town.Paving(a)!=1)||
+                    (folkWalks.Kind(b)==FolkWalks.None&&town.Paving(b)!=1))continue;
+                float y=data.Height(p)+town.WalkLift(p);
+                float low=Surface(a),high=Surface(b);
+                if(Mathf.Abs(low-high)<.065f||Mathf.Abs(low-Surface(p+Move10Map(lt)))>.009f||
+                    Mathf.Abs(high-Surface(p+Move10Map(rt)))>.009f||town.Blocked(p,.28f))continue;
+                root.position=new Vector3(p.x,y,-p.y);
+                var target=root.position+Face315Spin(75)*root.forward*3+Vector3.up*1.6f;
+                Face315Motion motion=default;
+                Face315Pose pose=default;
+                for(int n=0;n<60;n++){
+                    pose.Restore(rig);
+                    Face315Move(rig,ref motion,ref pose,target,Face315Reason.Address,true,0,1f/60);
+                }
+                float Gap(Transform bone,float sole)=>Mathf.Abs(bone.position.y-sole*root.lossyScale.y-
+                    Surface(Move10Map(bone.position)));
+                float left=Mathf.Max(Gap(rig.left.ankle,rig.left.heelHeight),Gap(rig.left.toe,rig.left.toeHeight));
+                float right=Mathf.Max(Gap(rig.right.ankle,rig.right.heelHeight),Gap(rig.right.toe,rig.right.toeHeight));
+                float split=Mathf.Abs(Surface(Move10Map(rig.left.ankle.position))-
+                    Surface(Move10Map(rig.right.ankle.position)));
+                Face315Check(motion.swing==0&&motion.Feet>45&&split>=.065f&&left<.015f&&right<.015f,
+                    $"curb at {p} riseMm={split*1000:F1} leftMm={left*1000:F2} rightMm={right*1000:F2}");
+                pose.Restore(rig);
+                return;
+            }
+            Face315Check(false,"no split curb stance found");
+        }
+
         IEnumerator Face315Probe(){
             Face315Errors=0;Face315Passed=false;
             if(!Face315Check(!Valley.Headless,"graphics available"))yield break;
@@ -214,15 +282,14 @@ namespace Amherst
             Talk16ProbeStand(near,0);
             for(int n=0;n<360&&(n<45||Talk16ProbeQueued);n++)yield return null;
             Vector2 spot=default,axis=default;
-            for(int radius=0;radius<=42&&axis==default;radius+=2)for(int k=0;k<24&&axis==default;k++){
-                var p=near+WorldData.Direction(k*Mathf.PI/12)*radius;
+            for(int n=0;n<2400&&axis==default;n++){
+                var p=near+new Vector2(Valley.Hash01(n,317)-.5f,Valley.Hash01(n,318)-.5f)*84;
                 if(folkWalks.Kind(p)!=FolkWalks.Walk||!StreetClear(p)||town.InBuilding(p))continue;
                 var point=data.World(p,town.WalkLift(p));
+                if(!Face315Level(p,point.y))continue;
                 for(int j=0;j<24;j++){
                     var d=WorldData.Direction(j*Mathf.PI/12);
-                    var eye=point+new Vector3(d.x*3,1.32f,-d.y*3);
-                    if(!Still163Street(p,d,1)||!ClearTalk32(point+Vector3.up*1.62f,eye)||
-                        !ClearTalk32(point+Vector3.up*.15f,eye)||!StreetClear(p+d*5))continue;
+                    if(!Face315View(point,d))continue;
                     spot=p;axis=d;break;
                 }
             }
@@ -235,8 +302,8 @@ namespace Amherst
             var listener=new GameObject("Face315 listener").transform;listener.SetParent(stage.transform);
             var center=data.World(spot,town.WalkLift(spot));
             var front=new Vector3(axis.x,0,-axis.y);
-            var eyePos=center+front*3+Vector3.up*1.32f;
-            var aim=center+Vector3.up*.99f;
+            var eyePos=center+front*3.4f+Vector3.up*1.18f;
+            var aim=center+Vector3.up*.93f;
             var old=auditTarget;
             var capture=Time.captureDeltaTime;
             var photo=TestPicture(1024,1024);
@@ -270,6 +337,7 @@ namespace Amherst
                 }
                 actors[0].body.gameObject.SetActive(true);actors[1].body.gameObject.SetActive(true);
                 Face315Exceptions(actors[0],actors[1]);
+                Face315Curb(actors[0],near);
                 actors[0].body.gameObject.SetActive(false);actors[1].body.gameObject.SetActive(false);
                 int[] keys={Voice133Channel,1271000,124046,124043,200320};
                 for(int i=0;i<actors.Length;i++){

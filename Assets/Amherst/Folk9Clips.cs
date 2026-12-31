@@ -347,14 +347,39 @@ namespace Amherst
     {
         Vector3 anchor,offset,from,ankleWas,toeWas;   // the last two: where both were put last time
         float anim128Yaw,anim128Twist,anim128Lip;
-        // Keep one world point while the heel rolls onto the toe.
-        internal Vector3 Hold(Vector3 ankle,Vector3 toe,bool onToe){
+        float swing308,level308;
+        internal float rawFlex321,flex321;
+        internal bool sampled321;
+        internal Vector3 pole321;
+        bool missed308;
+        Quaternion facing308;
+        internal bool Swing308=>swing308>0;
+        internal bool Missed308=>missed308;
+        internal float Level308=>level308;
+        // Transfer to the last solved tip, never to the incoming clip's raw tip.
+        internal Vector3 Hold(Vector3 ankle,Vector3 toe,bool onToe,float level,Quaternion rotation){
             var point=onToe?toe:ankle;
-            if(!locked)anchor=point;
+            if(!locked){anchor=point;level308=level;swing308=0;ankleWas=ankle;facing308=rotation;}
             else if(heel==onToe)anchor=onToe?toeWas:ankleWas;
             locked=true;heel=!onToe;
             var shift=anchor-point;shift.y=0;
             return shift;
+        }
+        internal Vector3 Release308(Vector3 ankle,ref Quaternion rotation,float dt,bool missed){
+            missed308=missed;
+            if(locked){
+                locked=false;
+                swing308=1;
+            }
+            if(swing308<=0)return ankle;
+            swing308=Mathf.Max(0,swing308-dt/.12f);
+            float w=Mathf.SmoothStep(0,1,swing308);
+            rotation=Quaternion.Slerp(rotation,facing308,w);
+            return Vector3.Lerp(ankle,ankleWas,w)+Vector3.up*(.035f*4*w*(1-w));
+        }
+        internal void Solved308(Vector3 ankle,Vector3 toe,Quaternion rotation){
+            if(!locked)return;
+            Anim124Solved(ankle,toe);facing308=rotation;
         }
         bool pointed;
         internal void Anim124Solved(Vector3 ankle,Vector3 toe){
@@ -388,7 +413,7 @@ namespace Amherst
         }
         float ground,under;
         bool grounded,anim124WasDown;
-        public void Clear(){locked=grounded=anim124WasDown=false;step=air=tiptoe=0;offset=default;lift=0;turn=0;pointed=false;
+        public void Clear(){locked=grounded=anim124WasDown=missed308=sampled321=false;pole321=default;swing308=step=air=tiptoe=0;offset=default;lift=0;turn=0;pointed=false;
         }
         // The clip twists a planted shoe round its ankle, which sweeps the toe over the ground: hold it still.
         // Call before Solve, and give Solve the turned toe.

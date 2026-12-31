@@ -69,6 +69,12 @@ namespace Amherst
             if(onSite){own.y0=pose.Height-.2f;own.y1=pose.Height+1.5f;}
             m10Near[m10Count++]=own;
         }
+        bool Move321Ready(Vector2Int key){
+            if(!solid8.cells.TryGetValue(key,out var cell))return false;
+            // The street can finish after the block was published.
+            var yard=kerbside?.Standing30(key);
+            return yard==null||!yard.done||cell.street==yard&&cell.props==yard.placed.Count+1;
+        }
         void Move10Gather(Vector2 p,float reach){
             m10Count=0;m10MobileCount=0;m10GatherAt=p;
             if(BoltwoodBelow){
@@ -83,9 +89,9 @@ namespace Amherst
                 var corner=Vector2.one*reach;
                 var first=WorldData.Cell(p-corner);
                 var last=WorldData.Cell(p+corner);
-                if(!solid8.cells.ContainsKey(first)||first!=last&&(!solid8.cells.ContainsKey(last)||
-                    !solid8.cells.ContainsKey(new Vector2Int(first.x,last.y))||
-                    !solid8.cells.ContainsKey(new Vector2Int(last.x,first.y))))Solid8Ensure(p,reach);
+                if(!Move321Ready(first)||first!=last&&(!Move321Ready(last)||
+                    !Move321Ready(new Vector2Int(first.x,last.y))||
+                    !Move321Ready(new Vector2Int(last.x,first.y))))Solid8Ensure(p,reach);
                 Door149Split("solid cell lookup and ensure");
                 int found=solid8.Query(p,reach,solid8Found);
                 Door149Split("solid query");
@@ -569,13 +575,16 @@ namespace Amherst
             else{m10ViewY=m10Y;move277HeightRate=0;}
             m10CamY=Mathf.SmoothDamp(m10CamY,m10State==M10.Swim?swim21Surf-1.1f:m10ViewY,ref m10CamSpeed,m10State==M10.Air?.14f:.11f,30,dt);
         }
-        bool Move300CapAhead(Vector2 face){
-            var at=player+face*.55f;
+        bool Move300CapAhead(Vector2 face,Vector2 move){
+            // At 30 Hz a stride can cross a whole rail between samples.
+            float half=Mathf.Max(0,Vector2.Dot(move,face))*.5f;
+            var at=player+face*(.55f+half);
+            float reach=half+.05f;
             for(int i=0;i<m10Count;i++){
                 var shape=m10Near[i];
-                if(shape.dead||!Move10Climbable(shape)||!Move10Near56(shape,at,.05f))continue;
+                if(shape.dead||!Move10Climbable(shape)||!Move10Near56(shape,at,reach))continue;
                 float rise=Move10Height(shape,at)-m10Y;
-                if(rise>M10Step&&rise<=Vault144Height&&shape.Distance(at,out _)<=.05f)return true;
+                if(rise>M10Step&&rise<=Vault144Height&&shape.Distance(at,out _)<=reach)return true;
             }
             return false;
         }
@@ -607,7 +616,7 @@ namespace Amherst
                 move300VaultTime=.115f;
             }
             // Catch thin mesh caps before the slide can carry the runner past the face.
-            if(move300VaultTime>0&&speed>2.4f&&Move300CapAhead(face)&&!Move10People(player+move)&&Move10Plan(face,false))
+            if(move300VaultTime>0&&speed>2.4f&&Move300CapAhead(face,move)&&!Move10People(player+move)&&Move10Plan(face,false))
                 return 0;
             var from=player;
             float covered=Move10Travel(move,false,out bool hit);
@@ -881,14 +890,22 @@ namespace Amherst
                 var forward=Hit132World(f);
                 var palm=Move10Map(VaultPalm308(activePerson,Hit132World(edge),forward,depth));
                 bool supported=rise<.6f;
-                // The right hand can reach 23 cm past a narrow cap.
-                for(int i=0;!supported&&i<=16;i++){
-                    float offset=((i+1)/2)*(i%2==0?-.03f:.03f);
-                    if(near+offset<=0||offset>=depth)continue;
-                    if(Move10Top(palm+f*offset,y,peak+.03f,.025f)<peak-.03f)continue;
-                    vaultEdge+=f*offset;
+                // Find the closest real cap, including the end of a diagonal rail.
+                float best=.24f;
+                for(int i=0;rise>=.6f&&i<m10Count;i++){
+                    var cap=m10Near[i];
+                    if(cap.dead||!Move10Climbable(cap)||!Move10Near56(cap,palm,best))continue;
+                    float gap=cap.Distance(palm,out var normal);
+                    if(gap>best)continue;
+                    var shift=-normal*Mathf.Max(0,gap);
+                    float along=Vector2.Dot(shift,f);
+                    // Keep the hand outside the chest. A single post cannot support a vault.
+                    if(near+along<=0||Mathf.Abs(shift.x*f.y-shift.y*f.x)>.11f||
+                        Mathf.Abs(Move10Height(cap,palm+shift)-peak)>.03f)continue;
+                    best=Mathf.Max(0,gap);
+                    vaultEdge=edge+shift;
                     supported=true;
-                    break;
+                    if(best==0)break;
                 }
                 if(!supported)return Move10Refuse("no support under the vault palm",false);
             }

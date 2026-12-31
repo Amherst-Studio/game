@@ -75,10 +75,11 @@ namespace Amherst
                     clip=set.clips[state==M10.Mantle?"own_climb":"own_vault"];
                     phase=state==M10.Mantle?clip.ClimbPhase(t,rise):t;break;
             }
+            if(player.air!=clip&&state is not (M10.Vault or M10.Mantle))player.LeaveGround();
             player.air=clip;player.land=null;
             pose.Begin(true,true);
             pose.Add(clip,clip.Loops?phase:Mathf.Min(.999f,phase),1);
-            fade.Blend(pose,key,state==M10.Air?.12f:.16f,dt);
+            fade.Blend(pose,key,state==M10.Vault?.16f:.21f,dt);
             return clip;
         }
 
@@ -102,13 +103,15 @@ namespace Amherst
             if(m10State!=was||m10State==M10.Air&&m10Time<=dt&&m10Vy>1){
                 m10Leapt=m10State==M10.Air&&m10Vy>1;
                 leap308=m10Leapt&&m10Vel.sqrMagnitude>4;
-                anim124Floor.Clear();anim124LookTime=0;
+                if(m10State is not (M10.Mantle or M10.Vault))anim124Floor.Clear();
+                anim124LookTime=0;
                 folk9Turning=false;folk9TurnWait=anim124TurnRate=0;
             }
             m10Posed=m10State;
             float t=Mathf.Clamp01(m10Time/Mathf.Max(.05f,m10Length));
             var clip=Air308(set,folk9Me,fade308,ref player308,m10State,t,m10Time,m10Leapt,leap308,move277TakeLeft,dt,m10TopY-m10FromY);
             folk9Me.Apply(body);
+            player308.Lead(rig,fade308,dt);
 #if AMHERST_TESTS
             Play308Raw();
 #endif
@@ -117,7 +120,7 @@ namespace Amherst
             if(m10State is M10.Mantle or M10.Vault){
                 rig.body.position+=Vector3.up*swim21Carry;
                 Edge308(rig,clip,t,m10Edge,Hit132World(m10Dir),m10State==M10.Mantle,
-                    m10FromY,arms29Held==0,true,m10Depth,m10ToY);
+                    m10FromY,arms29Held==0,true,m10Depth,m10ToY,dt,down:player308.Support(folk9Me));
             }else if(m10State is M10.Lower or M10.Hang)
                 Move10Hung(rig,walker.position,walker.forward,walker.right,Vector3.up,.94f*body.ratio,m10State==M10.Hang?1:t);
             return true;

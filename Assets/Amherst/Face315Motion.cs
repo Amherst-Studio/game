@@ -43,11 +43,11 @@ namespace Amherst
         {
             internal bool ready,planted;
             internal float look,rate,aim,chest,pitch,eyes,age,settle,lastYaw,tracking;
-            internal float left,right,from,to,step;
+            internal float left,right,from,to,step,fromY,toY,baseSole;
             internal int swing;
             internal Vector3 center;
             internal Bat132Foot l,r;
-            internal Quaternion lRest,rRest;
+            internal Quaternion fromRotation,toRotation;
             internal float Feet=>(left+right)*.5f;
         }
         static float Face315Yaw(Vector3 direction)=>Mathf.Atan2(direction.x,direction.z)*Mathf.Rad2Deg;
@@ -60,7 +60,7 @@ namespace Amherst
         }
 
         // A trailing foot catches the lead before the next stride. Only the raised shoe moves.
-        static void Face315Step(CastRig rig,ref Face315Motion s,float want,bool release,float dt){
+        void Face315Step(CastRig rig,ref Face315Motion s,float want,bool release,float dt){
             if(s.swing==0){
                 float delta=Mathf.DeltaAngle(s.Feet,want);
                 bool together=Mathf.Abs(s.left-s.right)<.01f;
@@ -68,7 +68,9 @@ namespace Amherst
                 if(!s.planted){
                     s.center=rig.body.position;
                     s.l=Face315Pin(rig.left,s.center);s.r=Face315Pin(rig.right,s.center);
-                    s.lRest=s.l.rotation;s.rRest=s.r.rotation;s.planted=true;
+                    s.baseSole=Mathf.Min(s.l.goal.y-rig.left.heelHeight*rig.body.lossyScale.y,
+                        s.r.goal.y-rig.right.heelHeight*rig.body.lossyScale.y);
+                    s.planted=true;
                 }
                 if(together)s.swing=(int)Mathf.Sign(delta);
                 else s.swing=Mathf.Abs(Mathf.DeltaAngle(s.left,want))>Mathf.Abs(Mathf.DeltaAngle(s.right,want))?-1:1;
@@ -80,18 +82,29 @@ namespace Amherst
                 if(advance*s.swing<0)advance=0;
                 s.to=other+advance;
                 s.step=0;
+                // Sample the destination once. The supporting foot keeps its own tread.
+                var leg=s.swing<0?rig.left:rig.right;
+                var pin=s.swing<0?s.l:s.r;
+                var spin=Face315Spin(s.to);
+                var dest=s.center+spin*pin.start;
+                s.fromY=pin.goal.y;
+                s.toY=Folk9Surface(Move10Map(dest),s.center.y,true)+leg.heelHeight*rig.body.lossyScale.y;
+                s.fromRotation=pin.plant;
+                var rest=rig.body.rotation*leg.restFoot;
+                var neutral=rest*Quaternion.Inverse(pin.rotation)*pin.toe;
+                s.toRotation=spin*Face315Spin(Mathf.DeltaAngle(Face315Yaw(neutral),Face315Yaw(pin.toe)))*rest;
             }
             s.step=Mathf.Min(1,s.step+dt/.185f);
             float angle=Mathf.SmoothStep(s.from,s.to,s.step);
             if(s.swing<0)s.left=angle;else s.right=angle;
         }
 
-        static void Face315Shoe(BodySide leg,ref Bat132Foot pin,Vector3 center,Quaternion rest,
-            float angle,float lift,out Vector3 goal,out Quaternion turn){
-            var rotation=Face315Spin(angle);
-            pin.goal=center+rotation*pin.start;
-            pin.plant=rotation*rest;
-            Bat132Shoe(leg,pin,1,lift,0,1,Vector3.right,out goal,out turn);
+        static void Face315Shoe(ref Bat132Foot pin,in Face315Motion s,float angle){
+            pin.goal=s.center+Face315Spin(angle)*pin.start;
+            // Clear a rising curb early and descend only after crossing its lip.
+            float t=s.toY>s.fromY?Move10Ease(0,.65f,s.step):Move10Ease(.35f,1,s.step);
+            pin.goal.y=Mathf.Lerp(s.fromY,s.toY,t);
+            pin.plant=Quaternion.Slerp(s.fromRotation,s.toRotation,Mathf.SmoothStep(0,1,s.step));
         }
 
         static void Face315Plant(BodySide leg,Vector3 goal,Quaternion turn,Vector3 pole){
@@ -100,16 +113,23 @@ namespace Amherst
         }
 
         static void Face315Feet(CastRig rig,ref Face315Motion s){
+            if(s.swing<0)Face315Shoe(ref s.l,s,s.left);
+            if(s.swing>0)Face315Shoe(ref s.r,s,s.right);
             float lift=.059f*Mathf.Sin(Mathf.PI*s.step)*rig.WorldSize;
-            Face315Shoe(rig.left,ref s.l,s.center,s.lRest,s.left,s.swing<0?lift:0,out var la,out var lt);
-            Face315Shoe(rig.right,ref s.r,s.center,s.rRest,s.right,s.swing>0?lift:0,out var ra,out var rt);
+            var la=s.l.goal+Vector3.up*(s.swing<0?lift:0);
+            var ra=s.r.goal+Vector3.up*(s.swing>0?lift:0);
+            var lt=s.l.plant;var rt=s.r.plant;
+            float scale=rig.body.lossyScale.y;
+            float rise=Mathf.Min(s.l.goal.y-rig.left.heelHeight*scale,s.r.goal.y-rig.right.heelHeight*scale)-s.baseSole;
             if(s.settle>0){
                 float w=Mathf.SmoothStep(0,1,s.settle);
+                rise*=1-w;
                 la=Vector3.Lerp(la,rig.left.ankle.position,w);lt=Quaternion.Slerp(lt,rig.left.ankle.rotation,w);
                 ra=Vector3.Lerp(ra,rig.right.ankle.position,w);rt=Quaternion.Slerp(rt,rig.right.ankle.rotation,w);
             }
             var hip=rig.pelvis;
             hip.rotation=Face315Spin(s.Feet)*hip.rotation;
+            hip.position+=Vector3.up*rise;
             hip.position-=Vector3.up*Mathf.Max(Folk9Drop(rig.left,la,.26f),Folk9Drop(rig.right,ra,.26f));
             var forward=rig.body.forward;
             Face315Plant(rig.left,la,lt,Face315Spin((s.Feet+s.left)*.5f-6)*forward);
@@ -117,7 +137,7 @@ namespace Amherst
             if(s.step>=1)s.swing=0;
         }
 
-        static bool Face315Move(CastRig rig,ref Face315Motion s,ref Face315Pose pose,Vector3 target,
+        bool Face315Move(CastRig rig,ref Face315Motion s,ref Face315Pose pose,Vector3 target,
             Face315Reason job,bool attend,float aside,float dt){
             if(job!=Face315Reason.Address&&job!=Face315Reason.Seated)return false;
             var root=rig.body;

@@ -462,6 +462,17 @@ namespace Amherst
             Folk9Leg(rig.left,a,ref s.left,onA.near,right,forward,dt);
             Folk9Leg(rig.right,b,ref s.right,onB.near,right,forward,dt);
         }
+        float Folk9Surface(Vector2 p,float baseHeight,bool turning=false){
+            if(folkWalks==null)return baseHeight;
+            if(!folkWalks.TryLift321(p,out float lift)){
+                // A step off the curb can land outside the pedestrian grid.
+                if(!turning||town.Paving(p)!=1)return baseHeight;
+                lift=0;
+            }
+            float surface=data.Height(p)+lift+.004f;
+            // Keep a porch or upper floor above the public walk.
+            return Mathf.Abs(surface-baseHeight)>.25f?baseHeight:surface;
+        }
         // Where the leg goes on level ground, and in 'on' how the real ground under the shoe differs from that.
         Vector3 Folk9Shoe(BodySide side,ref Folk9Foot foot,bool down,bool mayStep,Vector3 forward,float limit,float baseHeight,float scale,float dt,ref float put,out Folk9Step on){
             Vector3 ankle=side.ankle.position,toe=side.toe.position;
@@ -470,8 +481,7 @@ namespace Amherst
             var move=foot.Solve(ankle,toe,heelClear,toeClear,Vector3.Dot(ankle-side.thigh.position,forward),down,limit,mayStep,dt);
             var goal=ankle+move;
             var p=new Vector2(goal.x,-goal.z);
-            float surface=folkWalks==null||folkWalks.Kind(p)==FolkWalks.None?baseHeight:data.Height(p)+folkWalks.Lift(p)+.004f;
-            if(Mathf.Abs(surface-baseHeight)>.25f)surface=baseHeight;      // a porch or a floor above that walk
+            float surface=Folk9Surface(p,baseHeight);
             float clear=Mathf.Min(heelClear,toeClear);
             float stance=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.018f,.13f,clear));
             on=new Folk9Step{ground=Mathf.Clamp(foot.Ground(surface,dt)-baseHeight,-.17f,.17f),near=stance,clear=clear,stands=foot.Planted};

@@ -12,6 +12,52 @@ namespace Amherst
             float gradeRate,yaw,turnAngle,turned,turnTime,rest,landing,landingEnd,distance,stopDistance,previousSpeed;
             int key;
             bool seen,idleB;
+            Folk9Clip leftPlant,rightPlant;
+            internal void LeaveGround(){leftPlant=rightPlant=null;}
+
+            // A weak incoming layer cannot lift a shoe that the outgoing stride still supports.
+            static int Contact308(Folk9Pose pose,int bit,int down,ref Folk9Clip owner){
+                Folk9Clip next=null;
+                float weight=0;
+                for(int i=0;i<pose.count;i++){
+                    ref var layer=ref pose.layers[i];
+                    if((layer.clip.Contact(layer.phase)&bit)==0)continue;
+                    // A finished take can't lift again. Hand it off as the next pose takes over.
+                    if(layer.clip==owner&&(layer.clip.cycle>0||!layer.clip.Loops&&layer.phase<.999f))return bit;
+                    if(layer.weight>weight){weight=layer.weight;next=layer.clip;}
+                }
+                owner=(down&bit)!=0?next:null;
+                return down&bit;
+            }
+            internal byte Support(Folk9Pose pose){
+                int down=pose.Support();
+                return (byte)(Contact308(pose,1,down,ref leftPlant)|Contact308(pose,2,down,ref rightPlant));
+            }
+
+            struct Lead321 {
+                Quaternion upper,lower,thigh,knee,ankle;
+                bool ready,catching;
+                static bool Ease(Transform bone,ref Quaternion last,float limit){
+                    var sample=bone.localRotation;
+                    if(limit>=180||Quaternion.Angle(last,sample)<=limit){last=sample;return false;}
+                    bone.localRotation=last=Quaternion.RotateTowards(last,sample,limit);
+                    return true;
+                }
+                internal void Sample(BodySide leg,bool blend,float rate,float dt){
+                    float limit=ready&&(blend||catching)&&dt>0?rate*dt:180;
+                    // Sample every joint even when the first one still has ground to cover.
+                    catching=Ease(leg.upper,ref upper,limit)|Ease(leg.lower,ref lower,limit)|
+                        Ease(leg.thigh,ref thigh,limit)|Ease(leg.knee,ref knee,limit)|Ease(leg.ankle,ref ankle,limit);
+                    ready=true;
+                }
+            }
+            Lead321 leftLead,rightLead;
+            internal void Lead(CastRig rig,Folk9Fade fade,float dt){
+                // Only bound the lead-in. Give a running stride room to swing at speed.
+                float rate=Mathf.Lerp(290,1020,Mathf.InverseLerp(0,M10SprintSpeed,previousSpeed));
+                leftLead.Sample(rig.left,fade.Blending48,rate,dt);
+                rightLead.Sample(rig.right,fade.Blending48,rate,dt);
+            }
 
             internal void Land(Folk9Library.Set set,float fall){
                 land=set.clips[fall>1.15f?"own_land_hard":"own_land"];
@@ -56,7 +102,7 @@ namespace Amherst
                     edge=set.clips[fast?(other?"own_run_start_other":"own_run_start"):(other?"own_walk_start_other":"own_walk_start")];
                     step=Step20.Start;distance=phase=0;
                 }else if(!wants&&step is Step20.Start or Step20.Move){
-                    bool other=Mathf.Repeat(gait.phase+.25f,1)>=.5f;
+                    bool other=gait.contact==2||gait.contact!=1&&Mathf.Repeat(gait.phase+.25f,1)>=.5f;
                     edge=set.clips[previousSpeed>2.4f?(other?"own_run_stop_other":"own_run_stop"):(other?"own_walk_stop_other":"own_walk_stop")];
                     stopDistance=BrakeDistance308(previousSpeed);
                     step=Step20.Stop;distance=phase=0;
@@ -101,7 +147,7 @@ namespace Amherst
                 float tread=0;
                 float runLength=speed>.05f&&game.town!=null?game.town.Move277Run(Move10Map(root.position),Move10Map(travel),out tread):0;
                 Folk9Clip direction=null;
-                if(low>.1f){
+                if(low>0){
                     direction=set.clips[speed<=.08f?"own_crouch_idle":"own_crouch_walk"];
                     turn=null;
                 }else if(turn==null&&speed>.05f){
@@ -159,9 +205,9 @@ namespace Amherst
                 }
                 if(local&&game.Switch30Weight>0)game.Switch30Layer(pose,game.traveler,game.Switch30Weight);
                 if(mode!=use||returning){mode=use;key++;}
-                fade.Blend(pose,100+key,land!=null||turn!=null?.12f:step==Step20.Start?.15f:.19f,dt,
+                fade.Blend(pose,100+key,land!=null||turn!=null?.18f:step==Step20.Start?.15f:.23f,dt,
                     step==Step20.Move&&!returning&&turn==null&&priorTurn==null?gait.phase:-1);
-                gait.contact=pose.Support();
+                gait.contact=Support(pose);
             }
         }
     }

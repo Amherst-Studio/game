@@ -14,6 +14,15 @@ namespace Amherst
                 p.stride=Mathf.Clamp((int)(Mathf.Repeat(folk9Gait.phase,1)*256),0,255);
                 return;
             }
+            if(Move10Active&&p.pose.pose==10&&Vault144Plant){
+                // During a vault there is no stride. Keep the palm on the same rail end on peers.
+                var side=Vector3.Cross(Vector3.up,Hit132World(m10Dir));
+                float across=Vector3.Dot(m10Edge-Hit132World(m10From),side);
+                int lateral=Mathf.Clamp(Mathf.RoundToInt(across*100)+16,0,31);
+                int depth=Mathf.Clamp(Mathf.RoundToInt(m10Depth*20),1,7);
+                p.stride=lateral|(depth<<5);
+                return;
+            }
             if(Move10Active&&m10State==M10.Mantle&&p.pose.pose==11){
                 // Like the vault, carry the lip relative to the packet's own position.
                 p.pitch=Vector3.Dot(m10Edge-new Vector3(p.x,p.y,p.z),Hit132World(m10Dir));
@@ -39,8 +48,18 @@ namespace Amherst
             int frame=-3;
             internal Vector3 edge277,forward277;
             internal float height277;
+            float vaultDepth321;
+            int lastStride321;
 
             internal void Read(int stamp,int person,float speed,int stride,in Coop29Pose pose,bool feet,Coop16Guest g,Vector3 at){
+                if(pose.pose==10&&pose.aim==Vault144Aim){
+                    if(g.pose.pose!=10||g.pose.aim!=Vault144Aim||pose.phase<g.pose.phase){
+                        vaultDepth321=Mathf.Max(1,stride>>5)*.05f;
+                        var side=Vector3.Cross(Vector3.up,g.Vault144Forward);
+                        g.Vault144Edge+=side*(((stride&31)-16)*.01f);
+                    }
+                    stride=lastStride321;
+                }else lastStride321=stride;
                 if(pose.pose==11&&g.steer>.4f&&g.steer<3.3f&&(g.pose.pose!=11||pose.phase<g.pose.phase)){
                     forward277=Hit132World(Direction(g.heading));
                     edge277=at+forward277*Mathf.Clamp(g.pitch,-1,1.2f)+Vector3.up*Mathf.Clamp(g.roll,-.3f,3.3f);
@@ -82,11 +101,16 @@ namespace Amherst
                     M10 state=action switch{9=>M10.Air,10=>M10.Vault,11=>M10.Mantle,_=>M10.Stagger};
                     var clip=Air308(set,pose,s.fade48,ref player,state,t,action==9?airTime:t,jumped,leap,left,dt,height277);
                     pose.Apply(rig.person);
-                    s.soles.Clear();s.gait.contact=0;
+                    player.Lead(rig,s.fade48,dt);
+                    s.gait.contact=0;
                     if(action==11&&height277>.4f&&(edge277-g.at).sqrMagnitude<30)
-                        game.Edge308(rig,clip,t,edge277,forward277,true,edge277.y-height277,true,false);
-                    if(action==10&&g.Vault144Forward!=default&&(g.Vault144Edge-g.at).sqrMagnitude<30)
-                        game.Edge308(rig,clip,t,g.Vault144Edge-g.Vault144Forward*.051f,g.Vault144Forward,false,g.Vault144Ground,true,false);
+                        game.Edge308(rig,clip,t,edge277,forward277,true,edge277.y-height277,true,false,dt:dt,guest:true,down:player.Support(pose));
+                    else if(action==10&&g.Vault144Forward!=default&&(g.Vault144Edge-g.at).sqrMagnitude<30)
+                        game.Edge308(rig,clip,t,g.Vault144Edge-g.Vault144Forward*Mathf.Min(.051f,vaultDepth321*.38f),
+                            g.Vault144Forward,false,g.Vault144Ground,true,false,vaultDepth321,dt:dt,guest:true,down:player.Support(pose));
+                    else if(action==10)
+                        game.Support308(rig,dt,true,player.Support(pose),root.position.y);
+                    else s.soles.Clear();
                 }else{
                     if(previous==9)player.Land(set,peak-g.at.y);
                     float distance=new Vector2(delta.x,delta.z).magnitude;
@@ -103,6 +127,7 @@ namespace Amherst
                     player.Ground(game,rig,root,set,pose,s.fade48,ref s.gait,actual,distance,rig.stepSize48,g.idle,
                         dt,delta,moving,actual>2.4f||peer?.fast==true,peer?.low??0,peer,false);
                     pose.Apply(rig.person);
+                    player.Lead(rig,s.fade48,dt);
                     if(action is 12 or 13 or 27 or Coop29PronePose)s.soles.Clear();
                     else game.PlantFeet(rig,dt,true);
                 }

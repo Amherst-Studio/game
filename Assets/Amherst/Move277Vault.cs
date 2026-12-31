@@ -55,7 +55,7 @@ namespace Amherst
 
         // Match the visible root only. The motor owns the capsule and camera.
         void Edge308(CastRig rig,Folk9Clip clip,float t,Vector3 edge,Vector3 forward,bool climb,
-            float floor,bool hands,bool measure,float depth=9,float? landing=null){
+            float floor,bool hands,bool measure,float depth=9,float? landing=null,float dt=-1,bool guest=false,byte down=0){
             float height=edge.y-floor;
             float phase=climb?clip.ClimbPhase(t,height):t;
             float frame=phase*clip.contact.Length;
@@ -63,21 +63,28 @@ namespace Amherst
             var up=Vector3.up;
             var body=rig.body;
             float plant=clip.hands[0].first;
+            float lastHand=0;
+            foreach(var grip in clip.hands)if(!grip.left)lastHand=Mathf.Max(lastHand,grip.last);
             float enter=Move10Ease(0,plant,t*clip.contact.Length);
-            float leave=Move10Ease(clip.shelf,clip.contact.Length,frame);
+            // Return horizontal travel to the motor in flight, before the landing mark.
+            float leave=climb?Move10Ease(clip.shelf,clip.contact.Length,frame):Move10Ease(lastHand,clip.shelf,frame);
             float match=enter*(1-leave);
             var target=edge+forward*clip.Forward(phase);
             // The vault's lift is in the hips. The climb also moves the stage.
             target.y=climb?edge.y+clip.Rise(phase)-clip.height:
                 Mathf.Lerp(floor,end,t)+Mathf.Max(height-clip.height,0);
-            body.position=Vector3.Lerp(body.position,target,match);
+            var stage=Vector3.Lerp(body.position,target,match);
+            if(!climb)stage.y=Mathf.Lerp(body.position.y,target.y,enter*(1-Move10Ease(clip.shelf,clip.contact.Length,frame)));
+            body.position=stage;
             float shoe=enter*Move10Ease(clip.shelf-6,clip.shelf,frame);
             float left=0,right=0;
             Vector3 lPoint=default,rPoint=default;
             if(hands&&height>=.6f){
                 foreach(var grip in clip.hands){
                     if(!climb&&grip.left)continue;
-                    float weight=enter*Move10Ease(grip.first-6,grip.first,frame)*(1-Move10Ease(grip.last,grip.last+5,frame));
+                    // A short climb skips source frames. Ease the grip on elapsed time as well.
+                    float lead=climb?Move10Ease(0,15,t*clip.contact.Length):enter;
+                    float weight=lead*Move10Ease(grip.first-8,grip.first,frame)*(1-Move10Ease(grip.last,grip.last+8,frame));
                     if(weight<=0)continue;
                     var point=Point308(grip,edge,forward,depth,rig.WorldSize);
                     if(grip.left){left=weight;lPoint=point;}
@@ -99,10 +106,16 @@ namespace Amherst
                 var leg=rig.left;
                 byte feet=clip.Contact(Mathf.Min(.99999f,phase));
                 if((feet&1)==0&&(feet&2)!=0)leg=rig.right;
-                float bottom=Mathf.Min(leg.ankle.position.y-leg.heelHeight,leg.toe.position.y-leg.toeHeight);
+                float scale=body.lossyScale.y;
+                float bottom=Mathf.Min(leg.ankle.position.y-leg.heelHeight*scale,leg.toe.position.y-leg.toeHeight*scale);
                 var correction=up*((climb?edge.y:end)-bottom);
                 if(climb)correction+=forward*Mathf.Max(0,Mathf.Min(.12f,depth*.5f)-Vector3.Dot(leg.ankle.position-edge,forward));
                 body.position+=correction*(shoe*(1-Move10Ease(.92f,1,t)));
+            }
+            if(dt>=0){
+                // Wall braces are not standing contacts.
+                if(climb&&frame<clip.shelf&&clip.Contact(phase)!=0)down=0;
+                Support308(rig,dt,guest,down,frame>=clip.shelf?end:floor);
             }
             if(climb&&frame<clip.shelf){
                 byte support=clip.Contact(phase);
