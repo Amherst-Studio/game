@@ -423,9 +423,10 @@ namespace Amherst
             // Strayed into the carriageway off a crossing: go their own way.
             if(g.state!=FolkState.Crossing&&f.state!=FolkState.Crossing&&folkWalks.Kind(f.map)==FolkWalks.None&&FolkOnRoad(f.map)){f.lead=-1;f.think=0;return false;}
             var ahead=Direction(g.heading);var right=new Vector2(-ahead.y,ahead.x);
-            if(g.state==FolkState.Waiting){
-                f.state=FolkState.Walking;wanted=(g.map-f.map).sqrMagnitude>1.2f*1.2f?.7f:0;
-                f.heading=FolkTurn(f.heading,wanted>0?Heading(g.map-f.map):Heading(g.goal-f.map),4*dt);
+            // Someone still crossing finishes first, even when the other one waits for a conversation shot.
+            if(g.state==FolkState.Waiting||g.cine132Wait&&f.state!=FolkState.Crossing){
+                f.state=FolkState.Walking;wanted=(g.map-f.map).sqrMagnitude>1.2f*1.2f&&!g.cine132Wait?.7f:0;
+                if(!g.cine132Wait)f.heading=FolkTurn(f.heading,wanted>0?Heading(g.map-f.map):Heading(g.goal-f.map),4*dt);
                 return true;
             }
             if(g.state==FolkState.Crossing){

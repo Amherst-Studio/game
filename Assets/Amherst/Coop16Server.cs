@@ -247,6 +247,7 @@ namespace Amherst
                 if(g.here&&g.heard)g.track.Sample(Coop16Now,out g.at,out g.yaw);
             }
             coop16.Flush();
+            Selfie132Send();
         }
 
         string coop29Kick;

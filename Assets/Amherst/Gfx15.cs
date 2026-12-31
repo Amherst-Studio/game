@@ -269,10 +269,9 @@ namespace Amherst
             if(gfx15On&&view<=3&&Mathf.Abs(gfx15.fov)>=.5f){
                 fov=Mathf.Clamp(fov+gfx15.fov,30,110);handled=true;
             }
-            if(returningTalk32)ReturnTalk32(dt,ref eye,ref aim,ref fov,ref handled);
         }
         void Gfx15PlayLate(float dt){
-            if(introShotIndex>=0||returningTalk32)FrameTalk32(dt);
+            if(Intro278||returningTalk32)FrameTalk32(dt);
             if(!gfx15On)return;
             if(Valley.Quality>gfx15.crowd&&!Valley.Has("-quality"))Valley.Quality=gfx15.crowd;
             if(gfx15Pipeline!=RenderPipelineManager.currentPipeline){Gfx15BindPipeline();Gfx15Upscale();}

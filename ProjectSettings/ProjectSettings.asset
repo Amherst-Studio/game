@@ -359,7 +359,7 @@ PlayerSettings:
   enableCrashReportAPI: 0
   cameraUsageDescription: 
   locationUsageDescription: 
-  microphoneUsageDescription: The Echo encounter can repeat a few seconds of your voice. Nothing is saved or sent.
+  microphoneUsageDescription: For voice chat, if you turn it on, and for the Echo encounter. Your voice goes only to the players in your session and is never saved.
   bluetoothUsageDescription: 
   macOSTargetOSVersion: 12.0
   switchNMETAOverride: 

@@ -579,6 +579,7 @@ namespace Amherst
 
         void Talk16ClearBubble()
         {
+            if (talk16Active) talk16Game?.Face127Stop(talk16ActiveRaw);
             talk16Active = false;
             talk16SpeakerSlot = -1;
             talk16SpeakerId = 0;
@@ -845,6 +846,7 @@ namespace Amherst
             talk16ActiveWrapped = Talk16Wrap(line, Talk16MaxLineChars);
             talk16Elapsed = talk16Alpha = 0f;
             talk16Duration = seconds76>0?seconds76:Talk16DurationFor(line.Length);
+            game.Face127Say(~id,null,head,line,null,duration:talk16Duration);
             talk16HeadWorld = head;
             talk16BubbleSerial++;
             talk16TotalSpoken++;
@@ -864,6 +866,8 @@ namespace Amherst
             talk16ActiveWrapped = line.wrapped;
             talk16Elapsed = 0f;
             talk16Duration = line.duration;
+            talk16Game.Face127Say(~info.id,null,info.head,line.raw,
+                cat==Talk16Category.Bumped?"annoyed":urgent?"afraid":null,duration:line.duration);
             talk16Alpha = 0f;
             talk16HeadWorld = info.head;
             talk16BubbleSerial++;

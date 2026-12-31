@@ -744,13 +744,13 @@ namespace Amherst
             }
         }
 
-        // Countdown bar under "Wallet and phone." during the 6 s holdup choice.
-        void Mugger20DrawHudBar(float top){
+        // Keep the deadline visible inside the letterbox.
+        internal void Countdown278(ScreenLayer panel,float top){
             if(!Mugger20IsAsking())return;
             float frac=Mathf.Clamp01(mugger20HoldLeft/Mugger20HoldupTime);
             float left=Hud.W*.5f-290;
-            Events16Fill(left,top+28,580,3,Events16Shade);
-            Events16Fill(left,top+28,580*frac,3,frac<.35f?new Color(.95f,.32f,.22f):Events16Gold);
+            panel.Block(left,top-4,580,3,0,Events16Shade);
+            panel.Block(left,top-4,580*frac,3,0,frac<.35f?new Color(.95f,.32f,.22f):Events16Gold);
         }
 
 #if AMHERST_TESTS

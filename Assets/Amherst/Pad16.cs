@@ -265,6 +265,13 @@ namespace Amherst
             bool east=Actions.Held(phone?Cmd.Return:menuPage?Cmd.Close:inspect?Cmd.LeaveInspect:foot?Cmd.Cancel:riding?Cmd.BikeView:Cmd.View);
             bool west=Actions.Held(menuPage?Cmd.Pin:inspect?Cmd.InspectZoom:foot?Cmd.Punch:Cmd.Headlights);
             bool north=Actions.Held(riding?Cmd.Dismount:Cmd.Board);
+            bool answers278=game!=null&&game.Answers278&&!phone&&!menuPage;
+            if(game!=null&&game.Talk132OwnButtons)south=east=false;
+            if(answers278){
+                if(south)pad16SouthWas=true;
+                if(east)pad16EastWas=true;
+            }
+            if(answers278&&Mathf.Abs(left.y)>Mathf.Abs(left.x))left=default;
             bool southTap=south&&!pad16SouthWas,eastTap=east&&!pad16EastWas;
             bool westTap=west&&!pad16WestWas,northTap=north&&!pad16NorthWas;
             bool menuHeld=Actions.Held(Cmd.Menu),viewHeld=Actions.Held(Cmd.OpenMap);
@@ -276,6 +283,12 @@ namespace Amherst
             bool dL=Actions.Held(steps?Cmd.LeftStep:Cmd.IndicateLeft);
             bool dR=Actions.Held(steps?Cmd.RightStep:foot?Cmd.Talk:Cmd.IndicateRight);
             bool dU=Actions.Held(steps?Cmd.UpStep:Cmd.Raise),dD=Actions.Held(steps?Cmd.DownStep:Cmd.PadInsult);
+            if(answers278){
+                if(dU)pad16DpadUWas=true;
+                if(dD)pad16DpadDWas=true;
+            }
+            bool talk132Held=game!=null&&game.Talk132Pad;
+            if(talk132Held)rs=dD=false;
             pad16Wheel=pad16Wheel&&!menuPage&&!phone;
 
             if(menu)Pad16Press(Cmd.Pause);
@@ -285,6 +298,11 @@ namespace Amherst
             pad16DpadUWas=dU;
 
             if(phone){
+                if(game.Talk132OnPhone){
+                    if(foot)Pad16WalkAxes(left);
+                    else{pad16Gas=rt-lt;pad16Turn=left.x;}
+                    pad16LookYaw=right.x;pad16LookPitch=right.y;left=default;
+                }
                 Pad16PhoneMove(dU||left.y>.55f?1:dD||left.y<-.55f?3:dR||left.x>.55f?2:dL||left.x<-.55f?4:0);
                 if(southTap)Pad16Press(Cmd.Select);
                 if(lb&&!pad16LbWas)Pad16Press(Cmd.Previous);
@@ -389,7 +407,7 @@ namespace Amherst
                 if(northTap)Pad16Press(Cmd.EnterExit);
                 if(eastTap)Pad16Press(Cmd.Pause);
                 if(dR&&!pad16DpadRWas)Pad16Press(Cmd.Interact);
-                if(game.GameOwnsInput&&game.TalkOffered22&&Actions.Tap(Cmd.PadInsult))Pad16Press(Cmd.Insult);
+                if(game.GameOwnsInput&&!answers278&&game.TalkOffered22&&!talk132Held&&Actions.Tap(Cmd.PadInsult))Pad16Press(Cmd.Insult);
                 if(dR)pad16HeldCommands.Add(Cmd.Interact);      // the second choices are "hold E"
                 if(rs)pad16HeldCommands.Add(Cmd.LookBack);
                 if(southTap)Pad16Press(Cmd.JumpBrake);
@@ -487,7 +505,7 @@ namespace Amherst
             pad16Jog=mag>.42f;
         }
 
-        Vector2 Pad16Stick(Vector2 v){
+        internal Vector2 Pad16Stick(Vector2 v){
             float m=v.magnitude;
             if(m<=pad16Dead)return Vector2.zero;
             float t=Mathf.Clamp01((m-pad16Dead)/(1-pad16Dead));
@@ -733,7 +751,7 @@ namespace Amherst
         }
         internal bool Pad16SirenNear=>street13Stars>0&&street13Searching;
         internal void Pad16Look(float yaw,float up){
-            if(inspecting||wheelOpen70)return;
+            if(inspecting||wheelOpen70||InTalk36)return;
             yaw*=Arms29LookScale;up*=Arms29LookScale;
             if(ChaseLook32&&speed>=-1&&(yaw!=0||up!=0))look32=1.2f;
             if(walking)heading+=yaw;else gaze+=yaw;
