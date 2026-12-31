@@ -189,7 +189,11 @@ namespace Amherst
                 else if(!tight||!ClearTalk32(wide.eye,close))portrait=wide;
                 int posts=Posts36(wide,face,hero)+(wide.eye==portrait.eye?8:0);
                 // Stay on the open shoulder through the approach.
-                if(!Heads160Clear(from278.Blend(wide,.5f),face))posts+=4;
+                for(int step=1;step<6;step++){
+                    var approach=from278.Blend(wide,step/6f);
+                    if(!Heads160Clear(approach,face)||!ClearTalk32(face,approach.eye))posts+=4;
+                }
+                if(Passing278(wide.eye,face,.45f))posts+=6;
                 if(!Heads160Clear(wide.Blend(portrait,.5f),face))posts+=3;
                 if(posts>=best)continue;
                 best=posts;
@@ -311,7 +315,7 @@ namespace Amherst
             startTalk32=lastTalk32=returningTalk32?lastTalk32:new ViewTalk32(lens);
             blendTime278=0;returningTalk32=false;
             look278=swipe278=default;swipeSamples278=0;
-            origin278=player;
+            origin278=player;aside278=default;
         }
 
         void Exit278(){
@@ -328,8 +332,10 @@ namespace Amherst
             var stick=Actions.Talk278Vector(swap?Cmd.Move:Cmd.Look);
             var walk=Actions.Talk278Vector(swap?Cmd.Look:Cmd.Move);
             var mouse=Actions.Talk278Vector(Cmd.Motion);
-            var pointer=Actions.Talk278Vector(Cmd.Pointer);
-            bool choosing=Answers278&&Row278(pointer,Count278)>=0;
+            var pointer=AnswerPointer278();
+            // Moving down from the captured center to an answer can span a full look gesture.
+            bool choosing=Answers278&&(Row278(pointer,Count278)>=0||
+                mouse.y<0&&pointer.y<=Screen.height*.5f&&Mathf.Abs(pointer.x-Screen.width*.5f)<290*Hud.Scale);
             if(pad!=null){
                 mouse*=pad.mouse132Speed;
                 if(pad.mouse132Invert)mouse.y=-mouse.y;
@@ -387,6 +393,61 @@ namespace Amherst
             return head+away.normalized*.38f;
         }
 
+        // Leave space for the next step, including the lean of the near shoulder.
+        bool Passing278(Vector3 eye,Vector3 face,float lead){
+            if(!folkReady)return false;
+            var start=Move10Map(eye);
+            var line=Move10Map(face)-start;
+            float inv=1/Mathf.Max(.001f,line.sqrMagnitude);
+            foreach(var person in folks){
+                if(!person.alive)continue;
+                var v=person.map+person.vel*lead-start;
+                float t=Vector2.Dot(v,line)*inv;
+                if(t<0||t>1||(v-line*t).sqrMagnitude>.41f*.41f)continue;
+                if(Mathf.Lerp(eye.y,face.y,t)<data.Height(person.map)+2.05f)return true;
+            }
+            return false;
+        }
+
+        Vector3 aside278;
+        ViewTalk32 ClearApproach278(ViewTalk32 goal,Vector3 face,float dt){
+            var ray=face-goal.eye;
+            var side=Vector3.Cross(Vector3.up,ray).normalized;
+            var wish=Vector3.zero;
+            if(walking&&activePerson?.head!=null&&walker.gameObject.activeInHierarchy&&!onFootView){
+                var head=activePerson.head.position+Vector3.up*(.075f*PlayerSize);
+                float along=Vector3.Dot(head-goal.eye,ray)/Mathf.Max(.001f,ray.sqrMagnitude);
+                if(along>0&&along<.94f){
+                    var gap=goal.eye+ray*along-head;
+                    float lateral=Vector3.Dot(gap,side);
+                    float sign=Vector3.Dot(lastTalk32.eye-head,side)<0?-1:1;
+                    float need=.28f*PlayerSize-lateral*sign;
+                    if(need>0&&Mathf.Abs(gap.y)<.3f)wish=side*(sign*Mathf.Min(.8f,need/(1-along)));
+                }
+            }
+            var at=goal.eye+wish;
+            if(Passing278(at,face,.38f)||Passing278(at,face,0)||!ClearTalk32(face,at)){
+                // Keep the chosen side until the passer has cleared the original line.
+                if(Vector3.Dot(aside278,side)<0)side=-side;
+                for(int i=0;i<6;i++){
+                    var offset=side*((i%2==0?1:-1)*(.42f+i/2*.38f));
+                    var eye=at+offset;
+                    if(Passing278(eye,face,.38f)||Passing278(eye,face,0)||!ClearTalk32(face,eye)||
+                        !ClearTalk32(lastTalk32.eye,eye))continue;
+                    var trial=goal;trial.eye=eye;
+                    trial.turn=Quaternion.FromToRotation(ray,face-eye)*goal.turn;
+                    if(!Heads160Clear(trial,face))continue;
+                    wish+=offset;break;
+                }
+            }
+            aside278=Vector3.MoveTowards(aside278,wish,dt*(wish==Vector3.zero?.85f:3.2f));
+            if(aside278.sqrMagnitude>0){
+                goal.eye+=aside278;
+                goal.turn=Quaternion.FromToRotation(ray,face-goal.eye)*goal.turn;
+            }
+            return goal;
+        }
+
         // Both ends ease against the live view. A stalled frame cannot skip a wall.
         bool StepTalk32(ViewTalk32 goal,float dt){
             var from=lastTalk32.eye;
@@ -410,6 +471,8 @@ namespace Amherst
             blendTime278=Mathf.Min(easeTalk32,blendTime278+dt);
             view.turn*=Quaternion.Euler(-look278.y,look278.x,0);
             var goal=Blend278(startTalk32,view,blendTime278);
+            if(Intro278&&speakerTalk32?.head!=null)
+                goal=ClearApproach278(goal,EyesTalk32(speakerTalk32),dt);
             if(!StepTalk32(goal,dt))return false;
             HoldCamera(lastTalk32.eye,lastTalk32.eye+lastTalk32.turn*Vector3.forward*10,lastTalk32.fov);
             return true;
@@ -428,7 +491,7 @@ namespace Amherst
                     StepTalk32(goal,dt);
                 }
             }
-            if(exitTalk32>=easeTalk32&&lastTalk32.eye==live.eye&&Quaternion.Angle(lastTalk32.turn,live.turn)<.01f&&lastTalk32.fov==live.fov){
+            if(exitTalk32>=easeTalk32&&lastTalk32.eye==live.eye&&Quaternion.Angle(lastTalk32.turn,live.turn)<.1f&&Mathf.Abs(lastTalk32.fov-live.fov)<.001f){
                 KeyOff36();returningTalk32=false;speakerTalk32=null;return;
             }
             lens.transform.SetPositionAndRotation(lastTalk32.eye,lastTalk32.turn);

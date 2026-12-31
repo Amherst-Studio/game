@@ -588,7 +588,7 @@ namespace Amherst
         void Pose(float dt){
             Layer();
             LeafCutOff();
-            if(!walking)steady=false;
+            if(!walking)steady=boomReady278=false;
             if(!walking){move10Live=false;Move10Upright();}
             if(!active72&&walking&&!Move10Active&&!aboard14&&!Bike29Riding&&rooms19Room==null&&!OnThreshold)PropPush();
             var p=walking?parked:player;
@@ -596,7 +596,7 @@ namespace Amherst
             if(motoring)car.SetPositionAndRotation(chassis.transform.position,chassis.transform.rotation);
             else car.SetPositionAndRotation(BoltwoodPosition(p,surfaceRoad,-.012f),BoltwoodRotation(p,walking?parkedHeading:heading,surfaceRoad));
             Wheels(dt);
-            if(rooms19Room!=null&&Rooms19Pose(dt)){RoomEye278(dt);return;}
+            if(rooms19Room!=null&&Rooms19Pose(dt)){RoomEye278(dt);FinishEye278(dt);return;}
             float porch=walking?FrontDeck(player):0;
             float deck=walking?Mathf.Max(Mathf.Max(porch,town.WalkLift(player)),Shelter28Lift(player)):0;
             if(walking&&floor!=null)deck=Mathf.Abs(floor.Across(player))>floor.carriageway*.5f?.19f:0;
@@ -612,7 +612,6 @@ namespace Amherst
             if(OnThreshold)deck=floorLift=thresholdY-data.spans.Position(player,floor,0).y;
             if(walking){
                 var feet278=data.spans.Position(player,floor,deck);
-                if(m10Doll!=null)feet278=m10Doll.doll.hips.position-Vector3.up*.85f;
                 SteadyCamera(dt,ref feet278);
             }
             walker.SetPositionAndRotation(data.spans.Position(player,floor,deck+.009f),Quaternion.Euler(0,bodyAngle*Mathf.Rad2Deg,0));
@@ -627,15 +626,16 @@ namespace Amherst
 #if AMHERST_TESTS
             Hitch36.Current?.Perf132Mark(2);
 #endif
-            if(inspecting){InspectCamera();return;}
+            if(inspecting){InspectCamera();if(walking)FinishEye278(dt);return;}
             float follow=heading+gaze;
             yaw+=Angle(yaw,follow)*(1-Mathf.Exp(-dt*(walking?19:6.8f)));
             if(eyes){
-                lens.transform.SetPositionAndRotation(SafeEye278(anchor278+Vector3.up*(1.648f*PlayerSize)),
+                lens.transform.SetPositionAndRotation(FirstEye278(),
                     Quaternion.Euler(3-pitch*12,yaw*Mathf.Rad2Deg,0));
                 lens.fieldOfView=62;
                 ThresholdView(dt);
                 Guns27Camera(dt,true);
+                FinishEye278(dt);
                 return;
             }
             // The distance of the view follows the speed gently: a crash must not throw the camera forward.
@@ -661,8 +661,7 @@ namespace Amherst
                 maximum=Neighborhood.RidgeRange(pivot,-offset,range,maximum);
                 maximum=Neighborhood.EastRange(pivot,-offset,range,maximum);
                 maximum=Store30.CameraRange(pivot,-offset,maximum);
-                footDistance=Mathf.Min(maximum,footDistance+dt*2.9f);
-                range=footDistance;
+                range=maximum;
             }
             Vector2 camAt=pivot-offset*range;
             if(!hood&&!walking)for(float i=.6f;i<range;i+=.48f){
@@ -708,10 +707,10 @@ namespace Amherst
                 // Boom retraction and shoulder swaps must never steer the reticle.
                 float down=(StrollLift33-StrollAim33)*PlayerSize+pitch-Mathf.Max(0,-pitch-.9f)*1.64f;
                 float tilt278=Mathf.Atan2(down,3.12f*StrollRange33+2.34f)*Mathf.Rad2Deg;
-                lens.transform.SetPositionAndRotation(SafeEye278(eye),Quaternion.Euler(tilt278,yaw*Mathf.Rad2Deg,0));
+                lens.transform.SetPositionAndRotation(eye,Quaternion.Euler(tilt278,yaw*Mathf.Rad2Deg,0));
             }else lens.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(aim-eye));
             lens.fieldOfView=walking?53+4*run32-(event81!=null?5*Mathf.Clamp01(elapsed81*4):0):hood?63:48.5f+v*.25f;
-            if(walking){FinishWalkCamera(dt);ThresholdView(dt);Guns27Camera(dt,false);}
+            if(walking){ThresholdView(dt);Guns27Camera(dt,false);FinishEye278(dt);FinishWalkCamera(dt);}
             else if(hood)Cabin21(dt);
         }
         double lastUpdate,updateStart;

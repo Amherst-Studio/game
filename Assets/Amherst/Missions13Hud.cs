@@ -301,11 +301,12 @@ namespace Amherst
             }
             if(StreetCount278>0)Events16Host.Live.Countdown278(panel,y);
             for(int i=0;i<count;i++){
+                var row=AnswerRect278(count,i);
                 bool marked=i==marked278;
                 string text=stopped?(i==0?"Again":"Leave it"):missions13.Question!=null?missions13.Option(i):
                     candidoAsk278?(i==0?"Help with the carts":"Not now"):Organizer30Open?live23.Option278(i):
                     missions13Offer>=0?(i==0?missions13Yes:missions13No):Events16Host.Live.Option278(i);
-                panel.Block(x,y,580,38,0,marked?Gold:missions13Shade);
+                panel.Block(row.x,row.y,row.width,row.height,0,marked?Gold:missions13Shade);
                 if(!Pad16.UsingPad)panel.Word(Pad16.Text(numbers278[i]),x+14,y,34,38,16,marked?Ink:Gold,"heavy");
                 panel.Word(text,x+48,y,518,38,17,marked?Ink:Milk,"heavy",TextAnchor.MiddleLeft,true);
                 y+=40;
