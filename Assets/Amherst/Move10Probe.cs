@@ -574,10 +574,18 @@ namespace Amherst
                         if(!found||skip-->0)continue;
                         Move10Put(start,Heading(dir));yield return Move10Frames(5);
                         int v=m10Vaults+m10Mantles;float y=m10Y;
-                        m10InDir=dir;m10InJump=true;yield return Move10Frames(30);
-                        m10InRun=true;yield return Move10Frames(30);
-                        m10InDir=default;m10InRun=false;yield return Move10Frames(20);
-                        bool ok=m10Vaults+m10Mantles==v&&!Move10House(player,0)&&Mathf.Abs(m10Y-y)<.5f&&s.Distance(player,out _)>0;
+                        // A run past a tree may step over something low farther on. Only a climb right here counts.
+                        bool climbed=false,elsewhere=false;
+                        m10InDir=dir;m10InJump=true;
+                        for(int f=0;f<80;f++){
+                            if(f==30)m10InRun=true;
+                            if(f==60){m10InDir=default;m10InRun=false;}
+                            var before=player;
+                            yield return null;
+                            if(climbed||elsewhere||m10Vaults+m10Mantles==v)continue;
+                            if(s.Distance(before,out _)<1.2f)climbed=true;else elsewhere=true;
+                        }
+                        bool ok=!climbed&&!Move10House(player,0)&&(elsewhere||Mathf.Abs(m10Y-y)<.5f)&&s.Distance(player,out _)>0;
                         tried++;if(ok)good++;
                         else Debug.Log(Move10F($"AMHERST move10 refusal FAILED {s.source} at ({start.x:F1},{start.y:F1}) now ({player.x:F1},{player.y:F1}) state {m10State} climbs {m10Vaults+m10Mantles-v} rose {m10Y-y:F2} clear {s.Distance(player,out _):F2} past {Vector2.Dot(player-s.c,dir):F2}"));
                         here++;
