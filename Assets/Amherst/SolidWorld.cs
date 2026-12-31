@@ -277,9 +277,6 @@ namespace Amherst
         }
         readonly Dictionary<object,List<Solid8Seg>[]> solid8Kits=new Dictionary<object,List<Solid8Seg>[]>();
 
-#if AMHERST_TESTS
-        internal List<Vector2Int> Solid425Keys()=>new List<Vector2Int>(active.Keys);
-#endif
         internal object Solid8Block(Vector2Int k)=>active.TryGetValue(k,out var b)&&b.tile!=null?b:null;
         internal object Solid8Fabric(Vector2Int k)=>fabric!=null&&fabricLive.TryGetValue(k,out var live)?live.groups:null;
         internal int Solid8Parts(Vector2Int k)=>active.TryGetValue(k,out var b)&&b.tile!=null?b.tile.houses.Count+b.grove.Count:0;

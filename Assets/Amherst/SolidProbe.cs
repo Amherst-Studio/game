@@ -9,6 +9,7 @@ using Debug=UnityEngine.Debug;
 namespace Amherst
 {
     public sealed partial class Neighborhood{
+        internal List<Vector2Int> Solid425Keys()=>new List<Vector2Int>(active.Keys);
         // What the game draws, listed without going through the collision shapes.
         internal void Solid8Objects(Vector2 at,float radius,List<(string kind,Vector2 p,float r,Vector2 normal)> into){
             bool In(Vector2 p)=>(p-at).sqrMagnitude<radius*radius;
@@ -254,6 +255,179 @@ namespace Amherst
             }
             return sawNothing?0:-1;
         }
+        // A grid cell only marks a visit. Keep the actual slide and the walker's memory at each turn.
+        sealed class Pocket444{
+            readonly Homecoming game;
+            readonly Vector2 center;
+            const float Outside=1.6f,Inside=.16f;
+            struct Step{
+                internal Vector2 p,dir,last;
+                internal float side,gone,clear;
+                internal int parent;
+            }
+            readonly List<Step> entry=new List<Step>(1400),exit=new List<Step>(1400);
+            readonly HashSet<Vector2Int> visited=new HashSet<Vector2Int>();
+            readonly HashSet<Vector2Int> outside=new HashSet<Vector2Int>();
+            readonly List<int> reached=new List<int>();
+            internal Pocket444(Homecoming game,Vector2 center){this.game=game;this.center=center;}
+            Step Save(Vector2 p,int parent)=>new Step{p=p,parent=parent,dir=game.walk12Dir,last=game.walk12Last,
+                side=game.walk12Side,gone=game.walk12Gone,clear=game.walk12Clear};
+            void Restore(Step s){
+                game.walk12Dir=s.dir;game.walk12Last=s.last;game.walk12Side=s.side;
+                game.walk12Gone=s.gone;game.walk12Clear=s.clear;
+            }
+            static string Point(Vector2 p)=>FormattableString.Invariant($"({p.x:F3},{p.y:F3})");
+            static string Route(List<Step> path,int i,bool skipStart=false){
+                var points=new List<string>();
+                for(;i>=0;i=path[i].parent)points.Add(Point(path[i].p));
+                if(skipStart)points.RemoveAt(points.Count-1);
+                points.Reverse();
+                return string.Join(">",points);
+            }
+            static Vector2 Aim(int d)=>WorldData.Direction(d*Mathf.PI/8);
+            static Vector2Int Cell(Vector2 p)=>Vector2Int.RoundToInt(p*10);
+            // Keep the original 40-step test for comparison with the old logs.
+            int Rays(Step start,bool ignore,bool all){
+                bool old=game.solid8Ignore;
+                game.solid8Ignore=ignore;
+                int mask=0;
+                try{
+                    for(int d=0;d<16;d++){
+                        Restore(start);
+                        var p=start.p;var dir=Aim(d);
+                        exit.Clear();exit.Add(start);
+                        for(int i=0;i<(all?40:80);i++){
+                            p=game.Solid8Walk(p,dir);
+                            if(!all){
+                                exit.Add(Save(p,i));
+                                if((p-center).sqrMagnitude>=Outside*Outside)break;
+                            }
+                        }
+                        if(all?(p-start.p).magnitude<=.6f:(p-center).sqrMagnitude<Outside*Outside)continue;
+                        mask|=1<<d;
+                        if(!all)break;
+                    }
+                    return mask;
+                }finally{game.solid8Ignore=old;}
+            }
+            void Sample(Vector2 p){
+                var start=new Step{p=p,parent=-1};
+                game.Solid8Explain(("pocket "+Point(p),p,.3f,default));
+                bool free=game.Solid8Free(p)&&game.Solid8Allowed(p,p);
+                int on=Rays(start,false,true),off=Rays(start,true,true);
+                string way=free&&on==0&&Search(start)?Route(exit,exit.Count-1):"-";
+                Debug.Log($"AMHERST solid pocket {Point(p)} free {free} escape masks solid {on:X4} without {off:X4} turn route {way}");
+            }
+            // Search inward from all clear approaches, or outward from one actual arrival.
+            bool Search(Step? arrival){
+                bool inward=!arrival.HasValue;
+                var path=inward?entry:exit;
+                var seen=inward?outside:visited;
+                if(!inward){
+                    seen.Clear();
+                    path.Clear();path.Add(arrival.Value);
+                    seen.Add(default);
+                }
+                var origin=inward?center:arrival.Value.p;
+                for(int i=0;i<path.Count;i++){
+                    var from=path[i];
+                    if(inward){
+                        if((from.p-center).sqrMagnitude>(Outside+.2f)*(Outside+.2f))continue;
+                        if((from.p-center).sqrMagnitude<=Inside*Inside&&!seen.Add(Cell(from.p-center)))continue;
+                    }
+                    for(int d=0;d<16;d++){
+                        Restore(from);
+                        var p=from.p;var dir=Aim(d);
+                        for(int k=0;k<3;k++){
+                            p=game.Solid8Walk(p,dir);
+                            if(inward&&(p-center).sqrMagnitude<=Inside*Inside){
+                                if(p!=from.p){reached.Add(path.Count);path.Add(Save(p,i));}
+                                continue;
+                            }
+                            if(!inward&&(p-center).sqrMagnitude>=Outside*Outside){
+                                path.Add(Save(p,i));return true;
+                            }
+                            if(k<2)continue;
+                            if(inward&&(p-center).sqrMagnitude>(Outside+.2f)*(Outside+.2f))continue;
+                            if(seen.Add(Cell(p-origin)))path.Add(Save(p,i));
+                        }
+                    }
+                }
+                return false;
+            }
+            // A missing tile must not pass as an empty route.
+            bool Panels(){
+                var p=new Vector2(-193.38f,-2877.50f);
+                int n=game.solid8.Query(p,1.1f,game.solid8Found);
+                int mask=0;
+                for(int i=0;i<n;i++){
+                    var s=game.solid8Found[i];
+                    if(s.source!=Solid8Source.Mesh)continue;
+                    float d=s.Distance(p,out _);
+                    if(d<=0&&s.hz>.03f&&s.y0<=game.Solid8Feet(p)+1.5f&&s.y1>=game.Solid8Feet(p)+.4f){
+                        Debug.Log("AMHERST solid pocket filled by a mesh solid");
+                        return true;
+                    }
+                    if(s.circle||s.hz!=.03f||s.walk!=.14f||s.strength!=0)continue;
+                    bool Match(float half,float gap)=>Mathf.Abs(s.hx-half)<.01f&&Mathf.Abs(d-gap)<.02f;
+                    if(Match(.49f,.18f))mask|=1;
+                    if(Match(.54f,.33f))mask|=2;
+                    if(Match(.42f,.55f))mask|=4;
+                    if(Match(.42f,.32f))mask|=8;
+                    if(Match(.67f,.36f))mask|=16;
+                    if(Match(.67f,.59f))mask|=32;
+                }
+                if(mask!=63)Debug.Log($"AMHERST solid pocket missing pond panels, matched mask {mask:X2}/3F");
+                return mask==63;
+            }
+            internal bool Run(bool fixedCase){
+                var saved=Save(default,-1);
+                try{
+                    if(fixedCase){
+                        Sample(new Vector2(-193.38f,-2877.50f));
+                        Sample(new Vector2(-193.41f,-2877.44f));
+                        for(int d=0;d<16;d++)Sample(center+Aim(d)*.1f);
+                    }
+                    for(int d=0;d<16;d++){
+                        var dir=Aim(d);
+                        var p=center+dir*Outside;
+                        for(int j=0;j<12&&!game.Solid8Free(p);j++)p+=dir*.1f;
+                        if(!game.Solid8Free(p)||!game.Solid8Allowed(p,p))continue;
+                        entry.Add(new Step{p=p,parent=-1});
+                    }
+                    int starts=entry.Count;
+                    for(int i=0;i<starts;i++){
+                        Restore(entry[i]);
+                        var p=entry[i].p;var dir=(center-p).normalized;
+                        int parent=i;
+                        for(int k=0;k<80;k++){
+                            p=game.Solid8Walk(p,dir);
+                            if(p==entry[parent].p)break;
+                            entry.Add(Save(p,parent));parent=entry.Count-1;
+                            if((p-center).sqrMagnitude<=Inside*Inside)reached.Add(parent);
+                            else outside.Add(Cell(p-center));
+                        }
+                    }
+                    Search(null);
+                    int worst=0;
+                    string route="-";
+                    foreach(int id in reached){
+                        var start=entry[id];start.parent=-1;
+                        int kind=Rays(start,false,false)!=0?1:Search(start)?2:3;
+                        if(kind<=worst)continue;
+                        worst=kind;
+                        route=Route(entry,id);
+                        if(kind!=3)route+=">"+Route(exit,exit.Count-1,true);
+                        Debug.Log($"AMHERST solid pocket entered at {Point(start.p)}");
+                    }
+                    bool ok=(!fixedCase||Panels())&&starts>0&&worst!=3;
+                    string label=fixedCase?"fence pocket":"sample pocket "+Point(center);
+                    Debug.Log($"AMHERST solid pocket approaches {starts}/16, arrivals {reached.Count}");
+                    Debug.Log($"AMHERST solid probe {label}: reachable {(worst==0?"no":"yes")}, escape {(worst==1?"straight":worst==2?"with turns":"none")}, route {route} {(ok?"PASS":"FAIL")}");
+                    return ok;
+                }finally{Restore(saved);}
+            }
+        }
         IEnumerator SolidProbe(){
             while(!ready||Valley.Frame<30||solid8==null)yield return null;
             Physics.SyncTransforms();
@@ -275,14 +449,21 @@ namespace Amherst
             var notes=new StringBuilder();int noted=0,failNoted=0;
             bool only=Valley.Has("-solidQuick");
             for(int si=0;si<sites.Length;si++){
-                if(only&&si!=0&&si!=6&&si!=10&&si!=12)continue;
-                if(!Walk12Site(si))continue;     // -walk12Sites 1,5: only these, to compare on and off
                 var site=sites[si];
+                bool selected=(!only||si==0||si==6||si==10||si==12)&&Walk12Site(si);
+                if(!selected&&site.name!="pond")continue;
                 Teleport(site.at,0);
                 float began=Time.realtimeSinceStartup;
                 yield return new WaitForSecondsRealtime(2.5f);
                 while((town.Queued>0||kerbside!=null&&!kerbside.Idle(player))&&Time.realtimeSinceStartup-began<45)yield return null;
                 yield return new WaitForSecondsRealtime(1);
+                if(site.name=="pond"){
+                    var pocket=new Vector2(-193.395f,-2877.47f);
+                    Solid8Rebuild(pocket,Vector2.up);
+                    trapTries++;
+                    if(!new Pocket444(this,pocket).Run(true))traps++;
+                    if(!selected)continue;
+                }
                 // Every cell gathered right here, one after another in the live world, against each gathered by itself.
                 foreach(var key in new List<Vector2Int>(solid8.cells.Keys))solid8.Drop(key);
                 Solid8Rebuild(site.at,Vector2.up);
@@ -396,7 +577,7 @@ namespace Amherst
                                 }
                                 return false;
                             }))trapTries--;
-                            else if(!free){Solid8Explain(("trap",p,.3f,default));traps++;if(noted<6){noted++;notes.Append(FormattableString.Invariant($" trap({p.x:F2},{p.y:F2} by {o.kind})"));}}
+                            else if(!free&&!new Pocket444(this,p).Run(false)){Solid8Explain(("trap",p,.3f,default));traps++;if(noted<6){noted++;notes.Append(FormattableString.Invariant($" trap({p.x:F2},{p.y:F2} by {o.kind})"));}}
                         }
                     }
                     if(walk==0&&failNoted<60)Solid8Explain(o);
