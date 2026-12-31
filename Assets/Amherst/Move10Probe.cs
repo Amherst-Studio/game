@@ -338,16 +338,16 @@ namespace Amherst
             return ok;
         }
         bool Move365StreetReady(Vector2Int key)=>kerbside==null||
-            kerbside.cells.TryGetValue(key,out var yard)&&yard.done&&(yard.floors||!town.FabricFloorsReady(key))&&Move321Ready(key);
+            kerbside.cells.TryGetValue(key,out var yard)&&yard.done&&yard.floors&&Move321Ready(key);
         float move10GapWorst;
         readonly List<Move10Spot> move10Spots=new List<Move10Spot>(128);
         IEnumerator Move10FindSpots(){
             move10Spots.Clear();
             for(int a=0;a<move10Areas.Length;a++){
                 yield return Move10Visit(move10Areas[a]);
-                // Wait for the same street-prop readiness Move10Do uses so discovery skips transient props.
+                // Wait for post-floors props and collision so discovery skips transient porch props.
                 var areaKey=Cell(move10Areas[a]);
-                for(int w=0;w<120&&!Move365StreetReady(areaKey);w++)yield return null;
+                for(int w=0;w<360&&!Move365StreetReady(areaKey);w++)yield return null;
                 Solid8Ensure(move10Areas[a],62);
                 Move10Collect(move10Areas[a],55);
                 var taken=new Dictionary<int,int>();
@@ -380,7 +380,7 @@ namespace Amherst
                 Move10Put(spot.start,Heading(spot.dir));
                 var key=Cell(spot.start);
                 var propKey=Cell(spot.centre);
-                for(;waited<120;waited++){
+                for(;waited<360;waited++){
                     if(Move365StreetReady(key)&&(propKey==key||Move365StreetReady(propKey)))break;
                     yield return null;
                 }

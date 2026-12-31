@@ -119,15 +119,17 @@ namespace Amherst
             Swim21Carry(rig,dt);
             if(m10State is M10.Mantle or M10.Vault){
                 rig.body.position+=Vector3.up*swim21Carry;
-                Edge308(rig,clip,t,m10Edge,Hit132World(m10Dir),m10State==M10.Mantle,
-                    m10FromY,arms29Held==0,true,m10Depth,m10ToY,dt,down:player308.Support(folk9Me));
+                bool vault=m10State==M10.Vault;
+                Edge308(rig,clip,t,m10Edge,Hit132World(m10Dir),!vault,
+                    m10FromY,arms29Held==0&&!(vault&&m10NoHands),true,m10Depth,m10ToY,dt,down:player308.Support(folk9Me),
+                    palm:vault&&m10HasPalm?m10Palm:(Vector3?)null);
             }else if(m10State is M10.Lower or M10.Hang)
                 Move10Hung(rig,walker.position,walker.forward,walker.right,Vector3.up,.94f*body.ratio,m10State==M10.Hang?1:t);
             return true;
         }
         bool leap308;
         const float Vault144Height=1.2f;
-        bool Vault144Plant=>m10State==M10.Vault&&!m10Over&&m10TopY-m10FromY>=.48f&&arms29Held==0;
+        bool Vault144Plant=>m10State==M10.Vault&&!m10Over&&!m10NoHands&&m10TopY-m10FromY>=.48f&&arms29Held==0;
         static void Move10Pelvis(CastRig rig,Vector3 to)=>rig.body.position+=to-rig.pelvis.position;
         void Move10Bend(CastRig rig,Vector3 right,float degrees){
             rig.spine.rotation=Quaternion.AngleAxis(degrees,right)*rig.spine.rotation;

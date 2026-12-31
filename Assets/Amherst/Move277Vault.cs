@@ -181,7 +181,7 @@ namespace Amherst
 
         // Match the visible root only. The motor owns the capsule and camera.
         void Edge308(CastRig rig,Folk9Clip clip,float t,Vector3 edge,Vector3 forward,bool climb,
-            float floor,bool hands,bool measure,float depth=9,float? landing=null,float dt=-1,bool guest=false,byte down=0){
+            float floor,bool hands,bool measure,float depth=9,float? landing=null,float dt=-1,bool guest=false,byte down=0,Vector3? palm=null){
             float height=edge.y-floor;
             float phase=climb?clip.ClimbPhase(t,height):t;
             float frame=phase*clip.contact.Length;
@@ -225,7 +225,8 @@ namespace Amherst
                         1-Move10Ease(grip.last,grip.last+8,frame);
                     float weight=lead*rise*fall;
                     if(weight<=0)continue;
-                    var point=Point308(grip,edge,forward,depth,rig.WorldSize);
+                    // Use the planner's chosen palm point when the default right-hand offset missed a narrow top.
+                    var point=!climb&&!grip.left&&palm.HasValue?palm.Value:Point308(grip,edge,forward,depth,rig.WorldSize);
                     if(grip.left){left=weight;lPoint=point;lRelease=fall<.999f;}
                     else{right=weight;rPoint=point;rRelease=fall<.999f;}
                 }

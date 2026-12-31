@@ -29,8 +29,8 @@ namespace Amherst
         float m10Impact,m10Fall,m10Stuck,m10SafeWait,m10SafeY,m10Speed;
         Vector2 m10Vel,m10Last,m10Safe,m10From,m10To,m10Dir;
         float m10FromY,m10ToY,m10TopY,m10Depth;
-        Vector3 m10Edge,m10LandPoint;
-        bool m10HasSafe,m10Over,m10Refused;
+        Vector3 m10Edge,m10LandPoint,m10Palm;
+        bool m10HasSafe,m10Over,m10Refused,m10HasPalm,m10NoHands;
         int m10Resets,m10Jumps,m10Vaults,m10Mantles,m10Refusals,m10Ragdolls;
         float m10LastLandFall;M10 m10LastLandKind;
         // What the keys (or the probe) ask for this frame.
@@ -936,6 +936,8 @@ namespace Amherst
             var edge=player+f*near;
             bool low1=peak<=y+Vault144Height,thin=depth<=(car>0?2.35f:1.1f);
             var vaultEdge=edge;
+            bool hasPalm=false,noHands=false;
+            Vector2 vaultPalm=default;
             if(!asked){
                 // Reject small street fixtures even if a neighboring cap could carry the palm.
                 for(int i=0;i<m10Count;i++){
@@ -965,6 +967,29 @@ namespace Amherst
                     supported=true;
                     if(best==0)break;
                 }
+                // On a narrow top, rail end, or sloped seam, place the palm on the obstacle without shifting the body sideways.
+                if(!supported){
+                    var right=new Vector2(-f.y,f.x);
+                    float bestScore=float.PositiveInfinity;
+                    for(int i=0;i<m10Count;i++){
+                        var cap=m10Near[i];
+                        if(cap.dead||!Move10Climbable(cap)||!Move10Near56(cap,edge,.6f))continue;
+                        for(int k=0;k<2;k++){
+                            var probe=k==0?palm:edge+f*Mathf.Min(.1f,depth*.5f);
+                            float gap=cap.Distance(probe,out var normal);
+                            var at=gap>0?probe-normal*gap:probe;
+                            if(Mathf.Abs(Move10Height(cap,at)-peak)>.03f)continue;
+                            var rel=at-edge;
+                            float along=Vector2.Dot(rel,f),across=Vector2.Dot(rel,right);
+                            // Keep the palm in front of the torso and within natural right-arm reach.
+                            if(near+along<.06f||along>Mathf.Min(depth,.45f)+.15f||across<-.18f||across>.42f)continue;
+                            float score=(at-palm).sqrMagnitude;
+                            if(score<bestScore){bestScore=score;vaultPalm=at;hasPalm=true;supported=true;}
+                        }
+                    }
+                }
+                // Low enough to clear in stride without planting a hand when no shape carries the palm.
+                if(!supported&&rise<=.72f){supported=true;noHands=true;}
                 if(!supported)return Move10Refuse("no support under the vault palm",false);
             }
             if(far>0&&thin&&(low1||depth<.3f)){
@@ -974,6 +999,9 @@ namespace Amherst
                     if(yb<y-2.0f||!Move10Room(b,yb)||!Move10Path(player,b,y)||!Move10Open(b,yb,.6f))continue;
                     m10Over=!low1;
                     Move10Start(M10.Vault,f,vaultEdge,peak,b,yb,low1?Mathf.Lerp(.9f,1.05f,rise/1.15f)+depth*.12f:1.25f+rise*.15f,depth);
+                    m10HasPalm=hasPalm;
+                    m10Palm=new Vector3(vaultPalm.x,peak,-vaultPalm.y);
+                    m10NoHands=noHands;
                     m10Vaults++;
 #if AMHERST_TESTS
                     m10PlanTo=m10To;
@@ -1016,6 +1044,7 @@ namespace Amherst
         }
         void Move10Start(M10 state,Vector2 f,Vector2 edge,float top,Vector2 to,float toY,float length,float depth){
             m10State=state;m10Time=0;m10Length=length;m10Depth=depth;
+            m10HasPalm=m10NoHands=false;
             m10Dir=f;m10From=player;m10FromY=m10Y;m10To=to;m10ToY=toY;m10TopY=top;
             m10Edge=new Vector3(edge.x,top,-edge.y);
             m10Vel=f*Mathf.Min(m10Vel.magnitude,3.6f);
