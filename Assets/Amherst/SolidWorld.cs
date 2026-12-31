@@ -81,7 +81,7 @@ namespace Amherst
         }
     }
 
-    internal struct Solid8Seg{public Vector2 a,b;public float lo,hi;}
+    internal struct Solid8Seg{public Vector2 a,b;public float lo,hi,halfWidth444;}
 
     // Turns drawn triangles into wall segments: the upright faces near ground level,
     // projected to the plan and joined along their lines. Safe on a worker thread.
@@ -151,6 +151,38 @@ namespace Amherst
                 }
             }
         }
+        // The map packs each boulder as 20 faces. Projecting only steep faces leaves a hollow shell.
+        static bool Boulder444(WorldData data,Vector3[] v,List<int> indices,int at,List<Solid8Seg> into){
+            const string faces="ABCBDCDECEFCFACBGDAHBFIAEJFDKEGHLHILIJLJKLKGLGBHHAIIFJJEKKDG";
+            if(at+faces.Length>indices.Count)return false;
+            // DecodeSurface reverses each triangle's winding.
+            int first=indices[at];
+            if(first+60>v.Length||v[first+1]!=v[first+3]||v[first+2]!=v[first+5])return false;
+            Span<Vector3> corners=stackalloc Vector3[12];
+            int count=0;
+            for(int j=0;j<faces.Length;j++){
+                if(indices[at+j]!=first+j+(j%3==1?1:j%3==2?-1:0))return false;
+                int k=faces[j]-'A';
+                if(k==count)corners[count++]=v[first+j];
+                else if(corners[k]!=v[first+j])return false;
+            }
+            Vector2 Map(Vector3 p)=>new Vector2(p.x,-p.z);
+            var mid=(Map(corners[0])+Map(corners[10]))*.5f;
+            var axis=(Map(corners[0])-Map(corners[6])).normalized;
+            var normal=new Vector2(-axis.y,axis.x);
+            float x=0,z=0,lo=float.PositiveInfinity,hi=float.NegativeInfinity;
+            for(int j=0;j<count;j++){
+                var p=Map(corners[j])-mid;
+                x=Mathf.Max(x,Mathf.Abs(Vector2.Dot(axis,p)));
+                z=Mathf.Max(z,Mathf.Abs(Vector2.Dot(normal,p)));
+                lo=Mathf.Min(lo,corners[j].y);hi=Mathf.Max(hi,corners[j].y);
+            }
+            if(x<.35f||z<.1f||x>2||z>2||hi-lo<.32f)return false;
+            float ground=data.Height(mid);
+            if(hi-ground<.42f||lo-ground>1.25f)return false;
+            into.Add(new Solid8Seg{a=mid-axis*x,b=mid+axis*x,halfWidth444=z,lo=lo,hi=hi});
+            return true;
+        }
         public static double WorkerTotal,WorkerWorst;
         public static int WorkerCells;
         public static List<Solid8Seg> Surfaces(WorldData data,Neighborhood.SurfaceBuffers s){
@@ -160,7 +192,10 @@ namespace Amherst
             var v=s.vertices;
             if(s.groups!=null)for(int g=0;g<s.groupCount;g++){
                 var t=s.groups[g];
-                for(int i=0;i+2<t.Count;i+=3)lines.Add(data,v[t[i]],v[t[i+1]],v[t[i+2]]);
+                for(int i=0;i+2<t.Count;i+=3){
+                    if(g==0&&Boulder444(data,v,t,i,into)){i+=57;continue;}
+                    lines.Add(data,v[t[i]],v[t[i+1]],v[t[i+2]]);
+                }
             }else if(s.order!=null)for(int i=0;i+2<s.vertexCount;i+=3)lines.Add(data,v[s.order[i]],v[s.order[i+1]],v[s.order[i+2]]);
             lines.Finish(data,into);
             double ms=watch.Elapsed.TotalMilliseconds;
@@ -359,6 +394,11 @@ namespace Amherst
                     if(Solid8Within(f,s.a,.3f)&&Solid8Within(f,s.b,.3f)){covered=true;break;}
                 }
                 if(covered)continue;
+                if(s.halfWidth444>0){
+                    var delta=s.b-s.a;
+                    Solid8Rect(w,into,source,mid,delta.normalized,delta.magnitude*.5f,s.halfWidth444,s.lo,s.hi,.14f);
+                    continue;
+                }
                 keep[i]=true;
                 if((s.a-s.b).sqrMagnitude>.7f*.7f)continue;
                 for(int e=0;e<2;e++){
