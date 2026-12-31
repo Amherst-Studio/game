@@ -4,30 +4,6 @@ using UnityEngine.UIElements;
 
 namespace Amherst
 {
-    // Edge 6 of toa-9001. Map Y points south. The same frame positions the
-    // interior, the stop, the collision opening, the map pin and the test car.
-    static class MechanicBay
-    {
-        internal static readonly Vector2 Right=new Vector2(2.07f,-12.29f).normalized;
-        internal static readonly Vector2 In=new(Right.y,-Right.x);
-        internal static readonly Vector2 Door=new Vector2(1208.72f,2010.43f)+4.85f*Right;
-        internal static Vector2 At(float x,float z)=>Door+Right*x+In*z;
-        internal static Vector2 Local(Vector2 p)=>new(Vector2.Dot(p-Door,Right),Vector2.Dot(p-Door,In));
-
-        internal static WorldData.Footprint[] Open(FabricBuilding site){
-            // Keep the original perimeter and both adjacent closed doors.
-            var ring=site.ring;
-            if(ring.Length!=8||(ring[6]-At(-4.85f,0)).sqrMagnitude>.001f||
-                (ring[7]-At(7.6131f,0)).sqrMagnitude>.001f)return null;
-            var p=new Vector2[12];
-            Array.Copy(ring,p,7);
-            p[7]=At(-1.92f,0);p[8]=At(-1.92f,9.48f);
-            p[9]=At(1.92f,9.48f);p[10]=At(1.92f,0);p[11]=ring[7];
-            return new[]{new WorldData.Footprint{center=(site.lo+site.hi)*.5f,half=(site.hi-site.lo)*.5f,
-                cos=1,poly=p,radiusAware=true}};
-        }
-    }
-
     // Use the same input order as the drive-up shops. The menu owns Interact before the horn.
     [DefaultExecutionOrder(-95)]
     public sealed class MechanicDrive : MonoBehaviour
@@ -62,13 +38,18 @@ namespace Amherst
         int mechanicPart,mechanicOption,mechanicCost,mechanicCredit,mechanicSnapshot;
         bool mechanicConfirm;
         int mechanicLastFrame;
-        const float MechanicStop=4.85f;
+        MechanicBay bay;
+        float MechanicStop=>bay.Stop;
         const int MechanicRepair=-1;
         static readonly string[] mechanicNames={"Engine","Turbo","Brakes","Tires","Shifts","Manual","Weight","Height","Springs"};
 
-        Vector3 MechanicPoint(float x,float y,float z)=>data.World(MechanicBay.At(x,z))+Vector3.up*y;
+        Vector3 MechanicPoint(float x,float y,float z){
+            var p=data.World(bay.At(x,z));
+            if(bay.Dealer)p.y=town.Floor78;
+            return p+Vector3.up*y;
+        }
         void MechanicBuild(){
-            mechanicRoom=new GameObject("Reliance Auto • Service 02").transform;
+            mechanicRoom=new GameObject(bay.shop+" • Service").transform;
             mechanicRoom.position=MechanicPoint(0,0,5);
             foreach(var x in new[]{-2.15f,1.7f}){
                 var fixture=Node78(mechanicRoom,"Service light",Vector3.zero);
@@ -87,8 +68,9 @@ namespace Amherst
                 mechanicClips=folk9Library.sets[folk9Female[id]];
             }
             if(mechanic==null)return;
-            Vector3 at=MechanicPoint(-2.13f,0,6.34f);
-            var face=MechanicOpen?MechanicBay.At(-1.45f,4.5f):player;
+            float side=bay.ReverseView?1:-1;
+            Vector3 at=MechanicPoint(side*(bay.Dealer?1.5f:2.13f),0,bay.Stop+(bay.Dealer?2.38f:1.49f));
+            var face=MechanicOpen?bay.At(side*1.45f,4.5f):player;
             RaceSteps59(mechanic,at,WorldData.Heading(face-Move10Map(at)),Time.unscaledTime,Time.unscaledDeltaTime,
                 mechanicClips[MechanicOpen?"gestic_talk_relaxed_01":"idle_neutral_01"],0);
         }
@@ -96,18 +78,15 @@ namespace Amherst
         bool MechanicEligible=>WashAvailable&&street13On&&Upgrades20.On&&!Repair128Pending&&
             !Rally21.Is(Body21)&&!loaned78&&upgrades20Forced==null&&upgrades20From!=null;
         bool MechanicParked(Vector2 local)=>Mathf.Abs(local.x)<.94f&&Mathf.Abs(local.y-MechanicStop)<1.43f&&
-            chassis.linearVelocity.magnitude<.43f&&Mathf.Abs(Vector2.Dot(WorldData.Direction(heading),MechanicBay.In))>.9f;
+            chassis.linearVelocity.magnitude<.43f&&Mathf.Abs(Vector2.Dot(WorldData.Direction(heading),bay.In))>.9f;
         bool MechanicSameCar=>MechanicEligible&&Wreck31Active==mechanicOwner&&tune18Key==mechanicKey&&
-            Upgrades20Current==mechanicRecord&&MechanicParked(MechanicBay.Local(player));
+            Upgrades20Current==mechanicRecord&&MechanicParked(bay.Local(player));
         internal void MechanicTick(){
             if(!ready||data==null||!chassis||coop16ServerOn||!valleyOn)return;
-            float d=(player-MechanicBay.Door).sqrMagnitude;
-            if(d>70*70){
-                if(mechanicRoom)MechanicDispose();
-                return;
-            }
+            StreamDoors();
+            if(bay==null)return;
             if(!mechanicRoom)MechanicBuild();
-            if(d<35*35)MechanicStaff();
+            if((player-bay.Door).sqrMagnitude<35*35)MechanicStaff();
             if(MechanicOpen){
                 if(!MechanicSameCar||page!=0||!window16||I3WindowTap(Cmd.Pause)||I3WindowTap(Cmd.Interact)){
                     MechanicClose();return;
@@ -115,7 +94,7 @@ namespace Amherst
                 mechanicMenu.Sync();
                 return;
             }
-            var local=MechanicBay.Local(player);
+            var local=bay.Local(player);
             bool approach=!walking&&motoring&&Mathf.Abs(local.x)<1.97f&&local.y>-.6f&&local.y<9.8f&&GameOwnsInput;
             if(approach){
                 if(!shotCamera||mechanicCamera){
@@ -130,13 +109,18 @@ namespace Amherst
             if(Time.time<mechanicHint)return;
             mechanicHint=Time.time+1.25f;
             string line=parkedHere?Pad16Hints.Either("{Interact} Talk to the mechanic","{Interact} Talk to the mechanic"):
-                local.y<0?"Reliance Auto   /   Drive into the open bay":
+                local.y<0?bay.shop+(serviceDoor.Clear?"   /   Pull into service":"   /   Approach the shutter slowly"):
                 local.y<MechanicStop-1.4f?"Pull forward   /   "+Mathf.CeilToInt(MechanicStop-local.y)+" m to lift":
                 local.y>MechanicStop+1.4f?"Back up to the lift":"Center the car and stop";
             Tell(line,1.35f);
         }
 
         internal void MechanicDispose(){
+            MechanicClearRoom();
+            if(doors!=null)foreach(var door in doors)door?.Dispose();
+            doors=null;serviceDoor=null;bay=null;
+        }
+        void MechanicClearRoom(){
             MechanicClose();
             if(mechanicCamera){ReleaseCamera();mechanicCamera=false;}
             if(mechanicRoom)Destroy(mechanicRoom.gameObject);
@@ -154,8 +138,11 @@ namespace Amherst
             Window16Open(MechanicClose);
             if(!mechanicMenu.Open(transform,"Mechanic","Select a service or part. Confirm to pay.")){Window16Close();return;}
             mechanicCamera=true;
-            HoldCamera(MechanicPoint(-3.76f,1.51f,4.8f),MechanicPoint(0,1.32f,6.15f),58);
+            if(bay.Dealer)HoldCamera(MechanicPoint(-2.37f,1.51f,7.12f),MechanicPoint(.25f,1.32f,9.17f),68);
+            else if(bay.ReverseView)HoldCamera(MechanicPoint(3.32f,1.51f,bay.Stop+.06f),MechanicPoint(2.28f,1.32f,bay.Stop+2.83f),64);
+            else HoldCamera(MechanicPoint(-3.7f,1.51f,bay.Stop-.04f),MechanicPoint(0,1.32f,bay.Stop+1.3f),58);
             var root=mechanicMenu.Root;
+            root.Q<Label>("shop").text=bay.shop.ToUpperInvariant()+"   /   SERVICE";
             root.Q<Label>("vehicle").text=street13Other?StreetName124(street13Type):OwnName78;
             for(int i=0;i<Upgrades20.Parts;i++){
                 int part=i;

@@ -6,7 +6,7 @@
     </ui:VisualElement>
     <ui:VisualElement name="work">
       <ui:VisualElement class="line">
-        <ui:Label text="RELIANCE AUTO    /    BAY 02" class="tag"/>
+        <ui:Label name="shop" text="SERVICE" class="tag"/>
         <ui:Label text="CASH" class="muted"/>
       </ui:VisualElement>
       <ui:VisualElement class="line" name="carline">

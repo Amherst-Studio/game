@@ -91,6 +91,7 @@ namespace Amherst
                     }
                 }
             }
+            BackLane.Parking(lots,count);
             Debug.Log($"AMHERST lots10 ready: {count[(int)Kind.Line]} lines, {count[(int)Kind.Island]} islands, {count[(int)Kind.Pole]} poles, "+
                 $"{count[(int)Kind.Car]} cars, {count[(int)Kind.Corral]} cart returns, {count[(int)Kind.Tree]} trees, {lots.tiles.Count} tiles");
             return lots;
