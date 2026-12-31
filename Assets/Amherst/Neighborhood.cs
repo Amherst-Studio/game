@@ -796,6 +796,8 @@ namespace Amherst
         // Keep the packet reserved and the root hidden until collision and paint agree.
         bool Attach(WorldData.Tile tile,Vector2 player,bool slice=false){
             double until=slice?Time.realtimeSinceStartupAsDouble+.00265:double.PositiveInfinity;
+            // Keep one portion moving even when landing contacts used the whole slice.
+            if(slice&&host!=null&&host.Flight301Solo)until-=System.Math.Min(.002,host.Flight301Spent);
             long t21=Load13.Begin();
             var cell=tile.cell;
             var origin=WorldData.Origin(cell);

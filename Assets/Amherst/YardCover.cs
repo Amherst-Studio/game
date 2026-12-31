@@ -588,7 +588,13 @@ namespace Amherst {
             patchNorth18+=Valley.Wind.z*dt*.28;
             patchSeconds18+=dt;
             Shader.SetGlobalVector(patchFlow18Id,new Vector4((float)patchEast18,(float)patchNorth18,(float)patchSeconds18,0));
+#if AMHERST_TESTS
+            long take301=Load13.Begin();
+#endif
             Patches21Take();
+#if AMHERST_TESTS
+            Load13.End(Load13.Flight301Take,take301);
+#endif
             Load13.Hitch130Begin(Load13.Hitch130Grass);
             Grass18Draw(cam);
             Load13.Hitch130End(Load13.Hitch130Grass);
@@ -607,11 +613,25 @@ namespace Amherst {
             float litterFar=Mathf.Lerp(18,30,quality);
             // High above the ground there is nothing to see of a few centimetres.
             float height=eye.y-Data.Height(eyeMap);
+            bool flight=host!=null&&host.Flight301Solo;
+            // Start the same beds during descent, before litter enters view.
+            if(height<=18||flight&&height<45){
+                yardClock.Restart();
+#if AMHERST_TESTS
+                long beds301=Load13.Begin();
+#endif
+                PlantCells(eyeMap,flight);
+#if AMHERST_TESTS
+                Load13.End(Load13.Flight301Beds,beds301);
+#endif
+            }
             if(height>18){YardBedsDraw(eye,cam);return;}
+#if AMHERST_TESTS
+            long litter301=Load13.Begin();
+#endif
             var focus=eyeMap+(flat.sqrMagnitude>.01f?flat.normalized*3:Vector2.zero);
-            PlantCells(eyeMap);
             // Make the missing patches, nearest first, within a time budget.
-            yardClock.Restart();
+            if(!flight)yardClock.Restart();
             // The descent gives nearby patches several frames to fill in, nearest first.
             float budget=yardHurry==0?.45f:host!=null&&host.Flying44?1.5f:5f;
             bool workers=patches21&&yardHurry==0&&(yardCrew21==null||yardCrew21.missed<3);
@@ -652,8 +672,14 @@ namespace Amherst {
                 }
             }
             yardBuildMs+=yardClock.Elapsed.TotalMilliseconds;
+#if AMHERST_TESTS
+            Load13.Next(Load13.Flight301Litter,ref litter301);
+#endif
             FlushCover();
             YardBedsDraw(eye,cam);
+#if AMHERST_TESTS
+            Load13.End(Load13.Flight301Cover,litter301);
+#endif
             if(yardPatches.Count>420){
                 yardGone.Clear();
                 foreach(var p in yardPatches)if(((Vector2)p.Key*4-focus).sqrMagnitude>(litterFar+14)*(litterFar+14))yardGone.Add(p.Key);
@@ -699,7 +725,7 @@ namespace Amherst {
 
         // ------------------------------------------------------------ foundation planting
         // One record cell a frame: shrubs and mulch along the fronts of its houses.
-        void PlantCells(Vector2 eye){
+        void PlantCells(Vector2 eye,bool flight){
             if(fabric==null)return;
             var home=WorldData.Cell(eye);
             for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
@@ -714,7 +740,8 @@ namespace Amherst {
                 }
                 if(!bed.done){
                     if(patches21&&yardHurry==0&&(yardCrew21==null||yardCrew21.missed<3))return;
-                    while(bed.steps.MoveNext()){}
+                    while(bed.steps.MoveNext())
+                        if(flight&&yardClock.Elapsed.TotalMilliseconds>=.75)return;
                 }
                 bedsJob21=null;
                 cellBeds[key]=new CellBeds{source=live.nearMesh,items=bed.items};

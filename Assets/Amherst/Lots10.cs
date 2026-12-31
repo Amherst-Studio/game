@@ -674,10 +674,19 @@ namespace Amherst
             if(jumped||Mathf.Abs(Mathf.DeltaAngle(hour*15,lots10Hour*15))>15){lots10Share=share;lots10Hour=hour;lots10Stale=true;host.Lots10Resolid();}
             lots10Paint.SetFloat("_Smoothness",stripeFinish.GetFloat("_Smoothness"));
             var centre=Lots10.At(at);
+#if AMHERST_TESTS
+            long lots301=Load13.Begin();
+#endif
             Lots10Stream(centre,jumped);
+#if AMHERST_TESTS
+            Load13.Next(Load13.Flight301Lots,ref lots301);
+#endif
             Lots10Stand(at);
             if((lots10Wait--<=0&&lots10Stale)||(at-lots10From).sqrMagnitude>6*6){lots10Wait=12;Lots10Gather(at);}
 
+#if AMHERST_TESTS
+            Load13.End(Load13.Flight301Gather,lots301);
+#endif
             foreach(var car in lots10Near)
                 if(!car.gone)fleet.Add(car.type,car.pose,car.paint,false,false,0,eye,planes);
             Lots10FarInView(eye);

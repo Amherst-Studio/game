@@ -50,7 +50,10 @@ namespace Amherst {
             Steps268Yard=177,Steps268Lots=178,Steps268River=179,Steps268Footprints=180,
 #if AMHERST_TESTS
             Flight259ToStream=181,Flight259Apron=182,Flight259Gather=183,Flight259Publish=184,
-            Flight259Paving=185,Flight259Renderer=186,Flight259Scan=187,Flight259Resume=188,Count=189;
+            Flight259Paving=185,Flight259Renderer=186,Flight259Scan=187,Flight259Resume=188,
+            Flight301Solid=189,Flight301Take=190,Flight301Beds=191,Flight301Fronts=192,
+            Flight301Walks=193,Flight301Park=194,Flight301Lots=195,Flight301Gather=196,
+            Flight301Litter=197,Flight301Cover=198,Flight301Routine=199,Flight301Outfits=200,Count=201;
 #else
             Count=181;
 #endif
@@ -80,7 +83,9 @@ namespace Amherst {
             "attach-yard","attach-lots","attach-river","attach-footprints"
 #if AMHERST_TESTS
             ,"late-to-stream","door-apron","solid-gather","solid-publish","paving-buffers","paving-renderer",
-            "Step162Aprons-scan","Switch30Run-MoveNext"
+            "Step162Aprons-scan","Switch30Run-MoveNext",
+            "flight-solid","nature-take","nature-beds","yard-fronts","yard-walks","folk-park","lots-stream","lots-gather",
+            "nature-litter","nature-cover","folk-routine","folk-outfits"
 #endif
         };
 #if AMHERST_TESTS

@@ -127,9 +127,17 @@ namespace Amherst {
         int flight259Heavy=-1;
         internal bool Flight259Cut=>flight259Heavy==Time.frameCount;
         float Switch30End=>Switch30Near?.7f:Switch30Up+Switch30Cross+Switch30DownTime;
-        // Near is fixed at takeoff. Resume full updates before a long flight reaches street level.
-        bool Flight275High=>Flying44&&!Coop16Runs&&Switch30Clock>=.48f&&
+        internal bool Flight301Solo=>Flying44&&!Coop16Runs;
+        // Resume full updates before a long flight reaches street level.
+        internal bool Flight275High=>Flight301Solo&&Switch30Clock>=.48f&&
             Switch30End-Switch30Clock>.48f*Switch30DownTime/Switch30Up;
+        int flight301Charged=-1;
+        double flight301Spent;
+        internal double Flight301Spent=>flight301Charged==Time.frameCount?flight301Spent:0;
+        void Flight301Charge(double start){
+            flight301Spent=Flight301Spent+(Time.realtimeSinceStartupAsDouble-start);
+            flight301Charged=Time.frameCount;
+        }
         bool flight275FolkTurn;
         float flight275Folk,flight275Traffic,flight275Kerb;
         int flight275Cars;
@@ -157,15 +165,20 @@ namespace Amherst {
             }
             float held=flight275Traffic;
             flight275Traffic=0;
+            // After the cut, traffic and the new street furniture share the same turn.
+            double start=Flight275High&&traveler==Switch30Target?Time.realtimeSinceStartupAsDouble:0;
             if(held+dt>.066f){TrafficTick(held);held=0;}
             TrafficTick(dt+held);
+            if(start>0)Flight301Charge(start);
         }
 
         void Flight275Kerb(float dt){
             if(Flight275High&&flight275FolkTurn&&dt>0){flight275Kerb+=dt;return;}
             float held=flight275Kerb;
             flight275Kerb=0;
+            double start=Flight275High?Time.realtimeSinceStartupAsDouble:0;
             KerbsideLate(dt+held);
+            if(start>0)Flight301Charge(start);
         }
 
         bool Switch30Park(){
@@ -341,8 +354,17 @@ namespace Amherst {
                 }
             }
             // Have the existing solid worker gather the parked car's neighbors before the cut.
-            if(Switch30Landing31&&Flying44&&!Coop16Runs&&solid8!=null&&t<Switch30Up&&!Flight259Cut)
+            if(Switch30Landing31&&Flight301Solo&&solid8!=null&&t<Switch30Up&&!Flight259Cut){
+                double start=Time.realtimeSinceStartupAsDouble;
+#if AMHERST_TESTS
+                long warm=Load13.Begin();
+#endif
                 Solid8Ensure(Switch30Lives[Switch30Target].car,62,1);
+#if AMHERST_TESTS
+                Load13.End(Load13.Flight301Solid,warm);
+#endif
+                Flight301Charge(start);
+            }
             if(!Switch30Near&&traveler!=Switch30Target&&t>=Switch30Up){
                 if(!town.Switch30Ground(Switch30Stream)&&Switch30Wait<4){
                     Switch30Wait=Mathf.Min(4,Switch30Wait+dt);t=Switch30Up;

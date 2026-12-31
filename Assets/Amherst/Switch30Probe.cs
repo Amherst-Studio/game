@@ -663,7 +663,7 @@ namespace Amherst {
         internal struct Flight259Peak {
             internal int frame;
             internal float clock,ms;
-            internal double update,late;
+            internal double update,late,stream,attach,kerb,lots,folk,traffic,nature,solid;
             string step;
             double cost;
             internal void Consider(string label,double elapsed){
@@ -671,7 +671,8 @@ namespace Amherst {
                 step=label;cost=elapsed;
             }
             public override string ToString()=>
-                $"frame={frame} at={clock:F3}s {ms:F2}ms step={step??"unmarked"}/{cost:F2}ms scriptsMs={update:F2} lateScriptsMs={late:F2}";
+                $"frame={frame} at={clock:F3}s {ms:F2}ms step={step??"unmarked"}/{cost:F2}ms scriptsMs={update:F2} lateScriptsMs={late:F2}"+
+                $" stream={stream:F2} attach={attach:F2} kerb={kerb:F2} lots={lots:F2} folk={folk:F2} traffic={traffic:F2} nature={nature:F2} solid={solid:F2}";
         }
         readonly Flight259Peak[] flight259Top=new Flight259Peak[3];
         void Flight259Rank(float ms,Hitch36 hitch){
@@ -684,12 +685,28 @@ namespace Amherst {
             var peak=new Flight259Peak{frame=Time.frameCount,clock=Switch30Clock,ms=ms};
             hitch.Flight259Phase(ref peak);
             var parts=Load13.Ms;
+            peak.stream=parts[Load13.Stream];peak.attach=parts[Load13.Attach];
+            peak.kerb=parts[Load13.SysLate+6];peak.lots=parts[Load13.DrawLots];
+            peak.folk=parts[Load13.SysTick+2];peak.traffic=parts[Load13.SysTick+3];
+            peak.nature=parts[Load13.DrawNature];peak.solid=parts[Load13.SolidCell];
             for(int k=0;k<Load13.Count;k++){
                 // Rank individual steps, excluding totals and queue counts.
                 if(k==Load13.Attach||k>=Load13.Stream&&k<=Load13.Late||k==Load13.Hitch130Stream||
                     k>=Load13.Hitch130NewBuffer&&k<Load13.Hitch131Early||
                     k==Load13.FlightArrive||k==Load13.FlightReset)continue;
                 double part=parts[k];
+                if(k==Load13.SysTick+2){
+                    for(int j=Load13.FolkRaster;j<=Load13.FolkPublish;j++)part-=parts[j];
+                    part-=parts[Load13.Flight301Park]+parts[Load13.Flight301Routine]+parts[Load13.Flight301Outfits];
+                }
+                if(k==Load13.DrawNature)part-=parts[Load13.Hitch130Grass]+parts[Load13.Hitch130Under]+parts[Load13.Flight301Take]+
+                    parts[Load13.Flight301Beds]+parts[Load13.Flight301Litter]+parts[Load13.Flight301Cover];
+                if(k==Load13.Hitch130Grass)part-=parts[Load13.Hitch130GrassTake];
+                if(k==Load13.Hitch130Under)part-=parts[Load13.Hitch130UnderTake];
+                if(k==Load13.DrawLots)part-=parts[Load13.Flight301Lots]+parts[Load13.Flight301Gather];
+                if(k==Load13.Steps268Yard)part-=parts[Load13.Flight301Fronts]+parts[Load13.Flight301Walks];
+                if(k==Load13.Hitch131Control)part-=parts[Load13.Flight301Solid];
+                if(k==Load13.Flight301Solid)part-=parts[Load13.Flight259Gather]+parts[Load13.Flight259Publish];
                 if(k==Load13.FlightStart)part-=parts[Load13.FlightFloor];
                 if(k==Load13.AttachMesh)part-=parts[Load13.Hitch131Front]+parts[Load13.Hitch131Upload];
                 if(k==Load13.AttachPages)
