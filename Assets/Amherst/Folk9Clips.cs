@@ -215,6 +215,10 @@ namespace Amherst
             showns=pose.count;
             System.Array.Copy(next,shown,showns);
         }
+        // A start ends exactly in a frame of the loop it leads to. It fades out as that loop, not frozen in its last frame.
+        internal void Continue(Folk9Clip ended,Folk9Clip loop,float strides){
+            for(int i=0;i<showns;i++)if(shown[i].clip==ended){shown[i].clip=loop;shown[i].phase=loop.Phase(strides);}
+        }
         // Contact follows the visible clip through a reversal, including interrupted fades.
         internal byte Anim124Contact(Folk9Pose pose,byte down){
             if(!Blending48||pose.count==0)return down;

@@ -71,7 +71,7 @@ namespace Amherst
                 return turn.TurnPhase(turned/turnAngle);
             }
 
-            void Transition(Folk9Library.Set set,ref Folk9Gait gait,float speed,float metres,float size,
+            void Transition(Folk9Library.Set set,Folk9Fade fade,ref Folk9Gait gait,float speed,float metres,float size,
                 float dt,bool wants,bool fast){
                 if(wants&&speed>.01f&&step is Step20.Rest or Step20.Stop){
                     bool other=gait.contact==1;
@@ -95,7 +95,11 @@ namespace Amherst
                 else phase=Mathf.Max(phase,target);
                 if(start)gait.phase=edge.StrideAt(phase);
                 if(phase<1)return;
-                if(start)gait.phase=edge.exitPhase;
+                if(start){
+                    gait.phase=edge.exitPhase;
+                    bool run=edge==set.clips["own_run_start"]||edge==set.clips["own_run_start_other"];
+                    fade.Continue(edge,set.clips[run?"own_jog":"own_walk"],gait.phase);
+                }
                 else{idleB=false;rest=0;}
                 step=start?Step20.Move:Step20.Rest;
                 edge=null;
@@ -148,7 +152,7 @@ namespace Amherst
                 }else if(priorTurn!=null){
                     gait.phase=priorTurn.exitPhase;
                     step=wants?Step20.Move:Step20.Rest;
-                }else Transition(set,ref gait,speed,metres,size,dt,wants,fast);
+                }else Transition(set,fade,ref gait,speed,metres,size,dt,wants,fast);
                 previousSpeed=speed;
                 if(peer!=null)gait.phase=peer.phase;
 
