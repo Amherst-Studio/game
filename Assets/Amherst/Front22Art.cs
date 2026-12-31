@@ -79,6 +79,7 @@ namespace Amherst {
             m.SetTexture("_BaseMap",map);m.SetColor("_BaseColor",Color.white);
             return m;
         }
+        bool importedHose;
         internal void Build(KerbsideProps kerb=null){
             paints=new Texture2D(colours.Length,1,TextureFormat.RGBA32,false){filterMode=FilterMode.Point};
             for(int i=0;i<colours.Length;i++){
@@ -96,7 +97,7 @@ namespace Amherst {
                     const string path="Props29/HoseReel/HoseReel";
                     var model=Resources.Load<GameObject>(path);
                     if(model)foreach(var part in model.GetComponentsInChildren<MeshFilter>(true))
-                        if(part.name.EndsWith("_LOD0"))mesh[(int)id]=Object.Instantiate(part.sharedMesh);
+                        if(part.name.EndsWith("_LOD0")){mesh[(int)id]=part.sharedMesh;importedHose=true;}
                     if(!mesh[(int)id]){Debug.LogError("Missing "+path);return;}
                 }else mesh[(int)id]=borrowed?kerb.field.Near((int)kind):KerbsideKit.Build(kind,false);
                 var source=borrowed?kerb.field.Look((int)kind):kind==KerbsideKit.Kind.HoseReel?
@@ -380,7 +381,7 @@ namespace Amherst {
             for(int i=0;i<pages.Length;i++)Track(i,null);
             fixtures.Dispose();air.Dispose();fabric.Dispose();
             for(int i=0;i<mesh.Length;i++){
-                if(i==(int)Part.Bench||IsSign((Part)i)||i==(int)Part.TV||i==(int)Part.Warm||borrowed&&i>=(int)Part.Hose&&i<=(int)Part.Table)continue;
+                if(i==(int)Part.Bench||IsSign((Part)i)||i==(int)Part.TV||i==(int)Part.Warm||borrowed&&i>=(int)Part.Hose&&i<=(int)Part.Table||importedHose&&i==(int)Part.Hose)continue;
                 if(mesh[i])Object.Destroy(mesh[i]);
             }
             Object.Destroy(scheduleAtlas);Object.Destroy(scheduleInk);Object.Destroy(scheduleFade);
