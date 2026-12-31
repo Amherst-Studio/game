@@ -137,6 +137,10 @@ namespace Amherst
             }
             if(Mathf.Abs(want-c.target71)>.1f&&ClearLane71(c,want,opposing&&want>0))c.target71=want;
         }
+#if AMHERST_TESTS
+        // 1: every driver on a parked street wants the most sway toward the parked cars. 2: and is let.
+        readonly int sway17=Valley.Has("-sway17Free")?2:Valley.Has("-sway17")?1:0;
+#endif
         void LaneStep71(Neighbor c,float meters,float dt){
             if(c.curving||c.duty22!=Duty22.None||c.bus30Leg>=0||WorldData.OnMain(c.road.id))return;
             if(meters<=0||c.manners22.move!=Move22.Lane)return;
@@ -164,6 +168,16 @@ namespace Amherst
                 wander=wave*Mathf.Lerp(.1f,.25f,Valley.Hash01(c.uid,722))+.12f*(Valley.Hash01(c.uid,723)-.5f);
                 var nextDir=(c.road.points[c.to]-c.position).normalized;
                 wander*=Mathf.Clamp01(1-5*(nextDir-c.forward).magnitude);
+            }
+            var parked17=data.parking17?.Of(c.road.id);
+            if(parked17!=null){
+                // A row of parked cars leaves about a third of a meter: sway only away from it.
+                int row=parked17.side*c.step;
+#if AMHERST_TESTS
+                if(sway17>0)wander=.31f*row;
+                if(sway17<2)
+#endif
+                if(wander*row>0)wander=0;
             }
             float drift=Mathf.MoveTowards(c.drift71,wander,Mathf.Min(meters*.06f,dt*(c.uid%11==0?.85f:.23f)));
             if(Mathf.Abs(delta)>.08f&&Obstacle22(c,c.lane+new Vector2(-c.forward.y,c.forward.x)*(c.shift71-next+drift-c.drift71),c.forward))return;
