@@ -387,10 +387,13 @@ namespace Amherst
         // high speed hit never catches a rigid post for one network round trip.
         readonly Dictionary<long,(Solid8Shape shape,double until)> post30Pending=new();
         readonly List<long> post30Expired=new();
-        bool Post30Claim(Solid8Shape s,Vector2 velocity){
-            if(post30Pending.ContainsKey(s.Key))return false;
+        void Post30Wait(Solid8Shape s){
             post30Pending[s.Key]=(s,Coop16Now+2);
             if(s.slot>=0)solid8Pool[Solid8Kind(s)][s.slot].t.gameObject.SetActive(false);
+        }
+        bool Post30Claim(Solid8Shape s,Vector2 velocity){
+            if(post30Pending.ContainsKey(s.Key))return false;
+            Post30Wait(s);
             var w=Coop16Begin16(C16Broke30);
             w.Fixed32(s.c.x,100);w.Fixed32(s.c.y,100);w.U16((int)s.source|(s.give<<8));
             w.Fixed16(velocity.x,100);w.Fixed16(velocity.y,100);Coop16Send(w);
@@ -506,12 +509,20 @@ namespace Amherst
             float pay=0;
             for(int i=0;i<n;i++){
                 var s=give30Found[i];
-                if(s.give==Give30None||s.dead||!Solid8RectHit(s,mid,forward,halfLong+ahead*.5f,halfWide+.02f))continue;
+                bool display=s.source==Solid8Source.Prop&&s.element==Props124.Element&&s.strength>0;
+                if((s.give==Give30None&&!display)||s.dead||!Solid8RectHit(s,mid,forward,halfLong+ahead*.5f,halfWide+.02f))continue;
                 if(!float.IsNaN(height)&&(s.y1<height-.5f||s.y0>height+2))continue;
-                if(!Break30(s.c,s.source,s,velocity,tell))continue;
-                hydrant83=s.give==Give30Hydrant;
-                // The bolts shear. Transfer horizontal momentum to the loose post.
-                float kg=Give30Mass[s.give];
+                // Release light displays before the bumper can report a rigid crash.
+                float kg;
+                if(display){
+                    kg=Solid8PropMass(s);
+                    var slot=s.slot>=0?solid8Pool[Solid8Kind(s)][s.slot]:null;
+                    if(!Solid8LooseHit(s,slot?.breakable,new Vector3(velocity.x,0,-velocity.y)*kg))continue;
+                }else{
+                    if(!Break30(s.c,s.source,s,velocity,tell))continue;
+                    hydrant83=s.give==Give30Hydrant;
+                    kg=Give30Mass[s.give];
+                }
                 pay+=(pace-pay)*kg/(mass+kg);
             }
             return pay;

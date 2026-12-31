@@ -1106,6 +1106,7 @@ namespace Amherst
             if(solid8==null)return;
             var at=Coop29At(t);
             long key=Solid8Shape.KeyAt(at,t.data);
+            post30Pending.Remove(key);
             if(!add){if(!coop29PrivateBreaks.Contains(key))solid8.broken.Remove(key);return;}
             if(solid8.broken.Contains(key))return;
             var s=Coop29Breakable(at,t.data);
@@ -1122,18 +1123,20 @@ namespace Amherst
             var s=b.shape;
             // Give-way posts have a velocity sweep and an authoritative break of their own.
             if(s.give!=Give30None){b.broken=false;return;}
-            if(coop16On){
-                if(coop16Client){
-                    b.broken=false;
-                    int kind=s.source==Solid8Source.Prop&&Street20IsBin(s.element)?Street20BinReport:4;
-                    Coop29Ask(Coop29Break,kind,Mathf.RoundToInt(Mathf.Atan2(impulse.x,impulse.z)*10000)&65535,s.c,(int)s.source,null);
-                    return;
-                }
-                Coop29ThingAdd(4,s.c,0,Mathf.Atan2(impulse.x,impulse.z),(int)s.source);
-                return;
-            }
-            Coop29BreakShape(s,b,impulse,point82:point);
+            if(coop16Client)b.broken=false;
+            Solid8LooseHit(s,b,impulse,point);
         }
+        bool Solid8LooseHit(Solid8Shape s,SolidBreakable b,Vector3 impulse,Vector3? point=null){
+            if(!coop16On)return Coop29BreakShape(s,b,impulse,point82:point);
+            float yaw=Mathf.Atan2(impulse.x,impulse.z);
+            if(!coop16Client)return Coop29ThingAdd(4,s.c,0,yaw,(int)s.source)!=0;
+            if(post30Pending.ContainsKey(s.Key))return false;
+            int kind=s.source==Solid8Source.Prop&&Street20IsBin(s.element)?Street20BinReport:4;
+            if(!Coop29Ask(Coop29Break,kind,Mathf.RoundToInt(yaw*10000)&65535,s.c,(int)s.source,null))return false;
+            if(s.source==Solid8Source.Prop&&s.element==Props124.Element)Post30Wait(s);
+            return true;
+        }
+        static float Solid8PropMass(Solid8Shape s)=>Mathf.Clamp(s.strength*.03f,4,45);
         bool Coop29BreakShape(Solid8Shape s,SolidBreakable b,Vector3 impulse,bool impact76=true,Vector3? point82=null){
             if(!town.Solid8Hide(s,out var mesh,out var material,out var crown,out var leaves,out var drawn,out var whole))return false;
             if(impact76)Broken82(s,point82??(Vector3)drawn.GetColumn(3),impulse.magnitude/Mathf.Max(20,s.strength*.05f));
@@ -1181,7 +1184,7 @@ namespace Amherst
             }else{
                 box.center=mesh.bounds.center;
                 box.size=Vector3.Max(mesh.bounds.size,new Vector3(.05f/scale.x,.05f/scale.y,.05f/scale.z));
-                mass=Mathf.Clamp(s.strength*.03f,4,45);
+                mass=Solid8PropMass(s);
             }
             var body=go.AddComponent<Rigidbody>();
             body.interpolation=RigidbodyInterpolation.Interpolate;

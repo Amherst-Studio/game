@@ -428,13 +428,16 @@ namespace Amherst
             if(auditTarget==null){auditTarget=TestPicture(1920,1080);lens.targetTexture=auditTarget;}
             trafficNone=true;ResetTraffic();SolidClear();
             crash8Scripted=false;board18Shown=true;
-            for(int id=first;id<Neighborhood.Shapes18;id++){
-                if(first==Cars18.Juniper124)Street13CarsDispose();
+            // Run an original sedan on the same pad with the same door timing.
+            bool dealerRun=first==Cars18.Juniper124;
+            for(int index=dealerRun?first-1:first;index<Neighborhood.Shapes18;index++){
+                int id=index<first?Cars18.Sedan:index;
+                if(dealerRun)Street13CarsDispose();
                 string key=id==-2?"coupe":id==-1?"gt":"street"+id;
                 Course18Take(id);
                 Place(Crash8At(20,0),Heading(crash8Along));town.Stream(player,true);
                 yield return Settle(20);
-                if(first==Cars18.Juniper124){street13OwnMap=player+crash8Along*30;street13OwnHeading=heading;street13OwnDeck=null;}
+                if(dealerRun){street13OwnMap=player+crash8Along*30;street13OwnHeading=heading;street13OwnDeck=null;}
                 speed=0;hood=cockpit=false;
                 float before=Time.captureDeltaTime;Time.captureDeltaTime=1/30f;
                 for(int i=0;i<30;i++)yield return null;
@@ -460,6 +463,11 @@ namespace Amherst
                     HoldCamera(p+r*new Vector3(-4.6f,1.7f,2.4f),p+r*new Vector3(-.5f,.75f,-.1f),50);
                     castTaps.Add(Key.F);yield return null;castTaps.Remove(Key.F);
                     bool started=Playing55;
+                    if(dealerRun&&started&&way==0){
+                        var body=Cars18.Body(id);
+                        var target=motion52.Local(walker.position);
+                        Debug.Log($"COURSE18 {key} seat {body.Seat:F3}, stand {body.Stand:F3}, door stance {board18Stand:F3}, walker {target:F3}");
+                    }
                     float open=0,left=0,most=0,hipAt=0,time=0,limb=0,limbAt=0;int frames=0;Vector3 last=default;
                     var sides=new[]{activePerson.left,activePerson.right};var bent=new Quaternion[8];
                     while(Playing55&&frames<120){

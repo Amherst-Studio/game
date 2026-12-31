@@ -1046,6 +1046,12 @@ namespace Amherst
             Lots10Trees(block);
             FortCrossing(block);
             RiverAtlasTile(block);
+            // Island trees arrive after the yard filter. Clear them before indexing trunks.
+            bool dealer=DealerLot78.NearPlants124(origin+Vector2.one*(WorldData.Size*.5f),WorldData.Size*.75f);
+            if(dealer)for(int i=block.grove.Count-1;i>=0;i--){
+                var m=block.grove[i].pose;
+                if(DealerLot78.ClearPlants124(new Vector2(m.m03,-m.m23)))block.grove.RemoveAt(i);
+            }
             // Wild crowns over a sidewalk can be culled by StampMargins.
             // Keep placement order and geometry unchanged. Reconcile only
             // the orchard footprints appended above, after all filtering.
@@ -1055,7 +1061,7 @@ namespace Amherst
                 var local=(p-origin)*2;
                 int at=4*(1+Mathf.FloorToInt(local.x)+290*(1+Mathf.FloorToInt(local.y)));
                 var mask=tile.walkField;
-                if((mask==null||(mask[at+1]&1)==0&&mask[at+2]<65&&mask[at+3]<65)&&!GroundworkRoot(tile.ground,p-origin)&&!Rally21Root(p)&&!FortCleared(p))continue;
+                if((mask==null||(mask[at+1]&1)==0&&mask[at+2]<65&&mask[at+3]<65)&&!GroundworkRoot(tile.ground,p-origin)&&!Rally21Root(p)&&!FortCleared(p)&&(!dealer||!DealerLot78.ClearPlants124(p)))continue;
                 bool present=false;
                 foreach(var tree in block.grove){
                     if(tree.pose.m03!=p.x||tree.pose.m23!=-p.y)continue;

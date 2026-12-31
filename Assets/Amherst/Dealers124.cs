@@ -131,8 +131,8 @@ namespace Amherst
             return lot;
         }
 
-        internal static bool Reserve124(Vector2 p){
-            foreach(var shop in dealers124)if((shop.center-p).sqrMagnitude<900&&shop.InRow(p,2.6f))return true;
+        internal static bool Reserve124(Vector2 p,float pad=2.6f){
+            foreach(var shop in dealers124)if((shop.center-p).sqrMagnitude<900&&shop.InRow(p,pad))return true;
             return false;
         }
         internal static bool Block124(Vector2 p,float pad){

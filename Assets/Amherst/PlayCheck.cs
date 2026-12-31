@@ -578,7 +578,7 @@ namespace Amherst
             if(Valley.Has("-pieces33Probe")){yield return ShotGuard(Pieces33Probe());Application.Quit();yield break;}
             if(Valley.Has("-cars20Probe")){yield return ShotGuard(Cars20Probe());Application.Quit();yield break;}
             if(Valley.Has("-cars128Probe")){yield return ShotGuard(Cars128Probe());Application.Quit(cars128Passed?0:3);yield break;}
-            if(Valley.Has("-cars124Probe")){yield return ShotGuard(Cars124Probe());Application.Quit(course18Pass==6&&course18Fail==0?0:3);yield break;}
+            if(Valley.Has("-cars124Probe")){yield return ShotGuard(Cars124Probe());Application.Quit(course18Pass==7&&course18Fail==0?0:3);yield break;}
             if(Valley.Has("-course18Probe")){yield return ShotGuard(Course18Probe());Application.Quit();yield break;}
             if(Valley.Has("-crashFirst")){yield return ShotGuard(Crash16First());Application.Quit();yield break;}
             if(Valley.Has("-dents184Pictures")){yield return ShotGuard(Dent184Pictures());Application.Quit(dent184PicturesDone?0:3);yield break;}

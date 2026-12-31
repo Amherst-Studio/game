@@ -100,7 +100,7 @@ namespace Amherst
                     ParkPhysics();walking=false;floor=null;
                     player=parked=lastPose=from;
                     heading=parkedHeading=WorldData.Heading(along);speed=14;
-                    float passed=0;
+                    float passed=0,engine=Wreck31Current?.engine??0;
                     bool shot=false;
                     for(int i=0;i<190;i++){
                         Motor(.01f,0,0,false);
@@ -116,11 +116,12 @@ namespace Amherst
                     int broken=0;
                     foreach(var key in keys)if(solid8.broken.Contains(key))broken++;
                     yield return Props124Photo("after",eye,focus,52);
-                    Debug.Log($"Props124 car broke {broken}/{line.Length}, traveled {passed:F2} m, exit {speed:F1} m/s");
+                    float loss=(Wreck31Current?.engine??0)-engine,exit=speed;
+                    Debug.Log($"Props124 car broke {broken}/{line.Length}, traveled {passed:F2} m, exit {exit:F1} m/s, engine damage {loss:F4}");
                     ParkPhysics();speed=0;
                     foreach(var prop in props)Props124.Remove(prop);
                     ReleaseCamera();
-                    if(broken!=line.Length||passed<15)throw new InvalidOperationException("Props124 impact failed");
+                    if(broken!=line.Length||passed<15||exit<10||loss>0)throw new InvalidOperationException("Props124 impact failed");
                     yield break;
                 }
             }

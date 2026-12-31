@@ -8,6 +8,16 @@ namespace Amherst
         internal static readonly Vector2 Center78=new(-1641,2737.5f);
         // Leave the two forecourt bays and the path from the door clear.
         internal static bool Reserved78(Vector2 p)=>Homecoming.Reserve124(p)||Mathf.Abs(p.x+1641)<8.6f&&Mathf.Abs(p.y-2727.5f)<3.4f;
+        internal static bool NearPlants124(Vector2 center,float radius){
+            float reach=radius+30;
+            if((center-Center78).sqrMagnitude<reach*reach)return true;
+            foreach(var shop in Homecoming.dealers124)
+                if((shop.center-center).sqrMagnitude<reach*reach)return true;
+            return false;
+        }
+        // The clerk can face any clear side of the desk. Leave room for the customer too.
+        internal static bool ClearPlants124(Vector2 p)=>Homecoming.Reserve124(p,5f)||
+            Mathf.Abs(p.x-Center78.x)<11&&Mathf.Abs(p.y-(Center78.y-3.5f))<12;
         internal static bool Inside78(Vector2 p)=>Mathf.Abs(p.x+1641)<8.6f&&Mathf.Abs(p.y-2737.5f)<6.6f;
         internal static bool Blocked78(Vector2 p,float margin,bool leaving){
             if(Homecoming.Block124(p,margin))return true;
