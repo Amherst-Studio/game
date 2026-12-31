@@ -489,8 +489,7 @@ namespace Amherst
             if(!yard&&urban&&town.Paving(p)!=2&&lift<.04f)return Reject(Why.OnRoad);
             var position=data.World(p,lift-.005f);
             // The bench model has its back at the front.
-            float side=kind==Kind.Bench?-1:1;
-            var pose=Matrix4x4.TRS(position,Quaternion.LookRotation(new Vector3(forward.x,0,-forward.y)*side,Vector3.up),Vector3.one);
+            var pose=Matrix4x4.TRS(position,Quaternion.LookRotation(new Vector3(forward.x,0,-forward.y)*(kind==Kind.Bench?-1:1),Vector3.up),Vector3.one);
             long postKey=0;
             if(kind==Kind.Hydrant||kind==Kind.Meter)
                 postKey=Homecoming.Key30(Centre30(p,forward.normalized,field.Near((int)kind).bounds.center),Solid8Source.Prop);
