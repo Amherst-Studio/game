@@ -53,7 +53,6 @@ namespace Amherst
         bool returningTalk32;
         float exitTalk32;
         CastRig speakerTalk32;
-        Props32Dress.Scalp headTalk32;
 
         bool AllowedTalk32=>(walking||!cruise&&Mathf.Abs(speed)<1.5f)&&!Coop16Riding&&!Bike29Riding&&!TriumphRiding&&!Lake27Mounted&&!aboard14&&!coop16ServerOn&&!Valley.Headless&&
             !guns27Aiming&&guns27AimW<=0&&!PondAiming&&!(Guns27Out&&(Actions.Held(Cmd.Aim)||Actions.Held(Cmd.PadAim)));
@@ -203,7 +202,6 @@ namespace Amherst
             }
             if(best==int.MaxValue)return false;
             speakerTalk32=rig;
-            headTalk32=props32Dress.Measure(rig.person.skin);
             return true;
         }
 
@@ -249,19 +247,14 @@ namespace Amherst
             missions13Offer<0&&missions13Later<0&&!missions13DoneUp&&!Actions.Blocked;
 
         // Attention already posed the player. Replace its glance without adding a second turn.
-        void LookTalk32(CastRig rig,Vector3 target,bool hero,float weight){
+        void LookTalk32(CastRig rig,Vector3 target,float weight){
             var frame=rig.body.rotation;
             var inverse=Quaternion.Inverse(frame);
             var v=inverse*(target-EyesTalk32(rig));
             var want=new Vector2(Mathf.Clamp(Mathf.Atan2(v.x,v.z)*Mathf.Rad2Deg,-55,55),
                 Mathf.Clamp(-Mathf.Atan2(v.y,Move10Map(v).magnitude)*Mathf.Rad2Deg,-18,18));
-            var nod=hero?rig.nod:Vector2.zero;
-            var glance=hero?Vector2.ClampMagnitude(rig.eyes-nod,9):Vector2.zero;
-            if(!hero&&headTalk32!=null&&headTalk32.ready){
-                // The talking clip can already have turned the giver's head.
-                var gaze=inverse*rig.head.TransformDirection(headTalk32.forward);
-                nod=new Vector2(Mathf.Atan2(gaze.x,gaze.z),-Mathf.Atan2(gaze.y,Move10Map(gaze).magnitude))*Mathf.Rad2Deg;
-            }
+            var nod=rig.nod;
+            var glance=Vector2.ClampMagnitude(rig.eyes-nod,9);
             float headWeight=Mathf.SmoothStep(0,1,(introShotTime-.09f)/.35f);
             var head=Vector2.Lerp(nod,want,weight*headWeight);
             var eyes=Vector2.Lerp(glance,Vector2.ClampMagnitude(want-head,9),weight*Mathf.SmoothStep(0,1,introShotTime/.09f));
@@ -511,8 +504,8 @@ namespace Amherst
             float weight=returningTalk32?Mathf.SmoothStep(1,0,exitTalk32/.35f):1;
             if(walking&&weight>0&&activePerson?.head!=null){
                 var hero=walker.gameObject.activeInHierarchy;
-                LookTalk32(speakerTalk32,hero?EyesTalk32(activePerson):walker.position+Vector3.up*(1.62f*PlayerSize),false,weight);
-                if(hero)LookTalk32(activePerson,EyesTalk32(speakerTalk32),true,weight);
+                if(!returningTalk32)Face315Address(speakerTalk32,Coop16Me);
+                if(hero)LookTalk32(activePerson,EyesTalk32(speakerTalk32),weight);
             }
             if(!returningTalk32)FocusTalk32(Vector3.Distance(lens.transform.position,EyesTalk32(speakerTalk32)),
                 Mathf.Clamp01(introShotTime/.3f));

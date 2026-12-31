@@ -216,6 +216,7 @@ namespace Amherst
             }
         }
         void FolkHead48(Folk f,CastRig rig,float dt){
+            rig.Face315Folk=f;
             // Heads: look both ways at the kerb or while waiting for a conversation shot, glance at a companion or the player.
             bool waiting=f.state==FolkState.Waiting||f.cine132Wait;
             float yaw=waiting?Mathf.Sin(f.look2*1.7f)*42:0,weight=waiting?1:0;
@@ -231,9 +232,6 @@ namespace Amherst
                 float to=Angle(f.heading,Heading(you))*Mathf.Rad2Deg;
                 if(Mathf.Abs(to)<70){yaw=to*.7f;weight=1;}
             }
-            float talk=0;
-            if(memory22!=null)try{TalkLook22(f,ref yaw,ref talk,dt);}catch(System.Exception e){TalkFault22(e);}
-            if(talk>0)weight=1;
             if(Life21On){Life21Head(f,ref yaw,ref weight,dt);f.life21Yaw=weight>0?yaw:0;}
             if(weight>0)rig.head.rotation=Quaternion.AngleAxis(yaw,Vector3.up)*rig.head.rotation;
         }

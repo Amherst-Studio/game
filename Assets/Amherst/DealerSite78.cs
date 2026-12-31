@@ -352,7 +352,7 @@ namespace Amherst
             if(seller78!=null&&serving){
                 var at=site78.position+new Vector3(-2.6f,0,-4.15f);
                 bool close=(player-Desk78).sqrMagnitude<12;
-                RaceSteps59(seller78,at,close?WorldData.Heading(player-Move10Map(at)):0,Valley.Time,Time.deltaTime,
+                RaceSteps59(seller78,at,0,Valley.Time,Time.deltaTime,
                     clips78[close?"gestic_talk_relaxed_01":"idle_neutral_01"],0);
             }
         }

@@ -121,7 +121,10 @@ namespace Amherst {
                 run=new MotionTrack(person,moves[playable?"own_run":"run_easy"]);
                 seat=new MotionTrack(person,set["sit_chair_idle_neutral_01"]);
                 var skins=body.GetComponentsInChildren<SkinnedMeshRenderer>(true);
-                if(!Valley.Headless)person.face127=new Face127Actor(person,head,face61,named,skins);
+                if(!Valley.Headless){
+                    person.face127=new Face127Actor(person,head,face61,named,skins);
+                    Face315Rigs[head]=this;
+                }
                 Cull(skins,pelvis);
             }
             // Traveler 0 is the hero, the others are townspeople.

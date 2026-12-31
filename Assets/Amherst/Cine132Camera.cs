@@ -247,6 +247,7 @@ namespace Amherst
             body.root.SetActive(true);
             body.root.transform.SetPositionAndRotation(cine132Mark,Quaternion.LookRotation(cine132Axis));
             var rig=body.rig;
+            Face315Address(rig,Coop16Me);
             bool speaking=Missions13Speaking(cine132Who);
             string clip=speaking?(cine132End?"gestic_talk_relaxed_01":"gestic_talk_neutral_01"):
                 (cine132End?"gestic_listen_accept_02":"gestic_listen_neutral_01");

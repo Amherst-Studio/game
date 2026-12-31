@@ -242,7 +242,7 @@ namespace Amherst
             if(!known.TryGetValue(clip,out var c))known[clip]=c=new Folk9Clip{clip=clip,length=clip.length};
             c.close=CloseOf(name,female);return c;
         }
-        void OnDestroy(){if(graph.IsValid())graph.Destroy();}
+        void OnDestroy(){face127?.Face315Forget();if(graph.IsValid())graph.Destroy();}
 
         // The rest of the game asks for bones by the names of the first people it had.
         static readonly string[] names={"","root"," Pelvis","pelvis"," Spine","spine_01"," Spine1","spine_03"," Spine2","spine_05"," Neck","neck_01"," Head","head"};

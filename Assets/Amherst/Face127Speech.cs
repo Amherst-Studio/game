@@ -43,6 +43,8 @@ namespace Amherst
             internal Transform head,follow;
             internal Vector3 at,mood;
             internal string text;
+            internal string Face315Group;
+            internal int Face315Seat;
             internal AudioSource source;
             internal AudioClip clip;
             internal byte[] live;
@@ -69,6 +71,8 @@ namespace Amherst
             var spoken=c.Spoken;
             int slot=spoken.by=='b'?c.b:c.a;
             if(spoken.by!='p'&&(uint)slot>=FolkCapacity+Street13OfficerCount)return;
+            if(coop16On&&Coop29OwnCrowd&&spoken.by!='p'&&(uint)slot<FolkCapacity&&
+                Coop29Speak(1,folks[slot].id,folks[slot].map,spoken.text,spoken.seconds,true))return;
             int speaker=spoken.by=='p'?1:slot>=FolkCapacity?1000+slot-FolkCapacity:~folks[slot].id;
             string mood=c.scene.kind==TalkKind22.insult?"angry":WordCue76(c.response?.when??c.scene.when);
             Face127Say(speaker,null,default,spoken.text,mood,duration:spoken.seconds);
@@ -126,7 +130,7 @@ namespace Amherst
             }
         }
         internal void Face127Say(int speaker,Transform follow,Vector3 at,string text,string group,
-            AudioSource source=null,float duration=0,Voice76.Line76 take=null,float[] echo=null){
+            AudioSource source=null,float duration=0,Voice76.Line76 take=null,float[] echo=null,int Face315Seat=-1){
             if(Valley.Headless||echo==null&&string.IsNullOrEmpty(text)||!source&&duration<=0)return;
             Face127Refresh();
             Transform head=Face127Head(speaker,follow,at);
@@ -140,6 +144,7 @@ namespace Amherst
             if(face127LineCount==face127Lines.Length)return;
             ref var line=ref face127Lines[face127LineCount++];
             line=new Face127Line{
+                Face315Group=group,Face315Seat=Face315Seat==-1?Face315Listener(speaker):Face315Seat,
                 speaker=speaker,head=head,follow=follow,at=at,text=text,mood=Face127Tone(group,text),
                 source=source,began=Valley.Time,duration=duration
             };

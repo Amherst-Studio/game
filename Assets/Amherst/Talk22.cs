@@ -241,10 +241,11 @@ namespace Amherst
             return true;
         }
 
-        static void TalkGesture22(Folk f,float now)
+        void TalkGesture22(Folk f,float now)
         {
             f.gestureId22=f.id;
-            f.glanceUntil22=f.gestureUntil22=now+1.6f;
+            f.gestureUntil22=now+1.6f;
+            Life21Look(f,Life21Focus.Player,player,1.6f);
         }
 
         // The person has to be in the traveler's path, or near the camera's
@@ -285,7 +286,7 @@ namespace Amherst
             p.attention+=dt*(reason==Word.blocking ? 1.45f : reason==Word.following ? .8f : 1);
             if (p.attention<1.15f) return false;
             var f=folks[slot];
-            f.glanceUntil22=now+.55f;
+            Life21Look(f,Life21Focus.Player,player,.55f);
             if (p.step==0) p.step=1;
             float threshold=p.step==1 ? 3 : p.step==2 ? 7 : 12;
             if (p.attention<threshold+p.opinion*.4f) return false;

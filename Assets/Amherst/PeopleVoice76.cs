@@ -8,14 +8,14 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         internal bool ClosedCar76=>Radio15InCabin&&!TriumphRiding&&!Bike29Riding;
-        internal static float Named76(int voice,string words,float seconds,Vector3 at,bool radio=false,int person=0,Transform face127Head=null){
+        internal static float Named76(int voice,string words,float seconds,Vector3 at,bool radio=false,int person=0,Transform face127Head=null,int Face315Seat=-1){
             var line=Voice76.Find76(words,voice);
             int speaker=person!=0?100000+person:200000+voice;
             if(Voice76.Fresh76(line)){
                 Voice76.StopCivilian76(speaker);
-                if(Voice76.Play76(line,speaker,Rank76(line.group),at,40,face127Head,radio,face127Actor:person!=0?~person:0))return line.clip.length;
+                if(Voice76.Play76(line,speaker,Rank76(line.group),at,40,face127Head,radio,face127Actor:person!=0?~person:0,Face315Seat:Face315Seat))return line.clip.length;
             }
-            if(!radio||face127Head)Game?.Face127Say(person!=0?~person:speaker,face127Head,at,words,line?.group,duration:seconds);
+            if(!radio||face127Head)Game?.Face127Say(person!=0?~person:speaker,face127Head,at,words,line?.group,duration:seconds,Face315Seat:Face315Seat);
             return seconds;
         }
         static int Racer76(string name)=>name=="Danny"?302:name=="Bah"?303:-1;
@@ -127,14 +127,14 @@ namespace Amherst
         }
 
         // Reuse the same head and gesture clock as the text conversation.
-        float Speak76(int slot,Line line){
+        float Speak76(int slot,Line line,int Face315Seat=-1){
             var f=folks[slot];
             if(line==null||(f.wear&Child22)!=0||!Talk16ReadHead(slot,f.id,out var head,out _)||Guns27Dead(f))return 0;
             int speaker=100000+f.id;
             Transform follow=f.near>=0?folkPool[f.near]?.head:null;
-            if(!Voice76.Play76(line,speaker,Rank76(line.group),head-Vector3.up*.34f,35,follow,face127Actor:~f.id))return 0;
+            if(!Voice76.Play76(line,speaker,Rank76(line.group),head-Vector3.up*.34f,35,follow,face127Actor:~f.id,Face315Seat:Face315Seat))return 0;
             float seconds=line.clip.length;
-            f.gestureId22=f.id;f.gestureUntil22=f.glanceUntil22=Valley.Time+seconds;
+            f.gestureId22=f.id;f.gestureUntil22=Valley.Time+seconds;
 #if AMHERST_TESTS
             Heard76(slot,line);
 #endif
