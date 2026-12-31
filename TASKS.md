@@ -17,6 +17,7 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 
 | Task | Assigned Agent | Locked Files | Status |
 | --- | --- | --- | --- |
+| #270 garage exit clearance | Codex | `Assets/Amherst/KerbsideProps.cs`, `Assets/Amherst/SolidWorld.cs` | In progress |
 | #270 garage design integration | Codex | `Assets/Amherst/Fabric.cs`, `Assets/Amherst/GarageFabric.cs`, `Assets/Amherst/GarageFabric.cs.meta`, `Assets/StreamingAssets/Amherst/garages.bin`, `Assets/StreamingAssets/Amherst/garages.bin.meta` | In progress |
 | #126 asphalt126 | Codex | `Assets/Amherst/GroundPaving.cs` | In progress |
 | #128 arcade128 | Codex | `Assets/Amherst/Fabric.cs` | In progress |
