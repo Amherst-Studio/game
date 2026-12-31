@@ -53,6 +53,8 @@ namespace Amherst
                 float first=clip.TurnPhase(Mathf.SmoothStep(0,1,.25f));
                 float last=clip.TurnPhase(Mathf.SmoothStep(0,1,.75f));
                 float rate=2*(last-first);
+                // Spread the knee fold over more of the turn. The exit accounts for the remaining clip time.
+                t-=.055f*Move10Ease(.55f,.95f,t);
                 float tail=Mathf.Max(0,t-.75f);
                 return first+rate*(t-.25f)+2*tail*tail*(duration/clip.length-rate);
             }

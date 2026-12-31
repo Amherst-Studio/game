@@ -189,7 +189,14 @@ namespace Amherst
             for(int i=0;i<pose.count;i++)pose.layers[i].weight/=total;
             time+=dt;
             if(time<length&&olds>0){
-                float k=Mathf.SmoothStep(0,1,time/length),sum=0;
+                float t=time/length;
+                float k=Mathf.SmoothStep(0,1,t),sum=0;
+                // Keep the shoulder swing at a steady speed through the middle of the reach.
+                if(pose.player&&pose.layers[0].clip.name=="own_climb"){
+                    float ramp=Mathf.Min(t,1-t);
+                    float weight=ramp<.3f?ramp*ramp/.42f:(ramp-.15f)/.7f;
+                    k=t<.5f?weight:1-weight;
+                }
                 for(int i=0;i<olds;i++)sum+=old[i].weight;
                 for(int i=0;i<pose.count;i++)pose.layers[i].weight*=k;
                 for(int i=0;i<olds;i++){

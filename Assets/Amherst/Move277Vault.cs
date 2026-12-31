@@ -265,8 +265,10 @@ namespace Amherst
                     // Keep consecutive grips on the same hand disjoint so the next grip cannot overwrite the outgoing one.
                     float rise=prev>=0&&grip.first-prev<16?Move10Ease((prev+grip.first)*.5f,(prev+grip.first)*.5f+9,frame):
                         Move10Ease(grip.first-8,grip.first,frame);
+                    // Let the last palm open through the rise to standing.
+                    float release=climb&&next<0?Mathf.Min(grip.last+19,clip.contact.Length):grip.last+(climb?11:8);
                     float fall=next>=0&&next-grip.last<16?1-Move10Ease((grip.last+next)*.5f-9,(grip.last+next)*.5f,frame):
-                        1-Move10Ease(grip.last,grip.last+(climb?11:8),frame);
+                        1-Move10Ease(grip.last,release,frame);
                     float weight=lead*rise*fall;
                     if(weight<=0)continue;
                     // Use the planner's chosen palm point when the default right-hand offset missed a narrow top.
@@ -297,7 +299,7 @@ namespace Amherst
             if(right>0)Move10Draw(rig,rig.right,r,right,.08f);
             if(dt>=0){
                 // Pin wall braces at their own height rather than dropping them to the ground below.
-                var step=new Step443();
+                var step=new Step443{vault478=!climb};
                 bool wall=climb&&frame<clip.shelf;
                 if(wall){
                     step.leftBrace478=enter*BraceWeight478(clip,frame,1);

@@ -290,7 +290,7 @@ namespace Amherst {
         const float HipShift443=.075f,SupportBend443=12;
         struct Step443 {
             internal float run,rise,phase,entry,stand478,leftBrace478,rightBrace478;
-            internal bool stage,turn478;
+            internal bool stage,turn478,vault478;
         }
         float ShoeFloor443(Vector3 ankle,Vector3 point,Transform root,bool guest,out bool stairs){
             var tread=ankle;
@@ -324,7 +324,8 @@ namespace Amherst {
             // Lift before crossing the nose. On descent carry the heel out first.
             float across=Mathf.SmoothStep(0,1,up?t*t*(2-t):t+t*t*(1-t));
             float left=1-t;
-            float rise=up?1-left*left*left*(1+2.7f*t):Mathf.SmoothStep(0,1,t-.25f*t*left);
+            // Lift at toe-off so the knee doesn't have to catch up on the next sample.
+            float rise=up?1-left*left*left*(1+2*t-.6f*t*left*left*left*left):Mathf.SmoothStep(0,1,t-.25f*t*left);
             float arc=Mathf.Sin(Mathf.PI*t);
             var land=up?foot.landing450:Quaternion.AngleAxis(Ball478,root.right)*foot.landing450;
             rotation=Quaternion.Slerp(foot.takeoff450,land,Mathf.SmoothStep(0,1,t));
@@ -534,13 +535,13 @@ namespace Amherst {
             return goal;
         }
         // Ease the takeoff after the hands and hips have their marks. Keep the wall toe at its depth.
-        static Vector3 Entry443(BodySide leg,ref Folk9Foot foot,in Knee443 knee,Vector3 goal,float weight,float dt,float brace478){
+        static Vector3 Entry443(BodySide leg,ref Folk9Foot foot,in Knee443 knee,Vector3 goal,float weight,float dt,float brace478,bool vault478){
             var hip=leg.thigh.position;
             var line=goal-hip;
             // Keep the original reach for the next frame's shelf and hand constraints.
             float target=knee.Bend(line.sqrMagnitude);
             foot.shelfFlex443=target;
-            float bend=Mathf.SmoothDamp(foot.flex321,target,ref foot.entryRate443,.041f,1080,dt);
+            float bend=Mathf.SmoothDamp(foot.flex321,target,ref foot.entryRate443,vault478?.065f:.041f,1080,dt);
             float length2=knee.Length2(Mathf.Lerp(target,bend,weight));
             var free=hip+line*Mathf.Sqrt(length2/Mathf.Max(.000001f,line.sqrMagnitude));
             if(!foot.Planted&&brace478<=0)return free;
@@ -578,7 +579,7 @@ namespace Amherst {
             bool entering=step.entry>0&&foot.sampled321&&dt>0&&(free||foot.brace443);
             if(entering){
                 float brace=leg.sign<0?step.leftBrace478:step.rightBrace478;
-                goal=Entry443(leg,ref foot,knee,goal,step.entry,dt,brace);
+                goal=Entry443(leg,ref foot,knee,goal,step.entry,dt,brace,step.vault478);
                 goal.y=Mathf.Max(goal.y,floor);
                 late=true;
             }
@@ -623,7 +624,9 @@ namespace Amherst {
             var previous=soles.shift443;
             step.stage=stage.HasValue;
             soles.stageTime443=step.stage?soles.stageTime443+dt:0;
-            if(step.stage)step.entry=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.28f,.46f,soles.stageTime443));
+            // Keep damping through the vault's knee tuck and the start of extension.
+            if(step.stage)step.entry=step.vault478?1-Move10Ease(.38f,.58f,soles.stageTime443):
+                1-Move10Ease(.28f,.46f,soles.stageTime443);
             else{
                 ref var gait=ref (guest?ref rig.steps48.gait:ref folk9Gait);
                 step.run=gait.stairRun450;
@@ -667,6 +670,13 @@ namespace Amherst {
                 hips=Vector3.down*sink;
                 if(step.entry>0&&dt>0){
                     hips=Vector3.SmoothDamp(previous,hips,ref soles.shiftRate443,.049f,3,dt);
+                    // The running foot still carries the body until the hands take over.
+                    if(step.vault478&&l!=r&&soles.stageTime443<.1f){
+                        var stance=l?a:b;
+                        stance.least=Mathf.Clamp(l?soles.left.flex321:soles.right.flex321,SupportBend443,160);
+                        var stride=Follow443(stance,default,false,previous,3*dt,room,0);
+                        hips=Vector3.Lerp(stride,hips,Move10Ease(0,.1f,soles.stageTime443));
+                    }
                     if(l&&!soles.left.brace443||r&&!soles.right.brace443)hips.y=Mathf.Min(hips.y,-drop);
                 }else soles.shiftRate443=default;
             }else{
