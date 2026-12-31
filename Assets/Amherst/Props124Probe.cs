@@ -47,6 +47,7 @@ namespace Amherst
             int count=(int)K124.Enclosure+1;
             var props=new Transform[count];
             var center=data.World(player,25);
+            traffic.Clear();
             for(int i=0;i<count;i++){
                 var k=(K124)i;
                 float lift=k==K124.Flags?5:k==K124.Sticker||k==K124.Tag||k==K124.KeyBox?1:0;
@@ -61,8 +62,11 @@ namespace Amherst
             }
             yield return Props124Photo("row",center+new Vector3(0,6,-81),center+Vector3.up*2,49);
             for(int i=0;i<count;i++){
+                // The row hangs over a street, and a car below still knocks a display over.
+                traffic.Clear();
                 var p=props[i].position;
                 var box=props[i].GetComponentInChildren<LODGroup>();
+                if(!box)throw new InvalidDataException("Knocked over before its picture: "+(K124)i);
                 var target=p+box.localReferencePoint;
                 float reach=Mathf.Max(.39f,box.size*1.45f);
                 yield return Props124Photo("row-"+(K124)i,target+new Vector3(.22f,.18f,-1)*reach,target,43);
