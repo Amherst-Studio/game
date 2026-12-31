@@ -152,7 +152,7 @@ namespace Amherst
             var motion=Tune18Motion(dt);street13Drawn=car.position;street13Lift=motion.lift;
             if(bus30Taken)return;
             Neighborhood.Motion18Give(in pose,in motion);
-            town.passing.Add(new Neighborhood.PassingCar{type=street13Type,paint=street13Paint,travel=street13Travel,braking=braking||footDrive21>0,pose=pose,lift=Upgrades20Body});
+            town.passing.Add(new Neighborhood.PassingCar{type=street13Type,paint=street13Paint,cars128Id=cars128Taken,travel=street13Travel,braking=braking||footDrive21>0,pose=pose,lift=Upgrades20Body});
         }
         bool Street13Take(){
             if(dealerBlockedFrame78==Time.frameCount)return true;
@@ -193,7 +193,7 @@ namespace Amherst
             bool resumeLoan=lent21>=0&&type==Rally21.Shown(lent21)&&wreckKey==Wreck31Park(loanAt21);
             if(lent21>=0&&!resumeLoan){lent21=-1;came21=false;cameBuild21=null;}
             Wreck31Move(wreckKey,resumeLoan?Wreck31Rally(Coop16Me):Wreck31Taken(Coop16Me));
-            Street13Enter(at,facing,deck,type,paint);
+            Street13Enter(at,facing,deck,type,paint,found.kind==1?Cars128Traffic(found.car.uid):found.slot.cars128Id);
             bus30Taken=found.kind==1?found.car.manners22.job==Job22.Bus:found.kind==2&&found.slot.bus30;
             if(occupied){
                 Street13Driver(at-side*1.9f,at,type==Cars18.Muscle);Drivers23Match(found.car.uid);
@@ -203,7 +203,8 @@ namespace Amherst
             Physics.SyncTransforms();
             return true;
         }
-        void Street13Enter(Vector2 at,float facing,Overpasses.Deck deck,int type,int paint){
+        void Street13Enter(Vector2 at,float facing,Overpasses.Deck deck,int type,int paint,int cars128Id=0){
+            cars128Taken=cars128Id!=0?cars128Id:Cars128Park(at);
             // Not seen doing it: the police are looking for the wrong car.
             if(street13Stars>0&&!street13Seen)street13Changed=true;
             if(walking)Street13KeepOwn();
@@ -232,10 +233,10 @@ namespace Amherst
             if(reserved21){
                 if(!coop16Client)Wreck31Forget(Wreck31Rally(Coop16Me));
                 upgrades20Taken=cameBuild21;cameBuild21=null;bus30Taken=cameBus21;
-                street13Type=cameShape21;street13Paint=camePaint21;
+                street13Type=cameShape21;street13Paint=camePaint21;cars128Taken=cars128Reserved;
                 lent21=-1;reserved21=came21=false;
             }
-            var slot=new ParkedSlot{bus30=bus30Taken,map=at,forward=Direction(facing),type=street13Type,paint=street13Paint,roll=0,
+            var slot=new ParkedSlot{cars128Id=cars128Taken,bus30=bus30Taken,map=at,forward=Direction(facing),type=street13Type,paint=street13Paint,roll=0,
                 length=Valley.CarLength[street13Type],width=Valley.CarWidth[street13Type],
                 pose=Matrix4x4.TRS(data.spans.Position(at,deck,.012f),data.spans.Rotation(at,facing,deck),Vector3.one)};
             if(coop16On)Coop29ReturnCar(at,facing,Coop29Paint(slot.type,slot.paint,slot.bus30),slot.pose.m13-data.Height(at));

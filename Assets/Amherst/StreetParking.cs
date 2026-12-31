@@ -17,6 +17,7 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         struct ParkedSlot {
+            internal int cars128Id;
             public Vector2 map,forward;
             public int type,paint,roadKey; // road index + 1 for generated spaces
             public int garage,build;  // session only, never an entry in somebody else's book
@@ -326,7 +327,7 @@ namespace Amherst
             }
             if(!coop16On&&rareLot78>=0&&(rareSlot78.map-player).sqrMagnitude<260*260)parkedNear.Add(rareSlot78);
             if(coop16On)foreach(var slot in street13Left)if((slot.map-player).sqrMagnitude<260*260)parkedNear.Add(slot);
-            foreach(var s in parkedNear)if(!s.bus30)town.passing.Add(new Neighborhood.PassingCar{type=s.type,paint=s.paint,pose=s.pose,parked=true,flat=Knife20Flats(s.map,s.pose),lift=s.roll<=0?Upgrades20Parked(in s):0});
+            foreach(var s in parkedNear)if(!s.bus30)town.passing.Add(new Neighborhood.PassingCar{type=s.type,paint=s.paint,pose=s.pose,cars128Id=s.cars128Id,parked=true,flat=Knife20Flats(s.map,s.pose),lift=s.roll<=0?Upgrades20Parked(in s):0});
         }
         bool ParkedAt(Vector2 p,float margin){
             for(int i=0;i<parkedNear.Count;i++){

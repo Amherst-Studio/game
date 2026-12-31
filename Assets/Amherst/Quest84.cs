@@ -132,10 +132,13 @@ namespace Amherst
         }
         // Dollars and things for one who took part. A friend completes the quest too.
         internal void Won84(Homecoming g,int kind,int dollars,bool leader){
-            if(!leader&&!(kind==Events16Crates&&dollars<=10)&&!(kind==Events16Visitor&&dollars<=10))Mark84(kind);
+            bool helper=!leader&&!(kind==Events16Crates&&dollars<=10)&&!(kind==Events16Visitor&&dollars<=10);
+            bool carPrize=kind==39&&dollars==45;
+            if(helper&&!carPrize)Mark84(kind);
             var q=Quest84Of(kind);
             if(q==null)return;
             q.host=this;q.Won(g,dollars,leader);
+            if(helper&&carPrize)Mark84(kind);
         }
 
         // ------------------------------------------------------------ what quests use

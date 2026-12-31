@@ -214,7 +214,7 @@ namespace Amherst
             upgrades20Fitted=record;
             lean20Row=manual20Row=null;
             SelectOwn78(-1,(int)parts.paint);
-            selectedColors[OwnSlot78]=(int)parts.paint;
+            TitleFor124(OwnModel78).paint=(int)parts.paint;
             if(!Upgrades20.On||tune18Key!=Cars18.Hatchback||tune18==upgrades20From)
                 throw new InvalidOperationException("Club hatch did not receive a private garage tune.");
             parts.FitParts(tune18,record);

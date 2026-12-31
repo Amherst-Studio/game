@@ -46,6 +46,7 @@ namespace Amherst
         // One lease per leader. Only the authority allocates numbers and routes
         // help. The receive buffers belong to the transport and are reused.
         const int Coop29Circuit=250;
+        partial void Save133PrizeTitle(int seat);
         sealed class Coop29Lease {
             public int number,leader,kind,helpers,audience,roster,paid;
             public double seen,next,over;
@@ -280,7 +281,10 @@ namespace Amherst
                 }
                 a.paid=s.reward;
                 if(Coop29Host)for(int i=1;i<coop16Guests.Length;i++)
-                    if(i==a.leader||(a.helpers&(1<<i))!=0)Coop29SendScene(s,i);
+                    if(i==a.leader||(a.helpers&(1<<i))!=0){
+                        if(a.kind==39&&s.reward==45)Save133PrizeTitle(i);
+                        Coop29SendScene(s,i);
+                    }
                 if(!coop16ServerOn&&(coop16Client||a.leader==0||(a.helpers&1)!=0))
 {
                     StreetPay(s.reward,Events16Host.RewardLabel88(a.kind));
