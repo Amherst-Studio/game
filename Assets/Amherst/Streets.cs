@@ -45,6 +45,11 @@ namespace Amherst
             }
             public Vector2 point,forward;
             public Vector2? companion;
+            internal Vector2? surveyBase;
+            internal bool EastmanCable=>kind==3&&source==66764005;
+            internal Vector2 PostBase=>surveyBase??(point+forward*span+new Vector2(-forward.y,forward.x)*reach);
+            internal float ArmExtra(bool twoWay)=>twoWay?.27f:width*.58f;
+            internal float HeadSpacing(bool twoWay)=>twoWay?2.94f:width*.88f;
             public int kind,group,phase,road;
             public long source;
             public float width,span,reach;
@@ -179,16 +184,92 @@ namespace Amherst
                 for(int j=0;j<rectangles.Length;j++)rectangles[j]=new CrossingHold((JArray)entry[j+1]);
                 holds.Add((long)entry[0],rectangles);
             }
+            var surveyBars=rule["surveyFits"]==null?null:new List<Approach>();
             foreach(JArray a in rule["bars"]){
                 var b=new Approach{point=ReadPair(a,0),forward=ReadPair(a,2),width=(float)a[4],kind=(int)a[5],
                     group=(int)a[6],phase=(int)a[7],road=(int)a[8],source=(long)a[9],span=(float)a[10],allWay=(int)a[11]!=0,reach=(float)a[12]};
                 if(a.Count==15)b.companion=ReadPair(a,13);
                 if(b.kind==1)holds.TryGetValue(b.source,out b.crossings);
+                surveyBars?.Add(b);
                 Entry(Cell(b.point)).bars.Add(b);
             }
             foreach(JArray a in rule["signs"])Entry(Cell(ReadPair(a,0))).streets.Add(a);
             foreach(JArray a in rule["oneWay"])Entry(Cell(ReadPair(a,0))).oneWay.Add(a);
             foreach(JArray a in rule["marker"])Entry(Cell(ReadPair(a,0))).limits.Add(a);
+            if(surveyBars!=null)ApplySurveyFits(rule,surveyBars);
+        }
+        // Optional RoadRules.surveyFits, e.g.
+        // [{"kind":"marker","index":0,"old":[10,20],"pos":[11,20],"fid":42,"approved":true}]
+        // Zero-based source rows, east/south metres. For bars old is the post,
+        // never the stop line. Reject a bad batch before exposing the network.
+        static Vector2 SurveyPair(JToken token){
+            if(!(token is JArray pair)||pair.Count!=2)throw new InvalidDataException("surveyFits pair");
+            foreach(var n in pair)
+                if(n.Type!=JTokenType.Integer&&n.Type!=JTokenType.Float)
+                    throw new InvalidDataException("surveyFits coordinate");
+            var p=ReadPair(pair,0);
+            if(!Finite(p.x)||!Finite(p.y))throw new InvalidDataException("surveyFits range");
+            return p;
+        }
+        static bool Finite(float v)=>!float.IsNaN(v)&&!float.IsInfinity(v);
+        void ApplySurveyFits(JObject rule,List<Approach> bars){
+            if(!(rule["surveyFits"] is JArray fits))throw new InvalidDataException("surveyFits array");
+            var ids=new HashSet<string>();
+            var targets=new HashSet<(string,int)>();
+            var posts=new Dictionary<long,(Vector2 old,Vector2 pos)>();
+            foreach(var item in fits){
+                var error=new InvalidDataException("Invalid "+item.Path);
+                if(!(item is JObject fit)||fit["approved"]?.Type!=JTokenType.Boolean||!(bool)fit["approved"]||
+                   fit["kind"]?.Type!=JTokenType.String||fit["index"]?.Type!=JTokenType.Integer||
+                   !int.TryParse(fit["index"].ToString(),out int i)||i<0)throw error;
+                var fid=fit["fid"];
+                if(fid?.Type!=JTokenType.Integer&&fid?.Type!=JTokenType.String)throw error;
+                string id=fid.ToString().Trim(),kind=(string)fit["kind"];
+                if(id.Length==0||!ids.Add(id)||!targets.Add((kind,i)))throw error;
+                var old=SurveyPair(fit["old"]);
+                var pos=SurveyPair(fit["pos"]);
+                void Check(Vector2 original){
+                    if(!((original-old).sqrMagnitude<=.01f*.01f&&(pos-original).sqrMagnitude<=2f*2f))
+                        throw error;
+                }
+                if(kind=="bars"){
+                    if(i>=bars.Count)throw error;
+                    var b=bars[i];
+                    if(b.companion.HasValue||b.EastmanCable)throw error;
+                    Check(b.PostBase);
+                    var side=new Vector2(-b.forward.y,b.forward.x).normalized;
+                    float lateral=Vector2.Dot(pos-b.point,side);
+                    if(!Finite(lateral)||!(lateral*b.reach>0))throw error;
+                    if(b.kind==3){
+                        bool twoWay=direction[b.road]==0;
+                        if(!(lateral+b.ArmExtra(twoWay)>.47f+b.HeadSpacing(twoWay)))throw error;
+                    }
+                    b.surveyBase=pos;
+                    continue;
+                }
+                if(kind!="signs"&&kind!="oneWay"&&kind!="marker")throw error;
+                var rows=(JArray)rule[kind];
+                if(i>=rows.Count)throw error;
+                var row=(JArray)rows[i];
+                Check(ReadPair(row,0));
+                // Only these two coordinates are physical. The rows are already
+                // in their original districts. No road axis is stored for signs.
+                long post=kind=="marker"&&row.Count>5?(long)row[5]:0;
+                if(post==0){
+                    row[0]=pos.x;row[1]=pos.y;
+                }else{
+                    if(posts.ContainsKey(post))throw error;
+                    posts.Add(post,(old,pos));
+                }
+            }
+            // One fit per shared post. Move every face without reordering them.
+            if(posts.Count!=0)foreach(JArray row in rule["marker"]){
+                if(row.Count<=5||!posts.TryGetValue((long)row[5],out var shared))continue;
+                var point=ReadPair(row,0);
+                if(!((point-shared.old).sqrMagnitude<=.01f*.01f&&(point-shared.pos).sqrMagnitude<=4))
+                    throw new InvalidDataException("surveyFits shared post");
+                row[0]=shared.pos.x;row[1]=shared.pos.y;
+            }
         }
         readonly int[] rungs;
         internal FileStream OpenPaint()=>File.OpenRead(file);
