@@ -164,7 +164,6 @@ namespace Amherst {
                     }
                     for(int i=0;i<colors.Length;i++)
                         if(colors[i])Paint165.Surface(colors[i],i%liveries>=liveries-rally21?4:0);
-                    Tailor64(template);
                 }
                 Car10Motion();
                 paint165Start=Paint165Prepare();
