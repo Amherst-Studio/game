@@ -25,7 +25,7 @@ namespace Amherst
             }
             public override string ToString()=>$"{total/Math.Max(1,count):F3}/{peak:F3}({count})";
         }
-        Selfie138Time selfie138Aim,selfie138Render,selfie138Mirror,selfie138Submit,selfie138Encode,selfie138Queue;
+        Selfie138Time selfie138Aim,selfie138People,selfie138Town,selfie138Show,selfie138Request,selfie138Render,selfie138Mirror,selfie138Submit,selfie138Encode,selfie138Queue;
 
         static double Selfie132Ms(long start)=>(Stopwatch.GetTimestamp()-start)*1000d/Stopwatch.Frequency;
 
@@ -137,6 +137,7 @@ namespace Amherst
                 int lo=255,hi=0;
                 for(int i=0;i<pixels.Length;i++){lo=Math.Min(lo,pixels[i]);hi=Math.Max(hi,pixels[i]);}
                 Require(hi-lo>8,"selfie132 blank "+label);
+                System.IO.File.WriteAllBytes(System.IO.Path.Combine(TestFolder,"selfie132-"+label+".png"),image.EncodeToPNG());
                 var jpeg=image.EncodeToJPG(25);
                 if(jpeg.Length<=Selfie132Max){
                     Require(Selfie132Jpeg(jpeg,jpeg.Length),"selfie132 encoder header");
@@ -162,6 +163,28 @@ namespace Amherst
             Selfie132Snapshot(label);
         }
 
+        // The phone comes in from arm's length to a wall while the caller turns: everything a fresh scan sees must be prepared.
+        void Selfie141Near(string label){
+            var cam=selfie132Camera;var t=cam.transform;
+            var at=t.position;var facing=t.rotation;float angle=cam.fieldOfView;
+            int seen=0,missing=0,narrow=0;
+            try{
+                for(int pass=0;pass<2;pass++)
+                for(int i=0;i<24;i++)for(int side=-1;side<=1;side+=2){
+                    var look=Quaternion.Euler(6,i*15,0);
+                    t.SetPositionAndRotation(at,look);cam.fieldOfView=60;
+                    town.Selfie141Ready(cam,pass==0?Neighborhood.Selfie141Widest:60);
+                    t.SetPositionAndRotation(at-look*Vector3.forward*.94f,Quaternion.Euler(6,i*15+2.9f*side,0));cam.fieldOfView=80;
+                    int lost=town.Selfie141Lost(cam,out int all);
+                    if(pass==0){seen+=all;missing+=lost;}else narrow+=lost;
+                }
+            }finally{
+                t.SetPositionAndRotation(at,facing);cam.fieldOfView=angle;town.Selfie141Clear();
+            }
+            Debug.Log($"PROBE {(missing==0&&seen>0?"PASS":"FAIL")} selfie141 near wall {label} seen={seen} missing={missing} (prepared for 60 degrees: {narrow})");
+            Require(missing==0&&seen>0,"selfie141 near wall "+label);
+        }
+
         IEnumerator Selfie132Solo(){
             Talk16ProbeTakeControl();
             Valley.RequestHour(13,true);
@@ -174,6 +197,7 @@ namespace Amherst
             float bearing=heading;
             Talk16ProbeStand(start,bearing);
             yield return Selfie132Sample("standing");
+            Selfie141Near("town");
             Require(selfie132Weight>.7f&&(!slab14||!slab14.gameObject.activeSelf),"selfie132 arm or phone");
             castHeld.Add(Key.W);
             yield return Selfie132Sample("walking");
@@ -205,6 +229,11 @@ namespace Amherst
             yield return Selfie138HangUp();
             selfie138Video=1;
             yield return Selfie132Sample("reopened");
+            Talk16ProbeStand(shelter28Site.Map(0,9),0);
+            double until=Time.realtimeSinceStartupAsDouble+60;
+            for(int quiet=0;quiet<30&&Time.realtimeSinceStartupAsDouble<until;quiet=town.Queued==0?quiet+1:0)yield return null;
+            yield return Selfie132Sample("woods");
+            Selfie141Near("woods");
         }
 
         bool Selfie132Apart(int expected){
@@ -351,13 +380,36 @@ namespace Amherst
             try{
                 if(multi)yield return Selfie132Group();
                 else yield return Selfie132Solo();
-                Debug.Log($"selfie132 mean/max_ms(count) aim={selfie138Aim} URP={selfie138Render} mirror={selfie138Mirror} readback_submit={selfie138Submit} JPEG={selfie138Encode} queue={selfie138Queue}");
+                Debug.Log($"selfie132 mean/max_ms(count) aim={selfie138Aim} people={selfie138People} town={selfie138Town} show={selfie138Show} request={selfie138Request} URP={selfie138Render} mirror={selfie138Mirror} readback_submit={selfie138Submit} JPEG={selfie138Encode} queue={selfie138Queue}");
                 Debug.Log($"PROBE PASS selfie132 films={selfie132Films} mean_ms={selfie132FilmMs/Math.Max(1,selfie132Films):F3} max_ms={selfie132FilmMax:F3} over_1.2_ms={selfie132Over} decode_max_ms={selfie132DecodeMax:F3}");
             }finally{
                 coop16Probing=probing;
                 selfie132Testing=false;
                 Selfie132Clear();
             }
+        }
+    }
+
+    public sealed partial class Neighborhood
+    {
+        internal void Selfie141Ready(Camera cam,float angle){
+            Selfie141Clear();
+            do Selfie141Prepare(cam,angle);while(selfie141Cursor<Selfie141Ring.Length);
+        }
+        // How many trees and parked cars of a fresh scan the prepared list lacks. A stale list is made anew in the game.
+        internal int Selfie141Lost(Camera cam,out int all){
+            all=0;
+            if(Selfie141Stale(cam.transform.position,cam.transform.forward))throw new Exception("selfie141 near wall: list is stale");
+            var had=new System.Collections.Generic.HashSet<Vector3>();
+            for(int i=0;i<selfie141CarCount;i++)had.Add(selfie141Cars[i].pose.GetPosition());
+            for(int i=0;i<selfie141TreeCount;i++)had.Add(selfie141Trees[i].at);
+            var view=GeometryUtility.CalculateFrustumPlanes(cam);
+            Selfie141Reset(cam.transform.position,cam.transform.forward,view,0);
+            Selfie141Scan(Selfie141Ring.Length,125,215);
+            int lost=0;
+            for(int i=0;i<selfie141CarCount;i++){all++;if(!had.Contains(selfie141Cars[i].pose.GetPosition()))lost++;}
+            for(int i=0;i<selfie141TreeCount;i++){all++;if(!had.Contains(selfie141Trees[i].at))lost++;}
+            return lost;
         }
     }
 }
