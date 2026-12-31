@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
 using UnityEngine;
+using UnityEngine.Rendering;
 using Debug=UnityEngine.Debug;
 
 // -drivers23Probe (with -amherstTest -detail). PROBE PASS / PROBE FAIL lines:
@@ -11,6 +12,16 @@ using Debug=UnityEngine.Debug;
 // and pictures (AMHERST_OUTPUT) of one car at 10, 25, 50 and 80 m, by day and night.
 namespace Amherst
 {
+    public sealed partial class Neighborhood {
+        internal bool Driver191Submitted(Vector3 at)=>fleet.Driver191Submitted(at);
+        sealed partial class StreetFleet {
+            internal bool Driver191Submitted(Vector3 at){
+                for(int i=0;i<paint165Count;i++)if((paint165Bodies[i]-at).sqrMagnitude<=1)return true;
+                return false;
+            }
+        }
+    }
+
     internal sealed class Drivers23Host : MonoBehaviour
     {
         bool begun;
@@ -232,9 +243,10 @@ namespace Amherst
             var local=car.inverse.MultiplyPoint3x4(at);
             return Mathf.Abs(local.x)<1.05f&&Mathf.Abs(local.z)<3&&local.y>0&&local.y<2.5f;
         }
+        static bool Driver191Visible(Renderer r)=>r&&r.enabled&&r.gameObject.activeInHierarchy&&!r.forceRenderingOff;
         bool Drivers23Somebody(Matrix4x4 car){
-            foreach(var g in figures23)if(g!=null&&g.root.gameObject.activeSelf&&Drivers23In(car,g.rig.pelvis.position))return true;
-            foreach(var s in stills23)if(s.root.gameObject.activeSelf&&Drivers23In(car,s.root.position))return true;
+            foreach(var g in figures23)if(g!=null&&Driver191Visible(g.rig.person.skin)&&Drivers23In(car,g.rig.pelvis.position))return true;
+            foreach(var s in stills23)if(s!=null&&Driver191Visible(s.renderer)&&Drivers23In(car,s.root.position))return true;
             return false;
         }
         IEnumerator Drivers23Count(string label,Vector2 at,float hour,float seconds){
@@ -251,7 +263,7 @@ namespace Amherst
                     var c=town.passing[i];
                     if(c.parked||c.own||c.paint>=11004&&c.paint<12000||c.paint>=BodyPaint78(0)&&c.paint<11000)continue;   // friends and the player seat themselves
                     Vector3 p=c.pose.GetColumn(3);
-                    if((p-eye).magnitude>Far23-.5f)continue;
+                    if((p-eye).magnitude>Far23-.5f||!town.Driver191Submitted(p))continue;
                     if(rideCar14!=null&&(data.spans.Position(rideCar14.lane,rideCar14.deck,0)-p).sqrMagnitude<4)continue;
                     cars++;now++;
                     if(!Drivers23Somebody(c.pose))missing++;
@@ -280,15 +292,73 @@ namespace Amherst
             Drivers23Line(ms<.3&&(!counts||bytes<200),System.FormattableString.Invariant($"cost {label}: {ms:F3} ms a tick, {(counts?bytes/200.0:-1):F1} bytes a tick (-1: not measurable here)"));
         }
 
+        IEnumerator Driver191Return(int key,Vector3 at,Vector3 side,bool full,bool keepHidden){
+            // Find the driver again each time. A pool slot can change cars.
+            Renderer Seat(){
+                if(full){
+                    foreach(var g in figures23)
+                        if(g!=null&&g.key==key&&g.seat==Seat23.Driver&&(g.root.position-at).sqrMagnitude<1)return g.rig.person.skin;
+                }else foreach(var s in stills23)
+                    if(s!=null&&s.seat==0&&s.root.gameObject.activeSelf&&(s.paint165Origin-at).sqrMagnitude<.01f)return s.renderer;
+                return null;
+            }
+            var end=new WaitForEndOfFrame();
+            var aim=at+Vector3.up;
+            var eye=aim+side*(full?8:35);
+            string label="driver191 "+(full?"full":"distant")+(keepHidden?" negative control":" return");
+            HoldCamera(eye,aim,60);
+            // A new full figure may need several frames to fit the seat.
+            for(int i=0;i<60;i++){
+                yield return end;
+                var initial=Seat();
+                if(town.Driver191Submitted(at)&&Driver191Visible(initial)&&initial.isVisible)break;
+                if(i==59){Drivers23Line(false,label+" initial driver missing");yield break;}
+            }
+            HoldCamera(eye,eye+side,60);
+            for(int i=0;i<4;i++)yield return end;
+            var culled=Seat();
+            if(town.Driver191Submitted(at)||!culled||!culled.forceRenderingOff){
+                Drivers23Line(false,label+" cull failed");yield break;
+            }
+            // Inject after the fleet updates the seats but before the camera draws them.
+            Renderer injected=null;
+            void Hide(ScriptableRenderContext context,Camera camera){
+                if(camera!=lens||!town.Driver191Submitted(at))return;
+                var r=Seat();
+                if(Driver191Visible(r)){injected=r;r.forceRenderingOff=true;}
+            }
+            if(keepHidden)RenderPipelineManager.beginCameraRendering+=Hide;
+            try{
+                HoldCamera(eye,aim,60);
+                for(int i=0;i<8;i++){
+                    yield return end;
+                    if(!town.Driver191Submitted(at))continue;
+                    var r=Seat();
+                    bool visible=Driver191Visible(r);
+                    Drivers23Line(keepHidden?injected&&r==injected&&!visible:visible&&r.isVisible,label+" visible="+visible);
+                    yield break;
+                }
+                Drivers23Line(false,label+" car never returned");
+            }finally{
+                if(keepHidden)RenderPipelineManager.beginCameraRendering-=Hide;
+                if(injected)injected.forceRenderingOff=false;
+            }
+        }
+
         IEnumerator Drivers23Pictures(float hour,string when){
             Valley.RequestHour(hour,true);Valley.RequestWeather(0,true);
             Place(new Vector2(-398,1500),0);
             yield return Settle(120);
             Neighbor pick=null;
-            foreach(var car in traffic)if(!car.ride14&&car.crash8==0&&(pick==null||(car.lane-player).sqrMagnitude<(pick.lane-player).sqrMagnitude))pick=car;
+            foreach(var car in traffic)if(!car.ride14&&car.crash8==0&&!DriverOut23(car)&&car.duty22==Duty22.None&&
+                !(mannersLive22&&car.manners22.Special)&&(pick==null||(car.lane-player).sqrMagnitude<(pick.lane-player).sqrMagnitude))pick=car;
             if(pick==null){Drivers23Line(false,"pictures "+when+": no car");yield break;}
             frozenTraffic=true;
             Drivers23CarPose(pick,out var at,out var turn);
+            if(when=="day")for(int pass=0;pass<2;pass++){
+                yield return Driver191Return(pick.uid,at,turn*Vector3.left,true,pass==0);
+                yield return Driver191Return(pick.uid,at,turn*Vector3.left,false,pass==0);
+            }
             var folder=System.Environment.GetEnvironmentVariable("AMHERST_OUTPUT")??TestFolder;
             System.IO.Directory.CreateDirectory(folder);
             var views=new[]{("side",turn*Vector3.left),("front",turn*Vector3.forward),("behind",turn*Vector3.back)};
