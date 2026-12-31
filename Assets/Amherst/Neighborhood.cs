@@ -1058,7 +1058,9 @@ namespace Amherst
             bool dealer=DealerLot78.NearPlants124(origin+Vector2.one*(WorldData.Size*.5f),WorldData.Size*.75f);
             if(dealer)for(int i=block.grove.Count-1;i>=0;i--){
                 var m=block.grove[i].pose;
-                if(DealerLot78.ClearPlants124(new Vector2(m.m03,-m.m23)))block.grove.RemoveAt(i);
+                var p=new Vector2(m.m03,-m.m23);
+                // Keep dealer lots free of bushes while leaving trees outside ClearPlants124 alone.
+                if(DealerLot78.ClearPlants124(p)||block.grove[i].brushRange>0&&Homecoming.DealerLot330(p)!=0)block.grove.RemoveAt(i);
             }
             // Wild crowns over a sidewalk can be culled by StampMargins.
             // Keep placement order and geometry unchanged. Reconcile only
