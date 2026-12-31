@@ -4,34 +4,47 @@ namespace Amherst
 {
     sealed partial class Rooms19Host
     {
-        string rooms128Caption;
-
-        // A talk card stays open after the person finishes speaking.
-        internal void Rooms128Caption(){
-            if(rooms128Caption==Card)return;
-            if(!string.IsNullOrEmpty(rooms128Caption))game?.Face127Stop(rooms128Caption);
-            rooms128Caption=Card;
-            if(inside==null||string.IsNullOrEmpty(Card)||System.Array.IndexOf(Said,Card)<0)return;
-            var actions=inside.room.actions;
-            if((uint)offerAction>=actions.Length)return;
-            var a=actions[offerAction];
-            if(a.verb!="talk")return;
-            float best=1.7f*1.7f;
-            Rooms19Guest speaker=null;
-            foreach(var g in inside.guests){
-                float d=new Vector2(g.spot.x-a.x,g.spot.y-a.y).sqrMagnitude;
-                if(d>=best)continue;
-                speaker=g;best=d;
-            }
-            if(speaker!=null)game.Rooms128Line(speaker,Card);
+#if ENABLE_MONO
+        // Compile the first occupied storefront without opening a door or spawning guests.
+        internal void Flight259Door(System.Action<System.Delegate> compile){
+            compile((System.Action)PreparePassages);
+            compile((System.Action<Rooms19Live>)Seat);
+            compile((System.Func<Transform,Vector3,Vector3,float,float,bool,Doorway>)Doorway.Create);
+            compile((System.Func<Doorway>)gameObject.AddComponent<Doorway>);
+            compile((System.Func<HingeJoint>)gameObject.AddComponent<HingeJoint>);
         }
-    }
+#endif
 
-    public sealed partial class Homecoming
-    {
-        internal void Rooms128Line(Rooms19Guest guest,string words){
-            var head=((CastRig)guest.rig).head;
-            Face127Say(1271900,head,head.position,words,"calm",duration:Amherst.Activities.Engine.Reading(words));
+        // Wait for the destination tile and leave upload frames free.
+        void Awake()=>StartCoroutine(Flight259Aprons());
+        System.Collections.IEnumerator Flight259Aprons(){
+            while(!failed){
+                yield return null;
+                if(!game||!game.Flying44||game.Flight259Busy||doors==null)continue;
+                Flight259WarmApron();
+            }
+        }
+        void Flight259WarmApron(){
+#if AMHERST_TESTS
+            long scan=Load13.Begin();
+#endif
+            var focus=game.Flight259DoorFocus;
+            for(int i=0;i<doors.Length;i++)for(int d=0;d<doors[i].Length;d++){
+                if(aprons!=null&&aprons[i]!=null&&aprons[i][d]>0)continue;
+                var at=doors[i][d];
+                if((focus-at).sqrMagnitude>LoadAt*LoadAt||!game.Rooms19Resident(at))continue;
+#if AMHERST_TESTS
+                Load13.Next(Load13.Flight259Scan,ref scan);
+#endif
+                ApronLength(i,d);
+#if AMHERST_TESTS
+                Load13.End(Load13.Flight259Apron,scan);
+#endif
+                return;
+            }
+#if AMHERST_TESTS
+            Load13.End(Load13.Flight259Scan,scan);
+#endif
         }
     }
 }

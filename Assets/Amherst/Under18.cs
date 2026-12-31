@@ -146,7 +146,7 @@ namespace Amherst {
                 p=closest;
                 size*=.38f;
             }
-            if(!Under18Woods(tile,p))return;
+            if(!Under18Woods(tile,p)||DealerLot78.ClearPlants124(p))return;
             float depth=Verge17(tile,p);
             if(depth<(kind==Log40?4:1.2f))return;
             if(kind==Sapling40){
@@ -193,7 +193,7 @@ namespace Amherst {
                     int slot=(i+Mathf.FloorToInt(4*Valley.Hash01(lo.x,lo.y,1569)))%4;
                     p=lo+new Vector2(2*(slot&1)+.4f,2*(slot>>1)+.4f)+(p-lo)*1.2f;
                 }else p=lo+Vector2.one*.85f+(p-lo)*2.3f;
-                if(!Under18Woods(tile,p)||Woods156Clearing(p)||Grass9Look(tile,p,true,wild)!=Grass9Woods||
+                if(!Under18Woods(tile,p)||Woods156Clearing(p)||DealerLot78.ClearPlants124(p)||Grass9Look(tile,p,true,wild)!=Grass9Woods||
                     Rally21.Near(p,2,out _)||Data.rural.TrackRoot(tile,p)||!Grass9Clear(block,cell,p,true,1.1f)||YardHouse(p,2))continue;
                 var at=YardPoint(p,out var n);
                 if(n.y<.85f)continue;

@@ -196,6 +196,7 @@ namespace Amherst
             public object block,fabric;
             public KerbsideProps.CellData street;
             public int props,parts;
+            internal Solid8World gathering312;
             public readonly List<Solid8Shape> shapes=new List<Solid8Shape>(256);
             public System.Threading.Tasks.Task work;   // the drawn faces, by a worker (solid21)
         }
@@ -203,7 +204,17 @@ namespace Amherst
         public readonly bool loose;
         public CellShapes next;
         public Vector2Int nextKey;
-        public Solid8World(HashSet<long> known=null){loose=known!=null;broken=known??new HashSet<long>();}
+        internal List<Vector2> stems312;
+        internal List<WorldData.Footprint> outlines312;
+        internal int house312,frame312;
+        public Solid8World(HashSet<long> known=null){
+            loose=known!=null;broken=known??new HashSet<long>();
+            // Unpublished shapes never enter the live spatial index.
+            if(!loose){
+                cells=new Dictionary<Vector2Int,CellShapes>(64);
+                buckets=new Dictionary<Vector2Int,List<Solid8Shape>>(4096);
+            }
+        }
         public void Publish(Vector2Int key,CellShapes cell){
             Drop(key);
             cells[key]=cell;
@@ -211,8 +222,8 @@ namespace Amherst
             cell.shapes.RemoveAll(s=>s.strength>0&&broken.Contains(s.Key));
             foreach(var s in cell.shapes)Spread(s,true);
         }
-        public readonly Dictionary<Vector2Int,CellShapes> cells=new Dictionary<Vector2Int,CellShapes>(64);
-        public readonly Dictionary<Vector2Int,List<Solid8Shape>> buckets=new Dictionary<Vector2Int,List<Solid8Shape>>(4096);
+        public readonly Dictionary<Vector2Int,CellShapes> cells;
+        public readonly Dictionary<Vector2Int,List<Solid8Shape>> buckets;
         public readonly HashSet<long> broken;
         public double worstBuild,buildTotal;
         public int builds,stamp;
@@ -432,10 +443,18 @@ namespace Amherst
             }
         }
 
-        internal void Solid8Gather(Solid8World w,Vector2Int key,Solid8World.CellShapes into){
+        internal void Solid8Gather(Solid8World w,Vector2Int key,Solid8World.CellShapes into,bool slice=false){
+            long start=slice?Stopwatch.GetTimestamp():0;
+            w.stems312=new List<Vector2>();
+            w.outlines312=new List<WorldData.Footprint>();
+            Solid312Props(w,key,into);
+            Solid312Houses(w,key,into,start);
+        }
+        void Solid312Props(Solid8World w,Vector2Int key,Solid8World.CellShapes into){
             var block=active[key];
+            Props124.Gather(w,key,into);
             var tile=block.tile;
-            var stems=new List<Vector2>();
+            var stems=w.stems312;
             // Trees.
             for(int i=block.grove.Count-1;i>=0;i--){
                 var tree=block.grove[i];
@@ -536,9 +555,19 @@ namespace Amherst
                 if(w.broken.Contains(s.Key))continue;
                 w.Add(into,s);
             }
-            // Buildings, cars and the other outlines the game already stops people with.
-            var solid=new List<WorldData.Footprint>();
-            foreach(var f in tile.houses){
+        }
+        internal void Solid312Houses(Solid8World w,Vector2Int key,Solid8World.CellShapes into,long start){
+            var houses=active[key].tile.houses;
+            var stems=w.stems312;
+            var solid=w.outlines312;
+            for(;w.house312<=houses.Count;w.house312++){
+                if(start!=0&&((w.house312&15)==0||w.house312==houses.Count)&&Stopwatch.GetTimestamp()-start>=Stopwatch.Frequency/800){
+                    into.gathering312=w;
+                    w.frame312=Time.frameCount;
+                    return;
+                }
+                if(w.house312==houses.Count)break;
+                var f=houses[w.house312];
                 bool small=(f.poly==null||f.poly.Length==0)&&f.half.x<.6f&&f.half.y<.6f;
                 if(small){
                     // Trunk and pole squares are in the lists above already.
@@ -559,6 +588,12 @@ namespace Amherst
                 bool planter=f.low&&f.poly!=null&&f.poly.Length>=3;
                 Solid8Outline(w,into,planter?Solid8Source.Prop:Solid8Source.Building,f,planter?.55f:3.5f);
             }
+            into.gathering312=null;
+            Solid312Finish(w,key,into,stems,solid);
+            w.stems312=null;w.outlines312=null;
+        }
+        void Solid312Finish(Solid8World w,Vector2Int key,Solid8World.CellShapes into,List<Vector2> stems,List<WorldData.Footprint> solid){
+            var tile=active[key].tile;
             // Fences, rails and walls known only to the walking and driving tests.
             Vector2 from=WorldData.Origin(key);
             bool Mine(Vector2 p)=>WorldData.Cell(p)==key;
@@ -622,6 +657,8 @@ namespace Amherst
         // Take a breakable's drawn original away and hand back what a loose copy is made of.
         internal bool Solid8Hide(Solid8Shape s,out Mesh mesh,out Material material,out Mesh crown,out Material leaves,out Matrix4x4 pose,out GameObject whole){
             whole=null;mesh=crown=null;material=leaves=null;pose=s.pose;
+            if(s.source==Solid8Source.Prop&&s.element==Props124.Element)
+                return Props124.Take(s,out mesh,out material,out crown,out leaves);
             Patches21Stop();
             if(s.source==Solid8Source.Prop){
                 var kerb=host.kerbside;
@@ -762,6 +799,10 @@ namespace Amherst
         // In steps, for a cell that is not needed this moment ('later'): the lists of the block here, the thousands of
         // drawn faces by a worker, and when it is done all of it at once in place of the old.
         internal static bool solid21=true;           // only the probe changes it, to compare
+        static bool Solid312Away(Vector2Int key,Vector2 at){
+            Vector2 p=at-WorldData.Origin(key);
+            return p.x< -24||p.y< -24||p.x>WorldData.Size+24||p.y>WorldData.Size+24;
+        }
         void Solid8Cell(Vector2Int key,bool later=false){
             object block=town.Solid8Block(key);
             if(block==null){solid8.Drop(key);return;}
@@ -769,15 +810,35 @@ namespace Amherst
             int props=yard!=null&&yard.done?yard.placed.Count+1:0;
             object fabricPieces=town.Solid8Fabric(key);
             if(solid8.cells.TryGetValue(key,out var have)&&have.block==block&&have.street==yard&&have.props==props&&have.fabric==fabricPieces&&have.parts==town.Solid8Parts(key))return;
+            // Keep the previous cell live. Never prolong a gap at the walker's or car's feet.
+            bool slice=later&&Flight275High&&(have?.block==block||Solid312Away(key,player)&&Solid312Away(key,parked));
             if(solid8.next!=null&&solid8.nextKey==key){
                 var next=solid8.next;
                 if(next.block==block&&next.street==yard&&next.props==props&&next.fabric==fabricPieces&&next.parts==town.Solid8Parts(key)){
+                    if(next.gathering312 is {} pending){
+                        if(slice&&pending.frame312==Time.frameCount)return;
+#if AMHERST_TESTS
+                        long resume=Load13.Begin();
+#endif
+                        town.Solid312Houses(pending,key,next,slice?Stopwatch.GetTimestamp():0);
+#if AMHERST_TESTS
+                        Load13.End(Load13.Flight259Gather,resume);
+                        Load13.End(Load13.SolidCell,resume);
+#endif
+                        if(later)return;
+                    }
                     if(later&&!next.work.IsCompleted)return;
                     long t=Load13.Begin(),at=Stopwatch.GetTimestamp();
+#if AMHERST_TESTS
+                    Load13.Hitch130Begin(Load13.Flight259Publish);
+#endif
                     next.work.GetAwaiter().GetResult();
                     var rest=new Solid8World(solid8.broken);
                     town.Lots10Solid(rest,key,next);town.Hoops21Poles(rest,key,next);town.Heist29Poles(rest,key,next);
                     solid8.Publish(key,next);
+#if AMHERST_TESTS
+                    Load13.Hitch130End(Load13.Flight259Publish);
+#endif
                     Load13.End(Load13.SolidCell,t);
                     Solid8Built(at,key);
                     return;
@@ -789,7 +850,13 @@ namespace Amherst
                 long t=Load13.Begin();
                 town.Patches21Stop();
                 var next=new Solid8World.CellShapes{block=block,street=yard,props=props,fabric=fabricPieces};
-                town.Solid8Gather(new Solid8World(solid8.broken),key,next);
+#if AMHERST_TESTS
+                Load13.Hitch130Begin(Load13.Flight259Gather);
+#endif
+                town.Solid8Gather(new Solid8World(solid8.broken),key,next,slice);
+#if AMHERST_TESTS
+                Load13.Hitch130End(Load13.Flight259Gather);
+#endif
                 next.parts=town.Solid8Parts(key);
                 solid8.next=next;solid8.nextKey=key;
                 Load13.End(Load13.SolidCell,t);
@@ -1095,12 +1162,15 @@ namespace Amherst
                 var s=solid8Found[i];
                 if(s.strength>0&&(int)s.source==source&&(s.c-at).sqrMagnitude<=.001f)return s;
             }
-            return null;
+            Solid8Shape prop=null;
+            if(source==(int)Solid8Source.Prop)Dealer126RemoteProp(at,ref prop);
+            return prop;
         }
         void Coop29Broken(in Coop29Item t,bool add,bool impact76=false){
             if(solid8==null)return;
             var at=Coop29At(t);
             long key=Solid8Shape.KeyAt(at,t.data);
+            post30Pending.Remove(key);
             if(!add){if(!coop29PrivateBreaks.Contains(key))solid8.broken.Remove(key);return;}
             if(solid8.broken.Contains(key))return;
             var s=Coop29Breakable(at,t.data);
@@ -1117,18 +1187,20 @@ namespace Amherst
             var s=b.shape;
             // Give-way posts have a velocity sweep and an authoritative break of their own.
             if(s.give!=Give30None){b.broken=false;return;}
-            if(coop16On){
-                if(coop16Client){
-                    b.broken=false;
-                    int kind=s.source==Solid8Source.Prop&&Street20IsBin(s.element)?Street20BinReport:4;
-                    Coop29Ask(Coop29Break,kind,Mathf.RoundToInt(Mathf.Atan2(impulse.x,impulse.z)*10000)&65535,s.c,(int)s.source,null);
-                    return;
-                }
-                Coop29ThingAdd(4,s.c,0,Mathf.Atan2(impulse.x,impulse.z),(int)s.source);
-                return;
-            }
-            Coop29BreakShape(s,b,impulse,point82:point);
+            if(coop16Client)b.broken=false;
+            Solid8LooseHit(s,b,impulse,point);
         }
+        bool Solid8LooseHit(Solid8Shape s,SolidBreakable b,Vector3 impulse,Vector3? point=null){
+            if(!coop16On)return Coop29BreakShape(s,b,impulse,point82:point);
+            float yaw=Mathf.Atan2(impulse.x,impulse.z);
+            if(!coop16Client)return Coop29ThingAdd(4,s.c,0,yaw,(int)s.source)!=0;
+            if(post30Pending.ContainsKey(s.Key))return false;
+            int kind=s.source==Solid8Source.Prop&&Street20IsBin(s.element)?Street20BinReport:4;
+            if(!Coop29Ask(Coop29Break,kind,Mathf.RoundToInt(yaw*10000)&65535,s.c,(int)s.source,null))return false;
+            if(s.source==Solid8Source.Prop&&s.element==Props124.Element)Post30Wait(s);
+            return true;
+        }
+        static float Solid8PropMass(Solid8Shape s)=>Mathf.Clamp(s.strength*.03f,4,45);
         bool Coop29BreakShape(Solid8Shape s,SolidBreakable b,Vector3 impulse,bool impact76=true,Vector3? point82=null){
             if(!town.Solid8Hide(s,out var mesh,out var material,out var crown,out var leaves,out var drawn,out var whole))return false;
             if(impact76)Broken82(s,point82??(Vector3)drawn.GetColumn(3),impulse.magnitude/Mathf.Max(20,s.strength*.05f));
@@ -1139,9 +1211,12 @@ namespace Amherst
             solid8Broken++;
             if(solid8.cells.TryGetValue(s.cell,out var cell)){   // the cell need not be gathered again for this
                 cell.parts=town.Solid8Parts(s.cell);
-                if(s.source==Solid8Source.Prop&&cell.props>0)cell.props--;
+                if(s.source==Solid8Source.Prop&&s.element!=Props124.Element&&cell.props>0)cell.props--;
             }
+            bool display124=s.source==Solid8Source.Prop&&s.element==Props124.Element;
+            if(display124&&!mesh)return true;
             var go=new GameObject("Broken "+s.source){layer=Solid8DebrisLayer};
+            if(display124&&crown)go.AddComponent<Mesh30Owner>().mesh=crown;
             go.transform.SetParent(solid8Root,false);
             var m=drawn;
             var scale=new Vector3(m.GetColumn(0).magnitude,m.GetColumn(1).magnitude,m.GetColumn(2).magnitude);
@@ -1173,7 +1248,7 @@ namespace Amherst
             }else{
                 box.center=mesh.bounds.center;
                 box.size=Vector3.Max(mesh.bounds.size,new Vector3(.05f/scale.x,.05f/scale.y,.05f/scale.z));
-                mass=Mathf.Clamp(s.strength*.03f,4,45);
+                mass=Solid8PropMass(s);
             }
             var body=go.AddComponent<Rigidbody>();
             body.interpolation=RigidbodyInterpolation.Interpolate;

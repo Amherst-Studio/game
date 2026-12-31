@@ -187,7 +187,7 @@ namespace Amherst
                 stageTime[stage]+=now-before;stageWorst[stage]=Math.Max(stageWorst[stage],now-before);
                 if(!more){job.Dispose();job=null;break;}
                 // 2.5 ms only while a new cell within sight of the player is still bare.
-                if(job.Current||now>(urgent13&&Gap13(jobKey,player)<170?2.5:.75))break;
+                if(job.Current||now>(urgent13&&!game.Flight275High&&Gap13(jobKey,player)<170?2.5:.75))break;
             }
             busySlices++;
             double spent=watch.Elapsed.TotalMilliseconds;

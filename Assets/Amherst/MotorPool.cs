@@ -12,7 +12,6 @@ namespace Amherst {
         Transform coupe,concept,parkedModel,parkedGT,steeringRim,gtRim,gtLamps;
         bool touring;
         int enamel;
-        readonly int[] selectedColors={0,1,3,3};
         readonly Dictionary<int,Material> coachwork=new Dictionary<int,Material>();
         // Coordinates in metres in the common local space of body and chassis.
         static readonly Vector3[] sockets={
@@ -40,7 +39,7 @@ namespace Amherst {
             scale=touring?.90f:.85f;
         }
         void Coat(){
-            if(!loaned78)selectedColors[OwnSlot78]=enamel;
+            RecordPaint124();
             if(FleetOwn78)return;
             ColorUtility.TryParseHtmlString("#"+finishes[enamel],out var c);
             var m=touring?coachwork[14]:finish[11];
@@ -91,12 +90,6 @@ namespace Amherst {
                     CarSurface(part.mesh,assembly,key,false,finish):finish;
                 Doors18.Keep(part.mesh);part.mesh.UploadMeshData(true);fascia.Add(part.mesh);
                 if(assembly!=0)t.SetParent(assembly==5?steeringRim:coupeWheels[assembly-1],true);
-            }
-            town.Plate(body);
-            if(!classic){
-                var plate=body.GetChild(body.childCount-1);
-                plate.localPosition=new Vector3(0,.565f,-2.102f);
-                plate.localRotation=Quaternion.Euler(8.8f,0,0);
             }
         }
         // Adapt the Car Concept front caliper (Eric Chadwick / Darmstadt
@@ -178,7 +171,8 @@ namespace Amherst {
         void SelectVehicle(bool useCoupe)=>SelectOwn78(useCoupe?0:1);
 #endif
         void SelectOwn78(int model,int paint=-1){
-            ParkPhysics();wheelAngle=0;steering=0;spray78=0;OwnModel78=model;touring=model==0;
+            ParkPhysics();wheelAngle=0;steering=0;OwnModel78=model;touring=model==0;
+            spray78=Mathf.Clamp((Dealer126Parts(GarageSlot78)?.coat78??0)&255,0,Shops15Places.Paints);
             gtLamps.gameObject.SetActive(model==1);
             concept.gameObject.SetActive(model==1);coupe.gameObject.SetActive(touring);
             parkedModel.gameObject.SetActive(false);parkedGT.gameObject.SetActive(false);
@@ -192,7 +186,7 @@ namespace Amherst {
                 shell.size=new Vector3(b.width*2,.76f,b.length*2);
                 shell.center=new Vector3(0,.64f,0);
             }
-            enamel=paint<0?selectedColors[OwnSlot78]:Mathf.Clamp(paint,0,finishes.Length-1);Coat();
+            enamel=paint<0?Paint124(model):Mathf.Clamp(paint,0,finishes.Length-1);Coat();
         }
         void GarageControls(){
             GarageChange74(I1Tap(Cmd.SwapCar),I1Tap(Cmd.Paint));

@@ -77,6 +77,7 @@ namespace Amherst
             if(Mask23(k))return true;         // the circuit card's keys (Live23.cs)
             if(Mask21(k))return true;         // the rally card's own keys (Rally21Event.cs)
             if(!live14)return false;
+            if(summon124Active&&(k==Actions.Legacy(Cmd.SwapCar)||k==Actions.Legacy(Cmd.Paint)))return true;
             if(up14&&(k==Key.UpArrow||k==Key.DownArrow||k==Key.LeftArrow||k==Key.RightArrow||k==Key.Enter||k==Key.Backspace||k==Key.Escape))return true;
             return aboard14&&(k==Key.C||k==Key.G||k==Key.N||k==Key.B||k==Key.K||k==Key.R||k==Key.X||k==Key.H||k==Key.Tab||k==Key.Space);
         }
@@ -99,7 +100,7 @@ namespace Amherst
             gameObject.AddComponent<Phone14View>().game=this;
             FeedStart21();
         }
-        partial void ErrandsDispose(){if(voice14!=null)Destroy(voice14);CabinDispose14();I5bDispose();HandDispose14();ModelDispose14();Market15DropArt();FeedDispose21();}
+        partial void ErrandsDispose(){Summon124Dispose();if(voice14!=null)Destroy(voice14);CabinDispose14();I5bDispose();HandDispose14();ModelDispose14();Market15DropArt();FeedDispose21();}
         partial void ErrandsSave(Valley.Store store){
             if(!live14)return;
             store.SetInt("errands.ring14",ring14Kind);store.SetInt("errands.paper14",paper14);store.SetBool("errands.silent14",silent14);
@@ -112,6 +113,7 @@ namespace Amherst
         partial void ErrandsReset(){
             if(!live14)return;
             if(aboard14&&!skipping14)Eject14();
+            if(summon124Active)Summon124End("Delivery canceled.",false);
             CarReset14();
         }
 
@@ -159,7 +161,7 @@ namespace Amherst
         partial void ErrandsInput(float dt,ref float gas,ref float turn,ref bool handbrake,ref bool run){
             if(!live14)return;
             if(aboard14){gas=turn=0;handbrake=run=false;if(bus30Seat==null)SeatKeys14(dt);}
-            if(returnFrame74==Time.frameCount)return;
+            if(returnFrame74==Time.frameCount||Summon124Shortcut(dt))return;
             if(!InTalk36&&I1Phone(Cmd.Phone)){if(up14)Lower14();else Raise14();return;}
             if(!up14)return;
             if(!CanHold14){up14=false;return;}
@@ -229,13 +231,13 @@ namespace Amherst
                 case Screen14.Map:return ride14.Wanted?1:0;
                 case Screen14.Settings:return 4;
                 case Screen14.Journal:return JournalCount31();
-                case Screen14.Vehicles:return OwnCount78;
+                case Screen14.Vehicles:return OwnCount78+1;
                 case Screen14.Market:return Market15Rows();
                 case Screen14.Feed:return FeedRows21();
                 default:return 0;
             }
         }
-        int WhereRows14=>data.stops.Length+3+(Riding14?1:0);             // the last: Store30
+        int WhereRows14=>data.stops.Length+3+dealers124.Length+(Riding14?1:0);
         // Row of the Where list: -1 let me out, 0 the pin, 1 drive around, 2.. the places of the town.
         int WhereRow14(int row)=>Riding14?row-1:row;
         string AskLabel14=>!Mine14||!ride14.Wanted?"Ask for a ride":Riding14?"Go somewhere else":"Never mind";
@@ -284,14 +286,7 @@ namespace Amherst
                     break;
                 case Screen14.Where:Where14(WhereRow14(row));break;
                 case Screen14.Map:if(Riding14)Go14(Screen14.Where);else if(ride14.Wanted)CallOff14();break;
-                case Screen14.Vehicles:
-                    if(aboard14||Bike29Riding||Coop16Riding){PhoneCue76("error");Tell("Get back to your car first.");break;}
-                    if(street13Other){pin=data.Pin(street13OwnMap,OwnName78);Navigate(PinId);Lower14();}
-                    else if(OwnRow78!=row)GarageChange74(true,false,row);
-                    else if(walking){
-                        pin=data.Pin(parked,OwnName78);Navigate(PinId);Lower14();
-                    }else{PhoneCue76("error");Tell("You are already driving this car.");}
-                    break;
+                case Screen14.Vehicles:Summon124Press(row);break;
                 case Screen14.Journal:PressJob47(row);break;
                 case Screen14.Settings:
                     if(row==0){ring14Kind=(ring14Kind+1)%3;voice14?.Ring(ring14Kind);}
@@ -310,6 +305,11 @@ namespace Amherst
                 if(target<0){PhoneCue76("error");Tell(Pad16Hints.Either("Put a pin on the map first: {Map} opens it","Put a pin on the map first: {OpenMap} opens it"));return;}
                 var stop=Destination(target);goal.at=stop.position;goal.name=stop.name;
             }else if(row==1){goal.roam=true;goal.name="Just driving around";}
+            else if(row>=data.stops.Length+3){
+                var shop=dealers124[row-data.stops.Length-3];
+                pin=data.Pin(shop.Pin,shop.name);Navigate(PinId);
+                goal.at=pin.position;goal.name=shop.name;
+            }
             else if(row==data.stops.Length+2){
                 // The store is not a stop of the town: a pin on its pavement, so the way shows on foot and at the wheel.
                 pin=data.Pin(Store30.Approach,Store30.Title);Navigate(PinId);
@@ -325,6 +325,7 @@ namespace Amherst
 
         // ------------------------------------------------------------ the call
         void Dial14(bool ride){
+            if(summon124Active){Tell("Wait for your car first.");return;}
             if(RefuseOdd84(LaneOdd84.Ride))return;
             if(bus30Seat!=null){PhoneCue76("error");Tell("Get off the bus before calling a ride");return;}
             if(ride14.Wanted||ride14.OnCall){
@@ -440,7 +441,7 @@ namespace Amherst
             sayTime14+=dt;
             // A heist he stays out of: a car on the way is called off, and whoever sits in it is let out.
             if(Heist29NoRide!=null){if(ride14.state==Ride14.OnTheWay||ride14.state==Ride14.Waiting)CallOff14();else if(Riding14)LetOut14();}
-            CarTick14(dt);
+            if(summon124Active)Summon124Tick(dt);else CarTick14(dt);
             FeedTick21(dt);
             var facts=new Ride14Machine.Facts{standing=stand14&&!pending14&&!roam14&&rideCar14!=null&&rideCar14.crash8==0,
                 gone=rideCar14==null,broken=rideCar14!=null&&rideCar14.crash8!=0&&crash8Cars[rideCar14.crash8-1].wreck};
