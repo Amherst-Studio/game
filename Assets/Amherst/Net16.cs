@@ -61,7 +61,7 @@ namespace Amherst.Net16 {
         /// <summary>Told to the host alone, so that a player who comes back gets their seat. Keep it across sessions.</summary>
         public uint Identity;
         /// <summary>How long Join calls before it gives up, in seconds.</summary>
-        public double Patience=6;
+        public double Patience=10;                    // longer than Gone, so that a lost seat is free before a caller gives up
         /// <summary>A dedicated host takes seat 0 and is not one of the players.</summary>
         public int Limit=MaxPlayers;
         int Seats=>Dedicated?Math.Min(MaxPeers,Limit+1):MaxPlayers;
@@ -273,7 +273,7 @@ namespace Amherst.Net16 {
         public void Coop29DelayBy(int ms){
             Coop29Delay=Math.Max(0,ms)*.001;
             if(Coop29Delay<=0)return;
-            Patience=Math.Max(Patience,6+Coop29Delay*2);
+            Patience=Math.Max(Patience,10+Coop29Delay*2);
             int capacity=(int)(Math.Min(15,Coop29Delay)*150*MaxPlayers)+512;
             coop29Queue=new Coop29Packet[capacity];coop29Bytes=new byte[capacity*MaxDatagram];
         }
