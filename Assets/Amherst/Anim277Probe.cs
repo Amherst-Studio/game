@@ -156,10 +156,10 @@ namespace Amherst
                 System.Array.Copy(pose.layers,prior.layers,pose.count);
             }
             Folk9Soles soles348;
-            float hips348,bodyFwd354,bodySide354,bodyYaw354;
+            float bodyY364,walkerY364,hips348,bodyFwd354,bodySide354,bodyYaw354;
             int told348;
             static string Leg348(in Folk9Foot f)=>
-                Move10F($"{(f.Planted?(f.OnToe?"down/toe":"down/heel"):f.Swing308?"swing":"free")}{(f.Missed308?"!":"")} raw={f.rawFlex321:F1} bend={f.flex321:F1} may={f.change347:F1}");
+                Move10F($"{(f.Planted?(f.OnToe?"down/toe":"down/heel"):f.Swing308?"swing":"free")}{(f.Missed308?"!":"")} raw={f.rawFlex321:F1} bend={f.flex321:F1} may={f.change347:F1} level={f.Level308:F3} settle={f.Settle335:F3} shoe={f.Ankle364.y:F3}");
             internal void Read(Homecoming game){
                 bool change=frames>0&&(key!=oldKey||lead!=last);
                 float peak=0;Transform joint=null;
@@ -194,9 +194,9 @@ namespace Amherst
                 var soles=game.anim124Floor;
                 if(frames>0&&peak-natural>4&&told348<16){
                     told348++;
-                    Debug.Log(Move10F($"play308 jerk frame={frames} {joint.name} game={peak:F1} source={natural:F1} clip={lead.name} hips={hips-hips348:F3} body=({bodyFwd354:F1},{bodySide354:F1})->({bodyFwd:F1},{bodySide:F1})cm yaw={bodyYaw354:F1}->{bodyYaw:F1} L {Leg348(soles348.left)} -> {Leg348(soles.left)} R {Leg348(soles348.right)} -> {Leg348(soles.right)}"));
+                    Debug.Log(Move10F($"play308 jerk frame={frames} {joint.name} game={peak:F1} source={natural:F1} clip={lead.name} hips={hips-hips348:F3} sink={soles348.sink347:F3}->{soles.sink347:F3} y={bodyY364:F3}/{walkerY364:F3}->{body.position.y:F3}/{game.walker.position.y:F3} body=({bodyFwd354:F1},{bodySide354:F1})->({bodyFwd:F1},{bodySide:F1})cm yaw={bodyYaw354:F1}->{bodyYaw:F1} L {Leg348(soles348.left)} -> {Leg348(soles.left)} R {Leg348(soles348.right)} -> {Leg348(soles.right)}"));
                 }
-                hips348=hips;soles348=soles;bodyFwd354=bodyFwd;bodySide354=bodySide;bodyYaw354=bodyYaw;
+                hips348=hips;soles348=soles;bodyY364=body.position.y;walkerY364=game.walker.position.y;bodyFwd354=bodyFwd;bodySide354=bodySide;bodyYaw354=bodyYaw;
                 if(peak-natural>added){
                     added=peak-natural;worst=joint;worstFrame=frames;gameStep=peak;sourceStep=natural;
                 }

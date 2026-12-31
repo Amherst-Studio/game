@@ -359,6 +359,8 @@ namespace Amherst
         internal bool Swing308=>swing308>0;
         internal bool Missed308=>missed308;
         internal float Level308=>level308;
+        internal float Settle335=>settle335;
+        internal Vector3 Ankle364=>ankleWas;
         // Transfer to the last solved tip, never to the incoming clip's raw tip.
         // sink: how far the hips are down. A free shoe rides on them, so it lands from there and not from the clip.
         internal Vector3 Hold(Vector3 ankle,Vector3 toe,bool onToe,float level,float sole,float sink,float dt,ref Quaternion rotation){
