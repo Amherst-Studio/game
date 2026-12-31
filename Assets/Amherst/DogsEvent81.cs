@@ -41,7 +41,7 @@ namespace Amherst
                 if(!coop16On&&Time.timeScale==1&&round81==0){Time.timeScale=.6f;slow81=true;}
                 Guns27Holster();street13Swing=-1;
                 if(round81==0&&Move10Active&&m10State==M10.Ground){
-                    m10State=M10.Stagger;m10Time=0;m10Length=.26f;m10Impact=1;m10Vel=Direction(bite.yaw81)*.7f;
+                    Move277Impact(Direction(bite.yaw81)*53,.65f);
                 }
             }
             heat21Claim=Time.frameCount;

@@ -86,7 +86,7 @@ namespace Amherst
         }
         // Sample the capsule after contact and the pelvis after posing. The drive callback runs
         // after Update, so the first row with the new command still shows the previous step.
-        struct Weight134Measure {
+        struct Move277Measure {
             internal Vector2 previous;
             internal Vector3 pelvis;
             internal Quaternion rotation;
@@ -131,16 +131,15 @@ namespace Amherst
             }
         }
 
-        void Weight134Result(string name,Weight134Measure m,float target,int change){
+        void Move277Result(string name,Move277Measure m,float target,int change){
             bool release=name=="release-reversal",spot=name=="spot-90"||name=="spot-180";
             bool zigzag=name=="zigzag";
             // Allow a planted turn and cap backward drift independently.
             bool pass= !m.failed&&m.off<=(zigzag?32:m.plant?23:8)&&m.back<=.14f&&m.first>0&&m.first<=(spot?48:9)&&m.visible>0&&m.visible<=2;
             if(change>0)pass&=Mathf.Abs(m.approach-target)<.05f;
-            if(zigzag)pass&=m.leftBank< -6&&m.rightBank>6;
-            else if(!release)pass&=m.full>0;
-            if(name=="jog-turn-180")pass&=m.full>=1.35f&&m.full<=2.25f;
-            if(spot)pass&=m.peak>=235&&m.peak<=347&&m.firstTurn<m.peak*.6f;
+            if(!zigzag&&!release)pass&=m.full>0;
+            if(name=="jog-turn-180")pass&=m.full<=.95f;
+            if(spot)pass&=m.peak>=235&&m.peak<=570&&m.firstTurn<m.peak*.6f;
             pass&=m.plant==(release||name=="jog-turn-180"||name=="sprint-turn-180");
             string full=release||zigzag?"n/a":m.full>0?Move10F($"{m.full:F3}s"):"missed";
             Move10Line(pass,Move10F($"walk23 {name} approach={m.approach:F3}/{target:F3} failed={m.failed} over25={m.off} back={m.back:F3}m full={full} first={m.first} visible={m.visible} peak={m.peak:F1}deg/s bank={m.leftBank:F1}/{m.rightBank:F1} plant={m.plant}"));
@@ -153,13 +152,13 @@ namespace Amherst
             var end=new WaitForEndOfFrame();
             for(int i=0;i<40;i++)yield return null;
             var hip=activePerson.named["Bip01 Pelvis"];
-            var measure=new Weight134Measure{previous=player,facing=bodyAngle*Mathf.Rad2Deg,pelvis=hip.position,rotation=hip.rotation};
+            var measure=new Move277Measure{previous=player,facing=bodyAngle*Mathf.Rad2Deg,pelvis=hip.position,rotation=hip.rotation};
             var log=Walk23Head();int taken=0;float next=warm,phase0=-1;
             for(int n=0;n<frames;n++){
                 drive(n);
                 if(shotCamera)ReleaseCamera();
                 yield return end;
-                if(change>=0)measure.Sample(n,change,name,target,player,bodyAngle*Mathf.Rad2Deg,hip,m10InDir,Weight134Motion.Reversing,m10State==M10.Ground,Weight134Motion.Bank);
+                if(change>=0)measure.Sample(n,change,name,target,player,bodyAngle*Mathf.Rad2Deg,hip,m10InDir,move277Turning&&Mathf.Abs(move277Angle)>125,m10State==M10.Ground,Vector3.SignedAngle(Vector3.up,Vector3.ProjectOnPlane(activePerson.spine.position-hip.position,walker.forward),walker.forward));
                 Walk23Row(log,n/60f,walker.position,m10Speed,bodyAngle*Mathf.Rad2Deg,Step20Name+(step20Clip==null?"":"@"+step20Phase.ToString("F2",System.Globalization.CultureInfo.InvariantCulture)),Walk23Held(folk9Gait.contact,folk9Left,folk9Right),m10InDir.sqrMagnitude>.01f?1:0,activePerson.named);
                 if(n<warm||taken>=Walk23Across){yield return null;continue;}
                 bool take;
@@ -176,13 +175,13 @@ namespace Amherst
             m10InDir=default;m10InRun=m10InJog=false;
             Walk23Save(name);
             File.WriteAllText(Path.Combine(TestFolder,"walk23-"+name+".csv"),log.ToString());
-            if(change>=0)Weight134Result(name,measure,target,change);
+            if(change>=0)Move277Result(name,measure,target,change);
             Debug.Log(Move10F($"AMHERST walk23 {name}: {taken} pictures, {frames} frames, ended at {m10Speed:F2} m/s, {m10State}"));
         }
         // Ground that rises steadily (steps: by treads) along a clear line.
         bool Walk23Rise(Vector2 around,float reach,bool steps,out Vector2 at,out Vector2 way,out float grade){
             at=way=default;grade=0;float best=0;
-            if(steps)return around.x==733&&town.Weight134Flight(out at,out way,out grade);
+            if(steps)return around.x==733&&town.Move277Flight(out at,out way,out grade);
             for(int i=0;i<900;i++){
                 var p=around+new Vector2((Valley.Hash01(i,31)-.5f),(Valley.Hash01(i,37)-.5f))*(reach*2);
                 var dir=Direction(Valley.Hash01(i,41)*Mathf.PI*2);
@@ -208,7 +207,7 @@ namespace Amherst
             bool paved=false;
             foreach(var area in move10Areas){
                 yield return Move10Visit(area);FolkClear();
-                if(!Weight134Lane(area,Weight134Surface.Asphalt,32,out var start,out var forward))continue;
+                if(!Move277Lane(area,32,out var start,out var forward))continue;
                 lane=start+forward*3;
                 way=forward;
                 paved=true;

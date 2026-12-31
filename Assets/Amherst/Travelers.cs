@@ -31,6 +31,7 @@ namespace Amherst {
         sealed class BodySide {
             internal int frame79=-2;
             internal Vector3 elbow79;
+            internal EdgeHand374 edge374;
             public readonly Transform upper,lower,wrist,thigh,knee,ankle,toe,eye;
             public readonly Transform[,] digits=new Transform[5,3];
             public readonly float heelHeight,toeHeight;
@@ -76,8 +77,7 @@ namespace Amherst {
                 lower.rotation=Quaternion.AngleAxis(-elbow*rest,right)*lower.rotation;
             }
         }
-        sealed class CastRig {
-            internal float move132Fall,move132Landing;
+        sealed partial class CastRig {
             internal int frame79=-2;
             internal Vector3 last79;
             internal float plant79;
@@ -96,7 +96,7 @@ namespace Amherst {
             public readonly Folk9State steps48=new Folk9State();
             public readonly float boneScale48,stepSize48;
             public float WorldSize=>stature*body.lossyScale.y;
-            public CastRig(GameObject prefab,Transform store,int id,bool crowd=false){
+            public CastRig(GameObject prefab,Transform store,int id,bool crowd=false,bool playable=false){
                 body=UnityEngine.Object.Instantiate(prefab,store,false).transform;
                 body.gameObject.SetActive(false);
                 person=body.GetComponent<People20Rig>();
@@ -115,14 +115,17 @@ namespace Amherst {
                     Mathf.Clamp(stature,.8f,1.2f);
                 var set=people20.sets[person.female?1:0];
                 steps48.gait.Prepare48(set);
-                idle=new MotionTrack(person,set["idle_neutral_01"]);walk=new MotionTrack(person,set["walk_easy"]);
-                run=new MotionTrack(person,set["run_easy"]);seat=new MotionTrack(person,set["sit_chair_idle_neutral_01"]);
+                var moves=playable?people20.players[person.female?1:0]:set;
+                idle=new MotionTrack(person,moves[playable?"own_idle":"idle_neutral_01"]);
+                walk=new MotionTrack(person,moves[playable?"own_walk":"walk_easy"]);
+                run=new MotionTrack(person,moves[playable?"own_run":"run_easy"]);
+                seat=new MotionTrack(person,set["sit_chair_idle_neutral_01"]);
                 var skins=body.GetComponentsInChildren<SkinnedMeshRenderer>(true);
                 if(!Valley.Headless)person.face127=new Face127Actor(person,head,face61,named,skins);
                 Cull(skins,pelvis);
             }
             // Traveler 0 is the hero, the others are townspeople.
-            public CastRig(int id,Transform store):this(People20Traveler(id),store,id){if(id==3)person.Wear(0);}   // Candido: white shirt, jeans
+            public CastRig(int id,Transform store):this(People20Traveler(id),store,id,playable:true){if(id==3)person.Wear(0);}   // Candido: white shirt, jeans
             static void Cull(SkinnedMeshRenderer[] skins,Transform pelvis){
                 foreach(var skin in skins){
                 skin.updateWhenOffscreen=false;
@@ -200,9 +203,20 @@ namespace Amherst {
                     gaitBlend=pace;landingSide=0;
                     return;
                 }
-                if(Move10Active&&Move10PoseBody(rig,dt)){Attention(rig,dt,0);Hold14(rig,dt);return;}
+#if AMHERST_TESTS
+                Play308Begin();
+#endif
+                if(Move10Active&&Move10PoseBody(rig,dt)){
+#if AMHERST_TESTS
+                    Play308End();
+#endif
+                    Attention(rig,dt,0);Hold14(rig,dt);return;
+                }
                 stair=Folk9Stroll(rig,dt);
                 PlantFeet(rig,dt);Swim21Settle(rig,dt);
+#if AMHERST_TESTS
+                Play308End();
+#endif
             }else{
                 seatTime=Mathf.Repeat(seatTime+dt,rig.seat.duration);
                 SeatTraveler(rig,seatTime/rig.seat.duration);
@@ -257,7 +271,7 @@ namespace Amherst {
             float distance=line.magnitude;
             if(distance<.0001f||u<.001f||v<.001f)return;
             line/=distance;
-            float d=Mathf.Clamp(distance,Mathf.Abs(u-v)+.0005f,flex>0?Weight134Stance.Length(u,v,flex):u+v-.0005f);
+            float d=Mathf.Clamp(distance,Mathf.Abs(u-v)+.0005f,flex>0?Mathf.Sqrt(u*u+v*v+2*u*v*Mathf.Cos(flex*Mathf.Deg2Rad)):u+v-.0005f);
             float along=(u*u-v*v+d*d)/(2*d);
             float height=Mathf.Sqrt(Mathf.Max(0,u*u-along*along));
             Vector3 side=Vector3.ProjectOnPlane(bend,line);
@@ -273,134 +287,148 @@ namespace Amherst {
                 :Mathf.Max(FrontDeck(p),town.WalkLift(p));
             return data.spans.Position(p,floor,lift).y;
         }
-        readonly struct FootTarget {
-            public readonly Vector3 goal;
-            public readonly Quaternion rotation;
-            public readonly float bodyRise,settle;
-            internal readonly float Weight134Flex;
-            public FootTarget(Homecoming game,BodySide side,CastRig guest,float dt,Anim128Motion motion,Weight134View view=null){
-                Vector3 a=side.ankle.position,b=side.toe.position;
-                float baseY=guest==null?game.walker.position.y:guest.body.position.y;
-                bool left=side.sign<0;
-                var state=guest?.steps48;
-                ref var soles=ref (guest==null?ref game.anim124Floor:ref state.soles);
-                ref var foot=ref (left?ref soles.left:ref soles.right);
-                ref var other=ref (left?ref soles.right:ref soles.left);
-                var gait=guest==null?game.folk9Gait:state.gait;
-                var mount=guest==null?game.walker:guest.body;
-                if(view!=null){
-                    game.Weight134FootTarget(view,guest??game.activePerson,mount,side,ref foot,dt,out goal,out rotation,out bodyRise);
-                    settle=0;
-                    Weight134Flex=view.post.Flex(left?view.left:view.right);
-                    return;
+        // A change of clip does not move a planted shoe onto another tread.
+        Vector3 Plant308(BodySide leg,ref Folk9Foot foot,bool down,Transform root,bool guest,
+            float sink,float dt,float? stage,out Quaternion rotation){
+            var a=leg.ankle.position;
+            rotation=leg.ankle.rotation;
+            leg.planted=false;
+            if(!down||foot.Missed308)return foot.Release308(a,ref rotation,sink,dt,down);
+            var b=leg.toe.position;
+            float scale=root.lossyScale.y;
+            float heel=a.y-leg.heelHeight*scale,toe=b.y-leg.toeHeight*scale;
+            float sole=Mathf.Min(heel,toe);
+            bool onToe=toe<heel+(foot.OnToe?.008f:-.008f);
+            float floor=foot.Level308;
+            if(!foot.Planted){
+                // NaN stage marks a wall brace: pin at the foot's own contact height.
+                if(stage.HasValue&&float.IsNaN(stage.Value))floor=sole-sink;
+                else{
+                    var point=onToe?b:a;
+                    // Move277Tread expects the heel and shifts forward to the sole center.
+                    var tread=a;
+                    bool stairs=!stage.HasValue&&town!=null&&town.Move277Tread(ref tread,root.forward);
+                    floor=stage??(stairs?tread.y:guest?GuestFloor48(point,root.position.y):FootSurface(point));
+                    // A shoe still high in the air, such as over a curb, has not landed yet.
+                    // A stair tread below the hips can sit past 19 cm within HipRoom335's 28 cm drop.
+                    if(sole-floor>(stairs?.28f:.19f))return foot.Release308(a,ref rotation,sink,dt,false);
                 }
-                Weight134Flex=0;
-                bool down=(gait.contact&(left?1:2))!=0||motion.move132Load.pin==side.sign;
-                float heel=a.y-side.heelHeight-baseY,toe=b.y-side.toeHeight-baseY;
-                b=foot.Turn(a,b,side.ankle.rotation*Quaternion.Inverse(side.restFoot),Mathf.Min(heel,toe),down,dt);
-                var turn=Quaternion.AngleAxis(foot.turn,Vector3.up);
-                var pin=foot.Solve(a,b,heel,toe,Vector3.Dot(a-side.thigh.position,mount.forward),
-                    down,gait.move>.5f?.24f:.12f,!other.Stepping,dt);
-                float lift=foot.lift,grip=foot.Grip;
-                bool onToe=foot.OnToe;
-                side.planted=foot.Planted;
-                a+=pin;b+=pin;
-                float floor=guest==null?game.FootSurface(a):game.GuestFloor48(a,baseY);
-                float toeFloor=guest==null?game.FootSurface(b):game.GuestFloor48(b,baseY);
-                var sole=Vector3.ProjectOnPlane(b-a,Vector3.up);
-                // Tilt planted feet onto ramps. On discontinuous stair risers
-                // lift the foot to the higher tread instead of tipping it 90°.
-                float clearance=Mathf.Min(a.y-side.heelHeight,b.y-side.toeHeight)-baseY;
-                float stance=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.018f,.13f,clearance));
-                // A shoe the clip has down is put right down.
-                settle=clearance>0?Folk9Foot.Settle(clearance,grip):0;
-                a.y-=settle;b.y-=settle;clearance-=settle;
-                foot.Anim124Surface(ref floor,ref toeFloor);
-                float incline=toeFloor-floor;
-                bool ramp=sole.sqrMagnitude>.0064f&&Mathf.Abs(incline)<.065f;
-                incline=foot.Anim124Slope(ramp?incline:0,dt);
-                Quaternion tilt=Quaternion.identity;
-                // A shoe up on its toe has no sole on the ramp any more: the tilt fades as the heel rises.
-                if(sole.sqrMagnitude>.0064f&&Mathf.Abs(incline)>.0001f)
-                    tilt=Quaternion.Slerp(Quaternion.identity,Quaternion.FromToRotation(sole,sole+Vector3.up*incline),
-                        stance*Mathf.SmoothStep(0,1,Mathf.InverseLerp(.08f,.14f,sole.magnitude)));
-                var turned=turn*side.ankle.rotation;
-                rotation=foot.Foot124Turn(motion.Step131Rotation(left,tilt*turned,foot),dt);
-                // Use the actual turn for both the planted pivot and ground clearance.
-                tilt=rotation*Quaternion.Inverse(turned);
-                var toeOffset=tilt*(b-a);
-                if(onToe)a+=Vector3.ProjectOnPlane(b-a-toeOffset,Vector3.up);
-                float low=Mathf.Min(a.y-side.heelHeight-floor,(a+toeOffset).y-side.toeHeight-toeFloor);
-                // Preserve the sampled swing as it leaves the ground.
-                float raise=Mathf.Clamp((Mathf.Max(.006f,clearance)-low)*stance,-.19f,.205f);
-                if(low<.003f)raise=Mathf.Max(raise,Mathf.Min(.209f,.003f-low));
-                // Lift a swinging toe before it reaches the next curb.
-                float lip=guest==null&&!down&&lift>0&&game.m10Speed>.2f&&game.m10Speed<3?
-                    game.FootSurface(b+mount.forward*.14f)-toeFloor:0;
-                lift+=foot.Anim128Lip(lip,dt)*Mathf.SmoothStep(0,1,lift/.03f);
-                bodyRise=lift>0?0:raise;
-                lift+=motion.move132Load.Move132Lift(grip);
-                // The hero's shoe extends 14.79 mm below the bind origin. Correct the foot, leaving the hips alone.
-                bool step131Hero=(guest??game.activePerson).person.hero;
-                float step131Sole=step131Hero?.01479f*Stature27.HeroImport:.003f;
-                if(step131Hero)raise=Mathf.Max(raise,Mathf.Min(.209f,step131Sole-low));
-                goal=a+Vector3.up*Mathf.Max(raise,lift>0?lift-low:raise);
-                var smooth=motion.Step131Goal(left,goal,foot,a.y-low+step131Sole);
-                smooth.y=foot.Anim124Height(smooth.y,dt);
-                goal=smooth;
             }
+            var goal=foot.Hold(a,b,onToe,floor,sole,sink,dt,ref rotation);
+            // A redirected stride can outrun its mark. Lift once and wait for toe-off.
+            float room=HipRoom335(root,foot);
+            if(Folk9Drop(leg,goal,room+.02f)>room){rotation=leg.ankle.rotation;return foot.Release308(a,ref rotation,sink,dt,true);}
+            leg.planted=true;
+            return goal;
+        }
+        // Only a shoe on a lower tread may pull the hips further down. On level ground it would look like a squat.
+        static float HipRoom335(Transform root,in Folk9Foot foot)=>
+            foot.Planted&&root.position.y-foot.Level308>.08f?.28f:.21f;
+        // Find the hip heights that keep the pin without snapping the knee straight.
+        static void Knee321(BodySide leg,ref Folk9Foot foot,Vector3 goal,float dt,ref float low,ref float high){
+            var thigh=leg.knee.position-leg.thigh.position;
+            var shin=leg.ankle.position-leg.knee.position;
+            float flex=Vector3.Angle(thigh,shin);
+            float change=Mathf.Abs(flex-foot.rawFlex321)+dt*180;
+            foot.rawFlex321=flex;foot.change347=change;
+            if(!foot.Planted||!foot.sampled321||dt<=0)return;
+            var line=leg.thigh.position-goal;
+            float u=thigh.magnitude,v=shin.magnitude;
+            float square=u*u+v*v-line.x*line.x-line.z*line.z;
+            float min=Mathf.Max(5,foot.flex321-change),max=Mathf.Min(160,foot.flex321+change);
+            low=Mathf.Max(low,line.y-Mathf.Sqrt(Mathf.Max(0,square+2*u*v*Mathf.Cos(min*Mathf.Deg2Rad))));
+            high=Mathf.Min(high,line.y-Mathf.Sqrt(Mathf.Max(0,square+2*u*v*Mathf.Cos(max*Mathf.Deg2Rad))));
+        }
+        // Near a straight knee one centimeter of lift is 15 degrees of bend. A free shoe gives way so the knee
+        // turns little faster than in the clip. The hips do this for a shoe that stands.
+        static Vector3 FreeKnee347(BodySide leg,in Folk9Foot foot,Vector3 goal,Quaternion rotation,float scale){
+            var hip=leg.thigh.position;
+            float u=(leg.knee.position-hip).magnitude,v=(leg.ankle.position-leg.knee.position).magnitude;
+            var line=goal-hip;
+            float far=line.magnitude;
+            if(far<.0001f||u<.001f||v<.001f)return goal;
+            float flex=Mathf.Acos(Mathf.Clamp((far*far-u*u-v*v)/(2*u*v),-1,1))*Mathf.Rad2Deg;
+            float held=Mathf.Clamp(flex,Mathf.Max(5,foot.flex321-foot.change347),foot.flex321+foot.change347);
+            if(held==flex)return goal;
+            var eased=hip+line*(Mathf.Sqrt(Mathf.Max(0,u*u+v*v+2*u*v*Mathf.Cos(held*Mathf.Deg2Rad)))/far);
+            // The shoe may give way down to the ground it left, and no further.
+            var toe=rotation*Quaternion.Inverse(leg.ankle.rotation)*(leg.toe.position-leg.ankle.position);
+            float sole=goal.y-Mathf.Max(leg.heelHeight*scale,leg.toeHeight*scale-toe.y);
+            eased.y=Mathf.Max(eased.y,goal.y-Mathf.Max(.015f,sole-foot.Level308));
+            return eased;
+        }
+        // The hips cannot follow while the other leg is straight. The shoe then comes down a little later,
+        // straight above its spot, rather than snapping the knee open.
+        static Vector3 HeldKnee374(BodySide leg,in Folk9Foot foot,Vector3 goal){
+            var hip=leg.thigh.position;
+            float u=(leg.knee.position-hip).magnitude,v=(leg.ankle.position-leg.knee.position).magnitude;
+            var line=goal-hip;
+            float least=Mathf.Min(160,foot.flex321-foot.change347);
+            if(least<=5)return goal;
+            float square=u*u+v*v+2*u*v*Mathf.Cos(least*Mathf.Deg2Rad),flat=line.x*line.x+line.z*line.z;
+            if(line.sqrMagnitude<=square||square<=flat)return goal;
+            goal.y=Mathf.Clamp(hip.y-Mathf.Sqrt(square-flat),goal.y,goal.y+.03f);
+            return goal;
+        }
+        static void Pin308(BodySide leg,ref Folk9Foot foot,Vector3 goal,Quaternion rotation,Transform root,float dt){
+            bool free=!foot.Planted&&foot.sampled321&&dt>0;
+            // The knee may still be behind the clip when the swing has ended.
+            bool late=free&&!foot.Swing308&&Mathf.Abs(foot.rawFlex321-foot.flex321)>foot.change347;
+            if(late){goal=leg.ankle.position;rotation=leg.ankle.rotation;}
+            if(free&&(late||foot.Swing308))goal=FreeKnee347(leg,foot,goal,rotation,root.lossyScale.y);
+            if(foot.Planted&&foot.sampled321&&dt>0)goal=HeldKnee374(leg,foot,goal);
+            if(foot.Planted||foot.Swing308||late){
+                var bend=Vector3.ProjectOnPlane(leg.knee.position-leg.thigh.position,leg.ankle.position-leg.thigh.position);
+                // Close to extension the sampled knee plane can reverse in a single frame.
+                if(bend.sqrMagnitude<.0009f)bend=foot.pole321==default?root.forward:foot.pole321;
+                if(foot.pole321!=default)bend=Vector3.RotateTowards(foot.pole321,bend.normalized,dt*12,1);
+                foot.pole321=bend.normalized;
+                Reach(leg.thigh,leg.knee,leg.ankle,goal,bend);
+                leg.ankle.rotation=rotation;
+                foot.Solved308(leg.ankle.position,leg.toe.position,rotation);
+                foot.flex321=Vector3.Angle(leg.knee.position-leg.thigh.position,leg.ankle.position-leg.knee.position);
+            }else{
+                foot.pole321=default;
+                foot.flex321=foot.rawFlex321;
+            }
+            foot.sampled321=true;
         }
         float GuestFloor48(Vector3 point,float height){
             var p=new Vector2(point.x,-point.z);
-            if(folkWalks==null||folkWalks.Kind(p)==FolkWalks.None)return height;
-            float y=data.Height(p)+folkWalks.Lift(p);
+            if(folkWalks==null||!folkWalks.TryLift321(p,out float lift))return height;
+            float y=data.Height(p)+lift;
             return Mathf.Abs(y-height)<.22f?y:height;
         }
-        static void SetFoot(BodySide side,FootTarget target,Quaternion facing,ref Folk9Foot foot,float rise,float dt){
-            var pole=facing*new Vector3(side.sign*.084f,0,1);
-            var goal=target.goal;
-            goal.y=foot.Anim125Reach(rise,dt);
-            Reach(side.thigh,side.knee,side.ankle,goal,pole,target.Weight134Flex);
-            side.ankle.rotation=target.rotation;
-            foot.Step131Rotation=target.rotation;
-            foot.Anim124Solved(side.ankle.position,side.toe.position);
+        void Support308(CastRig rig,float dt,bool guest,byte contact,float? stage=null){
+            ref var soles=ref (guest?ref rig.steps48.soles:ref anim124Floor);
+            var root=guest?rig.body:walker;
+            var left=Plant308(rig.left,ref soles.left,(contact&1)!=0,root,guest,soles.sink347,dt,stage,out var lt);
+            var right=Plant308(rig.right,ref soles.right,(contact&2)!=0,root,guest,soles.sink347,dt,stage,out var rt);
+            float room=Mathf.Max(HipRoom335(root,soles.left),HipRoom335(root,soles.right));
+            float drop=Mathf.Max(soles.left.Planted?Folk9Drop(rig.left,left,room):0,
+                soles.right.Planted?Folk9Drop(rig.right,right,room):0);
+            float low=-.085f,high=room;
+            Knee321(rig.left,ref soles.left,left,dt,ref low,ref high);
+            Knee321(rig.right,ref soles.right,right,dt,ref low,ref high);
+            // When the two ranges miss, preserve reach on the lower tread.
+            float ease=soles.Anim124Drop(drop,dt,0);
+            float sink=Mathf.Max(drop>0?drop:-.085f,Mathf.Min(room,Mathf.Max(low,Mathf.Min(ease,high))));
+            // Reach may lower the hips faster than a straight knee can bend. Spread that over a few frames.
+            if(dt>0&&sink>high)sink=Mathf.Min(sink,Mathf.Max(high,soles.sink347+dt*.36f));
+            soles.sink347=sink;
+            rig.pelvis.position-=Vector3.up*sink;
+            Pin308(rig.left,ref soles.left,left,lt,root,dt);
+            Pin308(rig.right,ref soles.right,right,rt,root,dt);
         }
         void PlantFeet(CastRig rig,float dt,bool guest=false){
 #if AMHERST_TESTS
             long began134=System.Diagnostics.Stopwatch.GetTimestamp();
 #endif
-            ref var soles=ref (guest?ref rig.steps48.soles:ref anim124Floor);
-            var motion=guest?rig.steps48.anim128Guest:anim128Player;
-            var root=guest?rig.body:walker;
-            ref var load=ref motion.move132Load;
-            load.Move132Step(root,soles,dt);
-            Move132Clearance(root,guest,ref load,dt);
-            var facing=motion.Step131Stance(rig,root);
-            var view=Weight134Scene(rig,guest);
-            var left=new FootTarget(this,rig.left,guest?rig:null,dt,motion,view);
-            var right=new FootTarget(this,rig.right,guest?rig:null,dt,motion,view);
-            if(view!=null)Weight134Pose(view,rig,root,motion,ref load,left,right,dt);
-            else{
-                if(!guest)Weight134Release();
-                float low=Mathf.Min(left.bodyRise,right.bodyRise);
-                float high=Mathf.Max(left.bodyRise,right.bodyRise);
-                float rise=soles.Anim124Height(root.position.y,Mathf.Clamp(.55f*low+.23f*high,-.155f,.155f),dt);
-                soles.sink=Folk9Foot.Sink(soles.sink,ref soles.sinkSpeed,Mathf.Max(left.settle,right.settle),dt);
-                rig.pelvis.position+=Vector3.up*(rise-soles.sink-.036f*Mathf.Abs(load.turn)-.085f*Mathf.Max(0,-load.grade));
-                load.Move132Torso(rig,root);
-                float drop=Mathf.Max(Folk9Drop(rig.left,left.goal,soles.left.Planted?.17f:.11f),
-                    Folk9Drop(rig.right,right.goal,soles.right.Planted?.17f:.11f));
-                rig.pelvis.position=motion.Move132Hip(rig.pelvis.position-Vector3.up*soles.Anim124Drop(drop,dt,0));
-            }
-            var hip=rig.pelvis.position;
-            float hipRise=hip.y-soles.anim125HipY;
-            soles.anim125HipY=hip.y;
-            SetFoot(rig.left,left,facing,ref soles.left,hipRise,dt);
-            SetFoot(rig.right,right,facing,ref soles.right,hipRise,dt);
+            Support308(rig,dt,guest,guest?rig.steps48.gait.contact:folk9Gait.contact);
 #if AMHERST_TESTS
             if(!guest){
-                Weight134FootCost+=System.Diagnostics.Stopwatch.GetTimestamp()-began134;
-                Weight134FootSamples++;
+                Move277FootCost+=System.Diagnostics.Stopwatch.GetTimestamp()-began134;
+                Move277FootSamples++;
             }
 #endif
             if(!guest&&walking)FootHooks(rig);

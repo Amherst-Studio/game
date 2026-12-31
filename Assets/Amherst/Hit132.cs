@@ -14,13 +14,11 @@ namespace Amherst
             internal int id,frame,side;
             internal float age,force,height,travel;
             internal Vector3 way,wall,normal;
-            internal bool active,local,blocked,back,Weight134Wound;
-            internal bool Weight134Feet;
-            internal bool Balancing=>age<Hit132Catch||Weight134Feet&&age<1.25f&&folk!=null&&
-                (folk.Weight134Walk.body.Recovering||folk.Weight134Walk.body.Falling);
+            internal bool active,local,blocked,back,Move277Wound;
+            internal bool Balancing=>age<Hit132Catch;
             internal void Clear(){
                 if(folk!=null&&folk.hit132==this){folk.hit132=null;folk.bump=0;}
-                active=Weight134Feet=false;folk=null;
+                active=false;folk=null;
             }
         }
         readonly Hit132Motion[] hit132Pool={
@@ -30,7 +28,7 @@ namespace Amherst
         Hit132Motion hit132Mine;
         static Vector3 Hit132World(Vector2 v)=>new Vector3(v.x,0,-v.y);
 
-        Hit132Motion Hit132Begin(Folk f,Vector3 way,float force,float height){
+        Hit132Motion Hit132Begin(Folk f,Street13Officer _,Vector3 way,float force,float height){
             if(f!=null&&(!f.alive||(f.wear&Child22)!=0||f.rag!=null||f.coop29Down>0||Guns27Dead(f)||
                 f.state==FolkState.Sitting||f.park100!=null))return null;
             bool local=f==null;
@@ -52,12 +50,11 @@ namespace Amherst
             pick.side=Vector3.Dot(Vector3.Cross(Vector3.up,forward),way)>.05f?-1:1;
             pick.back=Vector3.Dot(forward,way)>.45f;
             pick.age=0;pick.frame=-1;pick.blocked=false;
-            pick.normal=default;pick.Weight134Wound=false;
+            pick.normal=default;pick.Move277Wound=!local;
             if(local)hit132Mine=pick;
             else{
                 f.hit132=pick;
                 pick.travel=Mathf.Clamp(force*.27f,.16f,.79f);
-                pick.Weight134Feet=Weight134Bump(f,pick);
                 f.bump=Hit132Catch;f.bumpWay=Move10Map(way);
             }
             return pick;
@@ -80,9 +77,7 @@ namespace Amherst
                     h.Clear();continue;
                 }
                 if(f!=null&&h.age==0)Hit132Wall(h,data.World(f.map,f.lift));
-                bool catchStep=h.Balancing;
                 h.age+=dt;
-                if(f!=null&&catchStep&&h.Weight134Feet)Weight134CatchPerson(f,h,dt);
             }
         }
         void Hit132Wall(Hit132Motion h,Vector3 at){
@@ -142,7 +137,7 @@ namespace Amherst
             float recoil=blend*Mathf.SmoothStep(1,0,(t-.095f)/.42f)*light;
             float hold=Mathf.SmoothStep(0,1,(t-.34f)/.32f)*Mathf.SmoothStep(1,0,(t-1.22f)/.72f)*light;
             float limp=Mathf.SmoothStep(0,1,(t-.44f)/.22f)*Mathf.SmoothStep(1,0,(t-1.3f)/2.9f)*light;
-            if(playerBody&&!h.Weight134Wound)limp=hold=0;
+            if(playerBody&&!h.Move277Wound)limp=hold=0;
             var axis=Vector3.Cross(Vector3.up,h.way);
             float tilt=(7+5*h.force)*recoil;
             float twist=(h.side*11+8*Vector3.Dot(right,h.way))*recoil;
@@ -152,8 +147,7 @@ namespace Amherst
                 Quaternion.AngleAxis(h.side*6*favor,forward)*rig.spine.rotation;
             if(recoil>0){
                 rig.head.rotation=Quaternion.AngleAxis((h.height>1.5f?11:-6)*recoil,axis)*rig.head.rotation;
-                if(h.local&&Weight134Brace>0)Weight134Hands(rig,walker,Weight134Self);
-                else if(!playerBody){
+                if(!playerBody){
                     Hit132Brace(h,rig,rig.left,recoil);
                     Hit132Brace(h,rig,rig.right,recoil);
                 }
@@ -168,7 +162,6 @@ namespace Amherst
                         Mathf.InverseLerp(.92f,1.46f,h.height))+face*.15f+right*(h.side*(h.back?.15f:.075f));
                 Hit132Arm(arm,goal,right*(h.side*.55f)-Vector3.up-forward*.35f,hold);
             }
-            if(h.local&&Weight134Lost>0)Weight134Protect(rig,walker);
         }
     }
 }

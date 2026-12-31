@@ -17,6 +17,136 @@ namespace Amherst
             Debug.Log($"PROBE {(ok?"PASS":"FAIL")} talk278 {what}");
         }
 
+        bool move300RecordEye;
+        Solid8Source move300EyeSource;
+        Vector2 move300EyeCenter;
+        Vector3 move300EyeStart;
+
+        IEnumerator CameraCases278(){
+            move10Known=move10On=true;
+            onFootView=false;
+            Navigate(-1);
+            ChooseTraveler(0);
+            var end=new WaitForEndOfFrame();
+            void Stand(Vector2 at,Vector2 forward){
+                ResetSlide();
+                Move10Put(at,WorldData.Heading(forward));
+                pitch=gaze=0;
+                Pose(1);
+            }
+            IEnumerator Measure(string name,int frames){
+                var last=lens.transform.position;
+                float high=0,low=float.PositiveInfinity;
+                int walls=0,worst=0;
+                move300RecordEye=true;
+                for(int n=0;n<frames;n++){
+                    street13Health=Street13MaxHealth;
+                    yield return null;
+                    yield return end;
+                    var eye=lens.transform.position;
+                    float step=Vector3.Distance(eye,last);
+                    if((!move277BoomEscape||Wall278(eye))&&step>high){high=step;worst=n;}
+                    low=Mathf.Min(low,eye.y-Ground278(eye));
+                    if(Wall278(eye,out var source,out var center)&&walls++==0)
+                        Debug.Log($"PROBE talk278 {name} blocked frame={n} solid={source} center={center:F3} eye={eye:F3} boom={boomEye278:F3} player={player:F3}");
+                    last=eye;
+                }
+                if(!move300RecordEye)
+                    Debug.Log($"PROBE talk278 {name} escape solid={move300EyeSource} center={move300EyeCenter:F3} eye={move300EyeStart:F3}");
+                move300RecordEye=false;
+                Check278(high<=.501f&&walls==0&&low>=.499f,
+                    $"{name} largest lens step={high:F4} m frame={worst} wall frames={walls} min height={low:F3} m");
+            }
+
+            try{
+                bool lane=false;
+                foreach(var area in move10Areas){
+                    yield return Move10Visit(area);
+                    if(!Move277Lane(area,28,out var start,out var way))continue;
+                    lane=true;
+                    Stand(start+way*4,way);
+                    yield return Settle(18);
+                    var from=player;
+                    m10InDir=way;
+                    yield return Measure("walk",75);
+                    Check278(Vector2.Distance(from,player)>.6f,"walk traveled");
+                    m10InRun=true;
+                    yield return Measure("sprint",110);
+                    Check278(m10Speed>M10JogSpeed,"sprint reached speed");
+                    m10InRun=false;m10InDir=default;
+                    float before=yaw;
+                    heading+=Mathf.PI;
+                    yield return Measure("turn 180",65);
+                    Check278(Mathf.Abs(Angle(before,yaw))>3,"camera turned 180");
+                    Stand(start+way*4,way);
+                    onFootView=true;
+                    m10InRun=true;m10InDir=way;
+                    yield return Measure("first person sprint",105);
+                    m10InRun=false;m10InDir=default;
+                    yield return Settle(40);
+                    float standing=lens.transform.position.y;
+                    Move277Crouched=true;
+                    yield return Measure("first person crouch",50);
+                    Check278(standing-lens.transform.position.y>.25f,"crouch lowered the eye");
+                    onFootView=false;
+                    // Use the animation probe's climb fixture and the actual jump planner.
+                    var foot=start+way*6;
+                    m10Block=Move277Box(foot+way*1.55f,way,1,1.44f);
+                    m10HasBlock=true;
+                    Stand(foot,way);
+                    yield return Settle(22);
+                    int climbs=m10Mantles;
+                    m10InJump=true;
+                    yield return Measure("climb",145);
+                    Check278(m10Mantles>climbs&&m10State==M10.Ground,"completed mantle");
+                    m10HasBlock=false;
+                    break;
+                }
+                Check278(lane,"walk and climb lane");
+
+                yield return Move10Visit(new Vector2(733,-1130));
+                bool stairs=town.Move277Flight(out var bottom,out var up,out _);
+                Check278(stairs,"stair flight");
+                if(stairs){
+                    Stand(bottom+up*5,-up);
+                    yield return Settle(22);
+                    var from=player;
+                    int recovered=m10Recovered;
+                    bool fell=Move10Knock(new Vector3(-up.x*4,0,up.y*4),default,default,"stairs");
+                    yield return Measure("fall down stairs",420);
+                    Check278(fell&&Vector2.Dot(from-player,up)>1&&m10Recovered>recovered,"fell down steps and got up");
+                }
+                var host=Rooms19Host.Live;
+                int diner=-1;
+                if(host!=null)for(int i=0;i<host.Count;i++)if(host.Room(i).name=="diner"){diner=i;break;}
+                Check278(diner>=0,"doorway available");
+                if(diner>=0){
+                    var door=host.Doors(diner)[0];
+                    var inside=WorldData.Direction(host.DoorHeading(diner,0)*Mathf.Deg2Rad);
+                    var side=new Vector2(-inside.y,inside.x);
+                    yield return Move10Visit(door-inside*3);
+                    bool wall=false;
+                    for(int k=0;k<32&&!wall;k++){
+                        var spot=door+side*((k%2==0?1:-1)*(2.8f+.4f*(k/2)));
+                        for(float d=.35f;d<5;d+=.2f){
+                            var at=spot-inside*d;
+                            if(town.Blocked(at,.28f)||town.CameraRange(at,inside,2,true)>1)continue;
+                            Stand(at,-inside);
+                            wall=true;break;
+                        }
+                    }
+                    Check278(wall,"back to wall placement");
+                    if(wall)yield return Measure("back to wall",80);
+                    Stand(door-inside*.38f,-inside);
+                    yield return Measure("doorway",90);
+                    Check278((player-door).sqrMagnitude<1,"stood in doorway");
+                }
+            }finally{
+                m10HasBlock=move10Scripted=m10InRun=m10InJump=false;
+                m10InDir=default;
+            }
+        }
+
         IEnumerator Talk278Probe(){
             talkFailures278=1; // A stopped coroutine must fail the run.
             Require(missions13!=null,"talk278 needs the mission book");
@@ -72,6 +202,24 @@ namespace Amherst
                         Heads160Clear(new ViewTalk32(lens),EyesTalk32(giver.body.rig));
                 }
                 Require(placed,"talk278 could not find an open shoulder");
+                var center=player;
+                float height=0,turn=0;
+                for(int view=0;view<2;view++){
+                    onFootView=view!=0;Pose(1);
+                    var before=new ViewTalk32(lens);
+                    for(int n=0;n<90;n++){
+                        float sign=(n&1)==0?1:-1;
+                        player=center+new Vector2(.015f,.02f)*sign;
+                        bodyAngle+=.15f;
+                        m10ViewY+=.18f*sign;
+                        Pose(1f/60);
+                        height=Mathf.Max(height,Mathf.Abs(lens.transform.position.y-before.eye.y));
+                        turn=Mathf.Max(turn,Quaternion.Angle(before.turn,lens.transform.rotation));
+                        before=new ViewTalk32(lens);
+                    }
+                }
+                Check278(height<=.015f&&turn<=.1f,$"jolts step={height:F4} m rotation={turn:F3} degrees");
+                onFootView=false;player=center;bodyAngle=heading;Pose(1);
                 yield return Settle(15);
                 voices278.Clear();
                 var def=missions13Book.Activities[job];
@@ -143,6 +291,7 @@ namespace Amherst
                 Pose(1);yield return Settle(12);
 
                 // Take the long approach too, then keep the scene through the first goal.
+                // End the film's audio before starting another day and resetting the counter.
                 Silence278();
                 voices278.Clear();missions13Day++;missions13Declined.Remove(job);
                 cine132Seen=null;
@@ -172,7 +321,7 @@ namespace Amherst
                 foreach(var pair in voices278)Check278(pair.Value==1,$"opening voice calls={pair.Value} {pair.Key}");
                 Cine132Stop();StopTalk32();
                 missions13.Quit();Missions13Drain();Missions13ClearCard();
-
+                yield return CameraCases278();
             }finally{
                 voices278=null;Time.captureDeltaTime=prior;
                 InputSystem.RemoveDevice(keyboard);InputSystem.RemoveDevice(mouse);InputSystem.RemoveDevice(pad);

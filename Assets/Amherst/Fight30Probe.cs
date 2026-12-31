@@ -89,9 +89,10 @@ namespace Amherst
                 float speedBefore=m10Vel.magnitude,hp=street13Health;
                 var start=player;
                 var away=Direction(bodyAngle+side*Mathf.PI*.5f);
+                var incoming=m10Vel;
                 Street13Blow32(Street13FighterPunch,Heading(away));
-                bool hit=m10State==M10.Stagger&&Mathf.Abs(m10Length-.26f)<.001f&&
-                    Vector2.Dot(m10Vel.normalized,away)>.99f;
+                bool hit=Street13Hit36&&move277Recoil>0&&
+                    Vector2.Dot((m10Vel-incoming).normalized,away)>.99f;
                 yield return Guns27Wait(.32f);
                 float push=Vector2.Dot(player-start,away);
                 Fight30Check(hit&&push>.03f&&(run==0?speedBefore<.2f:speedBefore>2)&&

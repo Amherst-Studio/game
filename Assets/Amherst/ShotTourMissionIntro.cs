@@ -483,7 +483,7 @@ namespace Amherst
             var goal=Blend278(outTalk32,live,exitTalk32);
             if(!StepTalk32(goal,dt)){
                 // Retract toward the pivot when the player has rounded a corner.
-                goal.eye=walking?walker.position+Vector3.up*1.95f:startTalk32.eye;
+                goal.eye=walking?anchor278+Vector3.up*1.95f:startTalk32.eye;
                 if(!StepTalk32(goal,dt)){
                     goal.eye=startTalk32.eye;
                     StepTalk32(goal,dt);
