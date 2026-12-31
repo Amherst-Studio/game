@@ -34,11 +34,16 @@ namespace Amherst
             HoldCamera(at+right*2.9f+ahead*1.5f+Vector3.up*1.5f,at+ahead*.2f+Vector3.up*1.35f,46);
         }
         internal bool Hoops21Walks=>Move10Active;
+        internal bool Hoops21CastLive(Events16Rig rig)=>rig!=null&&rig.root&&rig.root.activeInHierarchy&&rig.held is CastRig cast&&cast.body;
+        internal bool Hoops21InCastPool(Events16Rig rig)=>rig!=null&&rig.root&&events16CastRoot&&rig.root.transform.parent==events16CastRoot;
     }
 
     public sealed partial class Hoops21Host
     {
         internal bool hoops21Jumping;
+        internal bool Hoops21OppBodyLive=>hoops21Game!=null&&hoops21Game.Hoops21CastLive(hoops21Rig);
+        internal bool Hoops21OppInCastPool=>hoops21Game!=null&&hoops21Game.Hoops21InCastPool(hoops21Rig);
+        internal GameObject Hoops21OppRoot=>hoops21Rig?.root;
         // A whole flight at once, with the same launch and the same solver steps as play.
         internal bool Hoops21Try(Hoops21Rim rim,Vector2 from,float error,float skill=1,float high=0){
             Hoops21Shoot(rim,from,error,false,skill,high);
@@ -55,13 +60,26 @@ namespace Amherst
     {
         Homecoming game;
         Hoops21Host host;
-        int fails,shots;
-        string folder;
+        int fails,shots,loggedExceptions;
+        string folder,firstException="";
+        bool watchingLog;
 
         void Start(){
             host=GetComponent<Hoops21Host>();
             folder=Environment.GetEnvironmentVariable("AMHERST_SHOTS_DIR");
             StartCoroutine(Run());
+        }
+        void OnDestroy(){WatchLog(false);}
+        void OnLog(string condition,string stack,LogType type){
+            if(type!=LogType.Exception)return;
+            loggedExceptions++;
+            if(firstException.Length==0)firstException=condition;
+        }
+        void WatchLog(bool on){
+            if(watchingLog==on)return;
+            watchingLog=on;
+            if(on){loggedExceptions=0;firstException="";Application.logMessageReceived+=OnLog;}
+            else Application.logMessageReceived-=OnLog;
         }
         void Line(bool pass,string what,string numbers=""){
             if(pass)Debug.Log("PROBE PASS hoops21 "+what+" "+numbers);
@@ -94,6 +112,35 @@ namespace Amherst
             var mode=host.hoops21Mode;
             while(host.hoops21Mode==mode&&Time.realtimeSinceStartup<end)yield return null;
             game.Hoops21CastHold(Key.E,false);
+            yield return Frames(2);
+        }
+        // Quits an active game through the same long E hold the player uses.
+        IEnumerator HoldQuit(){
+            game.Hoops21CastHold(Key.E,true);
+            float end=Time.realtimeSinceStartup+5;
+            while(host.hoops21Mode!=Hoops21Host.Hoops21Mode.None&&Time.realtimeSinceStartup<end)yield return null;
+            game.Hoops21CastHold(Key.E,false);
+            yield return Frames(2);
+        }
+        // Starts a HORSE match through the same E and digit inputs the player uses.
+        IEnumerator StartHorse(Hoops21Place place,Hoops21Rim rim){
+            if(host.hoops21State!=Hoops21Host.Hoops21Ball.Held){
+                if(host.hoops21State!=Hoops21Host.Hoops21Ball.Home)host.Hoops21GoHome();
+                yield return Stand(place.home+(rim.map-place.home).normalized*.9f,place.home);
+                yield return Press(Key.E,3);
+            }
+            yield return Stand(rim.map+rim.dir*5,rim.map);
+            yield return Press(Key.E,3);
+            if(host.hoops21Mode==Hoops21Host.Hoops21Mode.Menu)yield return Digit(Key.Digit3);
+            if(host.hoops21Mode==Hoops21Host.Hoops21Mode.Stake)yield return HoldE();
+        }
+        // Releases early so the turn passes to the opponent through normal shot input.
+        IEnumerator QuickMiss(){
+            yield return Frames(2);
+            game.Hoops21CastHold(Key.Z,true);
+            yield return Until(()=>host.hoops21Charge>0,2);
+            yield return Frames(2);
+            game.Hoops21CastHold(Key.Z,false);
             yield return Frames(2);
         }
         IEnumerator Digit(Key key){
@@ -397,6 +444,68 @@ namespace Amherst
             Line(swung,"the punch comes back afterwards");
             yield return Frames(60);
             game.StreetSetStars(0);                     // in case somebody was standing there
+
+            // ---- opponent body destroyed mid-match when the cast pool is rebuilt, then a second match starts
+            if(Events16Host.Live!=null)Events16Host.Live.Events16ProbeHush();
+            Valley.RequestHour(9,true);
+            game.StreetPay(100-game.StreetCash,"probe");
+            yield return Stand(rim.map+rim.dir*5,rim.map);
+            yield return Until(()=>host.hoops21OppHere&&host.Hoops21OppBodyLive,8);
+            if(!host.Hoops21OppInCastPool){
+                // Headless runs skip Events16Start, so create the cast pool before the match.
+                game.Events16CastStart();
+                host.Hoops21OpponentDrop();
+                yield return Until(()=>host.hoops21OppHere&&host.Hoops21OppBodyLive&&host.Hoops21OppInCastPool,8);
+            }
+            WatchLog(true);
+            yield return StartHorse(home,rim);
+            bool firstStarted=host.hoops21Mode==Hoops21Host.Hoops21Mode.Horse;
+            yield return Until(()=>host.Hoops21OppBodyLive,4);
+            yield return Frames(6);
+            var destroyedBody=host.Hoops21OppRoot;
+            bool hadPooledBody=destroyedBody!=null&&host.Hoops21OppInCastPool;
+            // Rebuild the shared street-events cast pool so Unity destroys the opponent's GameObject without clearing rig.held.
+            game.Events16CastDispose();
+            game.Events16CastStart();
+            int dropFrame=Time.frameCount;
+            yield return Frames(2);
+            bool bodyDestroyed=hadPooledBody&&!destroyedBody;
+            if(firstStarted){
+                yield return QuickMiss();
+                yield return Until(()=>host.hoops21Turn==Hoops21Host.Hoops21Side.TheirCall||host.hoops21Turn==Hoops21Host.Hoops21Side.TheirMatch,12);
+                yield return Until(()=>host.hoops21State==Hoops21Host.Hoops21Ball.Theirs,15);
+                yield return Until(()=>host.hoops21State==Hoops21Host.Hoops21Ball.Shot,10);
+                yield return Until(()=>host.hoops21Turn==Hoops21Host.Hoops21Side.You||host.hoops21Turn==Hoops21Host.Hoops21Side.YouMatch,12);
+            }
+            while(Time.frameCount-dropFrame<65)yield return null;
+            int playedFrames=Time.frameCount-dropFrame;
+            yield return HoldQuit();
+            bool firstEnded=host.hoops21Mode==Hoops21Host.Hoops21Mode.None;
+            yield return StartHorse(home,rim);
+            var secondMode=host.hoops21Mode;
+            bool secondStarted=secondMode==Hoops21Host.Hoops21Mode.Horse;
+            yield return Frames(4);
+            bool bodyLiveAgain=bodyDestroyed&&host.Hoops21OppBodyLive&&host.Hoops21OppRoot!=destroyedBody;
+            bool ballReached=false,oppShot=false;
+            if(secondStarted){
+                yield return QuickMiss();
+                yield return Until(()=>host.hoops21Turn==Hoops21Host.Hoops21Side.TheirCall||host.hoops21Turn==Hoops21Host.Hoops21Side.TheirMatch,12);
+                yield return Until(()=>host.hoops21State==Hoops21Host.Hoops21Ball.Theirs,15);
+                ballReached=host.hoops21State==Hoops21Host.Hoops21Ball.Theirs;
+                yield return Until(()=>host.hoops21State==Hoops21Host.Hoops21Ball.Shot,10);
+                oppShot=host.hoops21State==Hoops21Host.Hoops21Ball.Shot;
+                yield return HoldQuit();
+            }
+            bool scriptLive=host.enabled&&!host.hoops21Fault&&!Valley.Failed("hoops21");
+            WatchLog(false);
+            Line(firstStarted&&firstEnded&&secondStarted&&playedFrames>=60,"second match starts after opponent despawn",
+                "frames "+playedFrames+" mode "+secondMode);
+            Line(scriptLive,"script stays enabled after opponent despawn","enabled "+host.enabled+" fault "+host.hoops21Fault);
+            Line(bodyLiveAgain,"opponent has a live body again","dropped "+bodyDestroyed+" live "+host.Hoops21OppBodyLive);
+            Line(ballReached,"ball reaches opponent in second match",ballReached.ToString());
+            Line(oppShot,"opponent shoots in second match",oppShot.ToString());
+            Line(loggedExceptions==0,"no exception logged after opponent despawn",
+                loggedExceptions==0?"0":loggedExceptions+" "+firstException);
 
             // ---- the car, and the save
             game.StreetPay(100-game.StreetCash,"probe");
