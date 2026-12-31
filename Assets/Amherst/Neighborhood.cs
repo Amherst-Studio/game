@@ -242,7 +242,6 @@ namespace Amherst
             Glass18.Tick();
         }
         int highResWood,highResLeaves;
-        readonly List<Matrix4x4>[] closeTrees=new List<Matrix4x4>[18];
         readonly Dictionary<Vector2Int,byte[]> crowns=new Dictionary<Vector2Int,byte[]>();
         void LoadCrowns(){
             var file=Resources.Load<TextAsset>("Crowns");
@@ -312,6 +311,7 @@ namespace Amherst
             internal Dictionary<int,Solid18.Part> solid18;   // the kinds that stand as objects (issue 118)
             internal List<(long key,WorldData.Footprint shape)> footings30;
             internal Solid18.Part wayside18;                 // poles, lamps and wires (Wayside.cs)
+            internal Solid18.Part roadside300,grove300;      // shore plants (Roadside.cs) and legacy grove items (StandGrove300)
             // Allocated only on tiles carrying explicit parked paint.
             public List<(int type,Matrix4x4 pose,int paint)> fixedCars;
             // Once Attach is done a grove may only LOSE trees. Burst21Trees.cs and YardCover.cs keep copies and take an equal
@@ -409,24 +409,16 @@ namespace Amherst
                 var distant=Canopy.Grow(i,true);
                 Destroy(models[6+i]);models[6+i]=distant.wood;
                 models[highResLeaves+18+i]=distant.leaves;
-                visible[6+i]=visible[highResLeaves+18+i]=new List<Matrix4x4>();
                 var far=Canopy.Grow(i,true,true);
                 models[highResLeaves+36+i]=far.wood;models[highResLeaves+54+i]=far.leaves;
-                visible[highResLeaves+36+i]=visible[highResLeaves+54+i]=new List<Matrix4x4>();
-                closeTrees[i]=new List<Matrix4x4>();
-                visible[highResWood+i]=visible[highResLeaves+i]=closeTrees[i];
             }
             brushStart=models.Count;
-            for(int i=0;i<3;i++){
-                models.Add(Brush(i));visible[brushStart+i]=new List<Matrix4x4>();
-            }
+            for(int i=0;i<3;i++)models.Add(Brush(i));
             frondStart=models.Count;
             fronds=new Material(foliage);
             fronds.SetTexture("_BaseMap",Resources.Load<Texture2D>("Fronds"));
             fronds.SetFloat("_Cutoff",.38f);
-            for(int i=0;i<6;i++){
-                models.Add(FrondGroup(i));visible[frondStart+i]=new List<Matrix4x4>();
-            }
+            for(int i=0;i<6;i++)models.Add(FrondGroup(i));
             LoadTrimmed();
             LoadFlora13();
             localBoxes=new Bounds[models.Count];
@@ -1101,6 +1093,8 @@ namespace Amherst
             StandProps18(block);
             Load13.Next(Load13.AttachStand,ref t21);
             AttachHooks(block);
+            StandRoadside300(block);
+            StandGrove300(block);
 #if AMHERST_TESTS
             if(cell==millBridge)Debug.Log("AMHERST Mill Street attach "+((System.Diagnostics.Stopwatch.GetTimestamp()-attachClock49)*1000.0/System.Diagnostics.Stopwatch.Frequency).ToString("F1",System.Globalization.CultureInfo.InvariantCulture)+" ms");
 #endif
@@ -1127,6 +1121,100 @@ namespace Amherst
                 });
             }
         }
+        static readonly LOD[] groveLod1_300=new LOD[1],groveLod3_300=new LOD[3];
+        static readonly Renderer[] groveSingle300=new Renderer[1],grovePair0_300=new Renderer[2],
+            grovePair1_300=new Renderer[2],grovePair2_300=new Renderer[2];
+        static MeshRenderer GroveChild300(Transform parent,string title,Mesh mesh,Material material,ShadowCastingMode shadows){
+            var go=new GameObject(title);
+            go.transform.SetParent(parent,false);
+            go.AddComponent<MeshFilter>().sharedMesh=mesh;
+            var r=go.AddComponent<MeshRenderer>();
+            r.sharedMaterial=material;
+            r.shadowCastingMode=shadows;
+            r.lightProbeUsage=LightProbeUsage.Off;r.reflectionProbeUsage=ReflectionProbeUsage.Off;
+            r.motionVectorGenerationMode=MotionVectorGenerationMode.Camera;
+            return r.Unbounced();
+        }
+        static void GroveReachBrush300(GameObject go,Renderer renderer,float far){
+            var group=go.AddComponent<LODGroup>();
+            var scale=go.transform.lossyScale;
+            float maxScale=Mathf.Max(1e-4f,Mathf.Max(Mathf.Abs(scale.x),Mathf.Max(Mathf.Abs(scale.y),Mathf.Abs(scale.z))));
+            group.fadeMode=LODFadeMode.CrossFade;
+            group.localReferencePoint=Vector3.zero;
+            group.size=1f/maxScale;
+            float end=Solid18.Share(far);
+            float startFade=Solid18.Share(Mathf.Max(1f,far-49f));
+            groveSingle300[0]=renderer;
+            groveLod1_300[0]=new LOD(end,groveSingle300){
+                fadeTransitionWidth=end<1f?Mathf.Clamp01((startFade-end)/(1f-end)):0f
+            };
+            group.SetLODs(groveLod1_300);
+            groveSingle300[0]=null;
+            groveLod1_300[0]=default;
+        }
+        static void GroveReachTree300(GameObject go,in Tree tree,Renderer w0,Renderer l0,Renderer w1,Renderer l1,Renderer w2,Renderer l2){
+            var group=go.AddComponent<LODGroup>();
+            var scale=go.transform.lossyScale;
+            float maxScale=Mathf.Max(1e-4f,Mathf.Max(Mathf.Abs(scale.x),Mathf.Max(Mathf.Abs(scale.y),Mathf.Abs(scale.z))));
+            group.fadeMode=LODFadeMode.CrossFade;
+            group.localReferencePoint=Vector3.zero;
+            group.size=1f/maxScale;
+            float s0=Solid18.Share(Mathf.Sqrt(tree.close2));
+            float s1=Solid18.Share(Mathf.Sqrt(tree.middle2));
+            float s2=Solid18.Share(FullWood);
+            float fadeOut=Solid18.Share(FirstWood);
+            static float SpanFade(float end,float start)=>start>end?Mathf.Clamp01(end*(1f/.88f-1f)/(start-end)):0f;
+            grovePair0_300[0]=w0;grovePair0_300[1]=l0;
+            grovePair1_300[0]=w1;grovePair1_300[1]=l1;
+            grovePair2_300[0]=w2;grovePair2_300[1]=l2;
+            groveLod3_300[0]=new LOD(s0,grovePair0_300){fadeTransitionWidth=SpanFade(s0,1f)};
+            groveLod3_300[1]=new LOD(s1,grovePair1_300){fadeTransitionWidth=SpanFade(s1,s0)};
+            groveLod3_300[2]=new LOD(s2,grovePair2_300){fadeTransitionWidth=s1>s2?Mathf.Clamp01((fadeOut-s2)/(s1-s2)):0f};
+            group.SetLODs(groveLod3_300);
+            grovePair0_300[0]=grovePair0_300[1]=null;
+            grovePair1_300[0]=grovePair1_300[1]=null;
+            grovePair2_300[0]=grovePair2_300[1]=null;
+            groveLod3_300[0]=groveLod3_300[1]=groveLod3_300[2]=default;
+        }
+        // Static grove entries without a Trees18 prefab (normally only the legacy shrubs near Cherry Lane home) stand as per-tile MeshRenderers.
+        void StandGrove300(Block block){
+            if(!Solid18.New||block.grove.Count==0)return;
+            List<Tree> legacy=null;
+            foreach(var tree in block.grove)if(tree.model13==0)(legacy??=new List<Tree>(16)).Add(tree);
+            if(legacy==null)return;
+            var items=legacy.ToArray();
+            block.grove300=Solid18.Load(block.root.transform,"Legacy grove",items.Length,(home,index)=>{
+                ref readonly var tree=ref items[index];
+                int id=tree.species;
+                if(tree.brushRange>0){
+                    bool frond=id>=18;
+                    var mesh=models[frond?frondStart+id-18:brushStart+id%3];
+                    var r=Solid18.Stand(home,frond?"Frond":"Brush",mesh,frond?fronds:foliage,tree.pose,ShadowCastingMode.On);
+                    GroveReachBrush300(r.gameObject,r,tree.brushRange);
+                    return r.gameObject;
+                }
+                Mesh w0,l0,w1,l1,w2,l2;
+                if(tree.trim!=0){
+                    int slot=trimStart+6*(tree.trim-1);
+                    w0=models[slot];l0=models[slot+1];
+                    w1=models[slot+2];l1=models[slot+3];
+                    w2=models[slot+4];l2=models[slot+5];
+                }else{
+                    w0=models[highResWood+id];l0=models[highResLeaves+id];
+                    w1=models[6+id];l1=models[highResLeaves+18+id];
+                    w2=models[highResLeaves+36+id];l2=models[highResLeaves+54+id];
+                }
+                var root=Solid18.Stand(home,"Legacy tree",w0,bark,tree.pose,ShadowCastingMode.On);
+                var parent=root.transform;
+                var rl0=GroveChild300(parent,"Leaves0",l0,foliage,ShadowCastingMode.On);
+                var rw1=GroveChild300(parent,"Wood1",w1,bark,ShadowCastingMode.On);
+                var rl1=GroveChild300(parent,"Leaves1",l1,foliage,ShadowCastingMode.On);
+                var rw2=GroveChild300(parent,"Wood2",w2,bark,ShadowCastingMode.Off);
+                var rl2=GroveChild300(parent,"Leaves2",l2,foliage,ShadowCastingMode.Off);
+                GroveReachTree300(root.gameObject,in tree,root,rl0,rw1,rl1,rw2,rl2);
+                return root.gameObject;
+            });
+        }
         // SolidWorld.cs took pose number "index" out of the block's list (a mailbox knocked off).
         void PropGone18(Block block,int id,int index){
             if(block.solid18!=null&&block.solid18.TryGetValue(id,out var part))part.Remove(index);
@@ -1142,6 +1230,8 @@ namespace Amherst
             }
             foreach(var block in active.Values){
                 if(!All(block.wayside18))return false;
+                if(!All(block.roadside300))return false;
+                if(!All(block.grove300))return false;
                 if(block.solid18!=null)foreach(var part in block.solid18.Values)if(!All(part))return false;
             }
             return true;
@@ -1247,22 +1337,9 @@ namespace Amherst
             }
         }
         // What is drawn for a tree that is seen, from the loop above or from the job (Grove21Take).
+        // Entries with model13 == 0 stand as per-tile MeshRenderers (StandGrove300).
         void GroveOne(in Tree tree,Matrix4x4 m,float d,float dx,float dz,float range,Grove21 kept,int n){
-            int id=tree.species;float level=d*gfx15Leaf;
-            if(tree.model13!=0){
-                Flora13Add(tree,m,level,dx,dz,range,kept,n);
-            }else if(tree.brushRange>0){
-                m.m11*=Mathf.Clamp01((tree.brushRange-Mathf.Sqrt(d))/49);
-                visible[id>=18?frondStart+id-18:brushStart+id%3].Add(m);
-            }else if(tree.trim!=0){
-                int slot=trimStart+6*(tree.trim-1)+(level<tree.close2?0:level<tree.middle2?2:4);
-                visible[slot].Add(m);
-            }else{
-                if(level<tree.middle2)AddCaster(id,m,dx,dz,range);
-                if(!Inside(canopyPlanes,m.m03,m.m13,m.m23))return;
-                if(level<tree.close2)closeTrees[id].Add(m);
-                else visible[level<tree.middle2?6+id:highResLeaves+36+id].Add(m);
-            }
+            if(tree.model13!=0)Flora13Add(tree,m,d*gfx15Leaf,dx,dz,range,kept,n);
         }
         public Matrix4x4 Contact;
         internal bool testHideTrees,testHideDistance;
@@ -1278,13 +1355,13 @@ namespace Amherst
             PrepareGrove();
             bool jobs21=Burst21Begin(cam.transform.position);     // the trees, on the other cores until they are taken in below
             Zoom138Mark("grove-start");
-            RenderPlants(cam);Load13.Next(Load13.DrawPlants,ref t21);
+            Load13.Next(Load13.DrawPlants,ref t21);
             Zoom138Mark("roadside-plants");
 #if AMHERST_TESTS
             if(!jobs21&&!testHideTrees&&!testHideDistance)DrawForest(cam.transform.position);
 #endif
             DrawNorth(cam.transform.position);
-            foreach(var batch in visible.Values)batch.Clear();Load13.Next(Load13.DrawForest,ref t21);
+            Load13.Next(Load13.DrawForest,ref t21);
             var eye=cam.transform.position;
             Zoom138Begin();
             FortReflection(eye);
@@ -1336,21 +1413,6 @@ namespace Amherst
             LitMesh.Admit(cam.transform.position);Load13.Next(Load13.DrawBounce,ref t21);
             Flora13Draw();Load13.Next(Load13.DrawTrees,ref t21);
             Zoom138Begin();
-            foreach(var batch in visible){
-                int start=0;
-                while(start<batch.Value.Count){
-                    int count=Mathf.Min(buffer.Length,batch.Value.Count-start);
-                    batch.Value.CopyTo(start,buffer,0,count);
-                    if(batch.Key>=trimStart){RenderTrimmed(batch.Key,count);start+=count;continue;}
-                    bool horizonTree=batch.Key>=highResLeaves+36&&batch.Key<brushStart;
-                    bool trunk=(horizonTree&&batch.Key<highResLeaves+54)||(batch.Key>=6&&batch.Key<24)||(batch.Key>=highResWood&&batch.Key<highResLeaves);
-                    bool canopy=(batch.Key>=6&&batch.Key<24)||(batch.Key>=highResWood&&batch.Key<brushStart);
-                    // Only trees, brush and fronds are left in these lists.
-                    var args=new RenderParams(trunk?bark:batch.Key>=frondStart?fronds:foliage){shadowCastingMode=canopy?ShadowCastingMode.Off:ShadowCastingMode.On,receiveShadows=true};
-                    Graphics.RenderMeshInstanced(args,models[batch.Key],0,buffer,count);
-                    start+=count;
-                }
-            }
             Zoom138Mark("batches");
             Forest21Take();
             Load13.End(Load13.DrawBatches,t21);
