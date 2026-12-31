@@ -155,7 +155,7 @@ namespace Amherst
             var w=e.In;
             if(w.Answer>=0&&e.Question!=null&&w.Answer<e.Question.Options.Length){
                 int by=coop28Answerer;
-                string line=(by>0?coop16Guests[by].name:coop16MyName)+" chose: "+e.Option(w.Answer);
+                string line=(by>0?coop16Guests[by].name:coop16.Peers[0].Name)+" chose: "+e.Option(w.Answer);
                 var o=Coop16Begin16(C16Event);o.Byte(C16Answered);Coop16Text(o,line);Coop16Send(o);
                 if(by>0&&!coop16ServerOn)Missions13Sign(line);
             }

@@ -195,6 +195,7 @@ namespace Amherst
             coop16Root=null;
         }
         void Coop16Forget(int id){
+            Talk132Forget(id);
             var g=coop16Guests[id];if(g==null)return;
             if(coop16On)Coop29SceneLeft(id);
             if(coop16Seat==id)Coop16GetOut(false);
@@ -426,7 +427,7 @@ namespace Amherst
             PeerHeld82(g,flags,p.pose.held,at);
             g.bailKind70=coast70;
             g.stamp=stamp;
-            if(!g.here){g.here=true;if(!coop16Client)g.name=coop16.Peers[id].Name;}
+            g.here=true;
             g.heard=true;g.flags=flags;g.person=person;g.shape78=shape78;g.finish=finishNow;g.type=type;g.paint=paint;g.loan=loan;g.seat=seat;
             g.bus30Ride=(flags&F16Riding)!=0&&p.pose.pose==Bus30PassengerPose?(p.stride<<8)|p.pose.phase:-1;
             guestY73[id]=at.y;
@@ -445,24 +446,67 @@ namespace Amherst
             }
         }
 
+        // Only the authority assigns suffixes, including on simultaneous joins.
+        void Name132Assign(int id,string requested){
+            string name=requested;
+            for(int number=2;;number++){
+                bool taken=false;
+                foreach(var peer in coop16.Peers){
+                    if(!peer.Live||peer.Id==id||coop16ServerOn&&peer.Id==0)continue;
+                    if(string.Equals(name,peer.Name,StringComparison.OrdinalIgnoreCase)){taken=true;break;}
+                }
+                if(!taken)break;
+                string suffix=" "+number;
+                name=requested.Substring(0,Math.Min(requested.Length,Net16Session.NameLength-suffix.Length)).TrimEnd(' ')+suffix;
+            }
+            if(id==0)coop16.Name132Host(name);
+            else coop16.Peers[id].Name=name;
+            var g=coop16Guests[id];
+            g.name=name;g.label=null;
+            coop16RosterClock=0;
+        }
+
+        // A guest may return just its own row. No other field is writable.
+        void Name132Rename(string name){
+            int id=Coop16Me;
+            if(!coop16Client){Name132Assign(id,name);return;}
+            var w=Coop16Begin16(C16Roster);
+            w.Byte(1);w.Byte(id);w.Byte(coop16Guests[id].gen);w.Text(name,Net16Session.NameLength);w.U16(0);
+            Coop16Send(w);
+        }
+        void Name132Request(int from,Net16Reader r){
+            int count=r.Byte(),id=r.Byte(),gen=r.Byte();
+            string name=r.Text(Net16Session.NameLength);
+            int ping=r.U16();
+            if(!r.Ok||r.Left!=0||count!=1||id!=from||gen!=coop16Gen[from]||ping!=0||Name132Error(name)!=null){
+                r.Ok=false;return;
+            }
+            if(Coop16MayPassOn(from,Coop29Channel.News))Name132Assign(from,name);
+        }
+
         void Coop16SendRoster(){
             coop16RosterClock-=.05f;if(coop16RosterClock>0)return;coop16RosterClock=1;
             var w=Coop16Begin16(C16Roster);
             w.Byte(coop16.Count-(coop16ServerOn?1:0));      // a server is nobody in the list
-            foreach(var p in coop16.Peers)if(p.Live&&!(coop16ServerOn&&p.Id==0)){w.Byte(p.Id);w.Byte(coop16Gen[p.Id]);w.Text(p.Name,16);w.U16((int)Mathf.Clamp(p.Ping,0,60000));}
+            foreach(var p in coop16.Peers)if(p.Live&&!(coop16ServerOn&&p.Id==0)){w.Byte(p.Id);w.Byte(coop16Gen[p.Id]);w.Text(p.Name,Net16Session.NameLength);w.U16((int)Mathf.Clamp(p.Ping,0,60000));}
             Coop16Send(w);
         }
         void Coop16HearRoster(Net16Reader r){
             int n=r.Byte(),seen=0;
             for(int i=0;i<n&&r.Ok;i++){
-                int id=r.Byte(),gen=r.Byte();string name=r.Text(16);int ping=r.U16();
+                int id=r.Byte(),gen=r.Byte();string name=r.Text(Net16Session.NameLength);int ping=r.U16();
                 if(!r.Ok||id>=Net16Session.MaxPeers){r.Ok=false;return;}
                 seen|=1<<id;
                 var g=coop16Guests[id];
                 if(id!=Coop16Me&&g.gen>=0&&g.gen!=gen){Coop16Say(g.name+" left");Coop16Forget(id);g=coop16Guests[id];}
                 g.gen=gen;g.ping=ping;
+                if(g.name!=name){
+                    bool first=g.name.Length==0;
+                    g.name=Net16Session.CleanName(name);g.label=null;
+                    coop16.Peers[id].Name=g.name;
+                    if(first&&id!=0&&id!=Coop16Me)Coop16Say(g.name+" is here");
+                }
                 if(id==Coop16Me)continue;
-                if(g.name.Length==0){g.name=Net16Session.CleanName(name);g.label=null;if(id!=0)Coop16Say(g.name+" is here");}
                 g.here=true;
             }
             for(int id=0;id<coop16Guests.Length;id++)if((seen>>id&1)==0&&coop16Guests[id].here){
@@ -843,8 +887,11 @@ namespace Amherst
                 var p=lens.WorldToScreenPoint(head);
                 if(p.z<=0)continue;
                 float x=p.x/scale,y=H-p.y/scale;
-                Fill(x-66,y-22,132,20,new Color(.018f,.03f,.044f,.8f));Fill(x-66,y-2,132,2,coop16Colors[id]);
-                Center(g.name,x-66,y-22,132,20,13,Milk,bold);
+                float width=Mathf.Max(132,14*g.name.Length+12);
+                x-=width*.5f;
+                Fill(x,y-22,width,20,new Color(.018f,.03f,.044f,.8f));Fill(x,y-2,width,2,coop16Colors[id]);
+                if(Talk132Speaking(id))Talk132Bars(x+width+4,y-19,Talk132Level(id));
+                Center(g.name,x,y-22,width,20,13,Milk,bold);
             }
         }
     }

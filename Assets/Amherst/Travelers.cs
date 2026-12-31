@@ -255,6 +255,7 @@ namespace Amherst {
             // The standing idle clip already contains one complete blink.
             if(walking)blink=Mathf.Lerp(.055f,blink,pace);
             rig.left.Blink(blink,look);rig.right.Blink(blink,look);
+            Selfie132Look(rig);
         }
 
         // Rigid two-link solver. Preserve the sampled twist and skin bind

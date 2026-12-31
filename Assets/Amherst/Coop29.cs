@@ -577,6 +577,7 @@ namespace Amherst
                     Coop29Outcome outcome=default;
                     if(!outcome.Read(r))return;
                     if(coop16Client)break;
+                    if(talk132Board!=null&&talk132Board.Leave(from))Talk132Publish();
                     if(outcome.what==0)Coop29ClearGuest(from);
                     else if(outcome.what!=3)Coop16Taken(from);
                     // By a friend: out of the chase too, but no mission hears of it.

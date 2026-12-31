@@ -210,6 +210,7 @@ namespace Amherst
             "-gloss151Probe",
             "-first31Probe",
             "-manners22Probe",
+            "-name132Probe","-selfie132Probe","-selfie132Coop","-talk132Coop",
             "-coop16Probe","-weight134Pair","-friends85Probe",
             "-coop29Base","-shotsCoop","-lawCoop","-seenCoop","-sceneCoop",
             "-echo17Probe",
@@ -420,6 +421,15 @@ namespace Amherst
         }
 
         IEnumerator DriveTest(){
+            if(Valley.Has("-selfie132Probe")||Valley.Has("-selfie132Coop")){
+                yield return ShotGuard(Selfie132Probe(Valley.Has("-selfie132Coop")));
+                Application.Quit();yield break;
+            }
+            if(Valley.Has("-name132Probe")){
+                Directory.CreateDirectory(TestFolder);
+                yield return ShotGuard(Name132Probe());
+                Application.Quit(name132Finished&&coop16Fails==0?0:3);yield break;
+            }
             if(Valley.Has("-gloss151Probe")){
                 yield return ShotGuard(Gloss151Probe());
                 Application.Quit(gloss151Passed?0:3);yield break;
