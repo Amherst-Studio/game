@@ -96,6 +96,16 @@ namespace Amherst
             while(!ready)yield return null;
             yield return null;
             testThrottle=false;
+            // The video call test places its players itself. The trio script asks for the base test too, which had one arrested.
+            // It still needs the guests to join, as often as it takes while the host is loading.
+            if(Valley.Has("-selfie132Coop")){
+                for(int attempt=0;attempt<12&&!coop16On&&Valley.Has("-coop16Join");attempt++){
+                    Coop16JoinTyped();
+                    yield return Coop16Until(()=>coop16On||coop16==null,20);
+                    if(!coop16On)yield return Coop16Wait(3);
+                }
+                yield break;
+            }
             if(coop29Testing){
                 if(!coop16ServerOn)StartCoroutine(Missions13Clock());
                 yield return Coop29ProbeRun();yield break;
