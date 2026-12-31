@@ -526,6 +526,9 @@ namespace Amherst
             m10TCars+=Stopwatch.GetTimestamp()-mark;
             Door149Split("cars");
             if(struck&&m10State==M10.Limp){m10Last=player;return;}
+#if AMHERST_TESTS
+            if(m10AutoTrack&&m10State!=M10.Ground)Move365AutoPush(false,false,move300VaultTime);
+#endif
             var was=player;
             if(m10InJump)m10Buffer=m10State is M10.Vault or M10.Mantle or M10.Land or M10.Roll?.32f:.16f;
             else if(!(m10State is M10.Vault or M10.Mantle or M10.Roll or M10.Land))m10Buffer-=dt;
@@ -619,6 +622,9 @@ namespace Amherst
                 move300Approach=face*speed;
                 move300VaultTime=.115f;
             }
+#if AMHERST_TESTS
+            bool autoCap365=m10AutoTrack&&pushing&&Move300CapAhead(face,move);
+#endif
             // Catch thin mesh caps before the slide can carry the runner past the face.
             if(move300VaultTime>0&&speed>2.4f&&Move300CapAhead(face,move)&&!Move10People(player+move)&&Move10Plan(face,false))
                 return 0;
@@ -628,6 +634,9 @@ namespace Amherst
             // Running at something low goes over it without asking.
             if(hit&&Move277Person&&move277Recoil<=0)Move277Meet(m10Vel,true);
             if(Move277Person)move300VaultTime=0;
+#if AMHERST_TESTS
+            if(m10AutoTrack)Move365AutoPush(autoCap365,hit,move300VaultTime);
+#endif
             if(move300VaultTime>0&&(hit||move277Blocked>0)&&Move10Plan(face,false)){
                 m10Vel=Vector2.ClampMagnitude(move300Approach,3.6f);
                 move300VaultTime=0;
@@ -811,8 +820,37 @@ namespace Amherst
             return false;
         }
         float Move10Reach(Vector2 q,float y)=>Move10Top(q,y,y+3.2f,.04f);
-        bool Move10Refuse(string why,bool ask){
+#if AMHERST_TESTS
+        // Keep last plan and auto-vault telemetry without per-frame allocations.
+        struct Move365AutoFrame {
+            internal bool cap,hit;
+            internal float vaultTime;
+        }
+        string m10PlanWhy="none";
+        int m10PlanLine,m10AutoCount,m10AutoHead;
+        float m10PlanNear,m10PlanPeak,m10PlanDepth;
+        Vector2 m10PlanTo;
+        bool m10PlanRan,m10AutoTrack;
+        readonly Move365AutoFrame[] m10AutoRing=new Move365AutoFrame[20];
+        void Move365PlanMark(string why,[System.Runtime.CompilerServices.CallerLineNumber] int line=0){
+            m10PlanWhy=why;m10PlanLine=line;
+        }
+        void Move365AutoClear(){m10AutoCount=m10AutoHead=0;}
+        void Move365AutoPush(bool cap,bool hit,float vaultTime){
+            m10AutoRing[m10AutoHead]=new Move365AutoFrame{cap=cap,hit=hit,vaultTime=vaultTime};
+            m10AutoHead=(m10AutoHead+1)%m10AutoRing.Length;
+            if(m10AutoCount<m10AutoRing.Length)m10AutoCount++;
+        }
+#endif
+        bool Move10Refuse(string why,bool ask
+#if AMHERST_TESTS
+            ,[System.Runtime.CompilerServices.CallerLineNumber] int line=0
+#endif
+        ){
             m10Why=why;
+#if AMHERST_TESTS
+            m10PlanWhy=why;m10PlanLine=line;
+#endif
             if(ask){m10Refusals++;m10Refused=true;}
             return false;
         }
@@ -839,6 +877,10 @@ namespace Amherst
         }
         bool Move10Plan1(Vector2 f,bool asked){
             m10Refused=false;
+#if AMHERST_TESTS
+            m10PlanRan=true;m10PlanWhy="none";m10PlanLine=0;
+            m10PlanNear=-1;m10PlanPeak=m10Y;m10PlanDepth=-1;m10PlanTo=m10To;
+#endif
             if(floor!=null&&data.spans.At(player)==floor)return Move10Refuse("on a bridge",false);
             f.Normalize();
             float y=m10Y,near=-1,last=0;
@@ -849,6 +891,9 @@ namespace Amherst
                 last=d;
             }
             if(near<0)return Move10Refuse("no raised surface within reach",false);
+#if AMHERST_TESTS
+            m10PlanNear=near;
+#endif
             float peak=y,car=0;
             for(float d=near;d<=near+.45f;d+=.05f){
                 var q=player+f*d;
@@ -857,6 +902,9 @@ namespace Amherst
                 if(h<y+M10Step&&d>near+.12f)break;
                 peak=Mathf.Max(peak,h);
             }
+#if AMHERST_TESTS
+            m10PlanPeak=peak;
+#endif
             for(int i=0;i<m10Count;i++)if(m10Near[i].source==Solid8Source.Car&&m10Near[i].Distance(player+f*(near+.05f),out _)<.1f)car=1;
             float rise=peak-y;
             if(rise>2.45f||peak-data.Height(player)>2.7f)return Move10Refuse("too high",asked);
@@ -869,6 +917,9 @@ namespace Amherst
                 }else low=-1;
             }
             float depth=far<0?9:far-near;
+#if AMHERST_TESTS
+            m10PlanDepth=depth;
+#endif
             // The broad search has a 4 cm margin. Locate the face again without it.
             float front=near+.055f;
             if(Move10Top(player+f*front,y,peak+.02f,0)>=peak-.03f){
@@ -879,6 +930,9 @@ namespace Amherst
                 }
                 near=front;
             }
+#if AMHERST_TESTS
+            m10PlanNear=near;
+#endif
             var edge=player+f*near;
             bool low1=peak<=y+Vault144Height,thin=depth<=(car>0?2.35f:1.1f);
             var vaultEdge=edge;
@@ -921,10 +975,18 @@ namespace Amherst
                     m10Over=!low1;
                     Move10Start(M10.Vault,f,vaultEdge,peak,b,yb,low1?Mathf.Lerp(.9f,1.05f,rise/1.15f)+depth*.12f:1.25f+rise*.15f,depth);
                     m10Vaults++;
+#if AMHERST_TESTS
+                    m10PlanTo=m10To;
+#endif
                     return true;
                 }
             }
-            if(!asked&&!low1)return false;
+            if(!asked&&!low1){
+#if AMHERST_TESTS
+                Move365PlanMark("too high without Space");
+#endif
+                return false;
+            }
             if(depth>=.28f){
                 for(float inset=.42f;inset>=.2f;inset-=.11f){
                     if(inset>depth-.06f)continue;
@@ -934,6 +996,9 @@ namespace Amherst
                     m10Over=false;
                     Move10Start(M10.Mantle,f,edge,peak,b,yb,rise<=1.15f?.7f:Mathf.Lerp(1.05f,1.6f,(rise-1.15f)/1.3f),depth);
                     m10Mantles++;
+#if AMHERST_TESTS
+                    m10PlanTo=m10To;
+#endif
                     return true;
                 }
             }

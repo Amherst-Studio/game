@@ -341,8 +341,18 @@ namespace Amherst {
 
         // All foot views share one world-space travel budget, after aiming and doorway adjustments.
         bool move277BoomEscape;
+#if AMHERST_TESTS
+        // Snapshot the FinishEye278 branch for peak lens-speed failure logs.
+        string cam365Path="none";
+        bool cam365WasReady,cam365WallGoal,cam365WallStart,cam365FloorStart;
+        float cam365GoalStep;
+#endif
         void FinishEye278(float dt){
             move277BoomEscape=false;
+#if AMHERST_TESTS
+            cam365WasReady=boomReady278;cam365Path="init";
+            cam365WallGoal=cam365WallStart=cam365FloorStart=false;cam365GoalStep=0;
+#endif
             var view=lens.transform;
             var goal=view.position;
             var origin=anchorMap278;
@@ -361,15 +371,24 @@ namespace Amherst {
             pivot.y=Mathf.Max(pivot.y,Floor278(pivot));
             // Solid props outside the footprint survey can still occupy the end of the arm.
             if(Wall278(goal)){
+#if AMHERST_TESTS
+                cam365WallGoal=true;
+#endif
                 if(!Wall278(pivot))goal=Sweep278(pivot,goal);
                 else if(boomReady278&&!Wall278(boomEye278))goal=boomEye278;
             }
             if(boomReady278){
                 float budget=travel278PerSecond*Mathf.Max(0,dt);
                 var start=boomEye278;
+#if AMHERST_TESTS
+                cam365GoalStep=Vector3.Distance(start,goal);
+#endif
                 var next=Vector3.MoveTowards(start,goal,budget);
                 if(!Wall278(start)&&start.y>=Floor278(start)-.001f){
                     var safe=Sweep278(start,next);
+#if AMHERST_TESTS
+                    cam365Path=safe!=next?"jamb":"sweep";
+#endif
                     // Pull toward the shoulder to get around a jamb instead of sticking to its edge.
                     if(safe!=next){
                         float left=Mathf.Max(0,budget-Vector3.Distance(start,safe));
@@ -377,8 +396,20 @@ namespace Amherst {
                         safe=Sweep278(safe,slide);
                     }
                     goal=safe;
-                }else goal=EscapeEye278(start,next,pivot,budget);
-            }else if(Wall278(goal))goal=EscapeEye278(goal,goal,pivot,0);
+                }else{
+#if AMHERST_TESTS
+                    cam365WallStart=Wall278(start);
+                    cam365FloorStart=start.y<Floor278(start)-.001f;
+                    cam365Path="escape";
+#endif
+                    goal=EscapeEye278(start,next,pivot,budget);
+                }
+            }else if(Wall278(goal)){
+#if AMHERST_TESTS
+                cam365Path="init-escape";
+#endif
+                goal=EscapeEye278(goal,goal,pivot,0);
+            }
             view.position=boomEye278=goal;
             footDistance=Vector2.Distance(origin,Move10Map(goal));
             boomReady278=true;
