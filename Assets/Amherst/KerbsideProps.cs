@@ -298,6 +298,7 @@ namespace Amherst
             }
             var tile=town.Tile(origin+Vector2.one*72);
             if(tile!=null){
+                if(BackLane.Tile(origin))BackLaneFurniture();
                 stage=3;
                 foreach(int id in tile.roadIds){
                     var road=data.roads[id];
@@ -488,6 +489,10 @@ namespace Amherst
             // Downtown kerbs are hand built and the asphalt can run wider than the road data says:
             // there a prop must stand on mapped concrete or on a raised walk.
             if(!yard&&urban&&town.Paving(p)!=2&&lift<.04f)return Reject(Why.OnRoad);
+            return Stand(kind,p,forward,urban,lift);
+        }
+
+        bool Stand(Kind kind,Vector2 p,Vector2 forward,bool urban,float lift){
             var position=data.World(p,lift-.005f);
             // The bench model has its back at the front.
             var pose=Matrix4x4.TRS(position,Quaternion.LookRotation(new Vector3(forward.x,0,-forward.y)*(kind==Kind.Bench?-1:1),Vector3.up),Vector3.one);
