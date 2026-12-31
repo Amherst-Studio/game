@@ -53,7 +53,7 @@ namespace Amherst
             m10CamYaw=yaw;m10CamEye=lens.transform.position;
             // The ordinary camera may not have caught up with a jump across town yet.
             if((m10CamEye-walker.position).sqrMagnitude>81){var behind=Direction(yaw);m10CamEye=walker.position+new Vector3(-behind.x*3.4f,2.1f,behind.y*3.4f);}m10CamLook=walker.position+Vector3.up*1.1f;m10LookSpeed=default;
-            m10CamRange=Mathf.Clamp(Vector2.Distance(new Vector2(m10CamEye.x,-m10CamEye.z),player),1.5f,3.6f);m10CamBlend=0;m10CamLift=0;
+            m10CamRange=Mathf.Clamp(Vector2.Distance(new Vector2(m10CamEye.x,-m10CamEye.z),player),1.5f,3.6f);m10CamBlend=0;m10CamLift=0;fall263Stuck=fall263Late=0;
             m10Knocks++;m10LastKnock=why;
             Debug.Log(FormattableString.Invariant($"AMHERST move10 limp: {why} at ({player.x:F1},{player.y:F1}) speed {velocity.magnitude:F1}"));
             return true;
@@ -71,7 +71,8 @@ namespace Amherst
         delegate Vector2 Step162Slide(Vector2 at,Vector2 move,float y,float step,out bool hit);
         delegate void Step162People(Vector2 from,Vector2 to,ref bool blocked);
         delegate ReadOnlySpan<int> Step162Nearby(Vector2 p,float radius);
-        const int Weight134Slices=13;
+        delegate void Fall263Impact(Vector3 velocity,ref bool handled);
+        const int Weight134Slices=15;
         int Weight134Prepared;
 
         System.Collections.IEnumerator Weight134Warm(){
@@ -211,6 +212,25 @@ namespace Amherst
                     landing.Reset(0,default);
                     landing.Impulse(default,0,.4f);
                     break;
+                case 13:
+                    // The warm doll skips the player's impact and damage callbacks.
+                    if(!Rag10On)break;
+                    Move10Compile56((Fall263Impact)Move10Ragdoll);
+                    Move10Compile56((Func<Vector3,Vector3,Vector3,string,bool>)Move10Knock);
+                    Move10Compile56((Action<float,Vector3>)PlayerHit80);
+                    Move10Compile56((Func<float,Vector3,Vector3,int>)Code80);
+                    Move10Compile56((Action<Rag10Body,int,int,bool>)Hit80);
+                    Move10Compile56((Action<float>)Move10LimpStep);
+                    break;
+                case 14:
+                    if(!Rag10On)break;
+                    Move10Compile56((Action<Body80>)Clear80);
+                    Move10Compile56((Action<Vector3,Vector3,int,Vector3>)Burst80);
+                    Move10Compile56((Action<Vector3,Vector3,float,float,Transform,bool,bool,bool,Vector3,bool>)MarkAt80);
+                    Move10Compile56((Action<Vector3,float>)Rag10Thump);
+                    Move10Compile56((Action<Neighbor,int,float>)Sound);
+                    if(walk12Hits)Move10Compile56((Action<int,float,float,float,float,float,float>)Walk12Slab);
+                    break;
             }
             Weight134Prepared=slice+1;
         }
@@ -335,7 +355,7 @@ namespace Amherst
             m10Safe=lost;m10SafeY=lostY;
             m10Y=m10ViewY=m10CamY=m10RiseY;
             if(!Move10Legal(player,m10Y)||Move10House(player,0))Move10Restore("got up out of bounds");
-            m10CamBlend=1;m10Recovered++;steady=false;
+            m10CamBlend=1;fall263Late=0;m10Recovered++;steady=false;
         }
         // One person never sinks into a house or through a wall. Called from Rag10Settle.
         void Move10Fence(Rigidbody[] body,int count){
@@ -474,13 +494,8 @@ namespace Amherst
                 if(!Move10Active){Move10LimpDrop();return;}
                 if(!walker.gameObject.activeSelf)walker.gameObject.SetActive(true);
             }else if(m10CamBlend>0){
-                m10CamBlend=Mathf.Max(0,m10CamBlend-dt*1.4f);
                 if(!Move10Active){m10CamBlend=0;return;}
-                float w=Mathf.SmoothStep(0,1,m10CamBlend);
-                var view=lens.transform;
-                var mix=Vector3.Lerp(view.position,m10CamEye,w);
-                if(!Move10EyeFree(mix))return;
-                view.SetPositionAndRotation(mix,Quaternion.Slerp(view.rotation,Quaternion.LookRotation(m10CamLook-m10CamEye),w));
+                Fall263Recover(dt);
                 return;
             }else return;
             var hips=m10Doll.doll.hips.position;
@@ -515,11 +530,83 @@ namespace Amherst
                 if(s.Distance(back,out _)<.2f&&want.y<s.y1+.25f&&want.y>s.y0)want.y=s.y1+.3f;
             }
             var eye=Vector3.Lerp(m10CamEye,want,1-Mathf.Exp(-dt*9));
-            eye=m10CamEye+Vector3.ClampMagnitude(eye-m10CamEye,(shot?18:14)*dt);
-            if(!Move10EyeFree(eye))eye=want;
-            m10CamEye=eye;
+            eye=Fall263Step(eye,dt,shot);
             lens.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(m10CamLook-eye));
             lens.fieldOfView=58;
+        }
+        // Seconds the eye has waited behind a wall, and seconds the arc has run over its time.
+        float fall263Stuck,fall263Late;
+        void Fall263Recover(float dt){
+            var view=lens.transform;
+            var target=view.position;
+            // Carry the last visible eye around the walker, even when they stand facing back.
+            var from=Move10Map(m10CamEye)-player;
+            var to=Move10Map(target)-player;
+            float left=Mathf.Max(0,m10CamBlend-dt*1.4f);
+            float t=left==0?1:1-Mathf.SmoothStep(0,1,left)/Mathf.SmoothStep(0,1,m10CamBlend);
+            float bearing=Bearing(from),range=Mathf.Lerp(from.magnitude,to.magnitude,t);
+            float turn=Way(bearing,Bearing(to),range,out _);
+            var back=Toward(bearing+turn*t);
+            var at=player+back*Room(player,back,range);
+            var next=left==0?target:new Vector3(at.x,Mathf.Lerp(m10CamEye.y,target.y,t),-at.y);
+            var eye=Fall263Step(next,dt,false);
+            // Finish the arc before releasing the lens on a long turn.
+            // The walking camera moves on, so a few centimeters are close enough, and it never waits long.
+            if(left==0&&fall263Late<.5f&&(eye-target).sqrMagnitude>.0025f&&Fall263Clear(target)){fall263Late+=dt;left=m10CamBlend;}
+            // A point on the walking sight line gives the exact walking rotation at the end.
+            var focus=target+view.forward*Mathf.Max(1,to.magnitude);
+            m10CamLook=Vector3.Lerp(m10CamLook,focus,t);
+            view.SetPositionAndRotation(eye,Quaternion.LookRotation(m10CamLook-eye));
+            lens.fieldOfView=Mathf.Lerp(lens.fieldOfView,58,Mathf.SmoothStep(0,1,left));
+            m10CamBlend=left;
+        }
+        Vector3 Fall263Step(Vector3 goal,float dt,bool shot){
+            // The hillside under an intermediate eye can be higher than either endpoint.
+            float travel=Mathf.Min((shot?18:14)*dt,.7f);
+            var eye=Vector3.MoveTowards(m10CamEye,goal,travel);
+            for(int i=0;i<6;i++){
+                var at=Move10Map(eye);
+                eye.y=Mathf.Max(eye.y,data.Height(at)+.26f);
+                if((eye-m10CamEye).sqrMagnitude<=travel*travel+.00001f&&Fall263Clear(eye)){
+                    if((eye-goal).sqrMagnitude<(m10CamEye-goal).sqrMagnitude-.0001f||(eye-goal).sqrMagnitude<.25f)fall263Stuck=0;
+                    else fall263Stuck+=dt;
+                    if(fall263Stuck<.4f)return m10CamEye=eye;
+                    break;
+                }
+                if(i==2){
+                    // Retract around a corner instead of waiting against the wall.
+                    eye=Vector3.MoveTowards(m10CamEye,new Vector3(player.x,m10CamEye.y,-player.y),travel);
+                }else eye=Vector3.Lerp(m10CamEye,eye,.5f);
+            }
+            if(Fall263Clear(m10CamEye)){
+                // A wall between the eye and the player: cut to the free side instead of staying behind.
+                if((fall263Stuck+=dt)<.4f||!Fall263Clear(goal))return m10CamEye;
+                fall263Stuck=0;
+                return m10CamEye=goal;
+            }
+            // A moving obstacle may have covered the previous eye.
+            var center=new Vector3(player.x,m10CamLook.y+.5f,-player.y);
+            for(int i=0;i<=24;i++){
+                eye=Vector3.Lerp(m10CamEye,center,i/24f);
+                var at=Move10Map(eye);
+                eye.y=Mathf.Max(eye.y,data.Height(at)+.26f);
+                if(!Move10EyeFree(eye))continue;
+                for(int j=0;j<m10Count;j++){
+                    var s=m10Near[j];
+                    if(s.Distance(at,out _)<.02f)eye.y=Mathf.Max(eye.y,Move10Height(s,at)+.05f);
+                }
+                return m10CamEye=eye;
+            }
+            return m10CamEye=Fall263Clear(goal)?goal:m10CamEye;
+        }
+        bool Fall263Clear(Vector3 eye){
+            if(!Move10EyeFree(eye))return false;
+            var at=Move10Map(eye);
+            for(int i=0;i<m10Count;i++){
+                var s=m10Near[i];
+                if(eye.y>s.y0&&eye.y<Move10Height(s,at)&&s.Distance(at,out _)<.02f)return false;
+            }
+            return true;
         }
         bool Move10EyeFree(Vector3 eye){
             var at=Move10Map(eye);
