@@ -194,6 +194,7 @@ namespace AmherstEditor
                 else if(Homecoming.ClubHatchSession)Homecoming.ClubHatchSession.ClubHatchRestart(build.parts,build.handling);
             }){name="drive"};
             var stop=new Button(EditorApplication.ExitPlaymode){text="End test drive"};
+            var washes=new VisualElement();
             var races=new VisualElement();
             races.style.flexDirection=FlexDirection.Row;
             var clearRoad=new Toggle("Civilian traffic"){value=true,name="traffic",tooltip="Uncheck to isolate handling for this race. Rivals and parked cars remain."};
@@ -256,6 +257,16 @@ namespace AmherstEditor
             root.Add(resume);
             root.Add(races);
             root.Add(clearRoad);
+            washes.style.flexDirection=FlexDirection.Row;
+            for(int i=0;i<2;i++){
+                int site=i;
+                var wash=new Button(()=>Homecoming.ClubHatchSession?.GarageVisitWash(site)){
+                    text=i==0?"Valley wash":"Riverbend wash",name="wash"+site,
+                    tooltip="Restart on the wash approach with a dirty car. Drive to the center and use Interact."};
+                wash.style.flexGrow=1;
+                washes.Add(wash);
+            }
+            root.Add(washes);
             var mechanical=new Foldout{text="Parts and setup",value=!ClubHatchDrive.Requested};
             root.Add(mechanical);
             void Field(string key,string label){
@@ -342,6 +353,8 @@ namespace AmherstEditor
                 bool fitted=ready&&session.GarageDriving(build.parts)&&session.ClubHatchApplied==fingerprint;
                 races.style.display=ready?DisplayStyle.Flex:DisplayStyle.None;
                 clearRoad.style.display=races.style.display;
+                washes.style.display=races.style.display;
+                washes.SetEnabled(fitted&&session.ClubHatchAvailable);
                 clearRoad.SetEnabled(ready&&session.ClubRaceAvailable);
                 race.SetEnabled(fitted&&session.ClubRaceAvailable);
                 resume.style.display=ready&&session.ClubHatchPaused?DisplayStyle.Flex:DisplayStyle.None;
