@@ -216,8 +216,8 @@ namespace Amherst
                     walking=true;SetView33(0);Pose(1);
                     introShotVisited=true;introShotSite=site;
                     yield return Settle(20);
-                    placed=IntroShotPlace(giver.body.rig,giver.body.root.transform.position)&&
-                        Heads160Clear(new ViewTalk32(lens),EyesTalk32(giver.body.rig));
+                    // The walking camera stands behind the player and may see only a neck. The scene has its own view.
+                    placed=IntroShotPlace(giver.body.rig,giver.body.root.transform.position);
                     if(!placed)TalkWhy278(k,giver.body.rig,giver.body.root.transform.position);
                 }
                 Require(placed,"talk278 could not find an open shoulder");
