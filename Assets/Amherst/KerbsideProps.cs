@@ -90,6 +90,7 @@ namespace Amherst
                 var kind=(Kind)i;
                 bool authored=Props32Town.Furniture(kind,out var bounds);
                 Mesh near=null,far=null;
+                bool madeNear=false,madeFar=false;
                 string name="Props29/"+kind+"/"+kind;
                 var model=Valley.Headless?null:Resources.Load<GameObject>(name);
                 if(model){
@@ -101,19 +102,19 @@ namespace Amherst
                 var own=model?Resources.Load<Material>(name):null;
                 if(authored){
                     if(!Valley.Headless&&(!near||!far||!own))UnityEngine.Debug.LogError("Incomplete town prop "+name);
-                    // PropField owns its meshes. Keep the imported assets alive across world restarts.
-                    if(near&&far&&own){
-                        near=UnityEngine.Object.Instantiate(near);far=UnityEngine.Object.Instantiate(far);
-                    }else{
+                    // Draw the imported meshes themselves. A copy of one that scripts cannot read has bounds and
+                    // counts but nothing to draw: benches, bins and firewood were invisible that way.
+                    if(!near||!far||!own){
                         near=new Mesh{bounds=bounds};far=new Mesh{bounds=bounds};
+                        madeNear=madeFar=true;
                     }
                 }else{
-                    if(!near)near=KerbsideKit.Build(kind,false);
-                    if(!far)far=KerbsideKit.Build(kind,true);
+                    if(!near){near=KerbsideKit.Build(kind,false);madeNear=true;}
+                    if(!far){far=KerbsideKit.Build(kind,true);madeFar=true;}
                 }
                 var box=authored?bounds:near.bounds;
                 half[i]=new Vector2(Mathf.Max(box.max.x,-box.min.x),Mathf.Max(box.max.z,-box.min.z));
-                int type=field.Register(near,far,KerbsideKit.Info[i].reach);
+                int type=field.Register(near,far,KerbsideKit.Info[i].reach,madeNear,madeFar);
                 if(own)field.Own(type,own);
             }
         }
@@ -487,7 +488,8 @@ namespace Amherst
             // there a prop must stand on mapped concrete or on a raised walk.
             if(!yard&&urban&&town.Paving(p)!=2&&lift<.04f)return Reject(Why.OnRoad);
             var position=data.World(p,lift-.005f);
-            var pose=Matrix4x4.TRS(position,Quaternion.LookRotation(new Vector3(forward.x,0,-forward.y),Vector3.up),Vector3.one);
+            // The bench model has its back at the front.
+            var pose=Matrix4x4.TRS(position,Quaternion.LookRotation(new Vector3(forward.x,0,-forward.y)*(kind==Kind.Bench?-1:1),Vector3.up),Vector3.one);
             long postKey=0;
             if(kind==Kind.Hydrant||kind==Kind.Meter)
                 postKey=Homecoming.Key30(Centre30(p,forward.normalized,field.Near((int)kind).bounds.center),Solid8Source.Prop);

@@ -304,7 +304,7 @@ namespace Amherst
                 if((player-new Vector2(hit.x,-hit.z)).sqrMagnitude<1.21f){
                     site.caught=GameOwnsInput&&I1Held(Cmd.Interact);
                     if(!site.caught&&Move10Active&&m10State==M10.Ground){
-                        Weight134Impact((b.map-a.map).normalized*49,1.38f);
+                        Move277Impact((b.map-a.map).normalized*49,1.38f);
                     }
                     Tell(site.caught?"Nice hands.":"Heads up.",2);
                 }

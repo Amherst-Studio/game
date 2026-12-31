@@ -282,7 +282,7 @@ namespace Amherst
             test.Check(Quaternion.Angle(first,rig.head.rotation)<.1f&&(!paired||
                 Quaternion.Angle(firstLeft,rig.left.eye.rotation)<.1f&&Quaternion.Angle(firstRight,rig.right.eye.rotation)<.1f),
                 "Eyes125 paused pose holds");
-            f.life21LookFor=f.glanceUntil22=f.glanceYaw22=0;
+            f.life21LookFor=0;
             for(int i=0;i<30;i++)Eyes125Step(s,0,false,paired,1f/60);
             test.Check(s.eyes125Aim==0&&s.eyes125Head==0&&s.eyes125Focus==0,"Eyes125 releases");
             yield return null;
@@ -342,6 +342,7 @@ namespace Amherst
             test.Check(current22.scene?.kind==Kind.pair && current22.b>=0,"visible pair discovered");
             bool turned=false,clips=false,swapped=false,shown=false; int photo=-1;
             int eyes125Lines=0;
+            var posed315=new WaitForEndOfFrame();
             float deadline=Time.realtimeSinceStartup+20;
             while (current22.scene?.kind==Kind.pair && Time.realtimeSinceStartup<deadline)
             {
@@ -349,13 +350,14 @@ namespace Amherst
                 {
                     var a=folk9States[folks[current22.a].near].idle;
                     var b=folk9States[folks[current22.b].near].idle;
-                    turned|=left.glanceYaw22>3 && right.glanceYaw22< -3 &&
-                        Vector3.Dot(folkPool[left.near].head.forward,folkPool[right.near].head.forward)<.8f;
+                    var l=folkPool[left.near].person.face127;
+                    var r=folkPool[right.near].person.face127;
+                    var across315=(r.head.position-l.head.position).normalized;
+                    bool paired=Vector3.Dot(l.Forward,across315)>.7f&&Vector3.Dot(r.Forward,-across315)>.7f;
+                    turned|=paired;
                     clips|=a!=null && b!=null && a.name.Contains("gestic_talk") && b.name.Contains("gestic_listen");
-                    swapped|=a!=null && b!=null && b.name.Contains("gestic_talk") && a.name.Contains("gestic_listen");
-                    var l=folk9States[left.near];var r=folk9States[right.near];
-                    if(l.eyes125Focus==1&&r.eyes125Focus==1&&current22.pause<=0&&
-                        Mathf.Abs(l.eyes125Aim-left.glanceYaw22)<.1f&&Mathf.Abs(r.eyes125Aim-right.glanceYaw22)<.1f)
+                    swapped|=a!=null && b!=null && a.name.Contains("gestic_listen") && b.name.Contains("gestic_talk");
+                    if(paired&&current22.pause<=0)
                         eyes125Lines|=1<<current22.line;
                 }
                 shown|=TalkBubble22(out _,out _,out float alpha) && alpha>.5f;
@@ -365,10 +367,10 @@ namespace Amherst
                     yield return TalkPhoto22("eyes125-line"+photo,left);
                 }
                 if (current22.line==1 && current22.elapsed>.85f) break;
-                yield return null;
+                yield return posed315;
             }
             test.Check(turned && clips && swapped && shown,"pair turns heads, swaps talk/listen clips and shows a line");
-            test.Check((eyes125Lines&3)==3,"Eyes125 both faces follow the selected turn across lines");
+            test.Check((eyes125Lines&3)==3,"Both faces stay with the other speaker across lines");
             if (current22.scene?.kind==Kind.pair)
             {
                 int voice=current22.a;
@@ -433,7 +435,7 @@ namespace Amherst
             while (Time.realtimeSinceStartup<deadline)
             {
                 var p=memory22.people[0];
-                looked|=p.step==1 && left.glanceUntil22>Valley.Time;
+                looked|=p.step==1 && left.life21LookFor>0 && left.life21Attention.focus==Life21Focus.Player;
                 remark|=p.step==2 && current22.scene?.kind==Kind.react;
                 warning|=p.step==3 && current22.scene?.kind==Kind.react;
                 if (warning) { for (int i=0;i<25;i++) yield return null; yield return TalkPhoto22("stare-warning"); break; }

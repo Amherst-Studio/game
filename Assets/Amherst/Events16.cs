@@ -78,7 +78,35 @@ namespace Amherst
         internal bool Events16PhoneUp=>up14;
         internal bool Events16Aboard=>aboard14;
         internal bool Events16PhoneOver=>Over14();
-        internal bool Events16Tap(Cmd command)=>GameOwnsInput&&I1Tap(command);
+        int streetFrame278=-1,streetAnswer278;
+        string streetQuestion278;
+        int StreetCount278=>Events16Host.Live!=null&&Events16Host.Live.Question278!=null?
+            Events16Host.Live.Events16AskCount:0;
+
+        // Keep the existing event and helper checks in charge of who can answer.
+        internal bool Events16Tap(Cmd command){
+            if(!GameOwnsInput)return false;
+            if(command<Cmd.Answer1||command>Cmd.Answer3||StreetCount278==0)return I1Tap(command);
+            if(streetFrame278!=Time.frameCount){
+                streetFrame278=Time.frameCount;
+                streetAnswer278=Pick278(StreetCount278);
+            }
+            return command-Cmd.Answer1==streetAnswer278;
+        }
+
+        bool StreetView278(){
+            var host=Events16Host.Live;
+            string question=host!=null?host.Question278:null;
+            if(question==null){streetQuestion278=null;return false;}
+            if(streetQuestion278==question||!host.Local278)return true;
+            marked278=stick278=0;
+            var rig=PerformerOdd84(host.Speaker278,-1);
+            if(rig?.head!=null){
+                streetQuestion278=question;
+                Open278(Street278,rig,rig.body.position);
+            }
+            return true;
+        }
         internal bool Events16Held(Cmd command)=>GameOwnsInput&&I1Held(command);
         internal float Events16Speed=>speed;
         internal Vector2? coop29Helper;
@@ -235,7 +263,7 @@ namespace Amherst
             if(town!=null)lift=town.WalkLift(at);
             var world=data.World(at,lift);
             bool wave=greeting&&!down&&speed<.2f&&(player-at).sqrMagnitude<64;
-            if(wave)face=WorldData.Heading(player-at);
+            ((CastRig)rig.held).Face315Event=folk+1;
             var turn=Quaternion.Euler(0,face*Mathf.Rad2Deg,0);
             // These two scripted knockdowns have no Rag10 body.
             rig.tilt48=InView48(world)?Mathf.MoveTowards(rig.tilt48,down?-88:0,dt*360):down?-88:0;
@@ -1177,7 +1205,8 @@ namespace Amherst
                 if(pace<=.05f){
                     if(events16Kind==27&&events16Folk[i].act84==4||events16Kind==28&&i==0||events16Kind==25&&i==0&&events16Folk[i].act84==1||
                        events16Kind>=Quest84First&&events16Folk[i].act84>=20)continue;
-                    var v=Events128Focus(i,player)-events16Folk[i].at;
+                    if(!Events128Focus(i,out var focus))continue;
+                    var v=focus-events16Folk[i].at;
                     if(v.sqrMagnitude<64f&&v.sqrMagnitude>.2f)
                         events16Folk[i].face+=Mathf.Clamp(Events16Angle(events16Folk[i].face,WorldData.Heading(v)),-3f*dt,3f*dt);
                     continue;
@@ -1291,6 +1320,13 @@ namespace Amherst
         // True while an event offers something: a greeting prompt then stays away (one prompt at a time).
         internal static bool Events16Offers=>events16Live!=null&&events16Live.events16LiveOn&&(events16Live.events16Near.Length>0||events16Live.Events16Asking);
         internal bool Events16Asking=>events16LiveOn&&(events16Kind==Events16Visitor&&events16Phase==2||Events20IsAsking());
+        internal bool Local278=>coop29Mirror<0;
+        internal int Speaker278=>Mathf.Max(0,Face127Role(out _));
+        internal string Question278=>Events16Asking&&events16AskQ.Length>0&&
+            events16Game!=null&&!Scene124Blocked(events16Game)?events16AskQ:null;
+        internal string Option278(int row)=>row==0?events16Ask0:row==1?events16Ask1:events16Ask2;
+        internal string Words278=>events16SayLeft>0&&events16Say!=events16AskQ?events16Say:null;
+        internal string Who278=>events16Who;
         internal int Events16AskCount=>!Events16Asking?0:events16Ask2.Length>0?3:2;
 #if AMHERST_TESTS
         internal int Events16AskNow=>events16Ask;
@@ -1447,21 +1483,6 @@ namespace Amherst
 
         string events16GoalShown="";
 
-        readonly string[] events16Answers=new string[3],events16Choices=new string[3];
-        readonly int[] events16ChoiceKeys=new int[3];
-        string Events16Choice(int index,string answer){
-            bool mug=Mugger20IsAsking();
-            int stamp=Pad16Hints.Stamp*2+(mug?1:0);
-            if(events16Choices[index]==null||events16Answers[index]!=answer||events16ChoiceKeys[index]!=stamp){
-                events16Answers[index]=answer;events16ChoiceKeys[index]=stamp;
-                string key=index==0?Pad16Hints.Either("{Answer1}","{Wheel} + {Look} 1"):
-                    index==1?Pad16Hints.Either("{Answer2}","{Wheel} + {Look} 2"):Pad16Hints.Either("{Answer3}","{Wheel} + {Look} 3");
-                if(mug)key=(index==0?Pad16Hints.Either("{Interact}","{Talk}"):Pad16Hints.Either("{Primary}","{Punch}"))+" / "+key;
-                events16Choices[index]=Pad16.Text(key)+"   "+answer;
-            }
-            return events16Choices[index];
-        }
-
         (string line,int distance,bool feet,string direction) events16GoalKey;
         string Events16GoalText(){
             string line=Events16Prompt(events16GoalLine);
@@ -1482,7 +1503,7 @@ namespace Amherst
             bool asking=Events16Asking&&events16AskQ.Length>0&&!Scene124Blocked(events16Game);
             // A remote reply can change the menu before this frame reads local input.
             lord124Shown=asking&&events16Kind==Lord124Kind?Lord124Page:0;
-            bool task=events16LiveOn&&(events16Joined||events16Game.SideTask46&&!Side15Host.Events16SideBusy);
+            bool task=!asking&&events16LiveOn&&(events16Joined||events16Game.SideTask46&&!Side15Host.Events16SideBusy);
             if(task&&Now84 is StreetTown84 street&&street.Remaining.Length>0){
                 Events16Fill(452,228,54,36,Events16Shade);
                 Events16Text(street.Remaining,458,232,48,28,14,Events16Gold,true);
@@ -1525,22 +1546,6 @@ namespace Amherst
                 Events16Fill(Hud.W*.5f-290,low-78,580,72,Events16Shade);
                 Events16Text(events16Who,Hud.W*.5f-274,low-74,548,20,13,Events16Mint,true);
                 Events16Text(Pad16.Text(events16Say),Hud.W*.5f-274,low-52,548,40,16,Events16Milk,false);
-            }
-            if(asking){
-                float top=Hud.H-268;
-                if(!Mugger20IsAsking()){     // the mugger's words stand over his head; here only the time and the choice
-                    Events16Fill(Hud.W*.5f-290,top,580,28,Events16Shade);
-                    Events16Text(events16AskQ,Hud.W*.5f-278,top,556,28,15,Events16Gold,true);
-                }
-                Mugger20DrawHudBar(top);
-                Events16Fill(Hud.W*.5f-290,top+30,580,24,Events16Shade);
-                Events16Text(Events16Choice(0,events16Ask0),Hud.W*.5f-278,top+30,556,24,14,Events16Milk,false);
-                Events16Fill(Hud.W*.5f-290,top+54,580,24,Events16Shade);
-                Events16Text(Events16Choice(1,events16Ask1),Hud.W*.5f-278,top+54,556,24,14,Events16Milk,false);
-                if(events16Ask2.Length>0){
-                    Events16Fill(Hud.W*.5f-290,top+78,580,24,Events16Shade);
-                    Events16Text(Events16Choice(2,events16Ask2),Hud.W*.5f-278,top+78,556,24,14,Events16Milk,false);
-                }
             }
         }
 

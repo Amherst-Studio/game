@@ -10,14 +10,14 @@ namespace Amherst
         bool Mouse132Pointer=>!ready||preparingPlace31||active72||Intro30Covers||openingOn||cleanFrame||
             page!=0||window16||typing||I5aKeyboardOpen||Actions.Blocked||up14||DealerUp78||Pad16.OverMenu||
             Switch30Mask||inspecting||Pad16.Lost||Echo17Host.Live!=null&&Echo17Host.Live.Asking||
-            InTalk36||heist29Job>=0&&missions13Offer==heist29Job||
-            missions13!=null&&(missions13.State==Activities.State.Stopped||missions13.Question!=null)||
+            InTalk36||Answers278||
             event21!=null&&(event21.Now==Rally21Event.State.Card||event21.Now==Rally21Event.State.Results)||
             live23!=null&&(live23.Now==Live23.State.Card||live23.Now==Live23.State.Results)||
             Radio15InCabin&&(Actions.Held(Cmd.Radio)||Actions.Held(Cmd.RadioAlt)||Pad16.RadioHold);
 
         void Mouse132Sync(bool release=false){
-            if((testing||Valley.Testing)&&!Valley.Has("-gfxScreen")||coop16ServerOn||Valley.Headless)return;
+            if(coop16ServerOn||Valley.Headless)return;
+            if((testing||Valley.Testing)&&!Valley.Has("-gfxScreen")&&!Answers278)return;
             bool free=release||!Application.isFocused||Mouse132Pointer||Actions.Tap(Cmd.Pause);
             bool capture=!free&&!Pad16.UsingPad;
             var mode=capture?CursorLockMode.Locked:CursorLockMode.None;
@@ -36,7 +36,7 @@ namespace Amherst
         // Consume the press once. The free-pointer drag detector must never see a gameplay press.
         internal Cmd Mouse132Primary{
             get{
-                if(testing||up14||Radio15InCabin)return Cmd.Primary;
+                if(testing||up14||Radio15InCabin||Answers278)return Cmd.Primary;
                 if(!mouse132Captured||mouse132Blocked||!GameOwnsInput)return Cmd.None;
                 return PondAiming?Cmd.Stones:PondThrowTime>=0?Cmd.None:Cmd.Punch;
             }
@@ -44,8 +44,11 @@ namespace Amherst
         Vector2 Mouse132Motion=>testing||mouse132Captured&&Time.frameCount>mouse132LockedAt+1
             ?Actions.Vector(Cmd.Motion):Vector2.zero;
         bool Mouse132Look(){
-            if(testing||wheelOpen70||!mouse132Captured)return false;
-            var d=Mouse132Motion;
+            if(testing||wheelOpen70||InTalk36)return false;
+            // After breaking free, the pointer still needs to reach the answer rows.
+            bool free=Answers278&&GameOwnsInput&&Row278(Actions.Vector(Cmd.Pointer),Count278)<0;
+            if(!mouse132Captured&&!free)return false;
+            var d=free?Actions.Vector(Cmd.Motion):Mouse132Motion;
             if(d.sqrMagnitude==0)return false;
             var pad=Pad16.Host;
             if(pad!=null){

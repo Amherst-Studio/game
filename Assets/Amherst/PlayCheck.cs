@@ -209,7 +209,7 @@ namespace Amherst
             "-shade145Probe",
             "-day155Probe",
             "-night148Probe",
-            "-weight134Probe",
+            "-play308Probe","-playGifs308",
             "-wild127Probe",
             "-woods128Probe",
             "-campus124Probe",
@@ -246,6 +246,7 @@ namespace Amherst
             "-heads160Probe",
             "-smear189Probe",
             "-skin157Probe",
+            "-face315Probe",
             "-face127Probe", // Includes close portraits and unvoiced captions for Face132.
             "-fight30Probe", // Add -hit132Probe for the short balance and recovery run.
             "-factions28Probe",
@@ -268,7 +269,7 @@ namespace Amherst
             "-icons29Probe",
             "-market15Probe",
             "-missions13Probe","-hint132Probe","-cine132Probe",
-            "-life82Probe","-breakaway30Probe","-breakaway30PairProbe","-wreck31Probe","-talk32Film",
+            "-life82Probe","-breakaway30Probe","-breakaway30PairProbe","-wreck31Probe","-talk278Probe",
             "-organizer30Probe","-pad16Probe","-senseProbe","-padmap30Probe",
             "-parking17Probe",
             "-phone31Probe",
@@ -450,6 +451,10 @@ namespace Amherst
         }
 
         IEnumerator DriveTest(){
+            if(Valley.Has("-talk278Probe")){
+                yield return ShotGuard(Talk278Probe());
+                Application.Quit(talkFailures278==0?0:3);yield break;
+            }
             if(Valley.Has("-cine132Probe")){
                 yield return ShotGuard(Cine132Probe());
                 Application.Quit(cine132Failures==0?0:3);yield break;
@@ -525,9 +530,9 @@ namespace Amherst
                 yield return ShotGuard(SoundProbe75());
                 Application.Quit(soundPassed75?0:3);yield break;
             }
-            if(Valley.Has("-weight134Probe")){
+            if(Valley.Has("-play308Probe")||Valley.Has("-playGifs308")){
                 yield return ShotGuard(Move10Probe());
-                Application.Quit(Weight134Finished&&move10Fails==0?0:3);yield break;
+                Application.Quit(play308Finished&&move10Fails==0?0:3);yield break;
             }
             if(Valley.Has("-ground96Probe")){
                 Directory.CreateDirectory(TestFolder);
@@ -577,6 +582,11 @@ namespace Amherst
                 yield return ShotGuard(Skin157Probe(smear189));
                 Application.Quit((smear189?smear189Passed:skin157Passed)?0:3);yield break;
             }
+            if(Valley.Has("-face315Probe")){
+                Directory.CreateDirectory(TestFolder);
+                yield return ShotGuard(Face315Probe());
+                Application.Quit(Face315Passed?0:3);yield break;
+            }
             if(Valley.Has("-face127Probe")){
                 Directory.CreateDirectory(TestFolder);
                 yield return ShotGuard(Face127Probe());
@@ -621,7 +631,7 @@ namespace Amherst
             if(Valley.Has("-gore80Probe")){yield return ShotGuard(GoreProbe80());Application.Quit();yield break;}
             if(Valley.Has("-sit215Probe")){
                 Directory.CreateDirectory(TestFolder);
-                yield return ShotGuard(Sit215Probe());
+                yield return ShotGuard(Valley.Has("-seat280All")?Seat280Probe():Sit215Probe());
                 Application.Quit(sit215Passed?0:3);yield break;
             }
             if(Valley.Has("-blur129Probe")){

@@ -588,7 +588,7 @@ namespace Amherst
         void Pose(float dt){
             Layer();
             LeafCutOff();
-            steadyWas=steady;steady=false;
+            if(!walking)steady=boomReady278=false;
             if(!walking){move10Live=false;Move10Upright();}
             if(!active72&&walking&&!Move10Active&&!aboard14&&!Bike29Riding&&rooms19Room==null&&!OnThreshold)PropPush();
             var p=walking?parked:player;
@@ -596,7 +596,7 @@ namespace Amherst
             if(motoring)car.SetPositionAndRotation(chassis.transform.position,chassis.transform.rotation);
             else car.SetPositionAndRotation(BoltwoodPosition(p,surfaceRoad,-.012f),BoltwoodRotation(p,walking?parkedHeading:heading,surfaceRoad));
             Wheels(dt);
-            if(rooms19Room!=null&&Rooms19Pose(dt))return;
+            if(rooms19Room!=null&&Rooms19Pose(dt)){RoomEye278(dt);FinishEye278(dt);return;}
             float porch=walking?FrontDeck(player):0;
             float deck=walking?Mathf.Max(Mathf.Max(porch,town.WalkLift(player)),Shelter28Lift(player)):0;
             if(walking&&floor!=null)deck=Mathf.Abs(floor.Across(player))>floor.carriageway*.5f?.19f:0;
@@ -610,7 +610,10 @@ namespace Amherst
             if(Move10Active)Move10Lift(ref deck,porch);
             else if(walking&&BoltwoodAt(player,out var site))deck=site.Height-data.Height(player);
             if(OnThreshold)deck=floorLift=thresholdY-data.spans.Position(player,floor,0).y;
-            float rise=Mathf.Sin(stride)*pace;
+            if(walking){
+                var feet278=data.spans.Position(player,floor,deck);
+                SteadyCamera(dt,ref feet278);
+            }
             walker.SetPositionAndRotation(data.spans.Position(player,floor,deck+.009f),Quaternion.Euler(0,bodyAngle*Mathf.Rad2Deg,0));
 #if AMHERST_TESTS
             Hitch36.Current?.Perf132Mark(0);
@@ -623,15 +626,16 @@ namespace Amherst
 #if AMHERST_TESTS
             Hitch36.Current?.Perf132Mark(2);
 #endif
-            if(inspecting){InspectCamera();return;}
+            if(inspecting){InspectCamera();if(walking)FinishEye278(dt);return;}
             float follow=heading+gaze;
             yaw+=Angle(yaw,follow)*(1-Mathf.Exp(-dt*(walking?19:6.8f)));
             if(eyes){
-                lens.transform.SetPositionAndRotation(data.spans.Position(player,floor,1.648f*PlayerSize+deck+.015f*rise),
+                lens.transform.SetPositionAndRotation(FirstEye278(),
                     Quaternion.Euler(3-pitch*12,yaw*Mathf.Rad2Deg,0));
                 lens.fieldOfView=62;
                 ThresholdView(dt);
                 Guns27Camera(dt,true);
+                FinishEye278(dt);
                 return;
             }
             // The distance of the view follows the speed gently: a crash must not throw the camera forward.
@@ -642,7 +646,7 @@ namespace Amherst
             float civicLook=!walking&&!hood&&Mathf.Abs(player.x+329)<5&&Mathf.Abs(player.y-1609)<7?
                 Mathf.Clamp01(1-Mathf.Abs(Angle(yaw,1.57f))/.77f)*Mathf.Clamp01(1-Mathf.Abs(speed)/3):0;
             range+=11.9f*civicLook;
-            var pivot=player;float tight=0;
+            var pivot=walking?anchorMap278:player;float tight=0;
             if(walking){
                 bool onFoot=deck<=.16f&&!Move10Limp&&!Swim21Swimming&&!Lake27Mounted&&!BoltwoodBelow
                     &&!aboard14&&!Coop16Riding&&rooms19Room==null;
@@ -653,12 +657,11 @@ namespace Amherst
                 range+=.35f*run32;
                 SlideCamera(dt,range,onFoot,ref pivot,ref offset,out tight);
                 float maximum=town.CameraRange(pivot,-offset,range,!noSlide);
-                maximum=GalleryRange(player,-offset,range,maximum);
-                maximum=Neighborhood.RidgeRange(player,-offset,range,maximum);
-                maximum=Neighborhood.EastRange(player,-offset,range,maximum);
+                maximum=GalleryRange(pivot,-offset,range,maximum);
+                maximum=Neighborhood.RidgeRange(pivot,-offset,range,maximum);
+                maximum=Neighborhood.EastRange(pivot,-offset,range,maximum);
                 maximum=Store30.CameraRange(pivot,-offset,maximum);
-                footDistance=Mathf.Min(maximum,footDistance+dt*2.9f);
-                range=footDistance;
+                range=maximum;
             }
             Vector2 camAt=pivot-offset*range;
             if(!hood&&!walking)for(float i=.6f;i<range;i+=.48f){
@@ -666,7 +669,7 @@ namespace Amherst
                 if(town.InBuilding(q)){camAt=player-offset*(i-.45f);break;}
             }
             float lift=walking?StrollLift33*PlayerSize:hood?1.32f:ChaseLift33(2.18f+v*.018f);
-            var eye=data.spans.Position(player,floor,lift+pitch)+new Vector3(camAt.x-player.x,0,player.y-camAt.y);
+            var eye=walking?new Vector3(camAt.x,anchor278.y+lift+pitch,-camAt.y):data.spans.Position(player,floor,lift+pitch)+new Vector3(camAt.x-player.x,0,player.y-camAt.y);
             eye.y=Mathf.Max(eye.y,data.Height(camAt)+(hood?.64f:walking?1.53f*PlayerSize:ChaseFloor33));
             eye.y=data.shelter.CameraHeight(camAt,eye.y);
             var look=pivot+offset*(walking?Mathf.Lerp(2.34f,.55f,tight):hood?20:6+v*.13f);
@@ -676,21 +679,12 @@ namespace Amherst
                 if(b!=null&&!b.Contains(player)&&Mathf.Abs(Vector2.Dot(offset,b.Axis))>.86f)ahead=b;
             }
             var aim=data.spans.Position(look,ahead,walking?Mathf.Lerp(StrollAim33,1.32f,tight)*PlayerSize:hood?.95f:ChaseAim33);
-            if(walking){eye.y+=floorLift;aim.y+=floorLift;}
             if(walking)OverShoulder(dt,range,tight,ref eye);
             if(walking)eye=Shelter28Eye(dt,eye);
-            if(walking)Store30.CameraOut(player,ref eye);
+            if(walking)Store30.CameraOut(anchorMap278,ref eye);
             var roof=data.spans.At(camAt);
             if(roof!=null&&floor==null&&Mathf.Abs(roof.Along(camAt))<roof.end-6&&Mathf.Abs(Vector2.Dot(offset,roof.Axis))<.83f)
                 eye.y=Mathf.Min(eye.y,roof.Height(roof.Along(camAt))-1.37f);
-            if(walking&&deck>.16f&&player.x> -321&&player.x< -314&&player.y>1605&&player.y<1613){
-                eye.y+=deck;aim.y+=deck;
-            }
-            if(walking&&Neighborhood.AtFootbridge(player)){
-                eye.y+=deck;
-                if(town.BridgeFloor(player,.24f,out float surface)==0)
-                    aim.y=surface+1.22f;
-            }
             if(!hood)aim.y+=Mathf.Max(0,-pitch-.9f)*1.64f;
             eye.y+=1.1f*civicLook;
             aim.y+=7.35f*civicLook;
@@ -700,23 +694,28 @@ namespace Amherst
             }
             if(!walking&&!hood&&Mathf.Abs(speed)<1&&Mathf.Abs(player.x+390)<9&&Mathf.Abs(player.y+2847)<17)
                 aim.y+=1.96f*Mathf.Clamp01(1-Mathf.Abs(Angle(yaw,1.49f))/.87f);
-            if(walking)GalleryAim(walker.position,range,ref eye,ref aim);
+            if(walking)GalleryAim(anchor278,range,ref eye,ref aim);
             if(walking){
                 HawthornAim(camAt,deck,range,ref eye,ref aim);
-                Neighborhood.RidgeAim(walker.position,range,ref eye,ref aim);
-                Neighborhood.EastAim(walker.position,range,ref eye,ref aim);
-                EastRearAim(player,walker.position.y,range,pitch,ref eye,ref aim);
-                Neighborhood.RidgeRearAim(player,camAt,walker.position.y,range,pitch,ref eye,ref aim);
+                Neighborhood.RidgeAim(anchor278,range,ref eye,ref aim);
+                Neighborhood.EastAim(anchor278,range,ref eye,ref aim);
+                EastRearAim(anchorMap278,anchor278.y,range,pitch,ref eye,ref aim);
+                Neighborhood.RidgeRearAim(anchorMap278,camAt,anchor278.y,range,pitch,ref eye,ref aim);
             }
-            if(walking)SteadyCamera(dt,ref eye);
             BoltwoodCamera(ref eye,ref aim);
-            lens.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(aim-eye));
+            if(walking){
+                // Boom retraction and shoulder swaps must never steer the reticle.
+                float down=(StrollLift33-StrollAim33)*PlayerSize+pitch-Mathf.Max(0,-pitch-.9f)*1.64f;
+                float tilt278=Mathf.Atan2(down,3.12f*StrollRange33+2.34f)*Mathf.Rad2Deg;
+                lens.transform.SetPositionAndRotation(eye,Quaternion.Euler(tilt278,yaw*Mathf.Rad2Deg,0));
+            }else lens.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(aim-eye));
             lens.fieldOfView=walking?53+4*run32-(event81!=null?5*Mathf.Clamp01(elapsed81*4):0):hood?63:48.5f+v*.25f;
-            if(walking){FinishWalkCamera(dt);ThresholdView(dt);Guns27Camera(dt,false);}
+            if(walking){ThresholdView(dt);Guns27Camera(dt,false);FinishEye278(dt);FinishWalkCamera(dt);}
             else if(hood)Cabin21(dt);
         }
         double lastUpdate,updateStart;
         void Update(){
+            Face315Restore();
             // On a variable-refresh Mac display, Unity can report 8.33 ms
             // for minutes even when actual frames are 17–25 ms apart.
             // Sample while paused too, so a menu never accumulates travel.
@@ -833,7 +832,13 @@ namespace Amherst
                 if(Bike29Riding)Bike29Input(gas,turn,dt);
                 else if(walking){
                     if(event81==null&&!inspecting&&!wheelOpen70)heading+=dt*2*((I1Held(Cmd.Interact)&&!Swim21Swimming?1:0)-(I1Held(Cmd.LookBack)?1:0));
-                    if(!aboard14&&!Coop16Riding)Walk(dt,gas,turn);
+                    if(!aboard14&&!Coop16Riding){
+                        bool limp278=m10Doll!=null;
+                        float bearing278=heading,tilt278=pitch;
+                        Walk(dt,gas,turn);
+                        // Getting up can turn the body all the way around.
+                        if(limp278&&m10Doll==null){heading=yaw=bearing278;pitch=tilt278;}
+                    }
                 }else if(!crash8Scripted&&GameOwnsInput){
                     bool stop=I1Held(Cmd.JumpBrake)||handbrakeInput;
                     bool handTap=!stop&&I1Tap(Cmd.JumpBrake);
@@ -850,6 +855,7 @@ namespace Amherst
             }
             Switch30Neighbors(dt);
             if(cine132Row>=0)Cine132Tick(dt);
+            if(returningTalk32&&play)ReturnTalk32(dt);
             Switch30Camera();
             DealerCamera78();
             if(active72){long gate72=Load13.Begin();Frame72();Load13.End(Load13.Arrival72,gate72);}
@@ -857,6 +863,7 @@ namespace Amherst
             Window16Watch();
             bool live=page==0||Coop16Runs;
             long l13=Load13.Begin();LateHooks(live&&!World16Frozen?dt:0);Load13.End(Load13.Late,l13);
+            Sample278(dt);
             Coop16Frame(dt);                             // the other players (Coop16.cs)
             Switch30ParkedCars();
             double startStream=Time.realtimeSinceStartupAsDouble;

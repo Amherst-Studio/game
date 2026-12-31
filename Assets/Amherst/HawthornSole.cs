@@ -19,7 +19,7 @@ namespace Amherst {
             margin=lo.width*.5f-Mathf.Abs(Vector3.Dot(root-start,Vector3.Cross(Vector3.up,up)));
             return margin>0&&s>-.64f&&s<length+.78f;
         }
-        internal float Weight134Run(Vector2 p,Vector2 way,out float rise){
+        internal float Move277Run(Vector2 p,Vector2 way,out float rise){
             rise=0;
             if(!HawthornAxis(new Vector3(p.x,0,-p.y),out _,out var axis,out float length,out float s,out float margin)
                 ||margin<.08f||s<-.52f||s>length+.38f)return 0;
@@ -28,7 +28,7 @@ namespace Amherst {
             rise=Mathf.Sign(along)*(gableLips[1].top-gableLips[0].top);
             return length/(9*Mathf.Abs(along));
         }
-        internal bool Weight134Tread(ref Vector3 heel,Vector3 forward){
+        internal bool Move277Tread(ref Vector3 heel,Vector3 forward){
             if(!HawthornAxis(heel,out _,out var axis,out float length,out float s,out float margin))return false;
             float run=length/9;
             float toe=Vector3.Dot(axis,forward)*.16f;
@@ -41,7 +41,7 @@ namespace Amherst {
         }
 
 #if AMHERST_TESTS
-        internal bool Weight134Flight(out Vector2 at,out Vector2 way,out float grade){
+        internal bool Move277Flight(out Vector2 at,out Vector2 way,out float grade){
             at=way=default;grade=0;
             if(!HawthornAxis(new Vector3(733,0,1130),out var first,out var axis,out float length,out _,out _)&&length<1)
                 return false;

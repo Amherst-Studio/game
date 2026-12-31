@@ -13,6 +13,7 @@ namespace Amherst
             public Mesh near,far;
             public Material own;
             public float reach,range,radius,height;
+            public bool madeNear,madeFar;   // ours to destroy; an imported mesh is not
         }
         public struct Item{
             public Matrix4x4 pose;
@@ -49,9 +50,9 @@ namespace Amherst
         public Material material;
         readonly System.Diagnostics.Stopwatch watch=new System.Diagnostics.Stopwatch();
 
-        public int Register(Mesh near,Mesh far,float reach){
+        public int Register(Mesh near,Mesh far,float reach,bool madeNear,bool madeFar){
             var b=near.bounds;
-            kinds.Add(new Kind{near=near,far=far,range=reach,reach=reach,height=b.max.y,
+            kinds.Add(new Kind{near=near,far=far,range=reach,reach=reach,height=b.max.y,madeNear=madeNear,madeFar=madeFar,
                 radius=Mathf.Max(.2f,b.extents.magnitude)});
             return kinds.Count-1;
         }
@@ -90,6 +91,7 @@ namespace Amherst
         });
         public float Height(int type)=>kinds[type].height;
         public Mesh Near(int type)=>kinds[type].near;
+        internal Mesh Far280(int type)=>kinds[type].far;
         public Bucket Cell(Vector2Int key){
             if(!cells.TryGetValue(key,out var bucket))cells[key]=bucket=new Bucket();
             return bucket;
@@ -150,8 +152,8 @@ namespace Amherst
         }
         public void Destroy(){
             foreach(var k in kinds){
-                if(k.near!=null)Object.Destroy(k.near);
-                if(k.far!=null)Object.Destroy(k.far);
+                if(k.madeNear&&k.near!=null)Object.Destroy(k.near);
+                if(k.madeFar&&k.far!=null)Object.Destroy(k.far);
             }
             kinds.Clear();Clear();
         }

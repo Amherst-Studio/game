@@ -236,6 +236,7 @@ namespace Amherst
             g.Rooms128DoorMask=present;
             if(arrival<0||g.clock-g.Counter125Start<2.5f)return;
             var at=visitors[arrival];
+            g.Counter125Target=arrival;
             g.Counter125Yaw=Mathf.Clamp(Vector2.SignedAngle(at-g.Counter125At,g.Counter125Forward),-68,68);
             g.Counter125Start=g.clock+.12f;
             g.Rooms128Last=g.Counter125Start;
@@ -268,6 +269,7 @@ namespace Amherst
 
         bool Rooms128Line(Rooms19Guest g,string words,int rank,bool audible){
             var head=g.Rooms128Head;
+            game.Face315RoomSpeaker(g);
             int voice=rank==0&&g.Counter125Lead!=g?g.Rooms128Voice/4*4:g.Rooms128Voice;
             var line=Voice76.Find76(words,voice);
             if(audible&&Voice76.Play76(line,g.Rooms128Speaker,rank,head.position,12,head))return true;

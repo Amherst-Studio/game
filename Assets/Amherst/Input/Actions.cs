@@ -38,6 +38,10 @@ namespace Amherst
         internal static UnityEngine.InputSystem.Controls.ButtonControl Cine132Held(Cmd cmd)=>
             inputs.TryGetValue(cmd,out var a)&&a.IsPressed()?a.activeControl as UnityEngine.InputSystem.Controls.ButtonControl:null;
 
+        // A film blocks gameplay, but its own controls still use the rebound actions.
+        internal static Vector2 Talk278Vector(Cmd cmd)=>!Listening&&inputs.TryGetValue(cmd,out var a)?a.ReadValue<Vector2>():default;
+        internal static bool Talk278Tap(Cmd cmd)=>!Listening&&inputs.TryGetValue(cmd,out var a)&&a.WasPressedThisFrame();
+
         internal static void Start(bool testing){
             var json=Resources.Load<TextAsset>("AmherstBindings");
             if(json==null){Debug.LogError("Amherst input: missing Resources/AmherstBindings.json");return;}

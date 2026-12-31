@@ -41,7 +41,8 @@ namespace Amherst
         // Index zero stays reserved for ordinary notices.
         void PoliceSend76(int speaker,int source,string words,int rank){
             bool foot=speaker<2000;
-            var say=new Coop29Say{speaker=foot?2:0,index=foot?speaker-1000:source,text=words,tenths=rank};
+            var say=new Coop29Say{speaker=foot?2:0,index=foot?speaker-1000:source,text=words,tenths=rank,
+                Face315Audience=foot&&rank>0?Face315Listener(speaker)+1:0};
             var w=Coop16Begin16(C29Say);
             say.Write(w);
             for(int seat=1;seat<coop16Guests.Length;seat++)
@@ -113,7 +114,7 @@ namespace Amherst
                 if(!roofs76[car]||speaker!=2200&&l.voice!=DriverVoice76(car))return true;
                 at=roofs76[car].position;
             }
-            PolicePlay76(l,speaker,source,at,say.tenths);
+            PolicePlay76(l,speaker,source,at,say.tenths,say.Face315Audience-1);
             return true;
         }
         bool PoliceSay76(string group,int voice,int speaker,Vector3 at,int rank){
@@ -127,7 +128,7 @@ namespace Amherst
             // A distant or muted host must still advance the pursuit for nearby guests.
             return !Valley.Headless&&PolicePlay76(l,speaker,source,at,rank)||share;
         }
-        bool PolicePlay76(Voice76.Line76 l,int speaker,int source,Vector3 at,int rank){
+        bool PolicePlay76(Voice76.Line76 l,int speaker,int source,Vector3 at,int rank,int Face315Seat=-1){
             bool foot=speaker<2000;
             Transform follow=null;
             float reach=45;
@@ -141,7 +142,7 @@ namespace Amherst
             else follow=lens.transform;
             if(speaker>=2000&&speaker<=2200&&(at-Valley.CamPos).sqrMagnitude<=reach*reach)
                 Voice76.Hush76(2201);
-            if(!Voice76.Play76(l,speaker,rank,at,reach,follow))return false;
+            if(!Voice76.Play76(l,speaker,rank,at,reach,follow,Face315Seat:Face315Seat))return false;
             if(speaker==2100){
                 airSource76=source;
                 var d83=townAudio?.Director23;

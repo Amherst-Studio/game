@@ -13,8 +13,8 @@ namespace Amherst
             // Keep the final sample in the same history used for the next interrupted blend.
             internal void Idle133Record(){
                 var joints=source.joints;
-                for(int i=0;i<joints.Length;i++)history[i].shown=joints[i].localRotation;
-                shownHip=source.pelvis.localPosition;
+                for(int i=0;i<joints.Length;i++)
+                    joints[i].GetLocalPositionAndRotation(out history[i].shown277,out history[i].shown);
             }
         }
 
@@ -22,11 +22,11 @@ namespace Amherst
         // so a new reach starts at the wrist the player saw, even halfway through a swap.
         sealed class Idle133Motion {
             readonly Anim128Motion motion=new();
-            readonly Weight134Transfer Weight134Shown;
-            bool Weight134Direct,Weight134Exit;
-            readonly Homecoming Weight134Game;
-            Vector2 Weight134MapAt;
-            internal bool Weight134Mounted=>Weight134Direct||(whole||Weight134Exit)&&elapsed<duration||Weight134Shown.Returning;
+            internal readonly Move277Transfer Move277Shown;
+            bool Move277Direct,Move277Exit;
+            readonly Homecoming Move277Game;
+            Vector2 Move277MapAt;
+            internal bool Move277Mounted=>Move277Direct||(whole||Move277Exit)&&elapsed<duration||Move277Shown.Returning;
             readonly Folk9Body body;
             internal int frame=-2;
             internal int Axe146TreeFrame=-1;
@@ -41,14 +41,14 @@ namespace Amherst
             Quaternion rootTurn,fromTurn;
             Vector3 lastLeft,lastRight;
             internal Idle133Motion(Homecoming game,CastRig rig){
-                Weight134Game=game;
-                Weight134Shown=new Weight134Transfer(rig);
+                Move277Game=game;
+                Move277Shown=new Move277Transfer(rig);
                 body=rig.steps48.body??=new Folk9Body(game.folk9Library,rig.person.female?1:0,rig.body,rig.named);
             }
 
             static bool Seated(Idle133Action a)=>a is Idle133Action.Ride or Idle133Action.Cycle or
                 Idle133Action.Boat or Idle133Action.Bus or Idle133Action.Seat or Idle133Action.Smoke;
-            static bool Weight134Whole(Idle133Action a)=>Seated(a)||a is Idle133Action.Lean or Idle133Action.Rise;
+            static bool Move277Whole(Idle133Action a)=>Seated(a)||a is Idle133Action.Lean or Idle133Action.Rise;
 
             // Hand transfers never borrow a knee from the previous step.
             readonly struct Leg {
@@ -62,7 +62,7 @@ namespace Amherst
                     s.ankle.localRotation=ankle;s.toe.localRotation=toe;
                 }
             }
-            internal void Cut(){frame=-2;motion.Reset();duration=weight=lean=0;Weight134Direct=Weight134Exit=whole=false;}
+            internal void Cut(){frame=-2;motion.Reset();duration=weight=lean=0;Move277Direct=Move277Exit=whole=false;}
 
             internal bool Apply(CastRig rig,Idle133Action action,float dt,bool sampleOnly=false){
                 if(dt<=0||frame==Time.frameCount)return false;
@@ -72,19 +72,20 @@ namespace Amherst
                 // Record the solved vault for landing. A toe speed limit would pull the palm off the wall.
                 bool tree=action==Idle133Action.Chop&&Axe146TreeFrame==Time.frameCount;
                 bool reach=action is Idle133Action.Door or Idle133Action.Pickup;
-                bool cut=frame!=Time.frameCount-1||dt>.25f||(at-rootAt).sqrMagnitude>16||
-                    sampleOnly&&rig==Weight134Game.activePerson&&Weight134Game.Vault144Plant;
+                bool wall=sampleOnly&&rig==Move277Game.activePerson&&
+                    Move277Game.m10State is M10.Vault or M10.Mantle;
+                bool cut=frame!=Time.frameCount-1||dt>.25f||(at-rootAt).sqrMagnitude>16||wall;
                 // Leaving a direct sample can keep the Free action key, including the last swimming stroke.
-                bool returning=!sampleOnly&&Weight134Direct;
-                bool placed=sampleOnly||Weight134Direct;
+                bool returning=!sampleOnly&&Move277Direct;
+                bool placed=sampleOnly||Move277Direct;
                 bool mount=action==last&&Seated(action)&&elapsed>=duration;
-                Weight134Direct=sampleOnly;
+                Move277Direct=sampleOnly;
                 frame=Time.frameCount;
-                if(cut){motion.Reset();duration=weight=0;whole=Weight134Exit=false;}
+                if(cut){motion.Reset();duration=weight=0;whole=Move277Exit=false;}
                 else if(action!=last||returning){
                     // A landing keeps its moving frame. Only a change of mount needs world-space transport.
-                    Weight134Exit=returning&&action==last&&action==Idle133Action.Free;
-                    whole=placed&&!Weight134Exit||(Weight134Whole(last)||Weight134Whole(action))&&
+                    Move277Exit=returning&&action==last&&action==Idle133Action.Free;
+                    whole=placed&&!Move277Exit||(Move277Whole(last)||Move277Whole(action))&&
                         !(Seated(last)&&Seated(action)&&(last==Idle133Action.Smoke||action==Idle133Action.Smoke));
                     elapsed=0;
                     fromAt=rootAt;fromTurn=rootTurn;
@@ -144,15 +145,17 @@ namespace Amherst
                     Plant(rig.right,entryRight,0,1);
                 }
                 bool bounded=placed||blend||action!=Idle133Action.Free;
-                bool full=placed||(whole||Weight134Exit)&&blend||Weight134Whole(action);
-                var delta=Weight134Game.player-Weight134MapAt;
-                Weight134MapAt=Weight134Game.player;
+                // The motor already blended the landing and pinned the feet in world space.
+                bool ground=action==Idle133Action.Free&&Move277Game.Move10Active&&
+                    (Move277Game.m10State==M10.Ground||Move277Game.Move10Running)&&!whole;
+                bool full=!ground&&(placed||(whole||Move277Exit)&&blend||Move277Whole(action));
+                var delta=Move277Game.player-Move277MapAt;
+                Move277MapAt=Move277Game.player;
                 // A step off a ledge can run straight on. A change of reference pose is not a step.
-                bool forward=Weight134Exit&&Weight134Game.walking&&Weight134Game.activePerson==rig&&
+                bool forward=Move277Exit&&Move277Game.walking&&Move277Game.activePerson==rig&&
                     delta.sqrMagnitude<=dt*dt*81;
                 var stride=forward?new Vector3(delta.x,0,-delta.y):default;
-                // Bound wrist travel on approach, then leave the solved contact alone.
-                bool limited=Weight134Shown.Apply(cut||tree||reach&&Door149Contact,bounded,full,mount,dt,stride);
+                bool limited=Move277Shown.Apply(cut||tree||reach&&Door149Contact,bounded,full,mount,dt,stride,ground);
                 if(blend||limited)motion.Idle133Record();
                 rootAt=at;rootTurn=turn;last=action;
                 left=rig.left.ankle.position;right=rig.right.ankle.position;
@@ -199,7 +202,7 @@ namespace Amherst
             var rig=activePerson;
             if(!ready||rig==null||!rig.body.gameObject.activeInHierarchy||Valley.Paused||Valley.Dt<=0||
                 rig.idle133?.frame==Time.frameCount||!folk9On)return;
-            if(Board18Busy||!walking&&rig.idle133!=null&&rig.idle133.Weight134Mounted){
+            if(Board18Busy||!walking&&rig.idle133!=null&&rig.idle133.Move277Mounted){
                 Idle133Shown(rig,Idle133Action.Free,Valley.Dt,null,Board18Busy);
                 return;
             }
@@ -215,7 +218,9 @@ namespace Amherst
 #endif
             var action=Idle133Current();
             if(action==Idle133Action.Free&&Move10Busy){
-                Idle133Track(rig).Apply(rig,action,dt,true);return;
+                if(m10State is M10.Air or M10.Vault or M10.Mantle or M10.Land or M10.Roll)rig.idle133?.Cut();
+                else Idle133Track(rig).Apply(rig,action,dt,true);
+                return;
             }
             if(action==Idle133Action.HandsUp&&!arrestShot32)Idle133Surrender(rig);
             if(action==Idle133Action.Gesture)Idle133Act(rig,idle133Gesture,idle133Phase);
@@ -230,8 +235,8 @@ namespace Amherst
             };
             Idle133Shown(rig,action,dt,prop,Move10Limp);
 #if AMHERST_TESTS
-            Weight134ActionCost+=System.Diagnostics.Stopwatch.GetTimestamp()-began134;
-            Weight134ActionSamples++;
+            Move277ActionCost+=System.Diagnostics.Stopwatch.GetTimestamp()-began134;
+            Move277ActionSamples++;
 #endif
         }
 

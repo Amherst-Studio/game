@@ -73,7 +73,7 @@ namespace Amherst
                 port.play.SetTime(layer.phase*layer.clip.length);
                 // Unity's foot goals bend the knees by 6 to 12 degrees more than the walker's were. A walk or run does without
                 // them where the game puts the shoes on the ground itself; everywhere else they keep the shoes from sliding.
-                port.play.SetApplyFootIK(!pose.planted||layer.clip.cycle<=0);
+                port.play.SetApplyFootIK(!pose.player&&(!pose.planted||layer.clip.cycle<=0));
                 ports[at]=port;
             }
             for(int i=0;i<ports.Count;i++)mixer.SetInputWeight(i,ports[i].weight);
@@ -233,6 +233,7 @@ namespace Amherst
         // For the editor script that measures the clips.
         public void Sample(AnimationClip clip,float time,string name=""){
             var pose=new Folk9Pose();
+            if(name.StartsWith("own_",System.StringComparison.Ordinal))pose.Begin(true,true);
             pose.Add(Known(clip,name),Mathf.Min(time/clip.length,.9999f),1);
             Play(pose);
         }
@@ -241,7 +242,7 @@ namespace Amherst
             if(!known.TryGetValue(clip,out var c))known[clip]=c=new Folk9Clip{clip=clip,length=clip.length};
             c.close=CloseOf(name,female);return c;
         }
-        void OnDestroy(){if(graph.IsValid())graph.Destroy();}
+        void OnDestroy(){face127?.Face315Forget();if(graph.IsValid())graph.Destroy();}
 
         // The rest of the game asks for bones by the names of the first people it had.
         static readonly string[] names={"","root"," Pelvis","pelvis"," Spine","spine_01"," Spine1","spine_03"," Spine2","spine_05"," Neck","neck_01"," Head","head"};

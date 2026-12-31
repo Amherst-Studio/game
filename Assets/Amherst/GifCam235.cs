@@ -47,17 +47,83 @@ namespace Amherst
         }
 
         bool gif235Passed,gif235Clear;
-        IEnumerator Gif235Film(string name,float seconds,Func<float,(Vector3 eye,Vector3 aim,float fov)> pose,
-            Func<bool> stopWhen=null){
-            int limit=Mathf.RoundToInt(seconds*20);
-            if(limit<1||string.IsNullOrWhiteSpace(name)||name=="."||name==".."||name.IndexOfAny(Path.GetInvalidFileNameChars())>=0)
-                throw new ArgumentException("Invalid clip name or duration");
+        string Gif235Folder(string name){
             string path=Path.Combine(TestFolder,"gif235",name);
             Directory.CreateDirectory(path);
             // Shorter retakes must end at the last new frame.
             foreach(string file in Directory.GetFiles(path,"*.jpg"))
                 if(int.TryParse(Path.GetFileNameWithoutExtension(file),out int id)&&id>0&&Path.GetFileName(file)==$"{id:0000}.jpg")
                     File.Delete(file);
+            return path;
+        }
+
+        IEnumerator Fall271Film(Vector2 at,Vector2 downhill){
+            const int limit=140;
+            string path=Gif235Folder("fall");
+            using var take=new Gif235Take(this,limit);
+            yield return take.Prepare();
+            ResetSlide();Move10Put(at,WorldData.Heading(downhill));
+            var end=new WaitForEndOfFrame();
+            int count=0,stood=-1,recovered=m10Recovered;
+            bool limp=false,complete=false;
+            float largest=0,lowest=float.PositiveInfinity;
+            int worst=0,worstPhoto=0,walls=0;
+            Vector3 last=default;
+            // Keep the probe's 30 Hz clock and sample at alternating two and three tick intervals.
+            for(int tick=-20;count<limit;tick++){
+                street13Health=Street13MaxHealth;
+                yield return end;
+                limp|=Move10Limp;
+                if(!limp||Move10Limp||m10State!=M10.Ground)stood=-1;
+                else if(stood<0)stood=tick;
+                // The film skips rendered frames. Measure before decimation.
+                var eye=lens.transform.position;
+                if(tick>=-15){
+                    float step=Vector3.Distance(last,eye);
+                    if(step>largest){largest=step;worst=tick;worstPhoto=count+1;}
+                    if(Wall278(eye))walls++;
+                    lowest=Mathf.Min(lowest,eye.y-Ground278(eye));
+                }
+                last=eye;
+                if(tick+15==count*30/12){
+                    take.CaptureBlack(count++);
+                    if(stood>=0&&tick-stood>=30){complete=true;break;}
+                }
+                if(tick==-1)Fall271Launch(downhill,2);
+                yield return null;
+            }
+            m10Vel=default;
+            yield return null;
+            yield return take.Save(path,count);
+            bool ok=complete&&m10Recovered>recovered&&largest<=travel278PerSecond/30+.001f&&walls==0&&lowest>=knee278-.001f;
+            for(int i=1;i<=count;i++){
+                var file=new FileInfo(Path.Combine(path,$"{i:0000}.jpg"));
+                ok&=file.Exists&&file.Length>0;
+            }
+            gif235Passed=ok;
+            Debug.Log(Move10F($"PROBE {(ok?"PASS":"FAIL")} gif235 fall frames={count} largest lens step={largest:F3} m tick={worst} next jpg={worstPhoto} walls={walls} min height={lowest:F3} m"));
+        }
+
+        IEnumerator Fall271Record(){
+            float prior=Time.captureDeltaTime;
+            try{
+                Time.captureFramerate=30;
+                move10Known=move10On=true;
+                crash8Scripted=onFootView=false;
+                ReleaseCamera();
+                Navigate(-1);
+                ChooseTraveler(0);
+                FolkClear();
+                yield return Fall271Slope(Fall271Film,()=>Debug.LogError("PROBE FAIL gif235 fall no slope found"));
+            }finally{Time.captureDeltaTime=prior;}
+        }
+
+        IEnumerator Gif235Film(string name,float seconds,Func<float,(Vector3 eye,Vector3 aim,float fov)> pose,
+            Func<bool> stopWhen=null){
+            int limit=Mathf.RoundToInt(seconds*20);
+            if(limit<1||string.IsNullOrWhiteSpace(name)||name=="."||name==".."||name.IndexOfAny(Path.GetInvalidFileNameChars())>=0)
+                throw new ArgumentException("Invalid clip name or duration");
+            string path=Gif235Folder(name);
             using var take=new Gif235Take(this,limit);
             yield return take.Prepare();
             var end=new WaitForEndOfFrame();
@@ -126,13 +192,18 @@ namespace Amherst
             string[] only=scenes;
             foreach(string arg in Environment.GetCommandLineArgs())
                 if(arg.StartsWith(prefix,StringComparison.OrdinalIgnoreCase))only=arg.Substring(prefix.Length).Split(',');
-            foreach(string key in only)if(Array.IndexOf(scenes,key)<0){Debug.LogError("Unknown gif235 scene "+key);yield break;}
+            foreach(string key in only)if(key!="fall"&&Array.IndexOf(scenes,key)<0){Debug.LogError("Unknown gif235 scene "+key);yield break;}
             testing=mute=trafficNone=crash8Scripted=crash8NoParked=true;
             page=0;cleanFrame=showStats=false;
             Coop16OnRoad(coop16Town,0);
             Valley.RequestWeather(0,true);Valley.RequestHour(15,true);
             folkCheck=anchorClock=1e9f;folkTarget=0;
             yield return Settle(8);
+            bool fall=Array.IndexOf(only,"fall")>=0;
+            if(fall&&Array.TrueForAll(only,key=>key=="fall")){
+                yield return Fall271Record();
+                yield break;
+            }
             if(!ProbeRoad()){Debug.LogError("gif235 needs an open road");yield break;}
             SolidWorldLive=true;
             crash8Probing=Valley.NewMaterial("Lit");
@@ -236,6 +307,10 @@ namespace Amherst
                     Debug.Log($"PROBE {(ok?"PASS":"FAIL")} gif235 {name} hit={impact:F2}s depth={Crash8Deepest:F3} mirror={loose} preSmoke={smoke} lastSmoke={lastSmoke:F2} mixed={mixed} dentFrames={delay}");
                     passed&=ok;
                     Crash8Clear();
+                }
+                if(fall){
+                    yield return Fall271Record();
+                    passed&=gif235Passed;
                 }
                 gif235Passed=passed;
             }finally{

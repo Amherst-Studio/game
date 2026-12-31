@@ -417,16 +417,15 @@ namespace Amherst
                     float hold=1-Mathf.SmoothStep(0,1,(seconds-Hoops21Host.Hoops21Top)/.4f);
                     Hoops21Arm(rig,ball-f*.134f-u*.09f+r*.03f,hold,ball-r*.139f-f*.06f-u*.05f,hold);
                     return Idle133Action.Ball;
-                case "vault":
-                    s.clips.Begin();s.clips.Add(set["vault"],Mathf.Lerp(M10VaultFrom,M10VaultTo,t),1);
-                    s.fade.Blend(s.clips,0,.16f,Idle133Dt);s.clips.Apply(rig.person);return Idle133Action.Free;
-                case "climb":
-                    var edge=m10Edge;float top=m10TopY,ground=m10FromY,err=m10HandError,worst=m10HandWorst;
-                    try{
-                        m10Edge=at+u*1.24f+f*.4f;m10TopY=m10Edge.y;m10FromY=at.y;
-                        Move10Climbing(rig,at,f,r,u,.94f*rig.WorldSize,t);
-                    }finally{m10Edge=edge;m10TopY=top;m10FromY=ground;m10HandError=err;m10HandWorst=worst;}
-                    s.placed.Apply(rig.steps48.body,(int)M10.Mantle,.16f,Idle133Dt);return Idle133Action.Free;
+                case "vault":case "climb":
+                    var moves=folk9Library.players[rig.person.female?1:0];
+                    bool climb=name=="climb";
+                    var clip=moves.clips[climb?"own_climb":"own_vault"];
+                    s.clips.Begin(true,true);
+                    s.clips.Add(clip,Mathf.Min(.999f,t),1);
+                    s.fade.Blend(s.clips,0,.16f,Idle133Dt);s.clips.Apply(rig.person);
+                    Edge308(rig,clip,t,at+u*clip.height+f*.4f,f,climb,at.y,true,false);
+                    return Idle133Action.Free;
                 case "swim":
                     Swim30Shape(s.swim,rig,f,r,1.4f,true,at.y+1.38f,at.y,0,0,Idle133Dt,true);
                     s.placed.Apply(rig.steps48.body,(int)M10.Swim,Swim30Blend,Idle133Dt);

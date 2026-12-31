@@ -46,7 +46,7 @@ namespace Amherst
                 var eye=lens.transform.position;
                 if(went){
                     if(Move10InShape(eye))m10BadEye++;
-                    step=Mathf.Max(step,(eye-last).magnitude);
+                    if(Time.deltaTime>0)step=Mathf.Max(step,(eye-last).magnitude/Time.deltaTime);
                     if(Move10Limp){m10LimpFrames++;thrown=Mathf.Max(thrown,(player-from).magnitude);if(!walker.gameObject.activeSelf)hidden=true;}
                 }
                 last=eye;
@@ -62,15 +62,34 @@ namespace Amherst
             bool legal=Move10Legal(player,m10Y)&&!Move10House(player,.1f)&&Move10Open(player,m10Y,.4f)&&!Move10Thin(player,m10Y)
                 &&Mathf.Abs(m10Y-Move10Top(player,m10Y,m10Y+.1f,.05f))<.06f;
             bool standing=m10State==M10.Ground&&!Move10Limp&&head>1.3f&&Rag10Count()==0;
-            Move10Line(went&&standing&&legal&&stayedOnFoot&&!hidden&&m10BadEye==0&&step<.8f,
-                Move10F($"limp {name}: went {went}, thrown {thrown:F1} m, at rest after {m10RestAfter:F1} s, limp {m10LimpFrames/30f:F1} s, stood {standing} (head {head:F2} m) legal {legal}, spot moved {m10SpotShift:F2} m, lens inside something {m10BadEye} frames {(m10BadEye>0?m10EyeWhy:"")}, largest lens step {step:F2} m, on foot throughout {stayedOnFoot}"));
+            Move10Line(went&&standing&&legal&&stayedOnFoot&&!hidden&&m10BadEye==0&&step<=move300LensLimit,
+                Move10F($"limp {name}: went {went}, thrown {thrown:F1} m, at rest after {m10RestAfter:F1} s, limp {m10LimpFrames/30f:F1} s, stood {standing} (head {head:F2} m) legal {legal}, spot moved {m10SpotShift:F2} m, lens inside something {m10BadEye} frames {(m10BadEye>0?m10EyeWhy:"")}, peak lens speed {step:F2} m/s, on foot throughout {stayedOnFoot}"));
+        }
+        void Fall271Launch(Vector2 toward,float drift){
+            street13Health=Street13MaxHealth;
+            m10State=M10.Air;m10Time=0;m10Vy=0;m10Y+=9;m10Peak=m10Y;m10Vel=toward*drift;
+        }
+        IEnumerator Fall271Slope(Func<Vector2,Vector2,IEnumerator> drop,Action missing){
+            bool found=false;
+            for(int a=0;a<move10Areas.Length&&!found;a++){
+                yield return Move10Visit(move10Areas[(a+2)%move10Areas.Length]);
+                var centre=player;
+                for(int i=0;i<4000&&!found;i++){
+                    var p=centre+new Vector2((Valley.Hash01(i,a+71)-.5f)*120,(Valley.Hash01(i,a+73)-.5f)*120);
+                    var down=new Vector2(data.Height(p-new Vector2(1,0))-data.Height(p+new Vector2(1,0)),data.Height(p-new Vector2(0,1))-data.Height(p+new Vector2(0,1)))*.5f;
+                    if(down.magnitude<.18f||town.Blocked(p,.5f)||Move10House(p,1.5f))continue;
+                    found=true;
+                    Debug.Log(Move10F($"AMHERST move10 slope {down.magnitude:F2} m a metre at ({p.x:F0},{p.y:F0})"));
+                    yield return drop(p,down.normalized);
+                }
+            }
+            if(!found)missing();
         }
         IEnumerator Move10Fall9(string name,Vector2 at,Vector2 toward,float drift,bool film,bool keys){
             Move10Put(at,Heading(toward));
             for(int i=0;i<20;i++)yield return null;
             int knocks=m10Knocks;
-            street13Health=Street13MaxHealth;
-            m10State=M10.Air;m10Time=0;m10Vy=0;m10Y+=9;m10Peak=m10Y;m10Vel=toward*drift;
+            Fall271Launch(toward,drift);
             for(int i=0;i<90&&m10Knocks==knocks;i++)yield return null;
             yield return Move10Follow(name,film,keys);
             m10Vel=default;
@@ -128,20 +147,8 @@ namespace Amherst
                 }
             }
             if(!found)Move10Line(false,"no house found to fall beside");
-            found=false;
-            for(int a=0;a<move10Areas.Length&&!found;a++){
-                yield return Move10Visit(move10Areas[(a+2)%move10Areas.Length]);
-                var centre=player;
-                for(int i=0;i<4000&&!found;i++){
-                    var p=centre+new Vector2((Valley.Hash01(i,a+71)-.5f)*120,(Valley.Hash01(i,a+73)-.5f)*120);
-                    var down=new Vector2(data.Height(p-new Vector2(1,0))-data.Height(p+new Vector2(1,0)),data.Height(p-new Vector2(0,1))-data.Height(p+new Vector2(0,1)))*.5f;
-                    if(down.magnitude<.18f||town.Blocked(p,.5f)||Move10House(p,1.5f))continue;
-                    found=true;
-                    Debug.Log(Move10F($"AMHERST move10 slope {down.magnitude:F2} m a metre at ({p.x:F0},{p.y:F0})"));
-                    yield return Move10Fall9("fall 9 m on a slope",p,down.normalized,2,false,false);
-                }
-            }
-            if(!found)Move10Line(false,"no slope found");
+            yield return Fall271Slope((p,down)=>Move10Fall9("fall 9 m on a slope",p,down,2,false,false),
+                ()=>Move10Line(false,"no slope found"));
             // Traffic.
             Valley.TrafficCap=14;
             yield return Move10Visit(new Vector2(-389.5f,1575));FolkClear();

@@ -17,7 +17,9 @@ namespace Amherst
             if(Vector2.Dot(side,front.door-front.lane)>0)side=-side;
             for(int i=0;i<=20;i++){
                 at=front.lane-way*12-side*(10-i*.5f);
-                if(Move10Run(at-way*3,way,34)<34||Move10Run(at+side*3,way,31)<31)continue;
+                // Leave space on both sides for the arc of the reversal and the camera.
+                if(Move10Run(at-way*3,way,34)<34||Move10Run(at+side*3,way,31)<31||
+                    Move10Run(at+side,way,31)<31||Move10Run(at-side,way,31)<31)continue;
                 if(data.spans.At(at)==null&&!town.InBuilding(at))return true;
             }
             at=default;
@@ -28,7 +30,11 @@ namespace Amherst
             Time.captureFramerate=60;
             // Photo mode pauses the motor. The lens target excludes screen UI on its own.
             cleanFrame=showStats=onFootView=false;
-            trafficNone=crash8NoParked=true;
+            if(!coop16On){
+                trafficNone=crash8NoParked=true;
+                Valley.TrafficCap=0;
+                ResetTraffic();SolidClear();
+            }
             folkCheck=anchorClock=1e9f;folkTarget=0;
             using(var take=new Gif235Take(this,100)){
                 Vector2 at=default,way=default,side=default;
@@ -38,12 +44,17 @@ namespace Amherst
                     foreach(int row in new[]{11,3,8,1}){
                         var front=fronts[row];
                         yield return Move10Visit(front.lane);
-                        FolkClear();
+                        ResetTraffic();FolkClear();
                         if(!Gif212Street(front,out at,out way,out side))continue;
                         Debug.Log($"AMHERST gif212 {front.street} start={at} direction={way}");
                         readyToFilm=true;
                         break;
                     }
+                }
+                if(!readyToFilm&&!Valley.Headless&&!coop16On){
+                    yield return Move10Visit(move10Areas[0]);
+                    readyToFilm=Move277Lane(move10Areas[0],36,out at,out way);
+                    side=new Vector2(-way.y,way.x);
                 }
                 if(!readyToFilm||traveler!=0||traveler==Danny14){
                     foreach(string scene in Gif212Scenes)Move10Line(false,$"gif212 {scene} frames=0 needs offline graphics, default traveler and clear downtown lane");
@@ -67,8 +78,9 @@ namespace Amherst
         Folk Gif212Adult(Vector2 at,Vector2 way,out int slot){
             for(slot=0;slot<12;slot++){
                 var f=FolkMake(slot,at,Heading(-way));
-                if((f.wear&Child22)==0&&Weight134Near(f)&&f.act==Doing.None){
-                    f.state=FolkState.Standing;
+                if((f.wear&Child22)==0&&Move277Near(f)&&f.act==Doing.None){
+                    // An unpaired pedestrian leaves immediately without a waiting visit.
+                    f.state=FolkState.Standing;f.visit71=-1;f.want=f.heading;
                     f.think=f.clock=8;f.pace=0;f.vel=default;
                     return f;
                 }
@@ -77,15 +89,27 @@ namespace Amherst
             return null;
         }
 
-        // Keep the play lens and its motion history. Frame the pivot even as the runner reverses.
-        void Gif212Frame(Vector2 side,bool profile,bool bump){
-            var focus=walker.position+Vector3.up*(.91f*PlayerSize);
-            var eye=lens.transform.position;
-            var back=Vector3.ProjectOnPlane(eye-focus,Vector3.up).normalized;
-            if(profile)back=Hit132World(side);
-            else if(bump)back=(back+Hit132World(side)*.65f).normalized;
-            float distance=1.49f*PlayerSize/Mathf.Tan(lens.fieldOfView*.5f*Mathf.Deg2Rad);
-            eye=focus+back*distance+Vector3.up*(bump?.55f:.26f);
+        // Frame the visible skeleton. The capsule can be a meter below the vault pose.
+        void Gif212Frame(Vector2 way,Vector2 side,bool profile,bool bump,bool vault){
+            var rig=activePerson;
+            var bounds=new Bounds(rig.pelvis.position,Vector3.zero);
+            bounds.Encapsulate(rig.head.position+Vector3.up*.18f);
+            bounds.Encapsulate(rig.left.ankle.position-Vector3.up*.11f);
+            bounds.Encapsulate(rig.right.ankle.position-Vector3.up*.11f);
+            bounds.Encapsulate(rig.left.wrist.position);
+            bounds.Encapsulate(rig.right.wrist.position);
+            var focus=bounds.center;
+            var across=Hit132World(side);
+            var back=profile||vault||bump?across:-walker.forward;
+            if(bump)back=(across-Hit132World(way)*.34f).normalized;
+            float radius=Mathf.Max(1.49f*PlayerSize,bounds.extents.magnitude+.34f);
+            float distance=radius/Mathf.Tan(lens.fieldOfView*.5f*Mathf.Deg2Rad);
+            var eye=focus+back*distance+Vector3.up*(vault?.78f:bump?.56f:.26f);
+            var chest=Vector3.Lerp(rig.pelvis.position,rig.head.position,.5f);
+            for(int i=0;i<6&&!ClearTalk32(chest,eye);i++){
+                float angle=(i%2==0?1:-1)*(18+19*(i/2));
+                eye=focus+Quaternion.AngleAxis(angle,Vector3.up)*back*distance+Vector3.up*.89f;
+            }
             lens.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(focus-eye));
         }
 
@@ -115,13 +139,13 @@ namespace Amherst
                     if(adult==null){result.failure="adult unavailable";yield break;}
                 }
                 if(vault){
-                    m10Block=Weight134Box(at+way*4.75f,way,.09f,.88f);
+                    m10Block=Move277Box(at+way*4.75f,way,.09f,.88f);
                     m10HasBlock=true;wall=Move10ShowWall();
                 }
                 yield return Move10Frames(25);
                 int lead=turn||stop?216:0,length=sprint?300:turn?240:180;
-                int impacts=Weight134Catches,vaults=m10Vaults,resets=m10Resets,hidden=0,count=0;
-                bool full=false,reacted=false,recovered=false,caught=false,cleared=false,walked=false,jogged=false;
+                int impacts=Move277Catches,vaults=m10Vaults,resets=m10Resets,hidden=0,count=0;
+                bool reversed=false,full=false,reacted=false,recovered=false,caught=false,cleared=false,walked=false,jogged=false;
                 var end=new WaitForEndOfFrame();
                 var reverse=Move10Turn(way,Mathf.PI);
                 for(int n=-lead-12;n<length;n++){
@@ -131,16 +155,18 @@ namespace Amherst
                     m10InRun=going&&!bump&&(!sprint||n>=107);
                     if(profile)heading=Heading(-side);
                     else if(turn)heading=bodyAngle;
-                    Gif212Frame(side,profile,bump);
+                    Gif212Frame(way,side,profile,bump,vault);
                     yield return end;
                     if(n>=0){
                         if(sprint&&n<67)walked|=m10Vel.magnitude>M10WalkSpeed-.2f;
                         if(sprint&&n<107)jogged|=m10Vel.magnitude>M10JogSpeed-.5f;
                         if(n<54||sprint)full|=m10Vel.magnitude>=M10SprintSpeed-.12f;
-                        caught|=Weight134Catches>impacts;
+                        if(turn&&n>=54&&n<=90&&!move277Turning&&Vector2.Dot(Direction(bodyAngle),reverse)>.98f)
+                            reversed=true;
+                        caught|=Move277Catches>impacts;
                         if(bump){
-                            reacted|=adult.Weight134Walk.body.Recoveries>0;
-                            recovered|=Weight134Motion.Recoveries>0;
+                            reacted|=adult.hit132!=null;
+                            recovered|=move277Recoil>0;
                         }
                         if(vault&&m10State==M10.Vault)cleared=true;
                         if(!walker.gameObject.activeInHierarchy||!activePerson.body.gameObject.activeInHierarchy||
@@ -154,9 +180,10 @@ namespace Amherst
                     }
                     yield return null;
                 }
-                bool action=sprint?walked&&jogged&&full:turn?full&&Vector2.Dot(m10Vel,reverse)>M10JogSpeed:
+                bool action=sprint?walked&&jogged&&full:turn?full&&reversed&&Vector2.Dot(m10Vel,reverse)>M10JogSpeed:
                     stop?full&&m10Vel.magnitude<.05f:bump?caught&&reacted&&recovered&&adult.alive&&adult.rag==null:
                     cleared&&m10Vaults==vaults+1&&m10State==M10.Ground&&Vector2.Dot(player-m10Block.c,way)>0;
+                if(bump&&!action)result.failure??=$"bump caught={caught} reacted={reacted} recoil={recovered} alive={adult.alive} down={adult.rag!=null}";
                 if(!action||resets!=m10Resets||traveler!=0)result.failure??=$"{name} action incomplete";
                 m10InDir=default;m10InRun=m10InJog=false;
                 yield return take.Save(path,count);
