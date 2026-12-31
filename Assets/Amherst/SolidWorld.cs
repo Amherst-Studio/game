@@ -443,6 +443,8 @@ namespace Amherst
             }
         }
 
+        // Only something broken before is taken out of the block's lists here. The workers that read those lists for grass
+        // and undergrowth have to stop first, and only then.
         internal void Solid8Gather(Solid8World w,Vector2Int key,Solid8World.CellShapes into,bool slice=false){
             long start=slice?Stopwatch.GetTimestamp():0;
             w.stems312=new List<Vector2>();
@@ -468,7 +470,7 @@ namespace Amherst
                 stems.Add(p);
                 var s=new Solid8Shape{circle=true,c=p,r=Mathf.Max(.05f,r),y0=m.m13-.4f,y1=m.m13+height,walk=.24f,source=Solid8Source.Tree,
                     strength=sapling?Mathf.Clamp(r*30000,800,2500):0,cell=key,element=tree.species,pose=m};
-                if(sapling&&w.broken.Contains(s.Key)){block.grove.RemoveAt(i);tile.houses.RemoveAll(f=>f.center==p);continue;}
+                if(sapling&&w.broken.Contains(s.Key)){Patches21Stop();block.grove.RemoveAt(i);tile.houses.RemoveAll(f=>f.center==p);continue;}
                 w.Add(into,s);
             }
             // Utility and lamp poles.
@@ -505,7 +507,7 @@ namespace Amherst
                             give=sign?Homecoming.Give30Sign:Homecoming.Give30None};
                         if(sign)stems.Add(p);                  // no second, solid outline at its foot
                         if(strength>0&&w.broken.Contains(s.Key)){
-                            if(!sign){batch.Value.RemoveAt(i);PropGone18(block,id,i);}
+                            if(!sign){Patches21Stop();batch.Value.RemoveAt(i);PropGone18(block,id,i);}
                             continue;
                         }
                         w.Add(into,s);
@@ -514,7 +516,7 @@ namespace Amherst
                         float hx=e.x*new Vector3(m.m00,m.m10,m.m20).magnitude,hz=e.z*new Vector3(m.m02,m.m12,m.m22).magnitude;
                         var s=new Solid8Shape{c=p,axis=axis,hx=Mathf.Max(.05f,hx),hz=Mathf.Max(.05f,hz),y0=centre.y-ey,y1=centre.y+ey,walk=.2f,
                             source=mail?Solid8Source.Mailbox:Solid8Source.Post,strength=mail?700:0,cell=key,element=id,pose=m};
-                        if(mail&&w.broken.Contains(s.Key)){batch.Value.RemoveAt(i);PropGone18(block,id,i);tile.houses.RemoveAll(f=>(f.center-p).sqrMagnitude<.09f);continue;}
+                        if(mail&&w.broken.Contains(s.Key)){Patches21Stop();batch.Value.RemoveAt(i);PropGone18(block,id,i);tile.houses.RemoveAll(f=>(f.center-p).sqrMagnitude<.09f);continue;}
                         if(mail)stems.Add(p);
                         w.Add(into,s);
                     }
@@ -539,7 +541,7 @@ namespace Amherst
                         pose=Matrix4x4.TRS(Data.World(p.position,p.lift-.005f),Quaternion.LookRotation(new Vector3(forward.x,0,-forward.y),Vector3.up),Vector3.one)};
                     if(give!=0)stems.Add(centre);
                     if(strength>0&&w.broken.Contains(s.Key)){
-                        if(give==0){Solid8Unprop(kerb,key,p.position);i--;}
+                        if(give==0){Patches21Stop();Solid8Unprop(kerb,key,p.position);i--;}
                         continue;
                     }
                     w.Add(into,s);
@@ -811,7 +813,7 @@ namespace Amherst
             object fabricPieces=town.Solid8Fabric(key);
             if(solid8.cells.TryGetValue(key,out var have)&&have.block==block&&have.street==yard&&have.props==props&&have.fabric==fabricPieces&&have.parts==town.Solid8Parts(key))return;
             // Keep the previous cell live. Never prolong a gap at the walker's or car's feet.
-            bool slice=later&&Flight275High&&(have?.block==block||Solid312Away(key,player)&&Solid312Away(key,parked));
+            bool slice=later&&(have?.block==block||Solid312Away(key,player)&&Solid312Away(key,parked));
             if(solid8.next!=null&&solid8.nextKey==key){
                 var next=solid8.next;
                 if(next.block==block&&next.street==yard&&next.props==props&&next.fabric==fabricPieces&&next.parts==town.Solid8Parts(key)){
@@ -848,7 +850,6 @@ namespace Amherst
             if(later&&solid21&&(have!=null||WorldData.Cell(player)!=key)){
                 if(solid8.next!=null)return;
                 long t=Load13.Begin();
-                town.Patches21Stop();
                 var next=new Solid8World.CellShapes{block=block,street=yard,props=props,fabric=fabricPieces};
 #if AMHERST_TESTS
                 Load13.Hitch130Begin(Load13.Flight259Gather);
@@ -863,7 +864,6 @@ namespace Amherst
                 return;
             }
             long began=Stopwatch.GetTimestamp(),t21=Load13.Begin();
-            town.Patches21Stop();                    // things broken before are taken out of the block's lists here
             solid8.Drop(key);
             var cell=new Solid8World.CellShapes{block=block,street=yard,props=props,fabric=fabricPieces};
             solid8.cells[key]=cell;
