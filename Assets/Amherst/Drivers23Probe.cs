@@ -154,7 +154,7 @@ namespace Amherst
             }
             for(int type=0;type<Types23;type++){
                 var c=Cars18.Body(type);
-                town.Rival18(type,out var panes,out _);
+                town.Rival18(Cars18.Have21(type),out var panes,out _);
                 var shell=town.Street13Shell(type);
                 var upward=new Grid23(1,shell,panes);var sideways=new Grid23(0,shell,panes);
                 for(int s=0;s<3;s++){
