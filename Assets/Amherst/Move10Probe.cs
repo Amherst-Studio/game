@@ -574,7 +574,7 @@ namespace Amherst
                         if(!found||skip-->0)continue;
                         Move10Put(start,Heading(dir));yield return Move10Frames(5);
                         int v=m10Vaults+m10Mantles;float y=m10Y;
-                        // A run past a tree may step over something low farther on. Only a climb right here counts.
+                        // A run past a tree may step over something low beside it. Only this thing's own edge counts.
                         bool climbed=false,elsewhere=false;
                         m10InDir=dir;m10InJump=true;
                         for(int f=0;f<80;f++){
@@ -583,7 +583,10 @@ namespace Amherst
                             var before=player;
                             yield return null;
                             if(climbed||elsewhere||m10Vaults+m10Mantles==v)continue;
-                            if(s.Distance(before,out _)<1.2f)climbed=true;else elsewhere=true;
+                            var edge=new Vector2(m10Edge.x,-m10Edge.z);
+                            float off=s.Distance(edge,out _);
+                            if(off<.3f)climbed=true;else elsewhere=true;
+                            Debug.Log(Move10F($"AMHERST move10 refusal {s.source} at ({start.x:F1},{start.y:F1}) took an edge {off:F2} m from it, top {m10Edge.y-y:F2} m up, player {s.Distance(before,out _):F2} m away"));
                         }
                         bool ok=!climbed&&!Move10House(player,0)&&(elsewhere||Mathf.Abs(m10Y-y)<.5f)&&s.Distance(player,out _)>0;
                         tried++;if(ok)good++;
