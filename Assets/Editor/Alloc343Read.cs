@@ -63,6 +63,8 @@ public static class Alloc343Read
         public int LastFrame;
         public int FramesRead;
         public bool PossibleCut;
+        public double TimeSum;
+        public float TimeWorst;
         public long MainGameBytes;
         public long MainTestBytes;
         public long OtherGameBytes;
@@ -247,6 +249,7 @@ public static class Alloc343Read
                 }
             }
 
+            report.TimeSum+=frameTimeMs;report.TimeWorst=Mathf.Max(report.TimeWorst,frameTimeMs);
             ConsiderTopFrame(report.TopFrames,frame,frameTimeMs,frameGameBytes,frameTestBytes,hasGcCollect,frameSources);
         }
         return report;
@@ -418,6 +421,7 @@ public static class Alloc343Read
                 r.FramesRead,r.FirstFrame,r.LastFrame,
                 r.PossibleCut?"  [WARNING: POSSIBLE CUT - reached history limit or firstFrameIndex > 0]":""));
             double denom=Math.Max(1,r.FramesRead);
+            w.WriteLine(string.Format(inv,"Frame time with the Profiler on: mean {0:F2} ms, worst {1:F2} ms",r.TimeSum/denom,r.TimeWorst));
             double testPct=r.TotalBytes>0?100.0*r.TestBytes/r.TotalBytes:0.0;
             w.WriteLine(string.Format(inv,"Total bytes:        {0,14:N0}  ({1,10:F1} B/frame)",r.TotalBytes,r.TotalBytes/denom));
             w.WriteLine(string.Format(inv,"Game bytes:         {0,14:N0}  ({1,10:F1} B/frame)",r.GameBytes,r.GameBytes/denom));
