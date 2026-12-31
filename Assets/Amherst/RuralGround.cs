@@ -215,7 +215,7 @@ namespace Amherst {
             if(Groundwork.Owns(tile.ground,local,out int k)){
                 if(tile.ground[k+1]>=128)return false;
                 if(tile.ground[k+2]>=128&&tile.ground[k+2]>tile.ground[k]&&
-                   OuterRoads.Includes(tile.cell))return true;
+                   OuterRoads.Includes(tile.cell,local))return true;
             }
             if(tile.loose==null)return false;
             return tile.loose[j*GroundCut.Side+i]>=Mathf.Max(1,128-margin*120);
