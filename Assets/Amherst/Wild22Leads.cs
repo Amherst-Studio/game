@@ -28,9 +28,10 @@ namespace Amherst
                 Vector3.Scale(wearHand[f.rig, frame], size);
         }
 
-        bool WildDogSpace22(Vector2 p, out Vector3 feet)
+        bool WildDogSpace22(Vector2 p, out Vector3 feet, bool allowStrip = false)
         {
             feet = default;
+            if (!allowStrip && cine351Count > 0 && Cine351Inside(p)) return false;
             if (folkWalks.Kind(p) != FolkWalks.Walk || town.Paving(p) == 1) return false;
             var tile = town.Tile(p);
             if (tile == null || WildBank22(tile, p) > -.65f || tile.At(p).a == 21) return false;
@@ -127,7 +128,8 @@ namespace Amherst
                     {
                         var delta = WildMap22(dog.goal) - at;
                         float step = Mathf.Min(delta.magnitude, Mathf.Min(3.6f, dog.speed + 12 * dt) * dt);
-                        if (delta.sqrMagnitude > .0025f && WildDogSpace22(at + delta.normalized * step, out var feet))
+                        if (delta.sqrMagnitude > .0025f && WildDogSpace22(at + delta.normalized * step, out var feet,
+                            f.flee > 0 || cine351Count > 0 && Cine351Inside(at)))
                         {
                             dog.facing = Quaternion.RotateTowards(dog.facing, WildFace22(delta), dt * 500);
                             dog.feet = feet;

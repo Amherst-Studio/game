@@ -10,6 +10,8 @@ namespace Amherst
     {
         internal struct Line {
             internal int group,from,to,serial;
+            // Names this very circle of people. Voice recorded for another one is thrown away.
+            internal byte circle;
             internal bool camera,video;
             internal double until;
             internal Talk132Result result;
@@ -17,6 +19,7 @@ namespace Amherst
         }
         internal readonly Line[] lines=new Line[Net16Session.MaxPeers];
         int serial;
+        byte circles;
 
         void Cancel(int id,Talk132Result reason){
             ref var line=ref lines[id];
@@ -33,9 +36,11 @@ namespace Amherst
 
         void Group(int mask){
             bool alone=(mask&(mask-1))==0;
+            if(!alone&&++circles==0)circles=1;
             for(int i=0;i<lines.Length;i++){
                 if((mask&(1<<i))==0)continue;
                 lines[i].group=alone?0:mask;
+                lines[i].circle=alone?(byte)0:circles;
                 if(alone)lines[i].camera=false;
                 // Merging two groups can make a second invitation redundant.
                 if(lines[i].to!=0&&(mask&(1<<(lines[i].to-1)))!=0)Cancel(i,Talk132Result.None);

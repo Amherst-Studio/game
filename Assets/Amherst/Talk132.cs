@@ -20,15 +20,15 @@ namespace Amherst
         readonly float[] talk132Chunk=new float[Talk132Step],talk132Quiet=new float[Talk132Step];
         readonly Talk132Ear[] talk132Ears=new Talk132Ear[Net16Session.MaxPeers];
         readonly float[] talk132Levels=new float[Net16Session.MaxPeers];
-        readonly Net16Writer talk132Relay=new(328);
-        readonly byte[] talk132Encoded=new byte[326];
+        readonly Net16Writer talk132Relay=new(329);
+        readonly byte[] talk132Encoded=new byte[327];
         readonly float[] talk132Pair=new float[Talk132Codec.Samples];
         readonly Echo17RealMic talk132Mic=new();
         float[] talk132Input;
         int talk132Seq,talk132Hold,talk132Half,talk132Muted;
         float talk132Meter,talk132Floor=.003f;
         double talk132Sent,talk132Read,talk132Retry;
-        bool talk132Opened,talk132Warned,talk132WasHeld,talk132MicMuted;
+        bool talk132Opened,talk132Warned,talk132WasHeld,talk132MicMuted,talk132Skip;
         internal bool Talk132Speaking(int seat)=>Talk132Level(seat)>.045f;
         internal float Talk132Level(int seat)=>(uint)seat<talk132Levels.Length?talk132Levels[seat]:0;
         internal bool Talk132Pad=>coop16On&&talk132Mode==1&&Actions.Held(Cmd.PadTalk132)&&Actions.Held(Cmd.PadTalk132Hold);
@@ -51,7 +51,7 @@ namespace Amherst
                 if(Talk132OnPhone){Lower14(false);Go14(Screen14.Home);}
             }
             for(int i=0;i<talk132Ears.Length;i++)Talk132Forget(i);
-            talk132Call=talk132Video=talk132Ticket=talk132Seq=0;
+            talk132Call=talk132Video=talk132Ticket=talk132Circle=talk132Seq=0;
             talk132Incoming=talk132Outgoing=-1;
             talk132Mute=talk132Speaker=false;talk132Retry=talk132Sent=talk132LeaveAt=0;
             talk132Result=Talk132Result.None;
@@ -118,6 +118,15 @@ namespace Amherst
             Tell("Can't use your microphone. Check your device and microphone permissions.",8);
         }
 
+        // A call stays open like on a real phone, but only for the people on it. Its mute button closes the line.
+        bool Talk132Wants=>!talk132Mute&&!talk132MicMuted&&street13Outcome!=1&&
+            (talk132Call!=0||!typing&&!Actions.Blocked&&page==0&&
+            (talk132Mode==2||Actions.Held(Cmd.Talk132)||Talk132Pad
+#if AMHERST_TESTS
+            ||testing&&castHeld.Contains(UnityEngine.InputSystem.Key.CapsLock)
+#endif
+            ));
+
         void Talk132Capture(double now){
             if(talk132Mode==0){
                 if(talk132Opened)Talk132CloseMic();
@@ -130,11 +139,9 @@ namespace Amherst
                 int n=talk132Mic.Rate/50;
                 if(talk132Input==null||talk132Input.Length!=n)talk132Input=new float[n];
             }
-            // A call stays open like on a real phone. Its mute button closes the line.
-            bool held=Application.isFocused&&!talk132Mute&&!talk132MicMuted&&street13Outcome!=1&&
-                (talk132Call!=0||!typing&&!Actions.Blocked&&page==0&&!cleanFrame&&
-                (talk132Mode==2||Actions.Held(Cmd.Talk132)||Talk132Pad));
-            if(held!=talk132WasHeld||now-talk132Read>.25){
+            bool held=Application.isFocused&&(talk132Call!=0||!cleanFrame)&&Talk132Wants;
+            if(held!=talk132WasHeld||talk132Skip||now-talk132Read>.25){
+                talk132Skip=false;
                 // Discard samples captured before the button press or during a stall.
                 if(held&&!talk132Mic.Skip()){Talk132NoMic(now);return;}
                 talk132Half=talk132Hold=0;talk132WasHeld=held;
@@ -172,12 +179,12 @@ namespace Amherst
             if(talk132Half!=0||talk132Hold==0)return;
             int seq=talk132Seq++&65535;
             var bytes=talk132Encoded;
-            bytes[0]=Talk132Voice;bytes[1]=(byte)seq;bytes[2]=(byte)(seq>>8);
-            Talk132Codec.Encode(talk132Pair,bytes,3);
-            bool sent=coop16Client?coop16.Talk132Send(0,bytes,bytes.Length):Talk132Route(0,seq,bytes,3);
+            bytes[0]=Talk132Voice;bytes[1]=(byte)talk132Circle;bytes[2]=(byte)seq;bytes[3]=(byte)(seq>>8);
+            Talk132Codec.Encode(talk132Pair,bytes,4);
+            bool sent=coop16Client?coop16.Talk132Send(0,bytes,bytes.Length):Talk132Route(0,talk132Circle,seq,bytes,4);
             if(sent)talk132Sent=now+.09;
 #if AMHERST_TESTS
-            if(sent&&talk132Probe)talk132Bytes+=coop16Client?326:328;
+            if(sent&&talk132Probe)talk132Bytes+=coop16Client?327:329;
 #endif
         }
 
@@ -191,25 +198,28 @@ namespace Amherst
 #endif
         }
         void Talk132Receive(int from,Net16Reader r){
-            if(coop16.ReliableId>=0||r.Left!=(coop16Client?327:325)){r.Ok=false;return;}
+            if(coop16.ReliableId>=0||r.Left!=(coop16Client?328:326)){r.Ok=false;return;}
             int id=coop16Client?r.Byte():from;
-            int gen=coop16Client?r.Byte():0,seq=r.U16();
+            int gen=coop16Client?r.Byte():0,circle=r.Byte(),seq=r.U16();
             if(id>=Net16Session.MaxPeers||!Talk132Codec.Valid(r.Data,r.At,r.Left)){r.Ok=false;return;}
             int at=r.At;r.At=r.End;
             if(!Talk132Live(id)||id==Coop16Me||!talk132VoiceRate[id].Allow(Coop16Now,26,6))return;
-            if(!coop16Client)Talk132Route(id,seq,r.Data,at);
-            else if(from==0&&gen==Talk132Gen(id))Talk132Play(id,seq,r.Data,at);
+            if(!coop16Client)Talk132Route(id,circle,seq,r.Data,at);
+            else if(from==0&&gen==Talk132Gen(id)&&circle==((talk132Call&(1<<id))!=0?talk132Circle:0))Talk132Play(id,seq,r.Data,at);
         }
 
-        bool Talk132Route(int id,int seq,byte[] data,int at){
-            int group=talk132Board.lines[id].group;
+        // A voice goes either to the call it was recorded for or to people nearby, never to both.
+        bool Talk132Route(int id,int circle,int seq,byte[] data,int at){
+            ref var line=ref talk132Board.lines[id];
+            if(circle!=line.circle)return false;
+            int group=line.group;
             bool known=Coop29Position(id,out var from),sent=false;
             var w=talk132Relay.Reset();
-            w.Byte(Talk132Voice);w.Byte(id);w.Byte(coop16Gen[id]);w.U16(seq);
+            w.Byte(Talk132Voice);w.Byte(id);w.Byte(coop16Gen[id]);w.Byte(circle);w.U16(seq);
             w.Bytes(data,at,Talk132Codec.Bytes);
             for(int to=0;to<Net16Session.MaxPeers;to++){
                 if(to==id||!Talk132Live(to))continue;
-                if((group&(1<<to))==0&&(!known||!Coop29Position(to,out var dest)||(dest-from).sqrMagnitude>=1600))continue;
+                if(group!=0?(group&(1<<to))==0:(!known||!Coop29Position(to,out var dest)||(dest-from).sqrMagnitude>=1600))continue;
                 if(to==0)Talk132Play(id,seq,data,at);
                 else sent|=coop16.Talk132Send(to,w.Data,w.Length);
             }
@@ -219,6 +229,7 @@ namespace Amherst
         void Talk132Play(int id,int seq,byte[] data,int at){
             if(coop16ServerOn||talk132Mode==0||(talk132Muted&(1<<id))!=0)return;
 #if AMHERST_TESTS
+            talk132Heard[id]++;
             if(talk132Probe&&seq%10==7){talk132Lost++;return;}
 #endif
             var ear=talk132Ears[id]??=new Talk132Ear();

@@ -422,8 +422,12 @@ namespace Amherst
                 float far=Vector2.Distance(a.at,player);
                 if(a.kind==A13.Stuff.Person&&a.wait<14){
                     var away=a.at-player;a.speed=1.4f;
-                    var step=a.at+(away.sqrMagnitude<.1f?Vector2.right:away.normalized)*a.speed*dt;
-                    if(Missions13Free(step)){a.at=step;a.facing=WorldData.Heading(away);}else a.speed=0;
+                    var dir=away.sqrMagnitude<.1f?Vector2.right:away.normalized;
+                    if(cine351Count>0&&Cine351Test(a.at,dir,a.speed,false,out _))a.speed=0;
+                    else{
+                        var step=a.at+dir*a.speed*dt;
+                        if(Missions13Free(step)){a.at=step;a.facing=WorldData.Heading(away);}else a.speed=0;
+                    }
                 }else a.speed=0;
                 bool seen=far<90&&Valley.Visible(data.World(a.at,1),2.5f);
                 if(!seen&&(far>12||a.wait>2)||far>150||a.wait>40){Missions13Destroy(a.body);missions13Leaving.RemoveAt(i);continue;}
@@ -519,6 +523,11 @@ namespace Amherst
         bool Missions13Walk(Missions13Actor a,Vector2 to,float pace,float dt){
             var v=to-a.at;float left=v.magnitude;
             if(left<.35f)return true;
+            // Hold foot followers outside the active conversation strip without freezing actors that must arrive.
+            if(cine351Count>0&&a.kind==A13.Stuff.Person&&a.order==A13.Order.Follow&&a.body!=cine132Body&&
+                Cine351Test(a.at,v/left,pace,false,out _)){
+                a.speed=0;return false;
+            }
             pace*=missions13Haste;
             float step=Mathf.Min(left,pace*dt),want=WorldData.Heading(v);
             for(int i=0;i<5;i++){

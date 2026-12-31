@@ -10,6 +10,130 @@ namespace Amherst
             internal Cine132Angle angle;
             internal ViewTalk32 view;
             internal int take;
+            internal bool crowded;
+        }
+        struct Cine351Zone {
+            internal Vector2 center,lens,speaker,hero;
+            internal float stripR,stripR2;
+            internal bool hasHero;
+        }
+        readonly Cine351Zone[] cine351Zones=new Cine351Zone[Net16.Net16Session.MaxPeers];
+        int cine351Count;
+        bool cine351HadWait;
+        const float Cine351StripR=.48f,Cine351StopMargin=.72f,Cine351Near2=25*25;
+
+        static Vector2 Cine351Short(Vector2 from,Vector2 to){
+            var d=to-from;float length=d.magnitude;
+            return length>1?to-d*(.5f/length):to;
+        }
+        void Cine351AddZone(Vector2 lensMap,Vector2 speakerMap,bool hasHero,Vector2 heroMap,float stripR){
+            if(cine351Count>=cine351Zones.Length)return;
+            // End short of the people talking: who passes behind them is not in the way.
+            speakerMap=Cine351Short(lensMap,speakerMap);
+            if(hasHero)heroMap=Cine351Short(lensMap,heroMap);
+            var mid=hasHero?(lensMap+speakerMap+heroMap)*(1f/3f):(lensMap+speakerMap)*.5f;
+            cine351Zones[cine351Count++]=new Cine351Zone{
+                center=mid,lens=lensMap,speaker=speakerMap,hero=heroMap,
+                stripR=stripR,stripR2=stripR*stripR,hasHero=hasHero
+            };
+        }
+
+        // Snapshot active conversation strips once per crowd tick so idle frames pay nothing.
+        void Cine351Refresh(){
+            cine351Count=0;
+            if(!coop16ServerOn&&!Valley.Headless){
+                if(Cine132Active&&cine132Count>0&&cine132Body.rig?.head!=null){
+                    int cut=cine132Cut>=0&&cine132Cut<cine132Count?cine132Cut:0;
+                    ref var shot=ref cine132Shots[cut];
+                    var view=shot.view;
+                    bool both=walking&&shot.angle!=Cine132Angle.Portrait&&
+                        Vector3.Dot(view.turn*Vector3.forward,cine132Hero-view.eye)>0;
+                    Cine351AddZone(Move10Map(view.eye),Move10Map(cine132Face),both,Move10Map(cine132Hero),Cine351StripR);
+                }else if(Intro278&&lens!=null){
+                    var view=lastTalk32.fov>0?lastTalk32:wideTalk32;
+                    var face=speakerTalk32?.head!=null?EyesTalk32(speakerTalk32):data.World(introShotSite,1.1f);
+                    var hero=walking?walker.position+Vector3.up*(1.62f*PlayerSize):data.World(player,1.2f);
+                    bool both=walking&&Vector3.Dot(view.turn*Vector3.forward,hero-view.eye)>0;
+                    Cine351AddZone(Move10Map(view.eye),Move10Map(face),both,Move10Map(hero),Cine351StripR);
+                }
+            }
+            // Include remote guests whose crowd this game simulates, using only state already known here.
+            if(coop16On&&cine132Crew!=0&&Coop16Now<cine132RemoteUntil){
+                for(int i=0;i<coop16Guests.Length;i++){
+                    if(i==Coop16Me||!Cine132Remote(i))continue;
+                    if(coop16Client?!Coop29InGroup(i):Coop29Keeper(i)!=255)continue;
+                    var g=coop16Guests[i];
+                    var speaker=(g.map-cine136RemoteSite).sqrMagnitude<400?cine136RemoteSite:g.map;
+                    var fwd=WorldData.Direction((g.pose.menClear>>4)*Mathf.PI/8);
+                    bool both=(g.flags&F16Walking)!=0&&(g.map-speaker).sqrMagnitude>.25f&&(g.map-speaker).sqrMagnitude<256;
+                    Cine351AddZone(speaker-fwd*5.2f,speaker,both,g.map,.85f);
+                }
+            }
+            if(cine351Count==0&&cine351HadWait){
+                cine351HadWait=false;
+                if(folkReady)for(int i=0;i<folks.Length;i++)folks[i].cine132Wait=false;
+            }
+        }
+
+        static float Cine351PointSeg2(Vector2 p,Vector2 a,Vector2 b,out Vector2 closest){
+            var ab=b-a;
+            float len2=ab.sqrMagnitude;
+            float t=len2>1e-6f?Mathf.Clamp01(Vector2.Dot(p-a,ab)/len2):0;
+            closest=a+ab*t;
+            return (p-closest).sqrMagnitude;
+        }
+
+        static float Cine351SegSeg2(Vector2 p0,Vector2 p1,Vector2 q0,Vector2 q1){
+            var dp=p1-p0;var dq=q1-q0;
+            float denom=dp.x*dq.y-dp.y*dq.x;
+            if(Mathf.Abs(denom)>1e-6f){
+                var r=q0-p0;
+                float u=(r.x*dq.y-r.y*dq.x)/denom;
+                float v=(r.x*dp.y-r.y*dp.x)/denom;
+                if(u>=0&&u<=1&&v>=0&&v<=1)return 0;
+            }
+            float best=Cine351PointSeg2(p0,q0,q1,out _);
+            best=Mathf.Min(best,Cine351PointSeg2(p1,q0,q1,out _));
+            best=Mathf.Min(best,Cine351PointSeg2(q0,p0,p1,out _));
+            return Mathf.Min(best,Cine351PointSeg2(q1,p0,p1,out _));
+        }
+
+        static float Cine351ZoneDist2(in Cine351Zone z,Vector2 p,out Vector2 closest){
+            float d2=Cine351PointSeg2(p,z.lens,z.speaker,out closest);
+            if(z.hasHero){
+                float dHero=Cine351PointSeg2(p,z.lens,z.hero,out var cHero);
+                if(dHero<d2){d2=dHero;closest=cHero;}
+            }
+            return d2;
+        }
+
+        bool Cine351Inside(Vector2 p){
+            for(int i=0;i<cine351Count;i++){
+                ref readonly var z=ref cine351Zones[i];
+                if((p-z.center).sqrMagnitude>Cine351Near2)continue;
+                if(Cine351ZoneDist2(in z,p,out _)<z.stripR2)return true;
+            }
+            return false;
+        }
+
+        // Single test per nearby walker: let anyone already inside walk out, hold others a step short.
+        bool Cine351Test(Vector2 p,Vector2 dir,float cruiseSpeed,bool waiting,out Vector2 guard){
+            guard=default;
+            float lead=Cine351StopMargin+cruiseSpeed*.28f+(waiting?.2f:0);
+            var ahead=p+dir*lead;
+            bool block=false;
+            for(int i=0;i<cine351Count;i++){
+                ref readonly var z=ref cine351Zones[i];
+                if((p-z.center).sqrMagnitude>Cine351Near2)continue;
+                float d2=Cine351ZoneDist2(in z,p,out var closest);
+                if(d2<z.stripR2)return false;
+                float hit2=Cine351SegSeg2(p,ahead,z.lens,z.speaker);
+                if(z.hasHero)hit2=Mathf.Min(hit2,Cine351SegSeg2(p,ahead,z.lens,z.hero));
+                if(hit2<z.stripR2)block=true;
+                float edge=z.stripR+.3f;
+                if(d2<edge*edge&&d2>1e-6f)guard=(p-closest)/Mathf.Sqrt(d2);
+            }
+            return block;
         }
         readonly Cine132Shot[] cine132Shots=new Cine132Shot[3];
         int cine132Count,cine132Cut;
@@ -99,6 +223,7 @@ namespace Amherst
             if(first!=0)(cine132Shots[0],cine132Shots[first])=(cine132Shots[first],cine132Shots[0]);
 
             // The existing subtitle owns the voice, including any line already in progress.
+            if(missions13SaidLeft>0&&missions13Speaker==cine132Who)face127MissionPending=true;
             float speech=line!=null?A13.Engine.Reading(a.Texts[line.Text]):0;
             cine132Length=Mathf.Clamp(Mathf.Max(speech,missions13SaidLeft)+1.9f,cine132Count==3?7.2f:5.8f,12);
             return true;
@@ -168,11 +293,11 @@ namespace Amherst
             }
         }
 
-        bool Cine132Clear(in ViewTalk32 view,Cine132Angle angle){
+        bool Cine132Clear(in ViewTalk32 view,Cine132Angle angle,bool checkCrowd=true){
             if(!Heads160Clear(view,EyesTalk32(cine132Body.rig)))return false;
             var eye=view.eye;
             Vector2 from=Move10Map(eye),to=Move10Map(cine132Face);
-            if(Cine132Crowded(from,to,.36f))return false;
+            if(checkCrowd&&Cine132Crowded(from,to,.36f))return false;
             var delta=to-from;
             var near=from+delta*Mathf.Clamp01(Vector2.Dot(player-from,delta)/Mathf.Max(.01f,delta.sqrMagnitude));
             if((near-player).sqrMagnitude<(walking?.24f*.24f:1.36f*1.36f))return false;
@@ -185,7 +310,7 @@ namespace Amherst
             // A thin pole can fall between all three rays.
             if(Posts36(view,cine132Face,cine132Hero,foreground:true)!=0)return false;
             var middle=(cine132Face+cine132Hero)*.5f;
-            return !Cine132Crowded(from,Move10Map(cine132Hero),.32f)&&
+            return (!checkCrowd||!Cine132Crowded(from,Move10Map(cine132Hero),.32f))&&
                 ClearTalk32(cine132Hero,eye)&&ClearTalk32(middle,eye);
         }
         void Cine132Add(Cine132Angle angle){
@@ -194,13 +319,15 @@ namespace Amherst
         }
         bool Cine132Place(ref Cine132Shot shot){
             // Match eyelines across the cut. Try the reverse side before tightening the frame.
+            int fallbackTake=-1;
+            ViewTalk32 fallbackView=default;
             for(;shot.take<12;shot.take++){
                 float sign=((shot.take+cine132Row)&1)==0?1:-1;
                 var side=Vector3.Cross(Vector3.up,cine132Axis)*sign;
                 int pair=shot.take/2;
                 ViewTalk32 view;
                 if(shot.angle==Cine132Angle.Shoulder){
-                    if(pair>0)return false;
+                    if(pair>0)break;
                     view=ShoulderView36(cine132Face,cine132Hero,side);
                 }else{
                     bool wide=shot.angle==Cine132Angle.Wide;
@@ -213,9 +340,12 @@ namespace Amherst
                     var aim=cine132Face-Vector3.up*(wide?.62f:.13f)+cine132Axis*(wide?.55f:.1f);
                     view=new ViewTalk32(eye,Quaternion.LookRotation(aim-eye),wide?42+step*5:30+step*4);
                 }
-                if(!Cine132Clear(view,shot.angle))continue;
-                shot.view=view;return true;
+                if(Cine132Clear(view,shot.angle)){shot.view=view;shot.crowded=false;return true;}
+                // Only the last resort, the portrait, may start with somebody walking out of it.
+                if(fallbackTake<0&&shot.angle==Cine132Angle.Portrait&&Cine132Clear(view,shot.angle,false)){fallbackTake=shot.take;fallbackView=view;}
             }
+            // If every clear angle already has someone in the strip, keep it while they walk out.
+            if(fallbackTake>=0){shot.take=fallbackTake;shot.view=fallbackView;shot.crowded=true;return true;}
             return false;
         }
 
@@ -239,7 +369,8 @@ namespace Amherst
                 t<(cine132End?.42f:.26f)?0:t<(cine132End?.68f:.56f)?1:2;
             ref var shot=ref cine132Shots[cut];
             bool changed=cut!=cine132Cut;
-            if(!Cine132Clear(shot.view,shot.angle)){
+            if(shot.crowded&&Cine132Clear(shot.view,shot.angle))shot.crowded=false;
+            if(!Cine132Clear(shot.view,shot.angle,!shot.crowded)){
                 shot.take++;
                 if(!Cine132Place(ref shot)){
                     shot.angle=Cine132Angle.Portrait;
