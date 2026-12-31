@@ -23,8 +23,8 @@ namespace Amherst
                 for(int i=0;i<pose.count;i++){
                     ref var layer=ref pose.layers[i];
                     if((layer.clip.Contact(layer.phase)&bit)==0)continue;
-                    // A finished take can't lift again. Hand it off as the next pose takes over.
-                    if(layer.clip==owner&&(layer.clip.cycle>0||!layer.clip.Loops&&layer.phase<.999f))return bit;
+                    // Hold only while the owning clip still dominates the pose and has not finished.
+                    if(layer.clip==owner&&layer.weight>=.5f&&(layer.clip.cycle>0||!layer.clip.Loops&&layer.phase<.999f))return bit;
                     if(layer.weight>weight){weight=layer.weight;next=layer.clip;}
                 }
                 owner=(down&bit)!=0?next:null;
