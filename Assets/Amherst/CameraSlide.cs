@@ -321,8 +321,10 @@ namespace Amherst {
                 float floor=Floor278(point);
                 bool lifted=point.y<floor;
                 if(lifted)point.y=floor;
-                if(Wall278(point))return Sweep278(last,point);
-                if(lifted&&(point-start).sqrMagnitude>budget*budget){
+                // The limit comes first: a sweep towards a point out of reach would leap past it.
+                bool steep=lifted&&(point-start).sqrMagnitude>budget*budget;
+                if(!steep&&Wall278(point))return Sweep278(last,point);
+                if(steep){
                     // Too steep for one step, such as the edge of a tall fern: gain height first.
                     if(last==start){
                         var up=start+Vector3.up*Mathf.Min(budget,floor-start.y);
