@@ -376,6 +376,7 @@ namespace Amherst
         // Time of the last reported swing, even when a distant keeper judges the contact.
         readonly float[] coop29SwungAt=new float[Net16Session.MaxPeers];
         void Coop29ResetSeat(int seat,bool joining){
+            Lord128Forget(seat);
             coop29Records[seat]=coop16ServerOn&&seat==0?default:new Coop29Record{street13Alert=Police30.Dispatch,street13LastDriver=-1,heat21Near=-1,heat21Claim=-9,
                 guns27FiredAt=-99,heat21On=heat21On};
             Coop29AssignKeeper(seat,255,0);coop29Cadence[seat]=default;
@@ -412,8 +413,10 @@ namespace Amherst
             Coop29FreeFoes(-1);
         }
         void Coop29Joined(int seat){
+            lord124Sent=-1;
             if(coop16.Count<=2)foreach(var track in coop29History)track.Clear();
             Coop29ResetSeat(seat,true);
+            Lord124Join(seat);
             Coop29ShotsJoined(seat);Coop29LawJoined(seat);Coop29SeenJoined(seat);Coop29SceneJoined(seat);
         }
         void Coop29FreeFoes(int seat){

@@ -125,6 +125,7 @@ namespace Amherst
             if(!rooms19Barber)Shops15LookRow(rows,2,"Trousers",shops15Leg,Shops15Places.Cloth.Length);
             Shops15LookRow(rows,3,"Band",shops15Band,Shops15Places.Cloth.Length);
             Shops15LookRow(rows,4,"Pin",shops15Pin,2);
+            if(!rooms19Barber&&shops15Game.Lord124Owned)Shops15LookRow(rows,5,"Tricorn",null,2);
             i3Shop.Bind("wear",()=>{
                 shops15Styled=true;
                 Shops15ApplyLook(shops15Game.Shops15Traveler);
@@ -147,11 +148,15 @@ namespace Amherst
             row.Add(cost);
             var next=new Button{name="look-"+index,text="NEXT"};
             row.Add(next);
-            i3Shop.Bind(next,()=>Shops15LookAdvance(shops15Game.Shops15Traveler,index,true));
+            i3Shop.Bind(next,()=>{
+                if(index==5)shops15Game.Lord124Toggle();
+                else Shops15LookAdvance(shops15Game.Shops15Traveler,index,true);
+            });
             next.RegisterCallback<FocusInEvent>(_=>look74=index);
             if(index==look74)I3Menu.FocusShown(next);
             int last=-1,lastPrice=-1;
             i3Shop.Refresh+=()=>{
+                if(index==5){number.text=shops15Game.Lord124Wearing?"On":"Off";return;}
                 int value=values[Shops15WhoIndex(shops15Game.Shops15Traveler)];
                 int price=LookPrice57(index);
                 if(value!=last){last=value;number.text=(value+1)+" / "+count;}
