@@ -13,7 +13,11 @@ namespace Amherst.Net16 {
         public string Host=>(Ip>>24)+"."+(Ip>>16&255)+"."+(Ip>>8&255)+"."+(Ip&255);
         public override string ToString()=>Host+":"+Port;
         public static Net16Address Broadcast(int port)=>new Net16Address(0xffffffffu,port);
-        public static Net16Address From(IPAddress ip,int port){var b=ip.GetAddressBytes();return new Net16Address((uint)(b[0]<<24|b[1]<<16|b[2]<<8|b[3]),port);}
+        public static Net16Address From(IPAddress ip,int port){
+            Span<byte> b=stackalloc byte[4];
+            if(!ip.TryWriteBytes(b,out int count)||count!=4)return default;
+            return new Net16Address((uint)(b[0]<<24|b[1]<<16|b[2]<<8|b[3]),port);
+        }
         /// <summary>"a.b.c.d", "a.b.c.d:port" or a host name. IPv4 only.</summary>
         public static bool TryParse(string text,int fallbackPort,out Net16Address address){
             address=default;if(string.IsNullOrWhiteSpace(text))return false;

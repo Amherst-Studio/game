@@ -4,25 +4,23 @@ Runs the shared world for up to four players on a Linux machine, with no graphic
 
 ## Build
 
-The server is a normal Unity build, so this step needs the game project, the Sprint 15 assets and Unity 6000.7.0f1 with *Linux Dedicated Server Build Support*. It works on Windows and Mac.
+Use a clean game checkout with the town data and Unity 6000.7.0f1 with *Linux Dedicated Server Build Support*. Leave out private clothes and store packs. Unset `AMHERST_TESTS` and move any previous `../_builds/server/` package aside.
 
 ```sh
 unity run . --editor-version 6000.7.0f1 -- -executeMethod BuildServer.Linux
 ```
 
-The result is `../_builds/server/`. It holds everything Docker needs, so you can copy just that folder to the server machine.
+Copy only `../_builds/server/` to an x86-64 Linux machine with Dockerfile 1.14 or newer. Include `.dockerignore`. Keep `server-local-*` and the `server-tests` probe build private.
 
 ## Run
 
 ```sh
 cd server
 docker compose up -d --build
-docker compose logs amherst | grep "session code"
+docker compose exec amherst cat /data/session-code
 ```
 
-Players choose **Play together**, then **Join by address**, and enter the machine's address, port 47616 and the session code.
-
-The server and the players need games built from the same scripts, for example from the same commit; Windows, Mac and Linux builds of it match. Each build carries a stamp of them (`Assets/Editor/Coop16Stamp.cs`), which needs no Git. Rebuild the server when the players update.
+Read the code in a private terminal. Players choose **Play together**, then **Join by address**, and enter the address, port and code.
 
 ## Settings
 
@@ -30,15 +28,15 @@ Put them in a file called `.env` next to `docker-compose.yml`.
 
 | Name | Default | Meaning |
 | --- | --- | --- |
-| `AMHERST_PORT` | 47616 | UDP port on the host machine. Open it in the firewall. |
-| `AMHERST_CODE` | made on first start | Six characters, A to Z and 0 to 9. Anyone who has it can join. |
+| `AMHERST_HOST_IP` | 127.0.0.1 | Host address to publish on. Use the VPN address for friends. |
+| `AMHERST_PORT` | 47616 | UDP port on the host machine |
 | `AMHERST_PLAYERS` | 4 | 1 to 4 |
 | `AMHERST_NAME` | Amherst | Name in the list of games |
 
-The world is saved in the `world` volume. `docker compose down` keeps it, and `docker compose down -v` deletes it.
+## Running a server
 
-If a part of the game fails with an error, the server saves, ends the session and exits, and Docker starts it again. Players join again from the menu.
-
-## Safety
-
-The container runs without root rights on a read-only file system. The game accepts traffic only on its one UDP port, and drops anyone who sends bad packets or keeps guessing the code. Traffic is not encrypted, so do not reuse a password as the code. For play over the internet, a VPN such as Tailscale is safer than an open port.
+- **Access.** Compose publishes one UDP port on this computer only by default. A public address exposes the game to anyone who can reach that port. Traffic is unencrypted. Prefer a private VPN and allow only friends through the firewall.
+- **Code.** Remove any old `AMHERST_CODE` setting. The server keeps its six-character code in the `world` volume. Anyone with it can join. Never reuse a password. To rotate a code, run `docker compose stop`, then `docker compose run --rm --no-deps --entrypoint rm amherst /data/session-code` and `docker compose up -d`. Rotate after upgrading from a version that logged codes.
+- **Backups.** Stop the server and back up the entire `world` volume privately. Keep its files owned by UID 10001. Restore to the same Compose project while stopped. `docker compose down -v` deletes the world.
+- **Updates.** Rebuild clients and server from the same scripts. Review the base image digest for security updates and rebuild with `docker compose build --no-cache`, then `docker compose up -d`.
+- **Limits.** Up to four players share four CPUs and 6 GB of memory. Check `docker compose ps` and logs. Exited servers restart unless stopped. If a running server stays unhealthy, inspect its logs and restart it manually.
