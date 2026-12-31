@@ -87,7 +87,7 @@ namespace Amherst
             long began=System.Diagnostics.Stopwatch.GetTimestamp(),bytes=testing?GC.GetAllocatedBytesForCurrentThread():0;
             if(!I5bOpen())return;
 
-            float unit=Mathf.Min(Screen.width/1280f,Screen.height/720f)*1.06f;
+            float unit=Mathf.Min(Screen.width/1280f,Screen.height/720f)*(Showing14==Screen14.Talk132&&talk132Video!=0?1.25f:1.06f);
             float ease=1-Mathf.Pow(1-lift14,3);
             float x=Screen.width-(PhoneWide14+34)*unit,y=Screen.height-(PhoneHigh14+22)*unit*ease;
             glass14=new Rect(x,y,PhoneWide14*unit,PhoneHigh14*unit);

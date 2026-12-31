@@ -245,6 +245,7 @@ namespace Amherst {
             if(stair<0)eye.y=Mathf.Min(9,eye.y-.18f*stair);
             var look=frame*Quaternion.Euler(eye.y,eye.x,0)*inverse;
             rig.left.Look(look);rig.right.Look(look);
+            Selfie132Look(rig);
         }
 
         // Rigid two-link solver. Preserve the sampled twist and skin bind

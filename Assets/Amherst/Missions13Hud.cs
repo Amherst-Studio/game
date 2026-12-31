@@ -179,6 +179,13 @@ namespace Amherst
         }
 
         // ---------------------------------------------------------------- the screen
+        void Talk132Card(float x,float top,string name,string body,string accept,string decline){
+            Fill(x,top,600,254,Ink);Fill(x,top,600,3,Gold);
+            Text(name,x+22,top+10,556,28,17,Mint,bold);
+            Text(body,x+22,top+42,556,128,17,Milk,normal,TextAnchor.UpperLeft,true);
+            Text(Pad16.Text(accept),x+22,top+178,556,30,17,Gold,bold);
+            Text(Pad16.Text(decline),x+22,top+208,556,25,17,Milk,bold);
+        }
         partial void MissionsHud(){
             if(missions13==null)return;
             if(InTalk36){Cine132Hud();return;}

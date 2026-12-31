@@ -409,7 +409,7 @@ namespace Amherst
         }
 
         int Pick278(int count){
-            if(count<=0||page!=0||typing||window16||up14||cleanFrame||Actions.Listening)return -1;
+            if(count<=0||page!=0||typing||window16||up14||cleanFrame||Talk132Answering||Actions.Listening)return -1;
             var mouse=AnswerPointer278();
             int hover=Row278(mouse,count);
             bool click=Actions.Talk278Tap(Cmd.Primary);

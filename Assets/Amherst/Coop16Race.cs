@@ -60,7 +60,7 @@ namespace Amherst
             if(!night)return true;
             if(!Coop29Ask(Coop29Night,0,race,player,0,(ok,_)=>{
                 if(!ok||!Side15Host.Coop16LineUp(this,race,false))Side15Tell("Night race unavailable");
-            }))Side15Tell("Waiting for the host");
+            }))Side15Tell(coop16Client?"Waiting for "+coop16.Peers[0].Name:"Waiting for race approval");
             return false;
         }
         void Coop29RaceStart(int race,int starter){

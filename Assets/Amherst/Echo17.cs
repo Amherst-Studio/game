@@ -108,6 +108,7 @@ namespace Amherst
         internal bool Echo17OtherQuestion=>missions13Offer>=0||missions13!=null&&(missions13.State==Activities.State.Stopped||missions13.Question!=null)
             ||Events16Host.Live!=null&&Events16Host.Live.Events16Asking;
         // A window that fills the screen, or a page. A postcard's one clean frame is neither.
+        internal bool Talk132AllowsMic=>!coop16ServerOn&&(!coop16On||talk132Mode!=0);
         internal bool Echo17Window=>window16||page!=0;
         internal bool Echo17Covered=>Echo17Window||cleanFrame||up14||typing||Pad16.OverMenu
             ||Side15Host.Skills16Live!=null&&Side15Host.Skills16Live.Skills16StatsOpen;
@@ -517,6 +518,9 @@ namespace Amherst
             Save();
         }
 
+        internal void Talk132ChangeDevice(){
+            if(!Valley.Testing&&listening)Release();
+        }
         void Release(){
             // Whatever the reason: the sentence it was in the middle of does not stay behind.
             if(listening){mic?.Stop();ears?.Drop();}
@@ -1342,7 +1346,7 @@ namespace Amherst
             bool about=stage==Echo17Stage.Calling||stage==Echo17Stage.Waiting||stage==Echo17Stage.Facing;
             // On a night it will not come there is nothing to listen for.
             bool near=stage==Echo17Stage.Off&&atSpot&&saved.spent<0&&rolled&&willCome;
-            bool want=Listens&&mic!=null&&!quitting&&(about||near)&&!game.Echo17Window&&!game.Events16Clean&&(Application.isFocused||probe);
+            bool want=game.Talk132AllowsMic&&Listens&&mic!=null&&!quitting&&(about||near)&&!game.Echo17Window&&!game.Events16Clean&&(Application.isFocused||probe);
             if(stage==Echo17Stage.Off&&!near&&Valley.Page==0){
                 if(ears.Count>0)ears.Clear();
                 if(copy||clip!=null&&(voice==null||!voice.isPlaying))DropSound();
