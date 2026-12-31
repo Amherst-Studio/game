@@ -40,11 +40,12 @@ namespace Amherst
     {
         sealed class Coop29Run {
             public int starter=-1,active,finished,members;
+            internal int server130Progress;
             public int shown=-1;
             public string line;
             public double start,last;
             public readonly float[] time=new float[Net16Session.MaxPeers];
-            public void Clear(){starter=-1;active=finished=members=0;shown=-1;line=null;start=last=0;}
+            public void Clear(){starter=-1;active=finished=members=server130Progress=0;shown=-1;line=null;start=last=0;}
         }
         readonly Coop29Run[] coop29Runs={new Coop29Run(),new Coop29Run(),new Coop29Run(),new Coop29Run(),new Coop29Run(),new Coop29Run()};
         bool Coop29RaceBusy{
@@ -111,7 +112,9 @@ namespace Amherst
                 int active=mine==race&&!coop16ServerOn?1<<Coop16Me:0;
                 for(int i=0;i<coop16Guests.Length;i++){
                     var g=coop16Guests[i];
-                    if(i!=Coop16Me&&g.here&&g.heard&&g.race==race)active|=1<<i;
+                    if(i==Coop16Me||!g.here||!g.heard||g.race!=race)continue;
+                    active|=1<<i;
+                    if(g.gate>1&&(g.flags&(F16Walking|F16Riding|F16Down))==0)run.server130Progress|=1<<i;
                 }
                 if(active!=run.active){run.active=active;run.members|=active;run.shown=-1;if(Coop29Host)Coop29RaceSync(-1,race);}
                 if(active!=0)run.last=Coop16Now;
@@ -170,6 +173,13 @@ namespace Amherst
             }
         }
         Coop29Race coop29Race=new Coop29Race{finishers=new Coop29Finish[Net16Session.MaxPlayers]};
+        static bool Server130Finish(Coop29Run run,int who,float clock,double now){
+            // A finish follows a countdown and observed progress. Allow delayed starts and reports.
+            double elapsed=now-run.start-3.2;
+            int bit=1<<who;
+            return run.starter>=0&&(run.members&run.server130Progress&~run.finished&bit)!=0&&
+                elapsed>0&&clock>0&&System.Math.Abs(clock-elapsed)<=System.Math.Max(12,elapsed*.25);
+        }
         void Coop16HearRace(int from,Net16Reader r){
             if(!coop29Race.Read(r))return;
             int sub=coop29Race.sub,race=coop29Race.race,who=coop29Race.starter;
@@ -180,7 +190,7 @@ namespace Amherst
                 if(!Coop16MayPassOn(from,Coop29Channel.News))return;
                 if(sub==0&&(coop29Runs[race].starter>=0||!Coop29Position(from,out var here)||
                     !Side15Host.Coop29AtGate(race,here)))return;
-                if(sub==1&&(coop29Runs[race].members&(1<<who))==0)return;
+                if(sub==1&&!Server130Finish(coop29Runs[race],who,clock,Coop16Now))return;
                 var w=Coop16Begin16(C16Race);coop29Race.Write(w);coop16.SendAll(w.Data,w.Length,true,from);
             }
             if(sub==1){Coop29RaceFinish(race,who,clock);return;}

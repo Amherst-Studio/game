@@ -453,9 +453,10 @@ namespace Amherst {
         void Shelter28Noise(int from,Net16Reader r){
             int who=r.Byte(),kind=r.Byte();
             var at=new Vector2(r.F32(-20000,30000),r.F32(-20000,30000));
-            if(!r.Ok||kind>4)return;
+            if(!Coop29Done(r,kind<=4&&Coop29PlayerSeat(who)))return;
             if(!coop16Client){
-                who=from;
+                var g=coop16Guests[from];
+                if(who!=from||!g.heard||(at-g.map).sqrMagnitude>12*12||!g.server130Sound.Take(Coop16Now))return;
                 var w=Coop16Begin16(C16Shelter);w.Byte(10);w.Byte(who);w.Byte(kind);w.F32(at.x);w.F32(at.y);
                 coop16.SendAll(w.Data,w.Length,false,from);
             }
@@ -465,7 +466,7 @@ namespace Amherst {
         }
         void Shelter28Hear(int from,Net16Reader r){
             int what=r.Byte();
-            if(shelter28View==null){r.Ok=true;return;}
+            if(shelter28View==null)return;
             if(what==10){Shelter28Noise(from,r);return;}
             if(coop16Client){
                 if(what==11){
@@ -473,10 +474,10 @@ namespace Amherst {
                     return;
                 }
                 if(what!=0)return;
-                var bytes=new byte[r.U16()];
-                for(int i=0;i<bytes.Length;i++)bytes[i]=(byte)r.Byte();
-                if(!r.Ok)return;
-                var read=JsonUtility.FromJson<Shelter28State>(Encoding.UTF8.GetString(bytes));
+                int length=r.U16();
+                if(!r.Ok||length!=r.Left||length>Net16Session.MaxMessage-8){r.Ok=false;return;}
+                var read=JsonUtility.FromJson<Shelter28State>(Encoding.UTF8.GetString(r.Data,r.At,length));
+                r.At+=length;
                 if(read?.placed==null)return;
                 read.notches??=new List<Shelter28Notching>();
                 if(!shelter28Heard){
@@ -502,8 +503,10 @@ namespace Amherst {
                 }
                 shelter28State=read;shelter28Version++;
             }else{
-                float a=r.F32(),b=r.F32(-20000,30000),c=r.F32(-20000,30000);
-                if(!r.Ok||what<1||what>9)return;
+                float a=r.F32(0,1000000),b=r.F32(-20000,30000),c=r.F32(-20000,30000);
+                if(!Coop29Done(r,coop16.ReliableId>=0&&what>=1&&what<=9&&a==(int)a&&
+                    (what!=2||a==1||a==2)&&(what!=7&&what!=8||b==0||b==1)))return;
+                if(!coop16Guests[from].server130Build.Take(Coop16Now))return;
                 if(!Shelter28May(what,(int)a,ref b,ref c,from))return;
                 Shelter28Apply(what,a,b,c,from);
             }
@@ -517,8 +520,17 @@ namespace Amherst {
             var log=Shelter28FindLog(id);
             switch(what){
                 case 1:return Near(Shelter28AxeSpot,5);
-                case 2:return shelter28State.axe&&Near(new Vector2(b,-c),6);
-                case 3:return log!=null&&Near(new Vector2(log.x,log.z),5);
+                case 2:{
+                    var stem=new Vector2(b,-c);
+                    // Only canonical tree positions may add lasting cuts to the world.
+                    if(!shelter28State.axe||!Near(stem,6)||shelter28State.stumps.Count>=128||
+                       !town.Shelter28Nearest(stem,.2f,out var tree)||(tree.c-stem).sqrMagnitude>.003f)return false;
+                    b=tree.c.x;c=-tree.c.y;return true;
+                }
+                case 3:
+                    if(log==null||!Near(new Vector2(log.x,log.z),5))return false;
+                    foreach(var held in shelter28State.logs)if(held.by==from&&held.id!=id)return false;
+                    return true;
                 case 4:return Near(new Vector2(b,-c),30);        // a trunk is long
                 case 5:
                     if(log==null)return false;
