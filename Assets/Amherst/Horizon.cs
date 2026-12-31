@@ -140,6 +140,6 @@ namespace Amherst
             ridgePublished31=true;
             StreamEvents|=32;
         }
-        void ReleaseHorizon(){ReleaseJunctionApproach();ReleaseForest();foreach(var mesh in approach)Destroy(mesh);Destroy(bendSlope);Destroy(slope);Destroy(ridge);Destroy(land);}
+        void ReleaseHorizon(){ReleaseJunctionApproach();ReleaseForest();foreach(var mesh in approach)Destroy(mesh);Destroy(bendSlope);Destroy(slope);Destroy(ridge);if(land)Resources.UnloadAsset(land);}
     }
 }
