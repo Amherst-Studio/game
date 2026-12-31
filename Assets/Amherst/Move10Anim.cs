@@ -80,7 +80,7 @@ namespace Amherst
             player.air=clip;player.land=null;
             pose.Begin(true,true);
             pose.Add(clip,clip.Loops?phase:Mathf.Min(.999f,phase),1);
-            fade.Blend(pose,key,state==M10.Vault?.16f:state==M10.Mantle?.26f:.21f,dt);
+            fade.Blend(pose,key,state is M10.Vault or M10.Mantle?.16f:.21f,dt);
             return clip;
         }
 
