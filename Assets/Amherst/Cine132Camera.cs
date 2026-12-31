@@ -22,8 +22,15 @@ namespace Amherst
         bool cine351HadWait;
         const float Cine351StripR=.48f,Cine351StopMargin=.72f,Cine351Near2=25*25;
 
+        static Vector2 Cine351Short(Vector2 from,Vector2 to){
+            var d=to-from;float length=d.magnitude;
+            return length>1?to-d*(.5f/length):to;
+        }
         void Cine351AddZone(Vector2 lensMap,Vector2 speakerMap,bool hasHero,Vector2 heroMap,float stripR){
             if(cine351Count>=cine351Zones.Length)return;
+            // End short of the people talking: who passes behind them is not in the way.
+            speakerMap=Cine351Short(lensMap,speakerMap);
+            if(hasHero)heroMap=Cine351Short(lensMap,heroMap);
             var mid=hasHero?(lensMap+speakerMap+heroMap)*(1f/3f):(lensMap+speakerMap)*.5f;
             cine351Zones[cine351Count++]=new Cine351Zone{
                 center=mid,lens=lensMap,speaker=speakerMap,hero=heroMap,
@@ -333,7 +340,8 @@ namespace Amherst
                     view=new ViewTalk32(eye,Quaternion.LookRotation(aim-eye),wide?42+step*5:30+step*4);
                 }
                 if(Cine132Clear(view,shot.angle)){shot.view=view;shot.crowded=false;return true;}
-                if(fallbackTake<0&&Cine132Clear(view,shot.angle,false)){fallbackTake=shot.take;fallbackView=view;}
+                // Only the last resort, the portrait, may start with somebody walking out of it.
+                if(fallbackTake<0&&shot.angle==Cine132Angle.Portrait&&Cine132Clear(view,shot.angle,false)){fallbackTake=shot.take;fallbackView=view;}
             }
             // If every clear angle already has someone in the strip, keep it while they walk out.
             if(fallbackTake>=0){shot.take=fallbackTake;shot.view=fallbackView;shot.crowded=true;return true;}

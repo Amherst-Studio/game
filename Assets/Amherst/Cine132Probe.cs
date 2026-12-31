@@ -359,6 +359,8 @@ namespace Amherst
             wA.act=wB.act=wFar.act=Doing.None;
             wA.lead=wB.lead=wFar.lead=wA.partner=wB.partner=wFar.partner=-1;
             wA.pace=wB.pace=wFar.pace=1;
+            // The crowd retires people nobody sees. These three have a job.
+            wA.pinned=wB.pinned=wFar.pinned=true;
             int idA=wA.id,idB=wB.id,idFar=wFar.id;
             float headA=WorldData.Heading(rightAt-leftAt),headB=WorldData.Heading(leftAt-rightAt);
             bool stripClear=true,farNeverStopped=true;
@@ -367,6 +369,7 @@ namespace Amherst
             while(elapsed<6f&&Cine132Active){
                 cine132Time=wideFraction*cine132Length;
                 if(!wA.alive||wA.id!=idA||!wB.alive||wB.id!=idB||!wFar.alive||wFar.id!=idFar){
+                    Debug.Log($"AMHERST wide351 lost a walker after {elapsed:F2} s: left {wA.alive&&wA.id==idA} right {wB.alive&&wB.id==idB} far {wFar.alive&&wFar.id==idFar}");
                     stripClear=false;farNeverStopped=false;break;
                 }
                 wA.want=headA;wA.think=.5f;
@@ -374,10 +377,16 @@ namespace Amherst
                 wFar.want=farHeading;wFar.think=.5f;
                 yield return null;
                 elapsed+=Valley.Dt;
-                if(Cine351Inside(wA.map)||Cine351Inside(wB.map))stripClear=false;
+                if((Cine351Inside(wA.map)||Cine351Inside(wB.map))&&stripClear){
+                    stripClear=false;
+                    Debug.Log($"AMHERST wide351 inside after {elapsed:F2} s: left {Cine351Inside(wA.map)} wait {wA.cine132Wait} pace {wA.pace:F2}, right {Cine351Inside(wB.map)} wait {wB.cine132Wait} pace {wB.pace:F2}, zones {cine351Count}");
+                }
                 farMoved+=Vector2.Distance(wFar.map,farPrev);
                 farPrev=wFar.map;
-                if(elapsed>.3f&&(wFar.cine132Wait||wFar.pace<.3f))farNeverStopped=false;
+                if(elapsed>.3f&&(wFar.cine132Wait||wFar.pace<.3f)&&farNeverStopped){
+                    farNeverStopped=false;
+                    Debug.Log($"AMHERST wide351 far walker after {elapsed:F2} s: wait {wFar.cine132Wait} pace {wFar.pace:F2} state {wFar.state}");
+                }
             }
             Cine132Stop();
             Vector2 stopA=wA.map,stopB=wB.map;
