@@ -179,8 +179,8 @@ namespace Amherst
         }
         readonly Plane[] selfie141Planes=new Plane[6];
         readonly Bounds[] selfie141Bounds=new Bounds[25];
-        readonly Selfie141CarPick[] selfie141Cars=new Selfie141CarPick[24];
-        readonly Selfie141TreePick[] selfie141Trees=new Selfie141TreePick[192];
+        readonly Selfie141CarPick[] selfie141Cars=new Selfie141CarPick[64];
+        readonly Selfie141TreePick[] selfie141Trees=new Selfie141TreePick[768];
         Vector2Int selfie141Cell;
         Vector3 selfie141Origin,selfie141Forward;
         int selfie141Cursor,selfie141Mask,selfie141CarCount,selfie141TreeCount;
@@ -201,7 +201,7 @@ namespace Amherst
         internal void Selfie141Prepare(Camera cam){
             if(selfie141Consumed){
                 GeometryUtility.CalculateFrustumPlanes(cam,selfie141Planes);
-                Selfie141Reset(cam.transform.position,cam.transform.forward,selfie141Planes,14f);
+                Selfie141Reset(cam.transform.position,cam.transform.forward,selfie141Planes,18f);
             }else if(selfie141Cursor>=Selfie141Ring.Length)return;
             Selfie141Scan(5,140f,232f);
         }
@@ -255,8 +255,8 @@ namespace Amherst
                 if(!c.own)
                     fleet.Selfie141Car(street,planes,c.type,c.paint,c.pose,c.parked?0:c.braking?2:1,true);
             }
-            bool stale=selfie141Cursor==0||(street.eye-selfie141Origin).sqrMagnitude>12*12||
-                Vector3.Dot(street.forward,selfie141Forward)<.996f; // the 14 m margin covers about 5 degrees
+            bool stale=selfie141Cursor==0||(street.eye-selfie141Origin).sqrMagnitude>6*6||
+                Vector3.Dot(street.forward,selfie141Forward)<.9985f; // 3 degrees are 12 m at the last trees: with the 6 m step they fit the 18 m margin
             if(stale){
                 Selfie141Reset(street.eye,street.forward,street.planes,0);
                 Selfie141Scan(Selfie141Ring.Length,125f,215f);
