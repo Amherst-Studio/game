@@ -155,6 +155,11 @@ namespace Amherst
                 prior.count=pose.count;
                 System.Array.Copy(pose.layers,prior.layers,pose.count);
             }
+            Folk9Soles soles348;
+            float hips348;
+            int told348;
+            static string Leg348(in Folk9Foot f)=>
+                Move10F($"{(f.Planted?"down":f.Swing308?"swing":"free")}{(f.Missed308?"!":"")} raw={f.rawFlex321:F1} bend={f.flex321:F1} may={f.change347:F1}");
             internal void Read(Homecoming game){
                 bool change=frames>0&&(key!=oldKey||lead!=last);
                 float peak=0;Transform joint=null;
@@ -179,6 +184,14 @@ namespace Amherst
                 }
                 if(change)changes++;
                 jump=Mathf.Max(jump,peak);
+                // Name what each leg did in the frame before a jerk and in the frame itself.
+                float hips=game.activePerson.pelvis.position.y-game.m10Y;
+                var soles=game.anim124Floor;
+                if(frames>0&&peak-natural>4&&told348<16){
+                    told348++;
+                    Debug.Log(Move10F($"play308 jerk frame={frames} {joint.name} game={peak:F1} source={natural:F1} clip={lead.name} hips={hips-hips348:F3} L {Leg348(soles348.left)} -> {Leg348(soles.left)} R {Leg348(soles348.right)} -> {Leg348(soles.right)}"));
+                }
+                hips348=hips;soles348=soles;
                 if(peak-natural>added){
                     added=peak-natural;worst=joint;worstFrame=frames;gameStep=peak;sourceStep=natural;
                 }
