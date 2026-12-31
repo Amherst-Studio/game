@@ -17,6 +17,7 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 
 | Task | Assigned Agent | Locked Files | Status |
 | --- | --- | --- | --- |
+| #303 Shared driving safeguards | Codex | `Assets/Amherst/Handling.cs`, `Assets/Amherst/Drivetrain.cs`, `Assets/Amherst/Drive10.cs`, `Assets/Amherst/Rally21Drive.cs`, `Assets/Amherst/ClubHatchProbe.cs`, `Assets/Amherst/Bail70.cs`, `Assets/Amherst/Vehicles13/Vehicle.cs`, `Assets/Amherst/Vehicles13/DrivePedals.cs`, `Assets/Amherst/Vehicles13/DrivePedals.cs.meta`, `Assets/Amherst/ClubRaceCheck.cs`, `Assets/Amherst/DrivingSafetyCheck.cs`, `Assets/Amherst/DrivingSafetyCheck.cs.meta`, `Assets/Editor/FleetRaceCheckRunner.cs`, `AGENTS.md`, `DRIVING.md`, `.github/workflows/unity-rules.yml`, `scripts/DrivingTests.cs`, `scripts/DrivingTests.csproj`, `scripts/check-rules.py`, `scripts/driving-evidence.py`, `scripts/driving-evidence.txt`, `scripts/test-driving-evidence.py`, `scripts/test-driving-rules.py` | In progress |
 | #126 asphalt126 | Codex | `Assets/Amherst/GroundPaving.cs` | In progress |
 | #128 arcade128 | Codex | `Assets/Amherst/Fabric.cs` | In progress |
 | #128 arcade-low | Codex | `Assets/Amherst/SolidWorld.cs` | In progress |
