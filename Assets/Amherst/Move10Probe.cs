@@ -385,6 +385,14 @@ namespace Amherst
                     yield return null;
                 }
             }
+            // Fall decorations stand in the yards later than the street props do. Wait for the very shape.
+            for(;spot.source==Solid8Source.Prop&&waited<720;waited++){
+                Move10Gather(player,2);
+                bool stands=false;
+                for(int i=0;i<m10Count&&!stands;i++)stands=!m10Near[i].dead&&m10Near[i].Key==spot.shapeKey;
+                if(stands)break;
+                yield return null;
+            }
             Move10Put(spot.start,Heading(spot.dir));
             Pose(1);yield return Move10Frames(8);
             // Discovery plans immediately after placement. Reapply it after the scene settles.
@@ -441,6 +449,9 @@ namespace Amherst
                 &&(player-spot.centre).magnitude<.6f&&Move10Legal(player,m10Y);
             if(!ok[0]){
                 string reason=m10Refusals>refusals||m10Jumps>jumps?m10Why:"none";
+                Move10Gather(spot.start,2);
+                for(int i=0;i<m10Count;i++)if((m10Near[i].c-spot.start).sqrMagnitude<9)
+                    Debug.Log(Move10F($"AMHERST move10 climb nearby {m10Near[i].source} {m10Near[i].Key} at ({m10Near[i].c.x:F2},{m10Near[i].c.y:F2}) top {m10Near[i].y1-m10Y:F2} dead={m10Near[i].dead}"));
                 Debug.Log(Move10F($"AMHERST move10 climb detail shape={spot.shapeKey} waited={waited} present={present} broken={solid8.broken.Contains(spot.shapeKey)} rise={rise:F2} started={started} jump={m10Jumps>jumps} refusal={reason} state={m10State} resets={m10Resets-resets} settleDrift={drift:F3} heightDrift={heightDrift:F3} landingError={(player-spot.centre).magnitude:F3} house={Move10House(player,0)} legal={Move10Legal(player,m10Y)}"));
             }
             if(!ok[0]||move10CamHere>move300LensLimit){
