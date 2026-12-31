@@ -138,6 +138,8 @@ namespace Amherst
             using(P1ManualPhysics()){
                 int count=Mathf.RoundToInt(dt/Step);
                 for(int i=0;i<count&&motoring;i++){
+                    // Manual simulation skips the solid driver's FixedUpdate.
+                    Break30Step();
                     P1Forces(gas,turn,handbrake);
                     P1ProbeStep();
                     P1FinishDrive();

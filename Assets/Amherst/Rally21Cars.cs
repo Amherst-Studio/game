@@ -7,16 +7,16 @@ using static Amherst.WorldData;
 
 // The three rally cars, bodies 13 to 15 (Rally21.cs). Their models and colours are a second car file,
 // StreamingAssets/Rally21/rally.bytes, in the layout of Cars18/fleet.bytes with its own palette and no texture sheet
-// (made by _builds/rally/pack.sh). Without that file, or with -norally21, there are 13 bodies as before.
+// (made by _builds/rally/pack.sh). Without that file, or with -norally21, the rally places use their stand-ins.
 // Also here: the cars waiting in a small yard near each stage start, and the car on loan.
 namespace Amherst
 {
     public static partial class Cars18
     {
-        internal static int Loaded=Town;                 // bodies that have a model: 13, or 16 with the rally file
+        internal static int Loaded=>Count;
         internal static Cars18Head Rally21Head;
         // A body without a model is shown as the town car that stands in for it.
-        internal static int Have21(int body)=>body<Loaded?body:Rally21.Cars[Mathf.Clamp(body-Town,0,Rally21.Cars.Length-1)].stand;
+        internal static int Have21(int body)=>Rally21Head==null&&Rally21.Is(body)?Rally21.Cars[body-Town].stand:body;
         static string Path21=>Path.Combine(Application.streamingAssetsPath,"Rally21/rally.bytes");
 
         // Leaves the reader at the first mesh.
@@ -28,25 +28,22 @@ namespace Amherst
         }
         // The town's head was read: the rally bodies go behind its own.
         static void Merge21(){
-            Loaded=Town;Rally21Head=null;
+            Rally21Head=null;
             if(!Rally21.On||!File.Exists(Path21))return;
             try{
                 using var input=Open21(out var more);
-                if(more.bodies==null||more.bodies.Length!=Count-Town||more.own==null)throw new InvalidDataException("The rally car file does not hold "+(Count-Town)+" cars");
+                if(more.bodies==null||more.bodies.Length!=Juniper124-Town||more.own==null)throw new InvalidDataException("The rally car file does not hold "+(Juniper124-Town)+" cars");
                 foreach(var livery in more.own){
-                    if(livery.body<0||livery.body>=Count-Town)throw new InvalidDataException("Rally livery");
+                    if(livery.body<0||livery.body>=Juniper124-Town)throw new InvalidDataException("Rally livery");
                     livery.body+=Town;
                 }
-                var all=new Cars18Body[Count];
-                head.bodies.CopyTo(all,0);more.bodies.CopyTo(all,Town);
-                head.bodies=all;Rally21Head=more;Loaded=Count;
+                more.bodies.CopyTo(head.bodies,Town);
+                Rally21Head=more;
             }catch(Exception e){Debug.LogWarning("AMHERST rally cars left out: "+e.Message);}
         }
         // A mesh of the rally file would not read: as without the file.
         internal static void Drop21(){
-            if(Loaded==Town)return;
-            Array.Resize(ref head.bodies,Town);
-            Loaded=Town;Rally21Head=null;heads=tails=null;
+            Rally21Head=null;heads=tails=null;
         }
     }
 
@@ -56,6 +53,13 @@ namespace Amherst
         {
             readonly int[] own18n=new int[Shapes];           // liveries of a body that has more than one
             // The finishes of the rally cars, behind all others: their own palette, surface and lamp tables.
+            Action<int> tint124;
+            int GarageFinish124(int body,int shade){
+                if(!Rally21.Is(body)||tint124==null)return garageStart78+shade;
+                int j=liveries-Homecoming.PaintCount78+shade;
+                if(!colors[j])tint124(j);
+                return j;
+            }
             void Paint21(Material template,int first){
                 var head=Cars18.Rally21Head;
                 if(head==null)return;
@@ -75,9 +79,18 @@ namespace Amherst
                     var livery=head.own[n];int j=first+n;
                     if(own18n[livery.body]++==0)own18[livery.body]=j;
                     Cars18.Coat(cells,Cell(livery.paint,0),Cell(livery.second,0));
+                    Make124(j);
+                }
+                // Rally trim uses another palette. Only upload colors a player sees.
+                tint124=j=>{
+                    Cars18.Coat(cells,Homecoming.GarageColor78(j-first-head.own.Length),null);
+                    Make124(j);
+                };
+                void Make124(int j){
                     var palette=Table(cells,false);
                     for(int k=0;k<3;k++){
                         var paint=colors[k*liveries+j]=Keep(new Material(template){enableInstancing=true});
+                        Paint165.Surface(paint,4);
                         paint.SetTexture("_BaseMap",palette);
                         paint.SetTexture("_MetallicGlossMap",finish);paint.SetTexture("_OcclusionMap",finish);
                         paint.SetTexture("_EmissionMap",k==2?braked:lit);
@@ -89,7 +102,7 @@ namespace Amherst
             void Load21(){
                 if(Cars18.Rally21Head!=null)try{
                     using var input=Cars18.Open21(out _);
-                    for(int i=Cars18.Town;i<Shapes;i++){
+                    for(int i=Cars18.Town;i<Cars18.Juniper124;i++){
                         var car=Cars18.Body(i);
                         sizes[i]=new Size{width=car.width,length=car.length,radius=car.radius,track=car.track,front=-car.front,back=-car.back};
                         for(int k=0;k<Levels;k++){
@@ -103,7 +116,7 @@ namespace Amherst
                     }
                     if(input.BaseStream.Position!=input.BaseStream.Length)throw new InvalidDataException("Rally fleet length");
                 }catch(Exception e){Debug.LogWarning("AMHERST rally cars left out: "+e.Message);Cars18.Drop21();}
-                for(int i=Cars18.Loaded;i<Shapes;i++){
+                if(Cars18.Rally21Head==null)for(int i=Cars18.Town;i<Cars18.Juniper124;i++){
                     sizes[i]=sizes[Cars18.Have21(i)];
                     for(int k=0;k<Levels;k++){parts[i*Levels+k]=new Parts();parts[Shapes*Levels+i*Levels+k]=new Parts();}
                 }
@@ -138,7 +151,7 @@ namespace Amherst
         internal bool CanLend21=>chassis!=null&&!aboard14&&!Coop16Riding&&!Lake27Mounted&&!Move10Limp&&street13Outcome==0&&street13Stars==0;
 
         partial void CarsStart21(){
-            Rally21.CarsReady=Cars18.Loaded==Cars18.Count;
+            Rally21.CarsReady=Cars18.Rally21Head!=null;
             Array.Clear(placed21,0,placed21.Length);look21=0;came21=false;
         }
         partial void CarsDispose21(){
@@ -258,7 +271,7 @@ namespace Amherst
                 came21=false;
                 bool room=Wait21(map,out var spot,out float facing);
                 if(street13Other&&!walking){
-                    came21=true;cameBuild21=upgrades20Taken;cameBus21=bus30Taken;cameShape21=street13Type;camePaint21=street13Paint;
+                    came21=true;cars128Reserved=cars128Taken;cameBuild21=upgrades20Taken;cameBus21=bus30Taken;cameShape21=street13Type;camePaint21=street13Paint;
                     // A shared parking return would release the grant, possibly far from this driver.
                     reserved21=coop16On;
                     if(reserved21)Street13BoxRestore();
@@ -273,7 +286,7 @@ namespace Amherst
                 }
             }
             walking=false;                                     // Street13Enter keeps the own car only for one on foot
-            Street13Enter(map,bearing,data.spans.Enter(map,Direction(bearing)),Rally21.Shown(body),0);
+            Street13Enter(map,bearing,data.spans.Enter(map,Direction(bearing)),Rally21.Shown(body),0,24000+Coop16Me*32+body);
             upgrades20Taken=null;loanAt21=map;
             Settle21(from);
         }
@@ -298,7 +311,7 @@ namespace Amherst
                 }
                 reserved21=false;
                 ParkPhysics();walking=false;
-                Street13Enter(map,bearing,data.spans.Enter(map,Direction(bearing)),cameShape21,camePaint21);
+                Street13Enter(map,bearing,data.spans.Enter(map,Direction(bearing)),cameShape21,camePaint21,cars128Reserved);
                 upgrades20Taken=cameBuild21;cameBuild21=null;bus30Taken=cameBus21;
                 Upgrades20Refit();
                 came21=false;

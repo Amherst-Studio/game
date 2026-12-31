@@ -61,7 +61,7 @@ namespace Amherst
         // The car being driven has a manual box, whoever does the shifting.
         internal bool Manual20Car{get{
             if(!Upgrades20.On||missions13Lent||street13Other&&!walking&&Rally21.Is(Body21))return false;
-            if(Upgrades20Converted)return true;
+            if(loaned78&&loanManual124||Upgrades20Converted)return true;
             return street13Other&&!walking&&Manual20.Trim(street13Type,street13Paint);
         }}
         // The player shifts.

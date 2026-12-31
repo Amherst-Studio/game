@@ -232,6 +232,8 @@ namespace Amherst {
                 if((s.car-player).sqrMagnitude>100*100||town.Tile(s.car)==null)continue;
                 var deck=s.deck>0?data.spans.At(s.car):null;
                 int model=s.selection78-1;
+                // Only purchased cars are shared across travelers.
+                if(model>=0&&Summon124Moving&&model==summon124Model)continue;
                 if((uint)model<2&&stored78[model]){
                     var body=stored78[model];
                     body.SetPositionAndRotation(data.spans.Position(s.car,deck,-.012f),data.spans.Rotation(s.car,s.bearing,deck));
@@ -239,7 +241,7 @@ namespace Amherst {
                     continue;
                 }
                 Switch30CarsDrawn=true;
-                town.passing.Add(new Neighborhood.PassingCar{type=s.selection78==3&&Owned78(2)?Cars18.Muscle:Cars18.Hatchback,paint=10800+s.paint,parked=true,
+                town.passing.Add(new Neighborhood.PassingCar{type=Owned78(model)?ShapeOf78(model):Cars18.Hatchback,paint=10800+s.paint,parked=true,
                     pose=Matrix4x4.TRS(data.spans.Position(s.car,deck,-.012f),data.spans.Rotation(s.car,s.bearing,deck),Vector3.one)});
             }
             for(int i=0;i<stored78.Length;i++)if(stored78[i]){

@@ -695,6 +695,11 @@ namespace Amherst
                 var batch=lots10Batches[i];
                 if(batch.panes.Count==0)continue;
                 bool middle=(i&1)==0;
+                if(middle)for(int j=0;j<batch.panes.Count;j++){
+                    var pose=batch.panes[j];
+                    if((pose.GetPosition()-eye).sqrMagnitude<48*48&&GeometryUtility.TestPlanesAABB(planes,new Bounds(pose.GetPosition(),Vector3.one*7)))
+                        fleet.Cars128Lot(i/2,pose,batch.wheels,j*4);
+                }
                 fleet.Lots10Parts(i/2,middle?1:2,out var shell,out var windows,out var tire);
                 foreach(var entry in batch.paint)fleet.Lots10Render(entry.Value,fleet.Paints[entry.Key],shell,middle);
                 if(shell.subMeshCount>1)fleet.Lots10Render(batch.panes,fleet.Trim18(0),shell,middle,1);

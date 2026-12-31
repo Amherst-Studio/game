@@ -179,7 +179,7 @@ namespace Amherst
                 }
             }
             // Every place from which a car reaches the spot after 'least' to 'most' metres, and the way there.
-            internal List<Source14> Before(Spot14 spot,float least,float most,Dictionary<int,int> next){
+            internal List<Source14> Before(Spot14 spot,float least,float most,Dictionary<int,int> next,bool delivery124=false){
                 lock(this){
                     Clear();next.Clear();
                     var list=new List<Source14>();
@@ -192,12 +192,13 @@ namespace Amherst
                         if(f>d+.01f&&id!=g)continue;
                         next[id]=via[id];
                         var l=LegOf(id);
-                        if(id!=g&&data.roads[l.road].points.Length>1){
-                            float size=Vector2.Distance(Begin(l),End(l));
-                            for(float back=size*.5f;back<size||back==size*.5f;back+=30){
+                        if((id!=g||delivery124)&&data.roads[l.road].points.Length>1){
+                            var end=id==g?spot.centre:End(l);
+                            float size=Vector2.Distance(Begin(l),end);
+                            for(float back=delivery124?Mathf.Min(size*.5f,8):size*.5f;back<size||back==size*.5f;back+=30){
                                 float metres=d-size+back;
                                 if(metres>=least&&metres<=most&&size>8)
-                                    list.Add(new Source14{leg=l,id=id,metres=metres,centre=End(l)-Dir(l)*back});
+                                    list.Add(new Source14{leg=l,id=id,metres=metres,centre=end-Dir(l)*back});
                             }
                         }
                         if(d>most)continue;

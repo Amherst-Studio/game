@@ -360,6 +360,7 @@ namespace Amherst
             walls=Lit(swatches,.23f);
             fleet=new StreetFleet();
             yield return null;
+            foreach(var level in fleet.Cars124())yield return null;
             siding=Lit(Resources.Load<Texture2D>("facades"),.13f);
             sashGlass=Lit(Resources.Load<Texture2D>("Sashes"),.59f);
             foreach(var data in geo.models){
@@ -627,10 +628,6 @@ namespace Amherst
             sign.GetComponent<MeshRenderer>().shadowCastingMode=ShadowCastingMode.Off;
             sign.transform.localScale=new Vector3(width,height,1);
             return sign.transform;
-        }
-        public void Plate(Transform parent){
-            var badge=Label("AMHERST",parent,.351f,.108f);badge.GetComponent<MeshRenderer>().Unbounced();      // it moves with the car
-            badge.localPosition=new Vector3(0,.313f,-1.924f);
         }
         public WorldData.Tile Tile(Vector2 p)=>active.TryGetValue(WorldData.Cell(p),out var b)?b.tile:null;
         public IEnumerable<WorldData.Tile> VisibleTiles(){foreach(var b in active.Values)yield return b.tile;}
@@ -1057,6 +1054,12 @@ namespace Amherst
         }
         void Pages261Footprints(Block block,Vector2 origin){
             var tile=block.tile;
+            // Island trees arrive after the yard filter. Clear them before indexing trunks.
+            bool dealer=DealerLot78.NearPlants124(origin+Vector2.one*(WorldData.Size*.5f),WorldData.Size*.75f);
+            if(dealer)for(int i=block.grove.Count-1;i>=0;i--){
+                var m=block.grove[i].pose;
+                if(DealerLot78.ClearPlants124(new Vector2(m.m03,-m.m23)))block.grove.RemoveAt(i);
+            }
             // Wild crowns over a sidewalk can be culled by StampMargins.
             // Keep placement order and geometry unchanged. Reconcile only
             // the orchard footprints appended above, after all filtering.
@@ -1066,7 +1069,7 @@ namespace Amherst
                 var local=(p-origin)*2;
                 int at=4*(1+Mathf.FloorToInt(local.x)+290*(1+Mathf.FloorToInt(local.y)));
                 var mask=tile.walkField;
-                if((mask==null||(mask[at+1]&1)==0&&mask[at+2]<65&&mask[at+3]<65)&&!GroundworkRoot(tile.ground,p-origin)&&!Rally21Root(p)&&!FortCleared(p))continue;
+                if((mask==null||(mask[at+1]&1)==0&&mask[at+2]<65&&mask[at+3]<65)&&!GroundworkRoot(tile.ground,p-origin)&&!Rally21Root(p)&&!FortCleared(p)&&(!dealer||!DealerLot78.ClearPlants124(p)))continue;
                 bool present=false;
                 foreach(var tree in block.grove){
                     if(tree.pose.m03!=p.x||tree.pose.m23!=-p.y)continue;
@@ -1281,12 +1284,13 @@ namespace Amherst
             WaterUpdate(cam);
             StandHomes(eye);Load13.Next(Load13.DrawHomes,ref t21);
             if(!testHideDistance)DrawSkyline(eye);Load13.Next(Load13.DrawSkyline,ref t21);
-            fleet.Reset();
+            fleet.Reset(eye);
+            sales124?.SubmitLots124(this,eye,planes);
             if(lotCar78.m33!=0)fleet.Add(Cars18.Muscle,lotCar78,Homecoming.BodyPaint78(lotPaint78),false,false,0,eye,planes);
             DrawGarageParking(eye);
             DrawTransit(eye);
             if(car10Feed!=null){passing.Clear();passing.AddRange(car10Feed);}
-            foreach(var car in passing)if(car.own)fleet.Under14(car.pose,Body14.Named(model14.name));else fleet.Add(car.type,car.pose,car.paint,!car.parked,car.braking,car.travel,eye,planes,car.dent,car.flat,car.lift,car.rack79);
+            foreach(var car in passing)if(car.own)fleet.Under14(car.pose,Body14.Named(model14.name));else fleet.Add(car.type,car.pose,car.paint,!car.parked,car.braking,car.travel,eye,planes,car.dent,car.flat,car.lift,car.rack79,car.cars128Id);
             Load13.Next(Load13.DrawCars,ref t21);
             Lots10Draw(eye);Load13.Next(Load13.DrawLots,ref t21);
             foreach(var kv in active){

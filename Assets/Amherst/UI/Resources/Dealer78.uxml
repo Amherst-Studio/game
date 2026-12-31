@@ -5,10 +5,14 @@
             <ui:Label name="name78" class="title" />
             <ui:Label name="price78" />
             <ui:Label name="stats78" />
+            <ui:Label name="versus124" />
             <ui:Button name="model78" text="NEXT CAR" />
+            <ui:Button name="compare124" />
             <ui:Button name="paint78" />
             <ui:Button name="sit78" />
             <ui:Button name="drive78" text="TEST DRIVE    /    3 MIN    /    $500 DEPOSIT" />
+            <ui:Button name="trade124" />
+            <ui:Button name="sell124" text="SELL" />
             <ui:Button name="buy78" class="primary" />
             <ui:Label name="said78" />
             <ui:Label name="close-hint" />

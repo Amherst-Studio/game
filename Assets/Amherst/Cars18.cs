@@ -7,9 +7,7 @@ using UnityEngine.Rendering;
 
 namespace Amherst
 {
-    // The cars of the town, packed by town/vehicles/fleet.py of the workspace into StreamingAssets/Cars18/fleet.bytes:
-    // ready-made models (Credits.txt) with a texture sheet for all that is not paint, and models of our own, with everything the game must know about each: axles, lamps, seats,
-    // steering wheel, doors. Adding a car: add it to CARS there, to Count and Share here, and to tune18Kind (Tune18.cs).
+    // Both street packs use the fleet palette. Axles, lamps, seats and hinge ranges travel with each model.
     [Serializable] public sealed class Cars18Piece
     {
         public string part,seat,kind;            // door_fl, driver, turn or slide; the last piece is the steering wheel
@@ -24,6 +22,7 @@ namespace Amherst
     [Serializable] public sealed class Cars18Body
     {
         public string name;
+        public int price124;
         public float width,length;               // half sizes, without the mirrors
         public float height,radius,tread,track,front,back,wheelSize,floor,roofInside;
         public bool own;                         // a livery of its own: taxi, police
@@ -47,17 +46,22 @@ namespace Amherst
 
     public static partial class Cars18
     {
-        public const int Town=13,Count=16;    // Count: places; the last three are the rally cars (Rally21Cars.cs), never in traffic
+        // The first file ends at 12. Rally IDs 13 through 15 stay reserved even without the rally file.
+        public const int Town=13,Juniper124=16,Granite124=17,Orchard124=18,Count=19;
         public const int Sedan=0,Wagon=1,Hatchback=2,Pickup=3,Muscle=4,Suv=5,Van=6,Taxi=7,Police=8,Sedan2=9,Ambulance=10,BoxTruck=11,
             WhiteSedan=12;                          // a friend's; not in traffic, one stands in the town centre (Lots10.cs)
         // Of a hundred cars on a New England road, and of a hundred parked ones.
-        static readonly int[] Share={18,8,14,12,0,24,4,1,0,14,1,4,0},Resting={19,8,17,7,0,28,3,0,0,18,0,0,0},
+        static readonly int[] Share={18,6,14,7,0,15,4,1,0,14,1,4,0,0,0,0,9,5,2},
+            Resting={19,6,17,4,0,18,3,0,0,18,0,0,0,0,0,0,10,3,2},
         // In the marked places of the map, which are 4.86 m long and so too short for the long ones.
-            Marked={24,0,24,0,0,32,0,0,0,20,0,0,0};
+            Marked={24,0,24,0,0,21,0,0,0,20,0,0,0,0,0,0,11,0,0};
         static int Draw(int[] share,int seed){
             // The seeds come in even steps; mixed first, or some cars would never be drawn.
             uint h=unchecked((uint)seed*2654435761u);h^=h>>15;h=unchecked(h*2246822519u);h^=h>>13;
-            if(Every&&share==Share)return (int)(h%Town);
+            if(Every&&share==Share){
+                int id=(int)(h%(Town+Count-Juniper124));
+                return id<Town?id:id+Juniper124-Town;
+            }
             int n=(int)(h%100);
             for(int i=0;i<share.Length;i++)if((n-=share[i])<0)return i;
             return 0;
@@ -72,6 +76,14 @@ namespace Amherst
         public static int StandPaint(int id,in Matrix4x4 pose){
             int key=Key(pose);
             return key%3==0?6+key%5:key%3==1?id:(id+6)%12;
+        }
+
+        internal static float RowGap124(int type)=>type==Granite124?.928f:type>=Juniper124?.865f:.82f;
+        internal static Vector3 Passenger124(int type,int seat){
+            var p=V(Body(type).passenger);
+            if(seat==1)p.x=-p.x;
+            if(seat!=0)p.z-=RowGap124(type);
+            return p+new Vector3(0,.11f,-.04f);
         }
 
         static Cars18Head head;
@@ -97,9 +109,25 @@ namespace Amherst
             if(head==null){
                 head=JsonUtility.FromJson<Cars18Head>(text);
                 if(head.bodies==null||head.bodies.Length!=Town)throw new InvalidDataException("The car file does not hold "+Town+" cars");
+                Array.Resize(ref head.bodies,Count);
                 Merge21();
+                using var extra=Open124(true);
             }
             found=head;return input;
+        }
+        internal static BinaryReader Open124(bool readHeader){
+            var input=new BinaryReader(File.OpenRead(Path.Combine(Application.streamingAssetsPath,"Cars18/cars124.bytes")));
+            try{
+                if(input.ReadUInt32()!=0x47383143)throw new InvalidDataException("Unknown street car file");
+                int length=input.ReadInt32();
+                if(readHeader){
+                    var more=JsonUtility.FromJson<Cars18Head>(Encoding.UTF8.GetString(input.ReadBytes(length)));
+                    if(more.cells!=head.cells||more.bodies?.Length!=Count-Juniper124)
+                        throw new InvalidDataException("Wrong street car palette or count");
+                    more.bodies.CopyTo(head.bodies,Juniper124);
+                }else input.BaseStream.Seek(length,SeekOrigin.Current);
+                return input;
+            }catch{input.Dispose();throw;}
         }
         // The first three cells of the palette: paint, second colour, and a colour that stands out from the paint.
         public static void Coat(Color32[] cells,Color32 paint,Color32? second){

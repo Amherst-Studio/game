@@ -798,7 +798,7 @@ namespace Amherst
         internal bool Radar15MissionTalk=>
             missions13SaidLeft>0||missions13Offer>=0||missions13DoneUp||missions13SignLeft>0||
             (missions13!=null&&missions13.Question!=null);
-        internal Vector2 Radar15OwnCar=>street13Other?street13OwnMap:parked;
+        internal Vector2 Radar15OwnCar=>Summon124Moving?rideCar14.lane:street13Other?street13OwnMap:parked;
         internal Vector2 Radar15TargetMap{
             get{
                 if(target<0)return player;
@@ -816,7 +816,7 @@ namespace Amherst
             }
             return OwnName78;
         }
-        static readonly string[] Radar15FleetNames={"Sedan","Station wagon","Hatchback","Pickup","Pioneer V8","SUV","Van","Taxi","Police car","Sedan","Ambulance","Box truck","White sedan","Pippin","Vetta","Quabbin"};
+        static readonly string[] Radar15FleetNames={"Sedan","Station wagon","Hatchback","Pickup","Pioneer V8","SUV","Van","Taxi","Police car","Sedan","Ambulance","Box truck","White sedan","Pippin","Vetta","Quabbin","Juniper","Granite","Orchard"};
         internal bool Radar15CopMap(int i,out Vector2 map){
             map=default;
             if(street13Cops==null||(uint)i>=(uint)street13Cops.Length)return false;
@@ -831,7 +831,7 @@ namespace Amherst
         }
         internal bool Radar15FriendRide(out Vector2 map){
             map=default;
-            if(!live14||rideCar14==null||ride14==null||!ride14.Wanted||aboard14)return false;
+            if(!live14||rideCar14==null||ride14==null||!ride14.Wanted&&!summon124Active||aboard14)return false;
             map=rideCar14.lane;return true;
         }
     }
