@@ -94,6 +94,8 @@ namespace Amherst
         sealed class Film308 {
             readonly Transform[] joints,reference;
             readonly Quaternion[] previous,from,turned;    // turned: what each joint turned in the frame before
+            readonly Quaternion[] before;
+            readonly float[] naturalSnap;                // and its largest change of speed there
             readonly float[] natural;                    // each joint's own largest step in the source clips
             readonly Folk9Pose prior=new(),single=new();
             readonly Folk9Body actor;
@@ -125,6 +127,7 @@ namespace Amherst
                 this.actor=actor;joints=source.joints;
                 reference=new Transform[joints.Length];
                 previous=new Quaternion[joints.Length];from=new Quaternion[joints.Length];turned=new Quaternion[joints.Length];natural=new float[joints.Length];
+                before=new Quaternion[joints.Length];naturalSnap=new float[joints.Length];
                 for(int i=0;i<joints.Length;i++){
                     foreach(var bone in actor.joints)if(joints[i].name==bone.name){reference[i]=bone;break;}
                     if(!reference[i])throw new System.InvalidOperationException(joints[i].name);
@@ -132,7 +135,7 @@ namespace Amherst
             }
             internal void Sample(Folk9Pose pose,int state){
                 key=state;samples++;support=pose.Support();lead=null;
-                System.Array.Clear(natural,0,natural.Length);
+                System.Array.Clear(natural,0,natural.Length);System.Array.Clear(naturalSnap,0,naturalSnap.Length);
                 float weight=0;
                 for(int k=0;k<pose.count;k++){
                     var layer=pose.layers[k];
@@ -148,11 +151,18 @@ namespace Amherst
                         if(d<nearest){nearest=d;phase=old.phase;}
                     }
                     if(phase==layer.phase)continue;
-                    single.Begin(true,true);single.Add(layer.clip,phase,1);single.Apply(actor);
+                    float earlier=phase-(layer.phase-phase-(layer.clip.Loops?Mathf.Round(layer.phase-phase):0));
+                    earlier=layer.clip.Loops?Mathf.Repeat(earlier,1):Mathf.Max(0,earlier);
+                    single.Begin(true,true);single.Add(layer.clip,earlier,1);single.Apply(actor);
+                    for(int i=0;i<joints.Length;i++)before[i]=reference[i].localRotation;
+                    single.layers[0].phase=phase;single.Apply(actor);
                     for(int i=0;i<joints.Length;i++)from[i]=reference[i].localRotation;
                     single.layers[0].phase=layer.phase;single.Apply(actor);
-                    for(int i=0;i<joints.Length;i++)
-                        natural[i]=Mathf.Max(natural[i],Quaternion.Angle(from[i],reference[i].localRotation));
+                    for(int i=0;i<joints.Length;i++){
+                        var now=reference[i].localRotation;
+                        natural[i]=Mathf.Max(natural[i],Quaternion.Angle(from[i],now));
+                        naturalSnap[i]=Mathf.Max(naturalSnap[i],Quaternion.Angle(from[i]*Quaternion.Inverse(before[i]),now*Quaternion.Inverse(from[i])));
+                    }
                 }
                 prior.count=pose.count;
                 System.Array.Copy(pose.layers,prior.layers,pose.count);
@@ -164,6 +174,8 @@ namespace Amherst
             int told348;
             static string Leg348(in Folk9Foot f)=>
                 Move10F($"{(f.Planted?(f.OnToe?"down/toe":"down/heel"):f.Swing308?"swing":"free")}{(f.Missed308?"!":"")} raw={f.rawFlex321:F1} bend={f.flex321:F1} may={f.change347:F1} level={f.Level308:F3} settle={f.Settle335:F3} shoe={f.Ankle364.y:F3} clip={f.Raw370:F3}");
+            static string Snap433(in Folk9Foot f)=>
+                Move10F($"{(f.Planted?(f.OnToe?"toe":"heel"):f.Swing308?"swing":"free")}/{f.rawFlex321:F1}/{f.flex321:F1}");
             static Hand374 ReadHand374(BodySide arm){
                 if(arm.edge374.frame==Time.frameCount)
                     return new Hand374{w=arm.edge374.weight,raw=arm.edge374.rawFlex,bend=arm.edge374.flex};
@@ -185,8 +197,9 @@ namespace Amherst
                         var turn=q*Quaternion.Inverse(previous[i]);
                         float hit=frames>1?Quaternion.Angle(turned[i],turn):0;
                         turned[i]=turn;
-                        if(hit>6&&!joints[i].name.EndsWith("_Eye",System.StringComparison.Ordinal)){
+                        if(hit>6&&hit-naturalSnap[i]>4&&!joints[i].name.EndsWith("_Eye",System.StringComparison.Ordinal)){
                             snaps++;
+                            Debug.Log(Move10F($"play308 snap frame={frames} {joints[i].name} game={hit:F1} source={naturalSnap[i]:F1} speed={Quaternion.Angle(Quaternion.identity,turn):F1} clip={lead?.name} L {Snap433(soles348.left)}>{Snap433(game.anim124Floor.left)} R {Snap433(soles348.right)}>{Snap433(game.anim124Floor.right)} sink={soles348.sink347:F3}>{game.anim124Floor.sink347:F3}"));
                             if(hit>snap){snap=hit;snapJoint=joints[i];snapFrame=frames;}
                         }
                     }
