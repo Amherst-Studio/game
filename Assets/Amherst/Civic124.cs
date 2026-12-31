@@ -69,6 +69,7 @@ namespace Amherst
         abstract class Civic124Story:Quest84
         {
             protected abstract Civic124Line[] Lines{get;}
+            internal Civic124Line[] Face127Lines=>Lines;
             internal abstract Vector2 Seed{get;}
             protected abstract string Offer{get;}
             protected abstract string Choice{get;}
