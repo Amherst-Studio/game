@@ -7,13 +7,17 @@ namespace Amherst
         int mouse132LockedAt=-2;
         bool mouse132Captured,mouse132Blocked;
         // A window in a shared game can take input without pausing the world.
-        bool Mouse132Pointer=>!ready||preparingPlace31||active72||Intro30Covers||openingOn||cleanFrame||
+        bool Mouse132Page=>!ready||preparingPlace31||active72||Intro30Covers||openingOn||cleanFrame||
             page!=0||window16||typing||I5aKeyboardOpen||Actions.Blocked||up14||DealerUp78||Pad16.OverMenu||
             Switch30Mask||inspecting||Pad16.Lost||Echo17Host.Live!=null&&Echo17Host.Live.Asking||
-            InTalk36||Answers278||
+            InTalk36||
             event21!=null&&(event21.Now==Rally21Event.State.Card||event21.Now==Rally21Event.State.Results)||
             live23!=null&&(live23.Now==Live23.State.Card||live23.Now==Live23.State.Results)||
             Radio15InCabin&&(Actions.Held(Cmd.Radio)||Actions.Held(Cmd.RadioAlt)||Pad16.RadioHold);
+        bool Mouse132Pointer=>Mouse132Page||Answers278;
+        // A call or an offer on screen must not disarm the player. Only the answer rows keep the press.
+        bool Armed330=>Answers278&&Guns27Out&&!Mouse132Page&&missions13.State==Activities.State.Idle&&
+            Row278(Actions.Vector(Cmd.Pointer),Count278)<0;
 
         void Mouse132Sync(bool release=false){
             if(coop16ServerOn||Valley.Headless)return;
@@ -27,7 +31,7 @@ namespace Amherst
             }
             if(Cursor.visible!=free)Cursor.visible=free;
             // A click that dismissed a window must never become a shot or a punch.
-            if(free)mouse132Blocked=true;
+            if(free&&(release||!Application.isFocused||!Armed330))mouse132Blocked=true;
             else if(!Actions.Held(Cmd.Primary)&&!Actions.Held(Cmd.Fire)&&!Actions.Held(Cmd.PadFire))
                 mouse132Blocked=false;
             mouse132Captured=capture;

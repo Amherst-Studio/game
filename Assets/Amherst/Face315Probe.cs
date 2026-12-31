@@ -356,9 +356,9 @@ namespace Amherst
                     Save(cases[i].name+"-before");
                     const string words="I was wondering when you would get here. Come take a look.";
                     Face127Say(keys[i],rig.head,rig.head.position,words,"calm",duration:3,Face315Seat:Coop16Me);
-                    for(int n=1;n<=48;n++){
+                    for(int n=1;n<=84;n++){
                         yield return frame;
-                        if(i==0&&n<=40)Save($"frame-{n-1:D2}");
+                        if(i==0)Save($"frame-{n-1:D2}");
                     }
                     Save(cases[i].name+"-after");
                     Face315Check(Face315Error(rig,activePerson.head.position)<12&&
