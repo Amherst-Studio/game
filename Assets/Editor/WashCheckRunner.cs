@@ -18,7 +18,7 @@ namespace AmherstEditor
         static float began;
         static bool shot;
         static readonly ClubHatchParts.Model[] fleet=(ClubHatchParts.Model[])Enum.GetValues(typeof(ClubHatchParts.Model));
-        static int car;
+        static int car,blocked;
         static WashCheckRunner(){if(SessionState.GetBool(Session,false))Watch();}
         static void Watch(){
             limit=EditorApplication.timeSinceStartup+500;
@@ -45,24 +45,41 @@ namespace AmherstEditor
                     settings.backgroundBehavior=InputSettings.BackgroundBehavior.IgnoreFocus;
                     InputSystem.settings=settings;
                     keyboard=InputSystem.AddDevice<Keyboard>();
+                    if(SystemInfo.graphicsDeviceType!=UnityEngine.Rendering.GraphicsDeviceType.Null)step=25;
                 }
                 void Next(int value){began=Time.time;step=value;}
                 switch(step){
+                    case 25:
+                        Press(Key.Space);g.GarageView(site);Next(26);break;
+                    case 26:
+                        if(age<.65f)break;
+                        g.GarageViewAim(site);Next(27);break;
+                    case 27:
+                        if(age<1.8f)break;
+                        g.WashShot(site,"garage");
+                        if(++site<g.GarageViewCount){Next(25);break;}
+                        Debug.Log("WASH garage street views "+site);site=0;Next(0);break;
                     case 0:
                         Press(Key.Space);
                         g.GarageVisitWash(site);Next(12);break;
                     case 12:
-                        if(age<.95f)break;
+                        if(age<.35f)break;
+                        g.WashExterior(site);Next(23);break;
+                    case 23:
+                        if(age<.65f)break;
+                        g.WashShot(site,"front");
                         Debug.Log("WASH approach "+g.WashTestInfo(site));
                         Press(Key.W);Next(13);break;
                     case 13:
-                        if(age>6)throw new Exception("Approach blocked "+g.WashTestInfo(site));
-                        if(g.WashDistance(site)>g.WashSpeed*g.WashSpeed/15+.42f)break;
+                        if(age>6){
+                            Debug.Log("WASH FAIL approach "+site+" "+g.WashTestInfo(site));g.WashProbe(site,"approach");blocked++;Next(24);break;
+                        }
+                        if(g.WashDistance(site)>g.WashSpeed*g.WashSpeed/23+.32f)break;
                         Debug.Log("WASH brake "+g.WashTestInfo(site));
                         Press(Key.S,Key.Space);Next(14);break;
                     case 14:
                         if(age<1.5f&&g.WashSpeed>.9f)break;
-                        Press(Key.Space);g.WashTestSetup(site);g.WashFrame(site,true);Next(15);break;
+                        Press(Key.Space);g.WashTestSetup(site,site==3);g.WashFrame(site,true);Next(15);break;
                     case 15:
                         if(age<1.2f)break;
                         g.WashShot(site,"dirty");g.WashFrame(site);Next(1);break;
@@ -72,7 +89,7 @@ namespace AmherstEditor
                         g.WashShot(site,"before");shot=false;Press(Key.E,Key.Space);Next(2);break;
                     case 2:
                         if(age<.2f)break;
-                        if(!g.WashTestActive)throw new Exception("E failed "+g.WashTestInfo(site));
+                        if(!g.WashTestActive){Debug.Log("WASH FAIL E "+site+" "+g.WashTestInfo(site));blocked++;Next(24);break;}
                         Press(Key.Space);Next(3);break;
                     case 3:
                         if(!shot&&age>.59f){shot=true;g.WashShot(site,"foam");}
@@ -83,7 +100,17 @@ namespace AmherstEditor
                     case 16:
                         if(age<.5f)break;
                         g.WashShot(site,"clean");
-                        if(++site<2){Next(0);break;}
+                        Press(Key.W);Next(22);break;
+                    case 22:
+                        if(age>6){
+                            Debug.Log("WASH FAIL exit "+site+" "+g.WashTestInfo(site));g.WashProbe(site,"exit");blocked++;Next(24);break;
+                        }
+                        if(!g.WashExited(site))break;
+                        Debug.Log("WASH EXIT "+site+" "+g.WashTestInfo(site));Next(24);break;
+                    case 24:
+                        Press(Key.Space);
+                        if(++site<g.WashCount){Next(0);break;}
+                        if(blocked>0)throw new Exception("Blocked lanes "+blocked);
                         site=0;g.GarageVisitWash(site,0);Next(4);break;
                     case 4:
                         if(age<1.3f)break;
@@ -115,9 +142,11 @@ namespace AmherstEditor
                     case 11:
                         if(age<6.5f)break;
                         if(!g.WashMeshPainted(true)||!g.WashTestDone)throw new Exception("Polish failed "+g.WashTestInfo(0));
+                        g.WashEndPictures();
                         Debug.Log("WASH PASS Coupe mesh polish, gouges and bent panels preserved");
                         Next(17);break;
                     case 17:
+                        Time.captureDeltaTime=.1f;
                         if(car>=fleet.Length){
                             Debug.Log("WASH PASS "+car+" models through service");
                             Finish(0);break;

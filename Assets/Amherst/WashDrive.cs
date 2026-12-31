@@ -21,23 +21,26 @@ namespace Amherst
 
     public sealed partial class Homecoming
     {
-        // Forecourt positions offset from the solid surveyed buildings. Each open
-        // frame straddles an apron. No teleport, automatic braking or lane capture.
+        // Surveyed lane centres in east/south metres. The buildings, equipment
+        // and wall collisions stream with the town. Only the jets live here.
         sealed class WashSite
         {
             internal readonly string name;
             internal readonly Vector2 point;
-            internal readonly float yaw;
-            internal Transform root,gantry;
-            internal Mesh shell,arch,exitSign;
+            internal readonly float yaw,halfLength;
+            internal Transform root;
             internal ParticleSystem jets;
-            internal WashSite(string name,float x,float y,float yaw){
-                this.name=name;point=new Vector2(x,y);this.yaw=yaw;
+            internal WashSite(string name,float x,float y,float yaw,float halfLength){
+                this.name=name;point=new Vector2(x,y);this.yaw=yaw;this.halfLength=halfLength;
             }
         }
         readonly WashSite[] washSites={
-            new("Valley Wash",-1694.4f,2661.5f,-5),
-            new("Riverbend Wash",-7122.8f,5500.2f,103)
+            new("Valley Wash",-1662.1326f,2646.5136f,147.4645f,6.35f),
+            new("Riverbend Wash",-7152.1448f,5490.3786f,256.8215f,16.93f),
+            new("Valley Tunnel",-1704.9125f,2676.3437f,171.7038f,14.23f),
+            new("Valley Self Service",-1697.7696f,2621.3979f,171.7292f,4.88f),
+            new("Valley Self Service",-1693.2273f,2620.7376f,171.7292f,4.88f),
+            new("Valley Wash",-1658.4729f,2644.1806f,147.4641f,6.35f)
         };
         const float WashSeconds=6;
         WashSite washRunning;
@@ -120,11 +123,13 @@ namespace Amherst
             WashLayer(washRunning!=null?soil*(1-Mathf.InverseLerp(2,5,washClock)):soil);
             WashSite near=null;
             bool inBay=false;
+            float closest=float.MaxValue,remaining=0;
             foreach(var s in washSites){
                 float d=(player-s.point).sqrMagnitude;
-                if(d>14*14)continue;
-                near=s;
+                if(d>closest||d>(s.halfLength+5)*(s.halfLength+5))continue;
                 var p=s.root.InverseTransformPoint(chassis.position);
+                if(Mathf.Abs(p.x)>2.1f)continue;
+                near=s;closest=d;remaining=Mathf.Abs(p.z);
                 inBay=Mathf.Abs(p.x)<.94f&&Mathf.Abs(p.z)<1.65f&&Mathf.Abs(p.y)<2.6f&&
                     Mathf.Abs(Vector3.Dot(chassis.transform.forward,s.root.forward))>.94f;
             }
@@ -164,7 +169,7 @@ namespace Amherst
             if(Time.time<washNextHint||velocity>8)return;
             washNextHint=Time.time+2;
             Tell(stopped?Pad16Hints.Either("{Interact} Wash and polish   /   Free","{Interact} Wash and polish   /   Free"):
-                near.name+"   /   Center the car and stop",2.1f);
+                near.name+(remaining>1.65f?"   /   "+Mathf.CeilToInt(remaining)+" m to center":"   /   Center the car and stop"),2.1f);
         }
 
         // A light side rub reaches .58 in Dent201Paint. Keep deeper gouges,
@@ -283,20 +288,19 @@ namespace Amherst
             var s=washRunning;
             if(s!=null){
                 if(s.jets)s.jets.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
-                if(s.gantry)s.gantry.localPosition=new Vector3(0,0,-3.7f);
+
             }
             washRunning=null;washClock=0;washNextHint=Time.time+2;
         }
         void WashSpray(WashSite s,float dt){
             float along=-3.7f*Mathf.Cos(Mathf.PI*Mathf.Min(3,washClock*.5f));
-            s.gantry.localPosition=new Vector3(0,0,along);
             washEmit+=dt*750;
             int n=Mathf.Min(128,(int)washEmit);washEmit-=Mathf.Floor(washEmit);
             for(int i=0;i<n;i++){
                 float side=i%2==0?-1:1;
                 bool top=i%3==0;
                 float r=Valley.Hash01(i,Time.frameCount);
-                var start=top?new Vector3(3*r-1.5f,3.44f,along):new Vector3(side*1.96f,.48f+r*2,along);
+                var start=top?new Vector3(2.5f*r-1.25f,2.4f,along):new Vector3(side*1.27f,.39f+r*1.82f,along);
                 float scatter=Valley.Hash01(i+71,Time.frameCount);
                 start.z+=scatter*.53f-.265f;
                 start+=(top?Vector3.down:Vector3.left*side)*(.24f*Valley.Hash01(i+193,Time.frameCount));
@@ -313,68 +317,6 @@ namespace Amherst
         void WashBuild(WashSite s){
             s.root=new GameObject(s.name).transform;
             s.root.SetPositionAndRotation(data.World(s.point),Quaternion.Euler(0,s.yaw,0));
-            var ink=Resources.Load<Material>(Props32Path+"Circuit");
-            var shell=new Live23.Shape();
-            var arch=new Live23.Shape();
-            foreach(int side in new[]{-1,1}){
-                var tint=s==washSites[0]?Live23.Ink.Blue:Live23.Ink.Green;
-                void Box(float x,float y,float z,float w,float h,float d,Live23.Ink color)=>
-                    shell.Box(new Vector3(x,y,z),new Vector3(w,h,d),color);
-                // High pressure lines, guide tracks and service cabinet.
-                Box(side*2.43f,4.08f,0,.34f,.56f,9.8f,tint);
-                Box(side*2.6f,4.16f,0,.025f,.065f,9.8f,Live23.Ink.White);
-                Box(side*2.61f,4,0,.025f,.047f,9.8f,Live23.Ink.Yellow);
-                Box(side*2.06f,3.75f,0,.12f,.12f,9.2f,Live23.Ink.Grey);
-                Box(side*2.27f,3.3f,0,.075f,.075f,9.2f,Live23.Ink.Blue);
-                Box(side*2.27f,3.16f,0,.065f,.065f,9.2f,Live23.Ink.Grey);
-                Box(side*2.43f,1.03f,-side*1.28f,.42f,2.05f,1.55f,tint);
-                Box(side*2.66f,1.12f,-side*1.28f,.06f,1.64f,1.29f,Live23.Ink.White);
-                for(int vent=0;vent<6;vent++)
-                    Box(side*2.697f,.5f+vent*.053f,-side*1.28f,.018f,.032f,.93f,Live23.Ink.Black);
-                Box(side*2.702f,1.54f,-side*1.28f,.026f,.35f,.54f,Live23.Ink.Black);
-                Box(side*2.72f,1.58f,-side*1.28f,.024f,.12f,.34f,Live23.Ink.Green);
-                Box(side*2.41f,3.74f,0,.24f,.12f,9.6f,Live23.Ink.Black);
-                Box(side*2.43f,4.41f,0,.36f,.11f,9.8f,Live23.Ink.White);
-                var cabinet=s.root.gameObject.AddComponent<BoxCollider>();
-                cabinet.center=new Vector3(side*2.45f,.98f,-side*1.28f);
-                cabinet.size=new Vector3(.48f,2.2f,1.55f);
-                for(int i=-1;i<=1;i++){
-                    var post=s.root.gameObject.AddComponent<BoxCollider>();
-                    post.center=new Vector3(side*2.43f,1.87f,4.5f*i);
-                    post.size=new Vector3(.43f,4.28f,.48f);
-                    Box(side*2.43f,1.57f,4.5f*i,.27f,4.7f,.31f,Live23.Ink.Grey);
-                    Box(side*2.43f,.28f,4.5f*i,.44f,1.46f,.49f,Live23.Ink.Black);
-                    Box(side*2.43f,.87f,4.5f*i,.45f,.16f,.50f,Live23.Ink.Yellow);
-                }
-                Box(0,4.08f,side*4.78f,4.85f,.72f,.2f,tint);
-                Box(0,3.68f,side*4.78f,4.85f,.08f,.2f,Live23.Ink.White);
-                float Rise(float z){
-                    var point=s.root.TransformPoint(new Vector3(side*1.66f,0,z));
-                    return data.Height(new Vector2(point.x,-point.z))-point.y;
-                }
-                float back=Rise(-4.6f),front=Rise(4.6f);
-                var slope=Quaternion.Euler(Mathf.Atan2(back-front,9.2f)*Mathf.Rad2Deg,0,0);
-                shell.Box(new Vector3(side*1.66f,.04f+(back+front)*.5f,0),new Vector3(.115f,.115f,9.2f),Live23.Ink.Yellow,slope);
-                Box(side*1.52f,.05f+Rise(0),0,.18f,.115f,.44f,Live23.Ink.White);
-                arch.Box(new Vector3(side*2.08f,1.97f,0),new Vector3(.19f,3.24f,.3f),Live23.Ink.Yellow);
-                for(int i=0;i<7;i++)
-                    arch.Box(new Vector3(side*1.96f,.54f+i*.41f,0),new Vector3(.13f,.13f,.18f),Live23.Ink.Black);
-            }
-            for(int i=-4;i<=4;i++)shell.Box(new Vector3(0,4.32f,i),new Vector3(4.8f,.08f,.95f),Live23.Ink.Grey);
-            shell.Words("CAR WASH",new Vector3(0,4.08f,-4.89f),4,.44f,Live23.Ink.White);
-            arch.Box(new Vector3(0,3.54f,0),new Vector3(4.32f,.18f,.3f),Live23.Ink.Yellow);
-            Transform Fit(Mesh mesh){
-                var t=Node78(s.root,mesh.name,Vector3.zero);
-                t.gameObject.AddComponent<MeshFilter>().sharedMesh=mesh;
-                t.gameObject.AddComponent<MeshRenderer>().sharedMaterial=ink;
-                return t;
-            }
-            Fit(s.shell=shell.Mesh("Wash canopy"));
-            var exit=new Live23.Shape();
-            exit.Words("CAR WASH",new Vector3(0,4.08f,-4.89f),4,.44f,Live23.Ink.White);
-            Fit(s.exitSign=exit.Mesh("Wash sign")).localRotation=Quaternion.Euler(0,180,0);
-            s.gantry=Fit(s.arch=arch.Mesh("Travelling rinse arch"));
-            s.gantry.localPosition=new Vector3(0,0,-3.7f);
             var spray=Node78(s.root,"Foam and rinse",Vector3.zero);
             spray.gameObject.SetActive(false);
             s.jets=spray.gameObject.AddComponent<ParticleSystem>();
@@ -389,9 +331,6 @@ namespace Amherst
         internal void WashDispose(){
             foreach(var s in washSites){
                 if(s.root)Destroy(s.root.gameObject);
-                if(s.shell)Destroy(s.shell);
-                if(s.exitSign)Destroy(s.exitSign);
-                if(s.arch)Destroy(s.arch);
             }
             foreach(var d in washSpots)if(d)Destroy(d.gameObject);
             foreach(var r in washRubs)if(r)Destroy(r.gameObject);
