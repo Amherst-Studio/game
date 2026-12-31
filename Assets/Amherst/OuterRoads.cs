@@ -86,6 +86,7 @@ namespace Amherst {
             var origin=WorldData.Origin(tile.cell);
             var page=tile.ground;
             var pixels=tile.pixels;
+            bool westDrive=tile.cell.x==-8&&tile.cell.y==-5;
             const int side=WorldData.Pixels;
             for(int y=0;y<side;y++){
                 int i=y*side*4;
@@ -94,7 +95,14 @@ namespace Amherst {
                     // R is signed distance in 1/60 m, G concrete, B gravel.
                     // Leave the blended fringe and unowned samples untouched.
                     if(page[g]<=135||page[g+3]<128||page[g+1]>=128||page[g+2]>=128)continue;
-                    if(pixels[i+3]==2||pixels[i]!=146||pixels[i+1]!=155||pixels[i+2]!=67)continue;
+                    if(pixels[i+3]==2)continue;
+                    if(pixels[i]!=146||pixels[i+1]!=155||pixels[i+2]!=67){
+                        // Survey drive 818 has a blend of the old grass tint
+                        // across its mouth. Only replace loose readings in its
+                        // interior, at least two metres from the surveyed edge.
+                        if(!westDrive||x<206||x>=222||y<65||y>=75||page[g]!=255||pixels[i+3]!=5)continue;
+                        if(pixels[i+1]<=pixels[i+2]*1.35f&&pixels[i]<=pixels[i+2]*1.46f)continue;
+                    }
                     if(!whole&&!Inside(origin.x+x*.5f+.25f,origin.y+y*.5f+.25f))continue;
                     pixels[i]=76;pixels[i+1]=77;pixels[i+2]=78;
                 }
