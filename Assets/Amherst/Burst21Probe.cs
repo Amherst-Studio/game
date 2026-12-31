@@ -68,13 +68,10 @@ namespace Amherst {
                 }
             }
         }
-        // Everything the near trees come to: the far lists of each kind, the batches of the old meshes, the shadow casters.
+        // Everything the near trees come to: the far lists of each kind.
         List<Matrix4x4[]> Trees21Now(){
             var all=new List<Matrix4x4[]>();
             if(kinds18!=null)foreach(var k in kinds18)all.Add(k.far.ToArray());
-            var keys=new List<int>(visible.Keys);keys.Sort();
-            foreach(int key in keys)all.Add(visible[key].ToArray());
-            foreach(var list in casters)all.Add(list.ToArray());
             return all;
         }
         void Same21(Matrix4x4[] a,Matrix4x4[] b,Score21 s,bool near,Vector3 eye){
@@ -119,7 +116,7 @@ namespace Amherst {
             foreach(var p in clip)if(On21(p.x*x+p.y*y+p.z*z+p.w,0))return true;
             return false;
         }
-        // Every limit GatherGrove, GroveOne, Flora13Add and AddCaster know, for the record this pose was made from.
+        // Every limit GatherGrove, GroveOne and Flora13Add know, for the record this pose was made from.
         bool NearLimit21(in Matrix4x4 m,Vector3 eye){
             foreach(var block in active.Values)foreach(var tree in block.grove){
                 var t=tree.pose;
@@ -132,8 +129,6 @@ namespace Amherst {
                     continue;
                 }
                 if(Gone21(NearSize21,flat)||On21(level,Math.Sqrt(tree.close2))||On21(level,Math.Sqrt(tree.middle2)))return true;
-                double f=Math.Max(0,Math.Min(1,-(dx*castSweep.x+dz*castSweep.y)*inverseSweep)),x=dx+f*castSweep.x,z=dz+f*castSweep.y;
-                if(On21(flat,128)||On21(Math.Sqrt(x*x+z*z),128)||On21(flat,50+Mathf.Repeat(t.m03*.53f+t.m23*1.3f,15)))return true;
             }
             return false;
         }
@@ -173,7 +168,7 @@ namespace Amherst {
         }
         static bool At21(in Matrix4x4 a,in Matrix4x4 b)=>Mathf.Abs(a.m03-b.m03)<.001f&&Mathf.Abs(a.m23-b.m23)<.001f;
         static double Ms21(long from)=>(Stopwatch.GetTimestamp()-from)*1000.0/Stopwatch.Frequency;
-        void Fresh21(){PrepareGrove();foreach(var list in visible.Values)list.Clear();}
+        void Fresh21()=>PrepareGrove();
         // Between two frames. Draw starts by clearing all these lists, so nothing of this is left; the crowns are drawn twice once.
         internal void Compare21(Camera cam,Score21 s){
             bool was=Burst21.On;var eye=cam.transform.position;

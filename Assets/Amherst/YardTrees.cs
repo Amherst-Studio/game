@@ -27,7 +27,6 @@ namespace Amherst {
             trim=(models.Count-trimStart)/6+1;
             for(int detail=0;detail<3;detail++){
                 var kit=Canopy.Grow(variety,detail>0,detail==2,pruned,false,liftLevels[level]);
-                visible[models.Count]=new List<Matrix4x4>(12);
                 models.Add(kit.wood);models.Add(kit.leaves);
             }
             liftSlots.Add(key,trim);

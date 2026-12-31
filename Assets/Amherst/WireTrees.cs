@@ -52,18 +52,7 @@ namespace Amherst {
                 bool stair=i==7; // Reserved for the pine over 7761, not a wire clearance.
                 var kit=Canopy.Grow(varieties[i],detail>0,detail==2,!stair,stair);
                 if(detail==0)trainedHeight[i]=kit.leaves.bounds.max.y;
-                visible[models.Count]=new List<Matrix4x4>(12);
                 models.Add(kit.wood);models.Add(kit.leaves);
-            }
-        }
-        // Every trimmed tree has a ready-made model (Pick13), so this is reached only if those could not be loaded.
-        Shown18 wireShown;
-        void RenderTrimmed(int mesh,int count){
-            if(!wireShown)wireShown=Shown18.New("Trimmed trees",transform);
-            var cast=(mesh-trimStart)%6==4?ShadowCastingMode.Off:ShadowCastingMode.On;
-            for(int i=0;i<count;i++){
-                wireShown.Put(models[mesh],bark,buffer[i],0,cast);
-                wireShown.Put(models[mesh+1],foliage,buffer[i],0,cast);
             }
         }
         // Choose the trimmed variant only where an ordinary crown could
