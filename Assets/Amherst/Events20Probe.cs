@@ -359,6 +359,24 @@ namespace Amherst
             line(game.StreetCash>=cash0+60&&host.Events16RepNow<rep0,"protest bribe outcome",game.StreetCash+" "+host.Events16RepNow);
             yield return ProbeGone(host,line,"protest bribe");
 
+            const int protest=Events16Host.Events20Protest;
+            const Events16Host.Prize bribe=Events16Host.Prize.Complete,heckle=Events16Host.Prize.Heckle;
+            line(Events16Host.Scene128Ending(protest,0,bribe)&&Events16Host.Scene128Ending(protest,1,bribe)&&
+                !Events16Host.Scene128Ending(protest,2,bribe)&&Events16Host.Events16Reward(protest,bribe,1,null)==60,
+                "host accepts either bribe for $60","protest");
+            line(Events16Host.Scene128Ending(protest,0,heckle)&&!Events16Host.Scene128Ending(protest,1,heckle)&&
+                Events16Host.Events16Reward(protest,heckle,1,null)==10&&!Events16Host.Scene128Ending(Events16Host.Events20Tow,1,bribe),
+                "heckle and tow still require phase zero","protest");
+            yield return ProbeStart(game,host,protest,line,"march bribe",common);
+            yield return ProbeHop(game,host.Events16MarkNow,true,10f);
+            yield return ProbeTap(host);
+            line(host.Events16PhaseNow==1,"carrying the sign",host.Events16PhaseNow.ToString());
+            cash0=game.StreetCash;
+            yield return ProbeHop(game,host.Events20SuitAt,true,5f);
+            yield return ProbeTap(host);
+            yield return ProbeGone(host,line,"march bribe");
+            line(game.StreetCash==cash0+60,"march bribe paid once",game.StreetCash+" "+cash0);
+
             // Outcome E: Start a fight -> police stars raised, -rep, ends cleanly.
             yield return ProbeStart(game,host,Events16Host.Events20Protest,line,"protest fight",common);
             rep0=host.Events16RepNow;

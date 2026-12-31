@@ -10,6 +10,7 @@ namespace Amherst
             q[37-Quest84First]=new PhotoOdd84();
             q[38-Quest84First]=new WrestleOdd84();
             q[39-Quest84First]=new UfoOdd84();
+            q[Lord124Kind-Quest84First]=new Lord124();
         }
 
         static readonly string[] namesOdd84={"Valet","Hunter","Sound tech","Client","Challenger","Champion","Sky watcher","Husband"};
@@ -72,6 +73,7 @@ namespace Amherst
             SpeakOdd84();
         }
         void SpeakOdd84(){
+            if(events16Kind==Lord124Kind){Lord124Speak();return;}
             if(events16Kind<35||events16Kind>39||events16SayLeft<=0)return;
             // A quick answer can arrive before the greeting finishes.
             Voice76.Hush76(840370);
@@ -89,7 +91,8 @@ namespace Amherst
             Voice76.Play76(line,840370,2,head?head.position:data.World(at,1.6f+town.WalkLift(at)),follow:head);
         }
         partial void PoseOdd84(CastRig rig,int kind,int folk,byte role,byte act,float dt){
-            if(kind==35||kind==39)PoseCarsOdd84(rig,kind,folk,role,act,dt);
+            if(kind==Events16Host.Lord124Kind)Lord124Pose(rig,folk,act);
+            else if(kind==35||kind==39)PoseCarsOdd84(rig,kind,folk,role,act,dt);
             else if(kind==36||kind==38)PoseOddNight84(rig,kind,folk,role,act,dt);
             else if(kind==37&&act==1){
                 // Both dancers hold a ballroom frame through the side steps.

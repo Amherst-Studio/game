@@ -536,15 +536,16 @@ namespace Amherst
             bool active;
             int leader,stamp;
             double lastPicture,endedUntil;
+            public bool Scene128Closed=>!active&&endedUntil>0;
             public bool LedBy(int seat,double now)=>active&&leader==seat&&now-lastPicture<5;
             public void Leave(int seat,double now){
                 if(active&&leader==seat)End(now);
             }
             void End(double now){active=false;endedUntil=now+60;}
             public bool Accept(in Coop29Scene scene,double now){
-                if(active&&now-lastPicture>=5)End(lastPicture+5);
                 if(now<endedUntil||active&&leader!=scene.leader)return false;
                 if(scene.part==5){End(now);return true;}
+                endedUntil=0;
                 // A helper's stamp belongs to another clock. Reliable text and
                 // rewards must also survive overtaking by unreliable pictures.
                 if(scene.part!=1&&scene.part!=6)return true;
