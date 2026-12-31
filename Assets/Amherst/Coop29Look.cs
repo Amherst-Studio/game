@@ -21,12 +21,15 @@ namespace Amherst
 #if AMHERST_TESTS
             if(coop29ProbeOutfit>=0){outfit=coop29ProbeOutfit;styled=true;}
 #endif
-            uint dents=coop29Dents[touring?1:0];
+            uint dents=loaned78||Summon124Moving&&summon124Repair?0:
+                coop29Dents[(Summon124Moving?summon124Model==0:touring)?1:0];
             // Look's two spare bytes carry independent signed centimetres: the parked
             // personal car and the street car currently driven can both be visible.
             int own=styled?128:0;      // bit 7: somebody has dressed this traveler
-            if(Upgrades20.On&&upgrades20Book!=null)foreach(var c in upgrades20Book.cars)
-                if(c.own==OwnSlot78){own|=Mathf.RoundToInt(Upgrades20.Lift(c)*100)&127;break;}
+            if(Summon124Moving)paint=dealer126Coat;
+            else if(loaned78)paint=0;
+            float lift=Summon124Moving?dealer126Lift:Upgrades20.On?Upgrades20.Lift(Dealer126Parts(GarageSlot78)):0;
+            own|=Mathf.RoundToInt(lift*100)&127;
             int taken=Taken18?Mathf.RoundToInt(Upgrades20Lift*100)&255:0;
             if(prev.spare0==own&&prev.spare1==taken&&Coop29LookOf(seat,out int now)&&now==outfit&&prev.dents==dents&&
                 (prev.paint|prev.finish<<8|prev.glass<<16|prev.wheels<<24)==paint)return;
@@ -51,7 +54,10 @@ namespace Amherst
             g.lift=Mathf.Clamp((sbyte)(look.spare0<<1)>>1,-5,8)*.01f;
             g.takenLift=Mathf.Clamp((sbyte)look.spare1,-5,8)*.01f;
             if(old.paint!=look.paint||old.finish!=look.finish||old.glass!=look.glass||old.wheels!=look.wheels||old.dents!=look.dents)
+            {
                 g.shellFinish=-1;
+                if(summon124Peers[id]!=null)summon124Peers[id].view.shellFinish=-1;
+            }
             if(old.hair!=look.hair||old.coat!=look.coat||old.trousers!=look.trousers||old.pin!=look.pin||old.band!=look.band||((old.spare0^look.spare0)&128)!=0)
             {
                 g.coop29Style=false;
@@ -81,6 +87,11 @@ namespace Amherst
         }
         void Coop29FinishCar(Coop16Guest g,Transform model,bool coupeNow){
             var look=coop29Dressed[g.coop29Id]?coop29Looks[g.coop29Id]:default;
+            if(g.coop29Id==Coop16Me&&Summon124Moving){
+                look.dents=summon124Repair?0:coop29Dents[coupeNow?1:0];
+                look.paint=dealer126Coat&255;look.finish=(dealer126Coat>>8)&255;
+                look.glass=(dealer126Coat>>16)&255;look.wheels=(dealer126Coat>>24)&255;
+            }
             if(look.paint>0){
                 g.coat.SetColor("_BaseColor",Shops15Places.Paint[look.paint-1]);
                 g.coat.SetFloat("_Smoothness",look.finish==0?.3f:.5f);

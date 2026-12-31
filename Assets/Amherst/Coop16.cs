@@ -172,6 +172,7 @@ namespace Amherst
             Coop16Asleep();
             if(coop16==null)return;
             Talk132Clear();
+            if(summon124Active)Summon124End("Delivery canceled.",false);
             bool was=coop16On,guest=coop16Client;
             if(was&&!guest)for(int i=1;i<coop16Guests.Length;i++)Coop29Reap(i,coop16.Peers[i],true);
             if(was&&guest)Wreck31SaveKept();
@@ -276,6 +277,7 @@ namespace Amherst
                     if(kind==C16Roster&&(coop16.ReliableId<0||r.Left<8||r.Left>6+Net16Session.NameLength||r.Data[r.At]!=1))r.Ok=false;
                 }
                 if(r.Ok)switch(kind){
+                    case C16Dealer124:HearDealer124(from,r);break;
                     case Talk132Voice:Talk132HearVoice(from,r);break;
                     case Talk132State:Talk132HearState(from,r);break;
                     case Selfie132Kind:Selfie132Hear(from,r);break;
@@ -304,6 +306,7 @@ namespace Amherst
                     case C16FactionHit:case C16FactionMe:if(!fromHost)Factions28Hear(kind,from,r);break;
                     case C16FactionAsk:Factions28Hear(kind,from,r);break;
                     case C16Dogs81:HearDogs81(from,r);break;
+                    case C16Summon124:Summon124Hear(from,r);break;
                     case C16Broke30:Coop16HearBroke30(from,r);break;
 #if AMHERST_TESTS
                     case C16Probe:{

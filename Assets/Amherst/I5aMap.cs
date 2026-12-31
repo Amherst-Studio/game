@@ -86,6 +86,7 @@ namespace Amherst
             MapOpen31();
         }
         void I5aRide(){
+            if(summon124Active){page=0;Tell("Wait for your delivery first.");return;}
             if(Coop16Riding||aboard14){page=0;MenuCue76("error");Tell("Get out of the passenger seat to start a guided ride");return;}
             if(walking){
                 player=lastPose=parked;heading=parkedHeading;floor=parkFloor;walking=false;
@@ -229,11 +230,11 @@ namespace Amherst
                         var p=view.Project(meet14);
                         if(view.Inside(p,8)){I5aMark(p,10,Milk);I5aMark(p,7.5f,Red14);}
                     }
-                    if(rideCar14!=null&&ride14.Wanted&&!aboard14){
+                    if(rideCar14!=null&&(ride14.Wanted||summon124Active)&&!aboard14){
                         var p=view.Project(rideCar14.lane);
                         if(view.Inside(p,12)){
                             I5aMark(p,12.5f,Milk);
-                            I5aMark(p,11,friend14.paint.grayscale>.6f?friend14.tint:friend14.paint);
+                            I5aMark(p,11,summon124Active?AppColor14[4]:friend14.paint.grayscale>.6f?friend14.tint:friend14.paint);
                             I5aMark(p,11*.72f,Color.white,Icons14.Car);
                         }
                     }

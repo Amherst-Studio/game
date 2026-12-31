@@ -65,7 +65,8 @@ namespace Amherst
             int[] keys={VehicleHandling.Coupe,VehicleHandling.Roadster,Cars18.Muscle,
                 Cars18.Sedan,Cars18.Sedan2,Cars18.WhiteSedan,Cars18.Wagon,
                 Cars18.Pickup,Cars18.Suv,Cars18.Van,Cars18.Taxi,Cars18.Police,
-                Cars18.Ambulance,Cars18.BoxTruck,Rally21.Pippin,Rally21.Vetta,Rally21.Quabbin};
+                Cars18.Ambulance,Cars18.BoxTruck,Cars18.Juniper124,Cars18.Granite124,Cars18.Orchard124,
+                Rally21.Pippin,Rally21.Vetta,Rally21.Quabbin};
             foreach(int key in keys){
                 // Log each attempt. Only retry interference from an impact or
                 // a stretch with no moving traffic, never a mechanical failure.

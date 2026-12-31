@@ -127,7 +127,7 @@ namespace Amherst
                 else if(assembly!=0)obj.transform.SetParent(assembly==5?gtRim:rims[assembly-1],true);
                 Doors18.Keep(part.mesh);part.mesh.UploadMeshData(true);fascia.Add(part.mesh);
             }
-            town.Plate(root);CabinSky();
+            CabinSky();
             return root;
         }
         void Wheels(float dt){

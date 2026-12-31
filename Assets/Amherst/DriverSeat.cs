@@ -36,7 +36,18 @@ namespace Amherst {
 #endif
         // Prepare both sides of the door without changing vehicles or generating input.
         internal System.Collections.IEnumerator Hitch131Door(){
-            if(coop16ServerOn||Valley.Headless||activePerson==null||walking||!folk9On||folk9Library==null)yield break;
+            if(coop16ServerOn||Valley.Headless||activePerson==null||!folk9On||folk9Library==null)yield break;
+#if ENABLE_MONO
+            if(Rooms19Host.Live){
+                var rooms=Rooms19Host.Live;
+                rooms.Flight259Door(Move10Compile56);
+                yield return null;
+                Move10Compile56((Func<Rooms19Live,Rooms19Spot,int,Rooms19Guest>)Rooms19MakeGuest);
+                Move10Compile56((Action<Rooms19Guest,float>)Rooms19PoseGuest);
+                yield return null;
+            }
+#endif
+            if(walking)yield break;
 #if ENABLE_MONO
             Move10Compile56((System.Action<float,float,float>)Walk);
             Move10Compile56((System.Action<float,float,float>)Move10Walk);
