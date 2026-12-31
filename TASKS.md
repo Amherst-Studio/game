@@ -17,7 +17,6 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 
 | Task | Assigned Agent | Locked Files | Status |
 | --- | --- | --- | --- |
-| #294 Mechanic network | Codex | `Assets/Amherst/DealerSite78.cs`, `Assets/Amherst/GarageFabric.cs`, `Assets/Amherst/I5aMap.cs`, `Assets/Amherst/MechanicDrive.cs`, `Assets/Amherst/MechanicCheck.cs`, `Assets/Amherst/UI/Resources/Mechanic.uxml`, `Assets/Amherst/MechanicBay.cs`, `Assets/Amherst/MechanicBay.cs.meta`, `Assets/Amherst/MechanicDoor.cs`, `Assets/Amherst/MechanicDoor.cs.meta`, `Assets/Editor/MechanicCheckRunner.cs`, `Assets/Editor/ClubHatchBuild.cs`, `Assets/StreamingAssets/Amherst/garages.bin`, `Assets/StreamingAssets/Amherst/mechanics.json`, `Assets/StreamingAssets/Amherst/mechanics.json.meta` | In progress |
 | #126 asphalt126 | Codex | `Assets/Amherst/GroundPaving.cs` | In progress |
 | #128 arcade128 | Codex | `Assets/Amherst/Fabric.cs` | In progress |
 | #128 arcade-low | Codex | `Assets/Amherst/SolidWorld.cs` | In progress |
