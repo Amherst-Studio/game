@@ -97,12 +97,12 @@ public static class Alloc343Read
         }
         rawFiles.Sort(CompareCapturePaths);
 
-        int oldFrameCount=ProfilerUserSettings.frameCount;
+        int oldFrameCount=FrameCount;
         int historyBefore=ReadMaxHistoryLength(out bool hasMaxHistory);
         int requestedMax=ReadMaxAllowedFrameCount();
         try{
-            ProfilerUserSettings.frameCount=requestedMax;
-            int activeFrameCount=ProfilerUserSettings.frameCount;
+            FrameCount=requestedMax;
+            int activeFrameCount=FrameCount;
             int historyAfter=ReadMaxHistoryLength(out _);
             int historyLimit=historyAfter>0?historyAfter:activeFrameCount;
 
@@ -115,7 +115,7 @@ public static class Alloc343Read
             WriteReport(outPath,dir,oldFrameCount,requestedMax,activeFrameCount,hasMaxHistory,historyBefore,historyAfter,reports);
             Debug.Log("Alloc343Read: wrote "+outPath+" for "+reports.Count+" captures");
         }finally{
-            ProfilerUserSettings.frameCount=oldFrameCount;
+            FrameCount=oldFrameCount;
         }
     }
 
@@ -150,14 +150,15 @@ public static class Alloc343Read
         return -1;
     }
 
-    static int ReadMaxAllowedFrameCount(){
-        var field=typeof(ProfilerUserSettings).GetField("kMaxFrameCount",BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.Static);
-        if(field!=null&&field.FieldType==typeof(int)){
-            int v=(int)field.GetValue(null);
-            if(v>=300)return v;
-        }
-        return FallbackMaxFrameCount;
+    // The setting is internal to the Editor. Without it a capture keeps only the newest frames.
+    static System.Reflection.PropertyInfo FrameSetting=>typeof(ProfilerDriver).Assembly.GetType("UnityEditor.Profiling.ProfilerUserSettings")
+        ?.GetProperty("frameCount",BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.Static);
+    static int FrameCount{
+        get=>FrameSetting is {} setting?(int)setting.GetValue(null):-1;
+        set{if(value>0&&FrameSetting is {CanWrite:true} setting)setting.SetValue(null,value);}
     }
+
+    static int ReadMaxAllowedFrameCount()=>FallbackMaxFrameCount;
 
     static CaptureReport ReadCapture(string path,int historyLimit){
         var report=new CaptureReport{Name=CaptureName(path),FilePath=path};
