@@ -14,12 +14,30 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      # On a pull request this is the merged result, so it also covers what main already has.
+      # On PRs the first parent is the base branch. Do not let a PR raise its own force allowance.
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          fetch-depth: 2
           sparse-checkout: |
             scripts
             Assets/Amherst
-      - run: python3 scripts/check-rules.py
-      - run: python3 scripts/test-driving-rules.py
+            Assets/Editor
+            ProjectSettings
+      - name: Check Unity usage and driving limits
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            python3 scripts/check-rules.py --pull-request
+          else
+            python3 scripts/check-rules.py
+          fi
+          python3 scripts/test-driving-rules.py
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Execute the shared C# pedal and simulator tests
+        run: dotnet run --project scripts/DrivingTests.csproj --artifacts-path "$RUNNER_TEMP/driving"
+      - name: Check matching Play Mode and active traffic results
+        run: |
+          python3 scripts/driving-evidence.py
+          python3 scripts/test-driving-evidence.py

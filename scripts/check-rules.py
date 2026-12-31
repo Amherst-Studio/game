@@ -64,7 +64,90 @@ def matches(name, pattern, code):
     return len(re.findall(pattern, code))
 
 
+
+# Count actual output channels even in files named *Check or *Probe. The few
+# repeatable fixture writes must not turn into a second runtime controller.
+WHEEL_OUTPUTS = {
+    "VehicleWheelDrive": (1, 1, 0, 0),
+    "Handling": (1, 1, 5, 0),
+    "Drive10": (2, 2, 0, 1),
+    "Crash8Probe": (1, 1, 0, 1),
+    "PerformanceHandlingCheck": (1, 0, 0, 0),
+    "Props124Probe": (0, 0, 0, 1),
+    "Rag10Probe": (0, 0, 0, 1),
+    "Season22Probe": (0, 0, 0, 1),
+}
+# Only the player input adapter and named Editor fixtures can sample the controls.
+INPUT_LIMITS = {
+    "Handling": (4, 3), "Homecoming": (0, 1), "ClubHatchProbe": (0, 1),
+    "Switch30Probe": (2, 0), "ClubRaceCheck": (2, 0),
+    "FleetTrafficCheck": (3, 0), "DrivingSafetyCheck": (3, 2),
+}
+CHANNELS = ("motorTorque", "brakeTorque", "steerAngle", "rotationSpeed")
+WRITE = re.compile(r"\.\s*(" + "|".join(CHANNELS) + r")\s*(?:[-+*/%]?=(?!=)|\+\+|--)")
+
+def wheel_errors(path, source):
+    key = path.removeprefix("Assets/Amherst/").removesuffix(".cs")
+    samples, brakes = INPUT_LIMITS.get(key, (0, 0))
+    if "p1" in source:
+        if len(re.findall(r"\bp1(?:Gas|Turn|Hand)\s*\.\s*Sample\s*\(", source)) > samples:
+            yield f"{path}: extra player input writer. Use the existing input adapter."
+        if len(re.findall(r"\bp1MenuBrake\s*[-+*/]?=(?!=)", source)) > brakes:
+            yield f"{path}: extra service brake writer. Keep menu input separate from throttle."
+    writes = WRITE.findall(source)
+    if not writes:
+        return
+    limits = WHEEL_OUTPUTS.get(key, (0, 0, 0, 0))
+    for field, limit in zip(CHANNELS, limits):
+        if writes.count(field) > limit:
+            yield f"{path}: extra {field} writer. Send driver intent to the shared fixed step."
+
+
+def pedal_errors(files):
+    def compact(name):
+        return re.sub(r"\s+", "", files.get("Assets/Amherst/" + name + ".cs", ""))
+
+    for name, sample, brake in (
+        ("Handling", "pedals.Sample(gas,u,p1MenuBrake,Step)", "braking=pedals.Brake>0||handbrake&&!tune18.Rally"),
+        ("Vehicles13/Vehicle", "pedals.Sample(gas,u,0,dt)", "Braking=pedals.Brake>0||hand&&!T.Rally"),
+    ):
+        body = compact(name)
+        for token in (sample, brake, "pedals.Demand(", "if(pedals.Coasting)torque=0;"):
+            if body.count(token) != 1:
+                yield f"{name}.cs: keep one DrivePedals decision for service, direction and lift-off ({token})."
+        if re.search(r"(?:gas\*u|u\*gas|throttle\*u|u\*throttle)[<>]|reverseDelay", body):
+            yield f"{name}.cs: a rollback is not a request to change direction."
+    forces = compact("Handling").partition("voidP1Forces(")[2].partition("voidP1FinishDrive(")[0]
+    if len(re.findall(r"braking[&|^]?=(?!=)", forces)) != 2:
+        yield "Handling.cs: keep normal braking in DrivePedals and the existing burnout override separate."
+    if "if(pedals.Coasting&&!handbrake&&v>=DrivePedals.Stopped)" not in compact("Drivetrain"):
+        yield "Drivetrain.cs: engine braking must not overwrite a service brake."
+    if "if(!handbrake&&(!vehicleNative||settingsForVehicle.stability>0))" not in compact("Handling"):
+        yield "Handling.cs: the stability slider must also disable the slide torque cut."
+    if "if(vehicleNative||!Drive10On)return;" not in compact("Drive10"):
+        yield "Drive10.cs: keep legacy countersteering off native vehicles."
+    for path, body in files.items():
+        if path not in ("Assets/Amherst/Handling.cs", "Assets/Amherst/Vehicles13/Vehicle.cs"):
+            if "pedals" in body and re.search(r"\bpedals\s*\.\s*Sample\s*\(", body):
+                yield f"{path}: do not replace the shared pedal decision."
+        if path == "Assets/Amherst/PassengerHandlingCheck.cs":
+            body = body.replace("vehicleNative=oldNative;", "", 1)
+        if "vehicleNative" in body and path != "Assets/Amherst/VehicleWheelDrive.cs" and re.search(r"\bvehicleNative\s*=(?!=)", body):
+            yield f"{path}: only VehicleFit may select the native controller."
+
+
+def raised_limits(previous, current):
+    for name in DRIVING:
+        for path, value in current.get(name, {}).items():
+            if value > previous.get(name, {}).get(path, 0):
+                yield f"{path}: {name} allowance increased. Remove the new override."
+
+
 def driving_errors(files):
+    yield from pedal_errors(files)
+    for path, body in files.items():
+        yield from wheel_errors(path, body)
+
     def code(name):
         return re.sub(r"\s+", "", files.get("Assets/Amherst/" + name + ".cs", ""))
 
@@ -106,8 +189,8 @@ def git(*args):
 
 def count(commit, files):
     found = {name: {} for name in RULES}
-    paths = [p for p in git("ls-tree", "-r", "-z", "--name-only", commit, "Assets/Amherst").decode().split("\0")
-             if p.endswith(".cs") and (p == "Assets/Amherst/FleetRaceCheck.cs" or not re.search(r"(Probe|Check|Bench|Tour|TestSeam)\.cs$", p))]
+    paths = [p for p in git("ls-tree", "-r", "-z", "--name-only", commit, "Assets").decode().split("\0")
+             if p.endswith(".cs")]
     feed = "".join(f"{commit}:{p}\n" for p in paths).encode()
     data = subprocess.run(["git", "cat-file", "--batch"], input=feed, check=True, capture_output=True).stdout
     at = 0
@@ -117,7 +200,7 @@ def count(commit, files):
         text = data[end + 1:end + 1 + size].decode("utf-8", "replace")
         at = end + size + 2
         files[path] = driving_code(text)
-        if path == "Assets/Amherst/FleetRaceCheck.cs":
+        if path.startswith("Assets/Editor/") or re.search(r"(Probe|Check|Bench|Tour|TestSeam)\.cs$", path):
             continue
         text = re.sub(r"(?m)^\s*//.*$", "", text)
         for name, (pattern, _) in RULES.items():
@@ -134,6 +217,9 @@ def main():
     files = {}
     now = count(commit, files)
     violations = list(driving_errors(files))
+    if "--pull-request" in args:
+        previous = json.loads(git("show", f"{commit}^1:{STORE}"))
+        violations.extend(raised_limits(previous, json.loads(git("show", f"{commit}:{STORE}"))))
     for message in violations:
         print(message)
     if "--first" in args:
