@@ -26,7 +26,12 @@ namespace Amherst
             [NonSerialized] internal Line76 reply76;
         }
         [Serializable] internal sealed class Pack76 { public Line76[] lines; }
-        sealed class Mouth76 { public AudioSource source;public AudioLowPassFilter filter76;public Transform follow;public Line76 line;public int speaker,rank;public float until; }
+        sealed class Mouth76 {
+            public AudioSource source;public AudioLowPassFilter filter76;public Transform follow;public Line76 line;public int speaker,rank;public float until;
+            internal bool scene128Ambience;
+            internal float Scene128Gain=>line.gain*(rank<0?MixBus.AmbienceVolume*(Duck80?.58f:1):
+                scene128Ambience?MixBus.AmbienceVolume:Mathf.Max(.25f,MixBus.AmbienceVolume));
+        }
         static readonly Dictionary<(string,int),Line76> cast76=new Dictionary<(string,int),Line76>();
         static readonly Dictionary<string,float> heard76=new Dictionary<string,float>();
         static bool People76(Line76 l)=>l!=null&&l.voice>=200&&l.voice<340;
@@ -145,7 +150,7 @@ namespace Amherst
                 bool dull=closed||range>225;
                 if(dull)m.filter76.cutoffFrequency=closed?1550:Mathf.Lerp(9500,2400,Mathf.InverseLerp(225,2500,range));
                 if(m.filter76.enabled!=dull)m.filter76.enabled=dull;
-                m.source.volume=m.line.gain*(m.rank<0?MixBus.AmbienceVolume*(Duck80?.58f:1):Mathf.Max(.25f,MixBus.AmbienceVolume))*(closed?.38f:1)*(street&&loud&&m.rank==0?.28f:1);
+                m.source.volume=m.Scene128Gain*(closed?.38f:1)*(street&&loud&&m.rank==0?.28f:1);
             }
 #if AMHERST_TESTS
             ticks76+=System.Diagnostics.Stopwatch.GetTimestamp()-start76;frames76++;
@@ -222,13 +227,14 @@ namespace Amherst
             if(free==null)return false;
             Shut76(free);
             free.line=line;free.speaker=speaker;free.rank=rank;free.follow=follow;
+            free.scene128Ambience=Events16Host.Live?.Scene128Ambience(speaker)==true;
             free.until=Time.unscaledTime+.25f;
             var s=free.source;
             s.spatialBlend=radio76?0:1;
             free.filter76.enabled=crowd&&!radio76&&Homecoming.Game!=null&&Homecoming.Game.ClosedCar76;
             if(crowd)heard76[line.text]=Time.unscaledTime;
             s.transform.position=at;s.clip=line.clip;s.minDistance=line.near;s.maxDistance=reach;
-            s.volume=line.gain*(rank<0?MixBus.AmbienceVolume*(Duck80?.58f:1):Mathf.Max(.25f,MixBus.AmbienceVolume))*(free.filter76.enabled?.38f:1);
+            s.volume=free.Scene128Gain*(free.filter76.enabled?.38f:1);
             s.pitch=1;s.Play();
             if(line.voice<400&&speaker!=0&&speaker is not (>=2100 and <3000)&&(!radio76||follow||speaker==1))
                 Homecoming.Game?.Face127Say(face127Actor!=0?face127Actor:speaker,follow,at,line.text,line.group,s,take:line);

@@ -6,6 +6,112 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
+        int[] events128Peer;
+        IEnumerator Events128Deadline(){
+            events128Peer=new int[256];
+            float limit=Valley.Has("-coop16Join")?517:527;
+            while(Time.realtimeSinceStartup<limit)yield return null;
+            Coop16Check(false,"events128 exceeded pair deadline");
+            Coop16Done();
+        }
+
+        // Keep each peer's exact byte. A later checkpoint must not satisfy a missed one.
+        IEnumerator Events128Compare(int value,string label){
+            int part=++coop29Part;
+            Coop16Reached(value);
+            float until=Time.realtimeSinceStartup+24;
+            while(events128Peer[part]==0&&Time.realtimeSinceStartup<until)yield return null;
+            Coop16Check(events128Peer[part]==value+1,"events128 "+label,$"local={value} peer={events128Peer[part]-1}");
+        }
+
+        IEnumerator Events128Pair(){
+            stage46=Start46.Free;
+            missions13?.Still(550);
+            yield return Coop16Until(()=>Events16Host.Live&&Events16Host.Live.Events16FolkReadyNow,30);
+            Coop16Check(coop16Waited,"events128 ready");
+            if(!coop16Waited)yield break;
+            var h=Events16Host.Live;
+            // Use the same test site so streaming a distant district can't consume a timed turn.
+            var origin=new Vector2(660,-1045);
+            int[] kinds={40,43,46,49,53,56,59,62};
+            int[][] turns={
+                new[]{0,3,6,8,11},new[]{0,2,5,8,24,25},new[]{0,2,4,5},new[]{0,2,7,20,23},
+                new[]{0,2,5,8,11},new[]{0,4,20,21},new[]{0,2,3,8,11},new[]{0,3,6,20,23}
+            };
+            for(int run=0;run<kinds.Length;run++){
+                int k=kinds[run];
+                var q=Events16Host.Quest84Of(k);
+                h.PrepareRoad84();
+                Coop16Place(origin+Vector2.right*(coop16Client?190:-12),0);
+                Events16OnFoot();
+                yield return Coop16Wait(1);
+                yield return Events128Compare(k,"family");
+                if(!coop16Client){
+                    float grant=Time.realtimeSinceStartup+12;
+                    while(!h.Events16Active&&Time.realtimeSinceStartup<grant){
+                        if(Calm31&&!OccupiedOdd84()&&SceneRoom42(k,origin,Coop16Me)&&!Coop29ProbeLease()&&!Coop29Waiting(Coop29StartScene))
+                            h.Events16Begin(this,k,origin,0,true);
+                        yield return Coop16Wait(.25f);
+                    }
+                    Coop16Check(h.Events16KindNow==k,"events128 grant",q.Id);
+                }
+                yield return Events128Compare(k,"grant "+q.Id);
+                if(coop16Client){Coop16Place(origin+Vector2.right*12,0);Events16OnFoot();}
+                yield return Coop16Until(()=>h.Events16KindNow==k&&(!coop16Client||coop29Watching==0),15);
+                Coop16Check(coop16Waited,"events128 meeting",q.Id);
+                if(!coop16Waited)yield break;
+                h.EarnRoad84();
+                int before=StreetCash,receipts=0,paid=0;
+                void Receipt(int amount,string why){
+                    if(why==q.Title){receipts++;paid+=amount;}
+                }
+                StreetWallet.Changed+=Receipt;
+                try{
+                    for(int actor=0;actor<2;actor++){
+                        int body=h.Events128Body(this,actor);
+                        Coop16Check(body>=0&&body<=65535,"events128 actor",q.Id+" "+actor);
+                        yield return Events128Compare(body&255,q.Id+" body low "+actor);
+                        yield return Events128Compare((body>>8)&255,q.Id+" body high "+actor);
+                    }
+                    foreach(int phase in turns[run]){
+                        float until=Time.realtimeSinceStartup+30;
+                        int walked=-1;
+                        while(h.Events16Active&&h.Events16PhaseNow!=phase&&Time.realtimeSinceStartup<until){
+                            // Only the leader carries the scoop and walks the ridge.
+                            int p=h.Events16PhaseNow;
+                            if(!coop16Client&&walked!=p&&(k==49&&p is >=3 and <=6||k==56&&p is 2 or 3)){
+                                StandPond84(h.Events16MarkNow,origin);
+                                walked=p;
+                            }
+                            yield return null;
+                        }
+                        bool match=h.Events128Cast(k,phase);
+                        Coop16Check(match,"events128 phase and roles",q.Id+" "+phase);
+                        if(!match)yield break;
+                        yield return Events128Compare(h.Events16PhaseNow,q.Id+" phase");
+                        if(Events16Host.Scene128Ending(k,phase,Events16Host.Prize.Answer1))break;
+                        if(!coop16Client)continue;
+                        var point=h.Events128Station();
+                        StandPond84(point,point+Vector2.up);
+                        yield return Coop16Wait(.55f);
+                        yield return Coop16Until(()=>h.Events16NearNow.Length>0&&h.Events16Reach(this),5);
+                        Coop16Check(coop16Waited&&h.Events16PhaseNow==phase,"events128 guest prompt",q.Id+" "+phase);
+                        if(!coop16Waited||h.Events16PhaseNow!=phase)yield break;
+                        h.Events16ProbePress();
+                    }
+                    yield return Coop16Until(()=>!Coop29ProbeLease()&&!h.Events16Active&&h.Done84(k)&&receipts>0,20);
+                    yield return Coop16Wait(.6f);
+                    int expected=q.Reward(Events16Host.Prize.Answer1,0);
+                    Coop16Check(coop16Waited&&receipts==1&&paid==expected&&StreetCash-before==expected,
+                        "events128 paid once and closed",$"{q.Id} receipts={receipts} paid={paid} delta={StreetCash-before} expected={expected}");
+                    yield return Events128Compare(paid&255,q.Id+" reward");
+                }finally{StreetWallet.Changed-=Receipt;}
+                if(coop16Fails!=0)yield break;
+            }
+            yield return Coop16Wait(1);
+            Coop16Check(coop16On&&coop29Faults==0,"events128 pair stayed connected");
+        }
+
         // The common runner connects, checks transport and exercises leave/rejoin.
         IEnumerator Coop29SceneProbe(bool lead){
             if(!Valley.Testing||!Valley.Has("-amherstTest"))yield break;
@@ -174,6 +280,24 @@ namespace Amherst
         bool Coop29ProbeLease(){
             foreach(var lease in coop29Leases)if(lease.number!=0)return true;
             return false;
+        }
+    }
+
+    public sealed partial class Events16Host
+    {
+        internal int Events128Body(Homecoming game,int actor)=>Now84.Body(game,actor,events16Folk[actor].role);
+        internal bool Events128Cast(int kind,int phase){
+            int role=kind switch {43=>10,46=>30,56=>14,_=>20};
+            return events16LiveOn&&events16Kind==kind&&events16Phase==phase&&events16FolkN==2&&
+                events16Folk[0].on&&events16Folk[1].on&&events16Folk[0].role==role&&events16Folk[1].role==role+1;
+        }
+        internal Vector2 Events128Station(){
+            if(events16Phase==2&&Now84 is Season127Story show)return show.End(-1);
+            if(events16Kind==56&&events16Phase==4){
+                var f=WorldData.Direction(events16Prop[0].face);
+                return events16At+new Vector2(-f.y,f.x)*1.77f+f*1.14f;
+            }
+            return events16Mark;
         }
     }
 }

@@ -112,6 +112,10 @@ namespace Amherst {
                         if((key-new Vector2(117.24f,1601.51f)).sqrMagnitude<.001f)View133Base(built,origin,pane.t,width,i,vertices,paint);
                         if((key-new Vector2(-337.63f,1025.66f)).sqrMagnitude<.001f)pottery=true;
                         pane.fronts128Fitted=true;
+#if AMHERST_TESTS
+                        if(built.near&&ZFight179.Enabled)
+                            built.fronts128Fits.Record(cell,shop.key,new Vector2(center.x+shop.origin.x,shop.origin.y-center.y));
+#endif
                         break;
                     }
                 }
