@@ -16,7 +16,7 @@ namespace Amherst
         Rag10Body m10Doll;CastRig m10DollRig;
         bool Move10Limp=>Coop29Guest!=null?((Coop29Guest.flags&F16Down)!=0):m10Doll!=null;
         Quaternion m10RigTurn;
-        float m10Down,m10LimpTime,m10HitWait,m10CamBlend,m10CamYaw,m10CamRange,m10CamLift;
+        float m10Down,m10LimpTime,m10HitWait,m10CamYaw;
         Vector3 m10CamEye,m10CamLook,m10LookSpeed;
         readonly Vector3[] m10Free=new Vector3[Rag10Parts];readonly bool[] m10FreeSet=new bool[Rag10Parts];
         // Read by the probe.
@@ -50,10 +50,7 @@ namespace Amherst
             m10State=M10.Limp;m10Time=0;m10Vel=default;m10Vy=0;m10Speed=0;pace=0;runWeight=0;
             m10Down=m10LimpTime=0;m10Buffer=0;m10Last=player;
             for(int i=0;i<Rag10Parts;i++)m10FreeSet[i]=false;
-            m10CamYaw=yaw;m10CamEye=lens.transform.position;
-            // The ordinary camera may not have caught up with a jump across town yet.
-            if((m10CamEye-walker.position).sqrMagnitude>81){var behind=Direction(yaw);m10CamEye=walker.position+new Vector3(-behind.x*3.4f,2.1f,behind.y*3.4f);}m10CamLook=walker.position+Vector3.up*1.1f;m10LookSpeed=default;
-            m10CamRange=Mathf.Clamp(Vector2.Distance(new Vector2(m10CamEye.x,-m10CamEye.z),player),1.5f,3.6f);m10CamBlend=0;m10CamLift=0;fall263Stuck=fall263Late=0;
+            m10CamEye=lens.transform.position;
             m10Knocks++;m10LastKnock=why;
             Debug.Log(FormattableString.Invariant($"AMHERST move10 limp: {why} at ({player.x:F1},{player.y:F1}) speed {velocity.magnitude:F1}"));
             return true;
@@ -229,7 +226,7 @@ namespace Amherst
             Walk12HitEnd();walk12Shot=false;
             m10Doll=null;
             if(m10DollRig!=null)m10DollRig.body.localRotation=m10RigTurn;
-            m10DollRig=null;m10State=M10.Ground;m10CamBlend=0;folk9Traveler=-1;
+            m10DollRig=null;m10State=M10.Ground;folk9Traveler=-1;
         }
         static Vector2 Move10Map(Vector3 w)=>new Vector2(w.x,-w.z);
         void Move10LimpStep(float dt){
@@ -296,7 +293,7 @@ namespace Amherst
             m10Safe=lost;m10SafeY=lostY;
             m10Y=m10ViewY=m10CamY=m10RiseY;
             if(!Move10Legal(player,m10Y)||Move10House(player,0))Move10Restore("got up out of bounds");
-            m10CamBlend=1;fall263Late=0;m10Recovered++;steady=false;
+            m10Recovered++;
         }
         // One person never sinks into a house or through a wall. Called from Rag10Settle.
         void Move10Fence(Rigidbody[] body,int count){
@@ -427,83 +424,12 @@ namespace Amherst
             return true;
         }
         // ---------------------------------------------------------------- the lens
-        // After the ordinary camera: while limp it follows the hips, and eases back afterwards.
+        // Pose owns the lens through the fall and recovery.
         void Move10After(float dt){
-            if(m10Doll!=null){
-                if(!Move10Active){Move10LimpDrop();return;}
-                if(!walker.gameObject.activeSelf)walker.gameObject.SetActive(true);
-            }else if(m10CamBlend>0){
-                if(!Move10Active){m10CamBlend=0;return;}
-                Fall263Recover(dt);
-                return;
-            }else return;
-            var hips=m10Doll.doll.hips.position;
-            float floorAt=Rag10Ground(hips);
-            var look=hips;look.y=Mathf.Max(hips.y,floorAt+.3f)+.2f;
-            float Want=3.6f;bool shot=walk12Shot&&!m10Doll.rising;
-            if(shot){look=Walk12Frame(out Want);look.y=Mathf.Max(look.y,floorAt+.5f);}
-            m10CamLook=dt>0?Vector3.SmoothDamp(m10CamLook,look,ref m10LookSpeed,shot?.06f:.13f,40,dt):m10CamLook;
-            var pivot=Move10Map(m10CamLook);
-            town.NearObstacles(pivot,7,slideWalls,slidePosts);
-            // Turn slowly to a clearer side when a wall comes close behind.
-            float room=Room(pivot,-Direction(m10CamYaw),Want);
-            if(room<2.4f){
-                float best=room+.3f,goal=m10CamYaw;
-                for(int k=1;k<12;k++){
-                    float turn=(k%2==1?1:-1)*((k+1)/2)*.55f;
-                    float got=Room(pivot,-Direction(m10CamYaw+turn),Want)-Mathf.Abs(turn)*.25f;
-                    if(got>best){best=got;goal=m10CamYaw+turn;}
-                }
-                m10CamYaw+=Mathf.Clamp(Angle(m10CamYaw,goal),-dt*2.2f,dt*2.2f);
-                room=Room(pivot,-Direction(m10CamYaw),Want);
-            }
-            float fit=Mathf.Max(.15f,room-.2f);
-            m10CamRange=fit<m10CamRange?fit:Mathf.MoveTowards(m10CamRange,fit,dt*(shot?7:1.8f));
-            var back=pivot-Direction(m10CamYaw)*m10CamRange;
-            float height=m10CamLook.y+(shot?.8f:1.15f)+Mathf.Max(0,2.4f-m10CamRange)*.75f;
-            var want=new Vector3(back.x,height,-back.y);
-            want.y=Mathf.Max(want.y,Move10Base(back)+.55f);
-            // Not inside a car, fence or wall that the footprints do not know.
-            for(int i=0;i<m10Count;i++){
-                var s=m10Near[i];
-                if(s.Distance(back,out _)<.2f&&want.y<s.y1+.25f&&want.y>s.y0)want.y=s.y1+.3f;
-            }
-            var eye=Vector3.Lerp(m10CamEye,want,1-Mathf.Exp(-dt*9));
-            eye=Fall263Step(eye,dt,shot);
-            lens.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(m10CamLook-eye));
-            lens.fieldOfView=58;
-        }
-        // Seconds the eye has waited behind a wall, and seconds the arc has run over its time.
-        float fall263Stuck,fall263Late;
-        void Fall263Recover(float dt){
-            // The same anchor follows the hips and the feet through recovery.
-            m10CamBlend=0;
-        }
-        Vector3 Fall263Step(Vector3 goal,float dt,bool shot){
-            // Pose already followed the hips. Only the nearby solids can shorten its boom.
-            var view=lens.transform;
-            var eye=view.position;
-            town.NearObstacles(anchorMap278,7,slideWalls,slidePosts);
-            if(!Fall263Clear(eye)){
-                var pivot=anchor278+Vector3.up*1.7f;
-                for(int i=1;i<=24;i++){
-                    var next=Vector3.Lerp(view.position,pivot,i/24f);
-                    if(!Fall263Clear(next))continue;
-                    eye=next;break;
-                }
-                if(!Fall263Clear(eye)&&Fall263Clear(m10CamEye))eye=m10CamEye;
-            }
-            m10CamLook=eye+view.forward*4;
-            return m10CamEye=eye;
-        }
-        bool Fall263Clear(Vector3 eye){
-            if(!Move10EyeFree(eye))return false;
-            var at=Move10Map(eye);
-            for(int i=0;i<m10Count;i++){
-                var s=m10Near[i];
-                if(eye.y>s.y0&&eye.y<Move10Height(s,at)&&s.Distance(at,out _)<.02f)return false;
-            }
-            return true;
+            if(m10Doll==null)return;
+            if(!Move10Active){Move10LimpDrop();return;}
+            if(!walker.gameObject.activeSelf)walker.gameObject.SetActive(true);
+            m10CamEye=lens.transform.position;
         }
         bool Move10EyeFree(Vector3 eye){
             var at=Move10Map(eye);

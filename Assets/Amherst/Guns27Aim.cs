@@ -286,7 +286,7 @@ namespace Amherst
             // Another weapon in the hand: the head moves over, it does not jump.
             eyeShift119=own&&eyeSeen119?Vector3.MoveTowards(eyeShift119,shift,Mathf.Max(0,dt)*.25f):shift;
             eyeSeen119=own;
-            if(own)lens.transform.position=SafeEye278(lens.transform.position+Quaternion.Euler(0,yaw*Mathf.Rad2Deg,0)*eyeShift119*PlayerSize);
+            if(own)lens.transform.position+=Quaternion.Euler(0,yaw*Mathf.Rad2Deg,0)*eyeShift119*PlayerSize;
             if(!walking)return;
             if(guns27AimW<=0){
                 if(gun132Climb>0)lens.transform.Rotate(-gun132Climb,0,0);
@@ -304,7 +304,7 @@ namespace Amherst
 #endif
             if(scoped){
                 // Through the scope: from the eye, and the body out of the way.
-                at=anchor278+Vector3.up*(1.6f*PlayerSize)+turn*Vector3.forward*.12f;
+                at=FirstEye278()+turn*Vector3.forward*.12f;
                 eyes=true;walker.gameObject.SetActive(false);
             }else if(!eyes){
                 var shoulder=anchor278+Vector3.up*(Guns27CamUp*PlayerSize)+Quaternion.Euler(0,yaw*Mathf.Rad2Deg,0)*Vector3.right*Guns27CamSide;
@@ -317,7 +317,7 @@ namespace Amherst
                 at=Vector3.Lerp(at,goal,w);
                 walker.gameObject.SetActive(true);
             }
-            view.SetPositionAndRotation(SafeEye278(at),Quaternion.Slerp(view.rotation,turn,w)*Quaternion.Euler(-gun132Climb,0,0));
+            view.SetPositionAndRotation(at,Quaternion.Slerp(view.rotation,turn,w)*Quaternion.Euler(-gun132Climb,0,0));
             lens.fieldOfView=Mathf.Lerp(lens.fieldOfView,eyes&&(!gun.scope||scoped)?gun.eyeFov:gun.fov,w);
         }
     }

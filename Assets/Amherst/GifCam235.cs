@@ -62,11 +62,12 @@ namespace Amherst
             string path=Gif235Folder("fall");
             using var take=new Gif235Take(this,limit);
             yield return take.Prepare();
-            Move10Put(at,WorldData.Heading(downhill));
+            ResetSlide();Move10Put(at,WorldData.Heading(downhill));
             var end=new WaitForEndOfFrame();
             int count=0,stood=-1,recovered=m10Recovered;
             bool limp=false,complete=false;
-            float largest=0;
+            float largest=0,lowest=float.PositiveInfinity;
+            int worst=0,worstPhoto=0,walls=0;
             Vector3 last=default;
             // Keep the probe's 30 Hz clock and sample at alternating two and three tick intervals.
             for(int tick=-20;count<limit;tick++){
@@ -75,10 +76,16 @@ namespace Amherst
                 limp|=Move10Limp;
                 if(!limp||Move10Limp||m10State!=M10.Ground)stood=-1;
                 else if(stood<0)stood=tick;
+                // The film skips rendered frames. Measure before decimation.
+                var eye=lens.transform.position;
+                if(tick>=-15){
+                    float step=Vector3.Distance(last,eye);
+                    if(step>largest){largest=step;worst=tick;worstPhoto=count+1;}
+                    if(Wall278(eye))walls++;
+                    lowest=Mathf.Min(lowest,eye.y-Ground278(eye));
+                }
+                last=eye;
                 if(tick+15==count*30/12){
-                    var eye=lens.transform.position;
-                    if(count>0)largest=Mathf.Max(largest,Vector3.Distance(last,eye));
-                    last=eye;
                     take.CaptureBlack(count++);
                     if(stood>=0&&tick-stood>=30){complete=true;break;}
                 }
@@ -88,13 +95,13 @@ namespace Amherst
             m10Vel=default;
             yield return null;
             yield return take.Save(path,count);
-            bool ok=complete&&m10Recovered>recovered;
+            bool ok=complete&&m10Recovered>recovered&&largest<=travel278PerSecond/30+.001f&&walls==0&&lowest>=knee278-.001f;
             for(int i=1;i<=count;i++){
                 var file=new FileInfo(Path.Combine(path,$"{i:0000}.jpg"));
                 ok&=file.Exists&&file.Length>0;
             }
             gif235Passed=ok;
-            Debug.Log(Move10F($"PROBE {(ok?"PASS":"FAIL")} gif235 fall frames={count} largest lens step={largest:F3} m"));
+            Debug.Log(Move10F($"PROBE {(ok?"PASS":"FAIL")} gif235 fall frames={count} largest lens step={largest:F3} m tick={worst} next jpg={worstPhoto} walls={walls} min height={lowest:F3} m"));
         }
 
         IEnumerator Fall271Record(){

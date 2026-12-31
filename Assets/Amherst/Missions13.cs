@@ -410,18 +410,30 @@ namespace Amherst
             missions13Offer>=0&&missions13.State==A13.State.Idle||candidoAsk278?2:Organizer30Open?4:StreetCount278;
 
         float Top278(int count)=>Hud.H-(InTalk36?72:104)-count*40;
+        // A second mouse can win the position action while the first owns the press.
+        Vector2 AnswerPointer278(){
+            var button=Actions.Cine132Held(Cmd.Primary);
+            return button?.device is UnityEngine.InputSystem.Pointer pointer?
+                pointer.position.ReadValue():Actions.Talk278Vector(Cmd.Pointer);
+        }
+
+        Rect AnswerRect278(int count,int row)=>new Rect(Hud.W*.5f-290,Top278(count)+row*40,580,38);
         int Row278(Vector2 mouse,int count){
             if(Hud.Scale<=0)return -1;
-            float x=mouse.x/Hud.Scale-Hud.W*.5f;
-            float y=(Screen.height-mouse.y)/Hud.Scale-Top278(count);
-            return Mathf.Abs(x)<=290&&y>=0&&y<count*40?(int)(y/40):-1;
+            var point=new Vector2(mouse.x,Screen.height-mouse.y)/Hud.Scale;
+            for(int i=0;i<count;i++)if(AnswerRect278(count,i).Contains(point))return i;
+            return -1;
         }
 
         int Pick278(int count){
             if(count<=0||page!=0||typing||window16||up14||cleanFrame||Talk132Answering||Actions.Listening)return -1;
-            var mouse=Actions.Talk278Vector(Cmd.Pointer);
+            var mouse=AnswerPointer278();
             int hover=Row278(mouse,count);
-            if(hover>=0&&Actions.Talk278Tap(Cmd.Primary))return hover;
+            bool click=Actions.Talk278Tap(Cmd.Primary);
+#if AMHERST_TESTS
+            if(click&&voices278!=null)Debug.Log($"PROBE talk278 click frame={Time.frameCount} pointer={mouse} action={Actions.Talk278Vector(Cmd.Pointer)} row={hover} lock={Cursor.lockState} visible={Cursor.visible}");
+#endif
+            if(hover>=0&&click)return hover;
             if(mouse!=pointer278&&hover>=0)marked278=hover;
             pointer278=mouse;
             var pad=Pad16.Host;
