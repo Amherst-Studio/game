@@ -83,7 +83,7 @@ ModelImporter:
     keepQuads: 0
     weldVertices: 1
     bakeAxisConversion: 0
-    preserveHierarchy: 0
+    preserveHierarchy: 1
     skinWeightsMode: 0
     maxBonesPerVertex: 4
     minBoneWeight: 0.001
@@ -537,7 +537,7 @@ ModelImporter:
     skeleton:
     - name: own_stairs_up
       parentName: 
-      position: {x: -0, y: 0, z: 0}
+      position: {x: 0, y: 0, z: 0}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
     - name: pelvis
@@ -836,7 +836,7 @@ ModelImporter:
   importBlendShapeDeformPercent: 1
   remapMaterialsIfMaterialImportModeIsNone: 0
   additionalBone: 0
-  userData: play308-2-9b70c5286a741b5aee584a066809125a-True
+  userData: play308-3-9b70c5286a741b5aee584a066809125a-True
   assetBundleName: 
   assetBundleVariant: 
   script: {fileID: 21018, guid: 0000000000000000e000000000000000, type: 0}
