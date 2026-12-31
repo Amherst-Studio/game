@@ -709,7 +709,12 @@ namespace Amherst
             yield return Shelter28Wait(.5f);
         }
         IEnumerator Shelter28SawOne(){
-            yield return Shelter28Go(Shelter28Horse+(Shelter28Horse-shelter28Site.centre).normalized*1.3f,Shelter28Horse);
+            // Round the front, as a player would. A straight line runs through the site, and a jump drops the log.
+            yield return Shelter28Walk(shelter28Site.Map(0,7),1,40);
+            yield return Shelter28Walk(shelter28Site.Map(Shelter28Site.Half+1.4f,6),.8f,20);
+            yield return Shelter28Walk(shelter28Site.Map(Shelter28Site.Half+1.4f,2.7f),.4f,20);
+            Debug.Log($"AMHERST shelter28 at the sawhorse {(player-Shelter28Horse).magnitude:F2} m carrying={shelter28Carry} prompt='{shelter28Prompt}'");
+            yield return Shelter28Wait(.5f);
             yield return Shelter28Press(GamepadButton.DpadRight);
             yield return Shelter28Wait(.3f);
             for(int i=0;i<Shelter28Strokes+4&&shelter28Doing==Shelter28Job.Saw;i++){Shelter28Stick(new Vector2(i%2==0?-1:1,0));yield return Shelter28Wait(.3f);}
