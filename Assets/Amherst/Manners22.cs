@@ -64,7 +64,9 @@ namespace Amherst
             if(!mannersLive22 || c.duty22!=Duty22.None)return 0;
             // QueueSpeed already budgets .45 s and 7.25 m. Keep the leader in view.
             float horizon=(PathSteps-1)*PathStep-9-.45f*lead;
-            return Mathf.Max(0,Mathf.Min(horizon,(c.manners22.headway71-.45f)*lead));
+            // As the queue starts, build the extra gap at the follower's speed.
+            float pace=Mathf.Min(c.speed,lead);
+            return Mathf.Max(0,Mathf.Min(horizon,(c.manners22.headway71-.45f)*pace));
         }
         static float Cruise71(Neighbor c,int mph){
             // Keep a full stop inside the 36 m path, including pedal travel.
@@ -170,7 +172,7 @@ namespace Amherst
             m.late71=fast||m.driver==Driver22.Student&&Valley.Hash01(c.uid,720)<.42f;
             m.brake71=(m.late71?7.5f:6.4f)+Valley.Hash01(c.uid,715);
             m.forget71=m.job==Job22.Car&&Valley.Hash01(c.uid,716)<1f/6;
-            c.driver.reaction71=.3f+2.2f*Valley.Hash01(c.uid,717);
+            c.driver.reaction71=.3f+1.1f*Valley.Hash01(c.uid,717);
             EndCost22(mark);
         }
 

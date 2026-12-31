@@ -230,6 +230,7 @@ namespace Amherst
         readonly int[] stopped79=new int[Collide16Movers+1];
         // Whom the police are after: this player, or in a session the guest they are chasing now.
         bool Collide16Quarry(in Collide16V e,int own){
+            if(own==1000+rage27Uid&&target440!=null)return e.car==target440;
             int peer=own==1000+rage27Uid?rage27Peer:coop16PoliceFor;
             return peer>0?e.key==300+peer:e.kind==Collide16IsPlayer;
         }

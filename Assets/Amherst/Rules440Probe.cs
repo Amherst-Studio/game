@@ -184,16 +184,53 @@ namespace Amherst
             return ok;
         }
 
+        bool Pick440(Neighbor c,Streets.Approach b,bool run){
+            for(int i=0;i<128;i++){
+                if(Break440(c,b)==run&&(!run||b.kind!=1||!Roll440(c,b)))return true;
+                c.uid=++carSerial;
+            }
+            return false;
+        }
+
+        bool RedGap440(){
+            ProbeQuiet();
+            var bar=Stripe440(600,10,1);
+            if(bar==null)return false;
+            ProbeMove(bar.point+Right22(bar.forward)*40,0);Pose(1);SolidShell();
+            var runner=Approach440(bar,10,1,2541,1,7,8);
+            if(runner==null||!Pick440(runner,bar,true))return false;
+            TracePath(runner,0);
+            town.TickRoads(Mathf.Repeat(18.05f-town.RoadTime-bar.group*4.71f+bar.phase*19,38));
+            var road=data.roads[637];var node=road.points[0];
+            var across=Life21TestCar(road,0,-1,node+(road.points[1]-node).normalized*8,6,2);
+            if(across==null)return false;
+            collide16Stamp=-1;
+            Signal440(runner,0,.05f);
+            if(!runner.driver.held440||runner.driver.run440)return false;
+            traffic.Remove(across);collide16Stamp=-1;
+            Signal440(runner,0,.05f);
+            if(!runner.driver.run440)return false;
+            town.TickRoads(1.65f);
+            Signal440(runner,0,.05f);
+            return runner.driver.held440&&!runner.driver.run440;
+        }
+
+        bool PairCars440(Streets.Approach bar,out Neighbor runner,out Neighbor angry){
+            angry=null;
+            runner=Approach440(bar,15,-1,702,-1,3,8);
+            if(runner==null||!Pick440(runner,bar,true))return false;
+            var road=data.roads[857];var node=road.points[5];var dir=(node-road.points[4]).normalized;
+            angry=Life21TestCar(road,5,1,node-dir*13,9,2);
+            if(angry==null)return false;
+            angry.manners22.cap=angry.manners22.contour=float.PositiveInfinity;
+            return true;
+        }
+
         bool Pair440(){
             ProbeQuiet();rage27Ready=0;force440=Response440.Chase;collide16Stamp=-1;
             var bar=Stripe440(702,15,-1);
             ProbeMove(bar.point+Right22(bar.forward)*40,0);Pose(1);SolidShell();
-            var runner=Approach440(bar,15,-1,702,-1,3,8);
-            if(runner==null)return false;
-            for(int i=0;i<64&&!Break440(runner,bar);i++)runner.uid=++carSerial;
-            var road=data.roads[857];var node=road.points[5];var dir=(node-road.points[4]).normalized;
-            var angry=Life21TestCar(road,5,1,node-dir*13,9,2);
-            angry.manners22.cap=angry.manners22.contour=float.PositiveInfinity;
+            if(!PairCars440(bar,out var runner,out var angry))return false;
             bool ran=false,follow=false;float moved=0;
             const float dt=.05f;
             int before=solidHorns;
@@ -237,6 +274,7 @@ namespace Amherst
                     ProbeQuiet();yield return null;
                 }
                 queue=Queue440();order=Order440();
+                bool gap=RedGap440();
                 ProbeQuiet();
                 Teleport(data.roads[857].points[5],0);
                 for(int i=0;(i<30||town.Queued>0)&&Time.realtimeSinceStartupAsDouble<deadline;i++)yield return null;
@@ -247,8 +285,8 @@ namespace Amherst
                 hits=Hits440();pair=Pair440();
                 int total=counts.red+counts.sign;
                 passed440=counts.red==36&&counts.sign==36&&counts.bad*100<=total*3&&counts.breakers>0&&
-                    counts.wrongRed==0&&hits&&pair&&queue&&order&&Free440()&&Time.realtimeSinceStartupAsDouble<deadline;
-                Debug.Log($"AMHERST rules440 {(passed440?"PASS":"FAIL")} red={counts.red} stoppedRed={counts.stoppedRed} signs={counts.sign} stoppedSigns={counts.stoppedSign} rights={counts.rights} breakers={counts.breakers} wrongRed={counts.wrongRed} late={counts.late} worstMeters={counts.worst:F2} box={counts.box} crashes={counts.crashes} correct={total-counts.bad}/{total} queue={queue} order={order} hits={hits} pair={pair} released={Free440()}");
+                    counts.wrongRed==0&&hits&&pair&&queue&&order&&gap&&Free440()&&Time.realtimeSinceStartupAsDouble<deadline;
+                Debug.Log($"AMHERST rules440 {(passed440?"PASS":"FAIL")} red={counts.red} stoppedRed={counts.stoppedRed} signs={counts.sign} stoppedSigns={counts.stoppedSign} rights={counts.rights} breakers={counts.breakers} wrongRed={counts.wrongRed} late={counts.late} worstMeters={counts.worst:F2} box={counts.box} crashes={counts.crashes} correct={total-counts.bad}/{total} queue={queue} order={order} redGap={gap} hits={hits} pair={pair} released={Free440()}");
             }finally{
                 boost440=false;force440=null;crash8Scripted=false;Rage27Reset();
             }

@@ -102,7 +102,7 @@ namespace Amherst
         static bool Rage27Eligible(Neighbor c)=>!c.gone&&!c.ride14&&c.bus30Leg<0&&c.duty22==Duty22.None&&
             c.manners22.job==Job22.Car&&c.type!=Cars18.Police&&c.type!=Cars18.Ambulance&&(c.type<Cars18.WhiteSedan||c.type>=Cars18.Juniper124);
         static bool Rage27Draw(int uid,int number,float temper=1,bool impact=true)=>
-            Valley.Hash01(uid,number)<temper*(impact?Rage27Odds:.05f);
+            Valley.Hash01(uid,number)<temper*(impact?Rage27Odds:.08f);
 
         // Crash8 converts a lane car to a loose body several steps BEFORE a possible
         // impact. Wait for contact with that body so a last-second miss never counts.

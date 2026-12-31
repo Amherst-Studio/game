@@ -22,13 +22,16 @@ namespace Amherst
             if(c.ride14||c.duty22!=Duty22.None||c.manners22.job!=Job22.Car||
                c.type==Cars18.Police||c.type==Cars18.Ambulance||c.bus30Leg>=0)return false;
             // About one driver in five is hurried, including the reckless 2.5%.
-            float odds=c.manners22.reckless71?.18f:c.manners22.driver==Driver22.Hurried?.065f:.005f;
-            if(b.kind==1)odds*=.5f;
+            float odds=c.manners22.reckless71?.36f:c.manners22.driver==Driver22.Hurried?.13f:.01f;
+            if(b.kind==1)odds*=1.25f;
 #if AMHERST_TESTS
             if(boost440)odds=.35f;
 #endif
             return Valley.Hash01(c.uid,Key440(b)^44017)<odds;
         }
+
+        // Rolls and skips share the same pool of stop sign violations.
+        static bool Roll440(Neighbor c,Streets.Approach bar)=>Valley.Hash01(c.uid,Key440(bar)^718)<.6f;
 
         static bool InCrossing440(Streets.Approach b,Vector2 p){
             if(b.Occupied(p))return true;
@@ -76,21 +79,35 @@ namespace Amherst
             return true;
         }
 
+        // A late driver must yield even if the other car never reserved the junction.
+        bool RedClear440(Neighbor c){
+            if(c.planNode<0||!Collide16Live)return false;
+            Collide16Build();
+            int count=Collide16Near(c.nodePoint,24);
+            for(int i=0;i<count;i++){
+                ref var o=ref collide16List[collide16Found[i]];
+                if(o.car==c||o.deck!=c.deck||o.velocity.sqrMagnitude<.0001f||
+                   Mathf.Abs(Vector2.Dot(c.forward,o.forward))>=.8f)continue;
+                float length=o.car==null?o.length:2*Nose440(o.car);
+                if(Overlap(c.nodePoint,c.forward,24,24,o.map,o.forward,length,o.width))return false;
+            }
+            return true;
+        }
+
         float Signal440(Neighbor c,int slot,float dt){
             var d=c.driver;
             float half=Nose440(c),width=BodyWidth(c)*.5f;
             var bar=data.controls.Ahead440(c.lane,c.Facing,half,width,c.road.id,pathPoint,slot*PathSteps,PathSteps,d.waiting);
-            if(bar!=d.waiting){
-                d.rolls71=bar?.kind==1&&c.duty22==Duty22.None&&!c.ride14&&c.manners22.job==Job22.Car&&
-                    c.type!=Cars18.Police&&c.type!=Cars18.Ambulance&&(c.manners22.reckless71||
-                    c.manners22.driver==Driver22.Hurried&&Valley.Hash01(c.uid,Key440(bar)^718)<.55f);
-            }
+            bool risk=bar!=null&&Break440(c,bar);
+            d.rolls71=risk&&bar.kind==1&&Roll440(c,bar);
+            if(risk&&bar.kind==3&&bar.Aspect(town.RoadTime)==0)
+                risk=c.speed>1&&bar.RedAge440(town.RoadTime)<1.65f&&RedClear440(c);
             bool near=bar!=null&&(bar.point-c.lane).sqrMagnitude<24*24;
             bool right=near&&bar.kind==3&&c.planned&&c.planNode>=0&&c.turnKind==2&&(c.exit!=null||c.ride14)&&
                 c.shift71<.45f&&c.exitBlock99==0&&d.stopped440&&
                 (c.nodePoint-bar.point).sqrMagnitude<22*22&&ClearTurn440(c,true);
             float cap=d.Limit440(bar,c.lane,c.Facing,half,width,c.speed,town.RoadTime,dt,
-                near&&Crossing440(bar,c),right,bar!=null&&Break440(c,bar));
+                near&&Crossing440(bar,c),right,risk&&!d.rolls71);
             c.limit440=d.held440?Mathf.Max(0,d.gap440-.25f):float.PositiveInfinity;
             c.held=d.held440&&c.planned&&!c.curving&&d.gap440<ToNode(c)+1;
             if(c.holding>=0&&c.holding==c.planNode&&(c.held||c.exitBlock99!=0&&d.waiting!=null))

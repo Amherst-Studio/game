@@ -44,6 +44,7 @@ namespace Amherst
             Array.Clear(stops94,0,stops94.Length);
             if(coop16Client)while(coop16Spare.Count+coop16CarTracks.Count<2*Coop16CarsMost+24)coop16Spare.Push(new Coop16Track());
             if(coop16Client&&bus30Seat!=null)Bus30Leave(false);
+            pursuer440=-1;quarry440=0;
             coop16CarCount=0;coop16CarsHeard=coop16FolkHeard=false;coop16FolkLocal=true;coop16PoliceFor=-1;
             heat132Caller=heat132Other=-1;     // the next session can give their numbers to someone else
             coop16FarCars=coop16FarWant=coop16FarFolk=0;
@@ -63,6 +64,7 @@ namespace Amherst
         }
         // A guest's mirrored streets are thrown away and filled again by the game itself.
         void Coop16WorldEnd(bool guest){
+            pursuer440=-1;quarry440=0;
             Rage27Reset();
             Array.Clear(stops94,0,stops94.Length);
             if(guest&&bus30Seat!=null)Bus30Leave(false);

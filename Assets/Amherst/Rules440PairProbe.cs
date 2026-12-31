@@ -1,0 +1,340 @@
+#if AMHERST_TESTS
+using System.Collections;
+using UnityEngine;
+using static Amherst.WorldData;
+
+namespace Amherst
+{
+    public sealed partial class Homecoming
+    {
+        // pair.sh <build> rules440 240 -rules440Pair
+        int firstUid440,secondUid440;
+        Neighbor LocalCar440(int id){
+            foreach(var c in traffic)if((c.uid&65535)==id)return c;
+            return null;
+        }
+        bool Horn440(int id){
+            for(int i=0;i<Valley.CarCount;i++)
+                if((Valley.Cars[i].id&65535)==id&&Valley.Cars[i].horn23)return true;
+            return false;
+        }
+        bool Chasing440(int id,int target){
+            if(coop16Client)return pursuer440==id&&quarry440==target;
+            if(rage27Stage!=Rage27Stage.Chase||following440||rage27Car!=LocalCar440(id)||rage27Car==null)return false;
+            return target>=0?target440!=null&&(target440.uid&65535)==target&&rage27Guest==null:
+                target440==null&&rage27Peer==1&&rage27Guest==coop16Guests[1]&&Rage27Target==coop16Guests[1].map;
+        }
+        bool Released440()=>coop16Client?pursuer440<0&&quarry440==0:
+            Free440()&&rage27Guest==null&&rage27Stage==Rage27Stage.Idle;
+
+        IEnumerator Deadline440(){
+            while(Time.realtimeSinceStartup<215)yield return null;
+            Coop16Check(false,"rules440Pair timed out");Application.Quit(3);
+        }
+        IEnumerator Site440(int stage,Vector2 center,Vector2 f){
+            float side=coop16Client?32:-32;
+            Teleport(center+Right22(f)*side,Heading(f));
+            yield return Coop16Until(()=>town.Queued==0,5);
+            yield return Coop16Stage(stage,18);
+            yield return Coop16Until(()=>Coop29Connected()&&(coop16Guests[Coop16Other()].map-center).sqrMagnitude<60*60,5);
+            Coop16Check(coop16Waited,"rules440Pair both nearby",center.ToString());
+        }
+        void ClearRoad440(){
+            ProbeQuiet();spawnClock=retireClock=1e9f;
+            frozenTraffic=true;rage27Ready=0;force440=null;
+        }
+        void Phase440(Streets.Approach bar,float phase){
+            town.TickRoads(Mathf.Repeat(phase-town.RoadTime-bar.group*4.71f+bar.phase*19,38));
+            Coop16SendClock(1);
+        }
+        // Compare the same instant on both machines, despite the guest's drawing delay.
+        bool checkingPair440;
+        bool Sample440(int uid,out Vector2 p){
+            p=default;
+            if(!coop16CarTracks.TryGetValue(uid,out var track)||!track.At(coop16CarsAt,out var q))return false;
+            p=new Vector2(q.x,q.z);return true;
+        }
+        void Claim440(int stamp,Vector2 p,Vector2 q){
+            var w=Coop16Begin16(C16Probe);w.Byte(C16Traffic);w.I32(stamp);w.Byte(secondUid440<0?1:2);
+            w.U16(firstUid440);w.F32(p.x);w.F32(p.y);
+            if(secondUid440>=0){w.U16(secondUid440);w.F32(q.x);w.F32(q.y);}
+            Coop16Send(w);
+        }
+        IEnumerator Picture440(int stage,Neighbor a,Neighbor b,bool setup){
+            yield return Coop16Stage(stage,18);
+            int stamp=Coop16Stamp;
+            Vector2 p=default,q=default;
+            if(!coop16Client){
+                if(setup){firstUid440=a.uid&65535;secondUid440=b==null?-1:b.uid&65535;}
+                p=a.lane;q=b?.lane??default;
+                Claim440(stamp,p,q);
+            }
+            if(coop16Client||!setup){
+                yield return Coop16Until(()=>coop16ClaimCars>0,5);
+                Require(coop16Waited,"rules440Pair missing traffic claim");
+                if(setup){
+                    firstUid440=coop16ClaimCar[0];secondUid440=coop16ClaimCars==2?coop16ClaimCar[1]:-1;
+                    yield return Coop16Until(()=>LocalCar440(firstUid440)!=null&&
+                        (secondUid440<0||LocalCar440(secondUid440)!=null),4);
+                    Coop16Check(coop16Waited,"rules440Pair received traffic",$"ids={firstUid440},{secondUid440}");
+                }else{
+                    if(coop16Client){
+                        stamp=(int)System.Math.Round(coop16CarsAt*1000);
+                        yield return Coop16Until(()=>Sample440(firstUid440,out p)&&
+                            (secondUid440<0||Sample440(secondUid440,out q)),2);
+                        Claim440(stamp,p,q);
+                    }
+                    bool same=coop16Waited&&System.Math.Abs(coop16CarsAt*1000-stamp)<.5&&
+                        coop16ClaimCar[0]==firstUid440&&coop16ClaimCars==(secondUid440<0?1:2)&&
+                        (secondUid440<0||coop16ClaimCar[1]==secondUid440);
+                    float error=Vector2.Distance(p,coop16ClaimAtCar[0]);
+                    if(secondUid440>=0)error=Mathf.Max(error,Vector2.Distance(q,coop16ClaimAtCar[1]));
+                    Coop16Check(same&&error<=1.5f,"rules440Pair within 1.5 m",
+                        $"ids={firstUid440},{secondUid440} worst={error:F2}");
+                }
+                coop16ClaimCars=0;
+            }
+            yield return Coop16Stage(stage+1,10);
+        }
+
+        static float GapPair440(Neighbor c,Streets.Approach b)=>
+            b.Gap440(c.lane,c.Facing,Nose440(c),BodyWidth(c)*.5f);
+
+        IEnumerator Lines440(int stage,bool signal){
+            var a=signal?Stripe440(600,10,1):Stripe440(525,15,1);
+            var b=signal?a:Stripe440(594,29,1);
+            Require(a!=null&&b!=null&&(signal?a.kind==3:a.allWay&&b.allWay),"rules440Pair missing control");
+            yield return Site440(stage,a.point,a.forward);
+            Neighbor lead=null,tail=null;
+            if(!coop16Client){
+                ClearRoad440();
+                if(signal)Phase440(a,21);
+                lead=signal?Approach440(a,10,1,2541,1,10,6):Approach440(a,15,1,525,1,5,3);
+                tail=signal?Approach440(b,10,1,2541,1,23,7):Approach440(b,29,1,594,1,11,5);
+                Require(lead!=null&&tail!=null,"rules440Pair approach");
+                Require(Pick440(lead,a,false)&&Pick440(tail,b,false),"rules440Pair queue drivers");
+                lead.driver.reaction71=.8f;tail.manners22.headway71=1.7f;
+            }
+            yield return Picture440(stage+1,lead,tail,true);
+            if(signal){
+                yield return Coop16Until(()=>a.Aspect(town.RoadTime)==0,3);
+                Coop16Check(coop16Waited,"rules440Pair red before approach");
+                yield return Coop16Stage(stage+3,6);
+            }
+            frozenTraffic=false;
+            bool one=false,two=false,bad=false,left=false,passed=false;
+            float end=Time.realtimeSinceStartup+15;
+            while(Time.realtimeSinceStartup<end&&coop16On){
+                lead=LocalCar440(firstUid440);tail=LocalCar440(secondUid440);
+                if(lead==null||tail==null){bad=true;break;}
+                float front=GapPair440(lead,a),rear=GapPair440(tail,b);
+                bool red=!signal||a.Aspect(town.RoadTime)==0;
+                one|=red&&front>=0&&front<1.3f&&Mathf.Abs(lead.speed)<.05f;
+                two|=red&&rear>=0&&rear<(signal?13:1.3f)&&Mathf.Abs(tail.speed)<.05f;
+                if(signal){
+                    bad|=!red||front<0||rear<0||rear-front<4;
+                    if(one&&two)break;
+                }else{
+                    if(rear<0){bad|=!two||!left;passed=true;break;}
+                    if(front<0){bad|=!one;left=true;}
+                }
+                yield return null;
+            }
+            Coop16Check(one&&two&&!bad&&(signal||passed),"rules440Pair "+(signal?"both behind red":"all-way stops in order"),
+                $"ids={firstUid440},{secondUid440} first={one} second={two}");
+            if(lead==null||tail==null)yield break;
+            yield return Picture440(stage+4,lead,tail,false);
+            if(!signal)yield break;
+            if(!coop16Client)Phase440(a,.1f);
+            end=Time.realtimeSinceStartup+13;
+            while(Time.realtimeSinceStartup<end&&coop16On){
+                lead=LocalCar440(firstUid440);tail=LocalCar440(secondUid440);
+                if(lead==null||tail==null)break;
+                if(GapPair440(lead,a)<0&&!left){
+                    left=true;bad|=a.Aspect(town.RoadTime)!=2||lead.speed<=0;
+                }
+                if(GapPair440(tail,b)<0){
+                    passed=left&&tail.speed>0&&a.Aspect(town.RoadTime)==2;break;
+                }
+                yield return null;
+            }
+            Coop16Check(!bad&&passed,"rules440Pair same queue crosses on green");
+            if(lead!=null&&tail!=null)yield return Picture440(stage+7,lead,tail,false);
+        }
+
+        IEnumerator Breaker440(){
+            var bar=Stripe440(600,10,1);
+            Neighbor runner=null;
+            if(!coop16Client){
+                ClearRoad440();boost440=true;
+                runner=Approach440(bar,10,1,2541,1,7,8);
+                Require(runner!=null,"rules440Pair runner");
+                Require(Pick440(runner,bar,true),"rules440Pair no breaker");
+                Phase440(bar,18);
+            }
+            yield return Picture440(12,runner,null,true);
+            runner=LocalCar440(firstUid440);
+            bool approach=runner!=null&&GapPair440(runner,bar)>0;
+            yield return Coop16Until(()=>bar.Aspect(town.RoadTime)==0,3);
+            Coop16Check(coop16Waited,"rules440Pair breaker approaches red");
+            yield return Coop16Stage(14,6);
+            if(!coop16Client){Phase440(bar,18.05f);frozenTraffic=false;}
+            yield return Coop16Until(()=>LocalCar440(firstUid440) is Neighbor c&&GapPair440(c,bar)<0,4);
+            runner=LocalCar440(firstUid440);
+            float age=bar.RedAge440(town.RoadTime);
+            Coop16Check(approach&&coop16Waited&&runner.speed>1&&bar.Aspect(town.RoadTime)==0&&age>=0&&age<1.65f,
+                "rules440Pair ran fresh red",$"id={firstUid440} red={age:F2}s");
+            boost440=false;
+            yield return Picture440(15,runner,null,false);
+        }
+
+        bool Bumped440(Response440 response){
+            if(!Horn440(firstUid440))return false;
+            if(coop16Client){
+                // A local contact can also sound a horn. Require the host's pulse.
+                for(int i=0;i<coop16CarCount;i++)
+                    if(coop16Cars[i].uid==firstUid440&&(coop16Cars[i].duty&16)!=0)return true;
+                return false;
+            }
+            for(int i=0;i<rage27Count;i++){
+                var h=rage27Hits[i];
+                if((h.uid&65535)==firstUid440&&h.guest==coop16Guests[1]&&h.response440==response)return true;
+            }
+            return false;
+        }
+
+        IEnumerator GuestHit440(int stage,Response440 response,bool leave){
+            var road=data.roads[857];
+            var f=(road.points[5]-road.points[4]).normalized;
+            var start=road.points[4]+f*36;
+            yield return Site440(stage,start,f);
+            Neighbor victim=null;
+            if(!coop16Client){
+                ClearRoad440();force440=response;
+                victim=Life21TestCar(road,5,1,start,0,1);
+                victim.holdFor=15;
+                ProbeMove(victim.lane-f*26,Heading(f));Pose(1);
+            }
+            yield return Picture440(stage+1,victim,null,true);
+            victim=LocalCar440(firstUid440);
+            Require(victim!=null,"rules440Pair missing victim");
+            Vector2 origin=victim.lane;
+            if(coop16Client){
+                SolidShell();
+                ProbeMove(origin-f*((shellLength+BodyLength(victim))*.5f+shellShift+2.5f),Heading(f));
+                Pose(1);
+            }else frozenTraffic=false;
+            yield return Coop16Wait(.5f);
+            yield return Coop16Stage(stage+3,6);
+            if(coop16Client){
+                crash8Scripted=false;speed=4.8f;Engage();
+            }
+            yield return Coop16Until(()=>Bumped440(response),5);
+            bool reacted=coop16Waited;
+            if(coop16Client){
+                ProbeMove(origin-f*9,Heading(f));Pose(1);crash8Scripted=true;
+            }
+            Coop16Check(reacted,"rules440Pair guest bump "+response,"driver="+firstUid440);
+            yield return Coop16Stage(stage+4,8);
+            var away=origin+f*36;
+            if(coop16Client){ProbeMove(away,Heading(f));Pose(1);}
+            if(response==Response440.Horn){
+                bool chased=false;
+                float end=Time.realtimeSinceStartup+2;
+                while(Time.realtimeSinceStartup<end){
+                    chased|=coop16Client?pursuer440>=0:rage27Car!=null;
+                    yield return null;
+                }
+                Coop16Check(!chased&&Released440(),"rules440Pair horn only");
+                yield return Coop16Stage(stage+5,6);
+                yield break;
+            }
+            yield return Coop16Until(()=>Chasing440(firstUid440,-2)&&LocalCar440(firstUid440) is Neighbor c&&
+                c.crash8==0&&c.speed>1,12);
+            bool active=coop16Waited;
+            var from=LocalCar440(firstUid440)?.lane??origin;
+            yield return Coop16Until(()=>Chasing440(firstUid440,-2)&&LocalCar440(firstUid440) is Neighbor c&&
+                Vector2.Distance(c.lane,away)<Vector2.Distance(from,away)-3&&
+                Vector2.Distance(c.lane,origin-f*26)>Vector2.Distance(from,origin-f*26)+2,6);
+            Coop16Check(active&&coop16Waited,"rules440Pair pursuit closes on guest and leaves host","driver="+firstUid440);
+            yield return Coop16Stage(stage+5,10);
+            if(leave){
+                Coop16Check(Chasing440(firstUid440,-2),"rules440Pair active at disconnect");
+                if(coop16Client){
+                    // Let the host confirm the chase before closing the reliable queue.
+                    yield return Coop16Until(()=>coop16PeerStage>=stage+6,4);
+                    Coop16Check(coop16Waited&&Chasing440(firstUid440,-2),"rules440Pair host ready for departure");
+                    Coop16Stop();
+                    yield return null;
+                    Coop16Check(!coop16On&&coop16==null&&pursuer440<0&&quarry440==0&&Released440()&&coop16CarTracks.Count==0,"rules440Pair guest left cleanly");
+                }else{
+                    Coop16Reached(stage+6);
+                    yield return Coop16Until(()=>coop16On&&coop16.Count==1&&!coop16Guests[1].here&&Released440(),10);
+                    float before=trafficClock;
+                    yield return Coop16Wait(.5f);
+                    Coop16Check(coop16Waited&&trafficClock>before&&Released440(),"rules440Pair host keeps driving after departure");
+                }
+                yield break;
+            }
+            if(coop16Client){ProbeMove(origin+f*260,Heading(f));Pose(1);}
+            yield return Coop16Until(()=>Released440()&&LocalCar440(firstUid440)!=null,7);
+            Coop16Check(coop16Waited,"rules440Pair pursuit released");
+            yield return Coop16Stage(stage+6,10);
+        }
+
+        IEnumerator Npcs440(){
+            var bar=Stripe440(702,15,-1);
+            yield return Site440(50,bar.point,bar.forward);
+            Neighbor angry=null,runner=null;
+            if(!coop16Client){
+                ClearRoad440();boost440=true;force440=Response440.Chase;
+                Require(PairCars440(bar,out runner,out angry),"rules440Pair NPC cars");
+            }
+            yield return Picture440(51,angry,runner,true);
+            frozenTraffic=false;
+            bool horn=false,chase=false,moved=false;
+            Vector2 from=default;
+            float end=Time.realtimeSinceStartup+10;
+            while(Time.realtimeSinceStartup<end&&coop16On){
+                angry=LocalCar440(firstUid440);runner=LocalCar440(secondUid440);
+                if(angry!=null&&runner!=null&&Chasing440(firstUid440,secondUid440)){
+                    if(!chase)from=angry.lane;
+                    chase=true;horn|=Horn440(firstUid440);
+                    moved|=(angry.lane-from).sqrMagnitude>4;
+                    if(moved&&horn)break;
+                }
+                yield return null;
+            }
+            Coop16Check(chase&&horn&&moved,"rules440Pair NPC pursuit",$"driver={firstUid440} target={secondUid440}");
+            boost440=false;
+            yield return Coop16Stage(53,12);
+            ProbeMove(bar.point+bar.forward*200,0);Pose(1);
+            yield return Coop16Until(Released440,6);
+            Coop16Check(coop16Waited,"rules440Pair NPCs released");
+            yield return Coop16Stage(54,9);
+        }
+
+        IEnumerator RulesPair440(){
+            StartCoroutine(Deadline440());
+            while(!ready)yield return null;
+            yield return null;
+            mute=true;testThrottle=false;page=0;checkingPair440=true;
+            Require(coop16Probing&&Living&&Valley.Has("-detail"),"rules440Pair needs -coop16Probe -detail");
+            if(Valley.Has("-coop16Join"))yield return Coop29Connect();
+            yield return Coop16Until(Coop29Connected,30);
+            Coop16Check(coop16Waited,"rules440Pair connected","seat="+Coop16Me);
+            if(!coop16Waited)yield break;
+            crash8Scripted=trafficNone=true;
+            StreetSetStars(0);street13Health=Street13MaxHealth;
+            yield return Lines440(1,true);
+            yield return Breaker440();
+            yield return Lines440(20,false);
+            yield return GuestHit440(30,Response440.Horn,false);
+            yield return GuestHit440(40,Response440.Chase,false);
+            yield return Npcs440();
+            yield return GuestHit440(60,Response440.Chase,true);
+            Debug.Log($"AMHERST rules440Pair {(coop16Fails==0?"PASS":"FAIL")} elapsed={Time.realtimeSinceStartup:F1}s");
+        }
+    }
+}
+#endif

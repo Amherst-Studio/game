@@ -159,10 +159,18 @@ namespace Amherst
             }
         }
 
+        // A player target uses a negative seat code so every 16-bit traffic ID is available.
+        int pursuer440=-1,quarry440;
         void Coop16SendCars(int id,Vector2 map){
             if(!trafficLive)return;
             var w=Coop16Begin16(C16Cars);
             w.I32(Coop16Stamp);
+            bool chase=rage27Stage==Rage27Stage.Chase&&!following440;
+            w.Byte(!chase?0:target440==null?rage27Peer+1:255);
+            if(chase){
+                w.U16(rage27Uid);
+                if(target440!=null)w.U16(targetId440);
+            }
             int countAt=w.Length,n=0;w.Byte(0);
             // Append duties after the original records so either peer can opt out.
             bool roles=RoutineOn22;
@@ -200,8 +208,10 @@ namespace Amherst
         // A cut batch must leave the last picture and all its tracks intact.
         readonly Coop16Car[] traffic128Scratch=new Coop16Car[Coop16CarsMost];
         void Coop16HearCars(Net16Reader r){
-            int stamp=r.I32(),n=r.Byte();
-            if(!r.Ok||stamp<0||n>Coop16CarsMost){r.Ok=false;return;}
+            int stamp=r.I32(),target=r.Byte();
+            int pursuer=target==0?-1:r.U16(),quarry=target==255?r.U16():-target;
+            int n=r.Byte();
+            if(!r.Ok||stamp<0||n>Coop16CarsMost||target!=255&&target>Net16Session.MaxPeers){r.Ok=false;return;}
             if(coop16CarsNewest>=0&&!Coop16Newer(stamp,coop16CarsNewest))return;
             int needed=0;
             for(int i=0;i<n;i++){
@@ -236,6 +246,7 @@ namespace Amherst
                 }else if(coop16CarTracks.TryGetValue(c.uid,out var loose79))loose79.Clear();
                 coop16Cars[i]=c;
             }
+            pursuer440=pursuer;quarry440=quarry;
             coop16CarCount=n;coop16CarsNewest=coop16CarStamp=stamp;coop16CarsHeard=true;
             if(coop16CarTracks.Count>n+24){
                 coop16Gone.Clear();
@@ -303,6 +314,16 @@ namespace Amherst
                 Facing18(rideCar14,dt);
             }
             PublishCars();
+            // Loose cars have no lane mover, but their horns still reach the guest.
+            for(int i=0;i<coop16CarCount&&Valley.CarCount<Valley.Cars.Length;i++){
+                var s=coop16Cars[i];
+                if((s.flags&2)==0||(s.duty&16)==0)continue;
+                var f=s.turn*Vector3.forward;
+                Valley.Cars[Valley.CarCount++]=new Valley.Car{
+                    id=s.uid,type=s.type,map=SolidMap(s.at),pos=s.at,forward=f,heading=Heading(SolidMap(f)),
+                    braking=true,horn23=true,length=Valley.CarLength[s.type],width=Valley.CarWidth[s.type]
+                };
+            }
             SubmitCars(dt);
             for(int i=0;i<coop16CarCount;i++){
                 var s=coop16Cars[i];
