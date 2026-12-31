@@ -25,7 +25,7 @@ namespace Amherst
             }
             public override string ToString()=>$"{total/Math.Max(1,count):F3}/{peak:F3}({count})";
         }
-        Selfie138Time selfie138Aim,selfie138Render,selfie138Mirror,selfie138Submit,selfie138Encode,selfie138Queue;
+        Selfie138Time selfie138Aim,selfie138People,selfie138Town,selfie138Show,selfie138Request,selfie138Render,selfie138Mirror,selfie138Submit,selfie138Encode,selfie138Queue;
 
         static double Selfie132Ms(long start)=>(Stopwatch.GetTimestamp()-start)*1000d/Stopwatch.Frequency;
 
@@ -351,7 +351,7 @@ namespace Amherst
             try{
                 if(multi)yield return Selfie132Group();
                 else yield return Selfie132Solo();
-                Debug.Log($"selfie132 mean/max_ms(count) aim={selfie138Aim} URP={selfie138Render} mirror={selfie138Mirror} readback_submit={selfie138Submit} JPEG={selfie138Encode} queue={selfie138Queue}");
+                Debug.Log($"selfie132 mean/max_ms(count) aim={selfie138Aim} people={selfie138People} town={selfie138Town} show={selfie138Show} request={selfie138Request} URP={selfie138Render} mirror={selfie138Mirror} readback_submit={selfie138Submit} JPEG={selfie138Encode} queue={selfie138Queue}");
                 Debug.Log($"PROBE PASS selfie132 films={selfie132Films} mean_ms={selfie132FilmMs/Math.Max(1,selfie132Films):F3} max_ms={selfie132FilmMax:F3} over_1.2_ms={selfie132Over} decode_max_ms={selfie132DecodeMax:F3}");
             }finally{
                 coop16Probing=probing;

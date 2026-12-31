@@ -21,13 +21,26 @@ namespace Amherst
     // These last-level meshes live only in the phone's render request.
     internal sealed class Selfie141Street
     {
-        readonly (MeshFilter filter,MeshRenderer view)[] slots=new (MeshFilter,MeshRenderer)[128];
+        struct Slot
+        {
+            internal MeshFilter filter;
+            internal MeshRenderer view;
+            internal Transform transform;
+            internal Mesh mesh;
+            internal Material first,second;
+            internal Material[] set;
+            internal Vector3 position,scale;
+            internal Quaternion rotation;
+            internal bool positioned;
+        }
+        readonly Slot[] slots=new Slot[128];
         readonly List<Material> coats=new(8);
         readonly GameObject root=new("Call street");
         internal readonly Plane[] planes=new Plane[6];
-        internal Vector3 eye;
-        int count,used;
-        internal int Free=>count-used;
+        internal Vector3 eye,forward;
+        int count,lo,hi;
+        bool shown;
+        internal int Free=>hi-lo;
 
 
         internal void Grow(){
@@ -36,39 +49,69 @@ namespace Amherst
                 var go=new GameObject("Call detail");
                 go.transform.SetParent(root.transform,false);
                 var filter=go.AddComponent<MeshFilter>();
-                var view=go.AddComponent<MeshRenderer>();
+                // Keep transient portrait meshes out of Surface Cache GI's ray structure.
+                var view=go.AddComponent<MeshRenderer>().Unbounced();
                 view.shadowCastingMode=ShadowCastingMode.Off;
+                view.receiveShadows=false;
+                view.allowOcclusionWhenDynamic=false;
                 view.lightProbeUsage=LightProbeUsage.Off;
                 view.reflectionProbeUsage=ReflectionProbeUsage.Off;
                 view.motionVectorGenerationMode=MotionVectorGenerationMode.ForceNoMotion;
                 view.enabled=false;
-                slots[count++]=(filter,view);
+                slots[count++]=new Slot{filter=filter,view=view,transform=go.transform};
             }
         }
         internal void Begin(Camera cam){
             eye=cam.transform.position;
+            forward=cam.transform.forward;
             GeometryUtility.CalculateFrustumPlanes(cam,planes);
-            used=0;
+            lo=0;hi=count;
         }
+        // Dynamic movers fill from the top so changing counts do not shift static town slots.
         internal void Add(Mesh mesh,in Matrix4x4 pose,Material first,Material second=null,Material[] set=null){
-            if(used>=count||!mesh||!first)return;
-            var slot=slots[used++];
-            slot.filter.sharedMesh=mesh;
-            var t=slot.filter.transform;
-            t.SetPositionAndRotation(pose.GetPosition(),pose.rotation);
-            t.localScale=pose.lossyScale;
-            coats.Clear();
-            for(int i=0;i<mesh.subMeshCount;i++)
-                coats.Add(set!=null&&i<set.Length?set[i]:i>0&&second?second:first);
-            slot.view.SetSharedMaterials(coats);
-
+            if(hi<=lo||!mesh||!first)return;
+            Put(--hi,mesh,pose,first,second,set);
+        }
+        internal void AddStatic(Mesh mesh,in Matrix4x4 pose,Material first,Material second=null,Material[] set=null){
+            if(lo>=hi||!mesh||!first)return;
+            Put(lo++,mesh,pose,first,second,set);
+        }
+        void Put(int index,Mesh mesh,in Matrix4x4 pose,Material first,Material second,Material[] set){
+            ref var slot=ref slots[index];
+            // Skip unchanged mesh and materials to avoid GPU Resident Drawer re-registration.
+            bool meshChanged=slot.mesh!=mesh;
+            if(meshChanged){
+                slot.filter.sharedMesh=mesh;
+                slot.mesh=mesh;
+            }
+            var pos=pose.GetPosition();
+            var rot=pose.rotation;
+            var scl=pose.lossyScale;
+            if(!slot.positioned||slot.position!=pos||slot.rotation!=rot||slot.scale!=scl){
+                slot.transform.SetPositionAndRotation(pos,rot);
+                slot.transform.localScale=scl;
+                slot.position=pos;slot.rotation=rot;slot.scale=scl;
+                slot.positioned=true;
+            }
+            if(meshChanged||slot.first!=first||slot.second!=second||!ReferenceEquals(slot.set,set)){
+                slot.first=first;slot.second=second;slot.set=set;
+                coats.Clear();
+                for(int i=0;i<mesh.subMeshCount;i++)
+                    coats.Add(set!=null&&i<set.Length?set[i]:i>0&&second?second:first);
+                slot.view.SetSharedMaterials(coats);
+            }
         }
         internal void Show(){
-            for(int i=0;i<used;i++)slots[i].view.enabled=true;
+            shown=true;
+            for(int i=0;i<lo;i++)slots[i].view.enabled=true;
+            for(int i=hi;i<count;i++)slots[i].view.enabled=true;
         }
         internal void Hide(){
             // Restore before Unity culls the main camera.
-            for(int i=0;i<used;i++)slots[i].view.enabled=false;
+            if(!shown)return;
+            shown=false;
+            for(int i=0;i<lo;i++)slots[i].view.enabled=false;
+            for(int i=hi;i<count;i++)slots[i].view.enabled=false;
         }
         internal void Release()=>UnityEngine.Object.Destroy(root);
     }
@@ -77,8 +120,9 @@ namespace Amherst
     {
         sealed partial class StreetFleet
         {
+            static readonly Quaternion Selfie141Flip=Quaternion.Euler(0,180,0);
             internal void Selfie141Car(Selfie141Street street,Plane[] main,int type,int paint,
-                in Matrix4x4 pose,int state){
+                in Matrix4x4 pose,int state,bool dynamic=true){
                 if(street.Free<6)return;
                 var at=pose.GetPosition();
                 if((at-street.eye).sqrMagnitude>125*125)return;
@@ -87,56 +131,162 @@ namespace Amherst
                    main!=null&&GeometryUtility.TestPlanesAABB(main,box))return;
                 int id=Cars18.Have21(type);
                 var q=parts[id*Levels+Levels-1];
-                street.Add(q.shell,pose,colors[Finish18(id,paint)+state*liveries],trims[state]);
-                street.Add(q.windows,pose,glass);
+                var coat=colors[Finish18(id,paint)+state*liveries];
+                var trim=trims[state];
+                var tireMat=q.sheet?trims[0]:q.alloy??colors[0];
                 var size=sizes[id];
-                for(int i=0;i<4;i++){
-                    var hub=new Vector3(i%2==0?size.track:-size.track,size.radius,i<2?-size.front:-size.back);
-                    var tire=pose*Matrix4x4.TRS(hub,i%2==0?Quaternion.identity:Quaternion.Euler(0,180,0),Vector3.one);
-                    street.Add(q.tire,tire,q.sheet?trims[0]:q.alloy??colors[0]);
+                if(dynamic){
+                    street.Add(q.shell,pose,coat,trim);
+                    street.Add(q.windows,pose,glass);
+                    for(int i=0;i<4;i++){
+                        var hub=new Vector3(i%2==0?size.track:-size.track,size.radius,i<2?-size.front:-size.back);
+                        var tire=pose*Matrix4x4.TRS(hub,i%2==0?Quaternion.identity:Selfie141Flip,Vector3.one);
+                        street.Add(q.tire,tire,tireMat);
+                    }
+                }else{
+                    street.AddStatic(q.shell,pose,coat,trim);
+                    street.AddStatic(q.windows,pose,glass);
+                    for(int i=0;i<4;i++){
+                        var hub=new Vector3(i%2==0?size.track:-size.track,size.radius,i<2?-size.front:-size.back);
+                        var tire=pose*Matrix4x4.TRS(hub,i%2==0?Quaternion.identity:Selfie141Flip,Vector3.one);
+                        street.AddStatic(q.tire,tire,tireMat);
+                    }
+                }
+            }
+        }
+
+        struct Selfie141CarPick
+        {
+            internal int type,paint;
+            internal byte cell;
+            internal Matrix4x4 pose;
+        }
+        struct Selfie141TreePick
+        {
+            internal int which;
+            internal byte cell;
+            internal Vector3 at;
+            internal Matrix4x4 pose;
+        }
+        static readonly Vector2Int[] Selfie141Ring=Selfie141BuildRing();
+        static Vector2Int[] Selfie141BuildRing(){
+            var list=new Vector2Int[25];
+            int n=0;
+            for(int ring=0;ring<=2;ring++)
+            for(int y=-ring;y<=ring;y++)for(int x=-ring;x<=ring;x++)
+                if(Math.Max(Math.Abs(x),Math.Abs(y))==ring)list[n++]=new Vector2Int(x,y);
+            return list;
+        }
+        readonly Plane[] selfie141Planes=new Plane[6];
+        readonly Bounds[] selfie141Bounds=new Bounds[25];
+        readonly Selfie141CarPick[] selfie141Cars=new Selfie141CarPick[24];
+        readonly Selfie141TreePick[] selfie141Trees=new Selfie141TreePick[192];
+        Vector2Int selfie141Cell;
+        Vector3 selfie141Origin,selfie141Forward;
+        int selfie141Cursor,selfie141Mask,selfie141CarCount,selfie141TreeCount;
+        bool selfie141Consumed=true;
+
+        void Selfie141Reset(Vector3 origin,Vector3 forward,Plane[] source,float pad){
+            selfie141Origin=origin;
+            selfie141Forward=forward;
+            selfie141Cell=WorldData.Cell(new Vector2(origin.x,-origin.z));
+            for(int i=0;i<6;i++){
+                var p=source[i];
+                selfie141Planes[i]=pad>0?new Plane(p.normal,p.distance+pad):p;
+            }
+            selfie141Cursor=selfie141Mask=selfie141CarCount=selfie141TreeCount=0;
+            selfie141Consumed=false;
+        }
+        // Spread block and grove scanning over frames before the next picture is due.
+        internal void Selfie141Prepare(Camera cam){
+            if(selfie141Consumed){
+                GeometryUtility.CalculateFrustumPlanes(cam,selfie141Planes);
+                Selfie141Reset(cam.transform.position,cam.transform.forward,selfie141Planes,14f);
+            }else if(selfie141Cursor>=Selfie141Ring.Length)return;
+            Selfie141Scan(5,140f,232f);
+        }
+        internal void Selfie141Clear(){
+            selfie141Cursor=selfie141Mask=selfie141CarCount=selfie141TreeCount=0;
+            selfie141Consumed=true;
+        }
+        void Selfie141Scan(int steps,float carRange,float treeRange){
+            float carLimit=carRange*carRange,treeLimit=treeRange*treeRange;
+            int end=Math.Min(selfie141Cursor+steps,Selfie141Ring.Length);
+            // Spend the remaining slots on the closest blocks first.
+            while(selfie141Cursor<end){
+                int index=selfie141Cursor++;
+                if(selfie141CarCount>=selfie141Cars.Length&&selfie141TreeCount>=selfie141Trees.Length){
+                    selfie141Cursor=Selfie141Ring.Length;
+                    return;
+                }
+                if(!active.TryGetValue(selfie141Cell+Selfie141Ring[index],out var block)||
+                   !GeometryUtility.TestPlanesAABB(selfie141Planes,block.bounds))continue;
+                selfie141Bounds[index]=block.bounds;
+                selfie141Mask|=1<<index;
+                if(block.fixedCars!=null)foreach(var c in block.fixedCars){
+                    if(selfie141CarCount>=selfie141Cars.Length)break;
+                    var at=c.pose.GetPosition();
+                    if((at-selfie141Origin).sqrMagnitude>carLimit||
+                       !GeometryUtility.TestPlanesAABB(selfie141Planes,new Bounds(at+Vector3.up*.85f,new Vector3(6.6f,3.6f,6.6f))))continue;
+                    selfie141Cars[selfie141CarCount++]=new Selfie141CarPick{type=c.type,paint=c.paint,cell=(byte)index,pose=c.pose};
+                }
+                if(kinds18==null||block.grove==null||selfie141TreeCount>=selfie141Trees.Length)continue;
+                var kept=block.grove21!=null&&block.grove21.count==block.grove.Count?block.grove21:null;
+                for(int i=0;i<block.grove.Count;i++){
+                    if(selfie141TreeCount>=selfie141Trees.Length)break;
+                    var tree=block.grove[i];
+                    if(tree.model13==0||tree.model13>Trees13)continue;
+                    var at=tree.pose.GetPosition();
+                    if((at-selfie141Origin).sqrMagnitude>treeLimit||
+                       !GeometryUtility.TestPlanesAABB(selfie141Planes,new Bounds(at+Vector3.up*10,new Vector3(28,40,28)))||
+                       stand18.ContainsKey(new Vector2(at.x,at.z)))continue;
+                    int which=Which18(tree.model13);
+                    var pose=kept!=null&&kept.Has(i)?kept.pose[i]:Pose18(which,tree.species,tree.treeWell,tree.pose,out _);
+                    selfie141Trees[selfie141TreeCount++]=new Selfie141TreePick{which=which,cell=(byte)index,at=at,pose=pose};
                 }
             }
         }
 
         internal void Selfie141Town(Selfie141Street street,Vector3 mainEye){
+            // Passing cars always use their current pose in the capture frame.
             int free=street.Free;
             foreach(var c in passing){
                 if(free-street.Free>=36)break;
                 if(!c.own)
-                    fleet.Selfie141Car(street,planes,c.type,c.paint,c.pose,c.parked?0:c.braking?2:1);
+                    fleet.Selfie141Car(street,planes,c.type,c.paint,c.pose,c.parked?0:c.braking?2:1,true);
             }
-            var cell=WorldData.Cell(new Vector2(street.eye.x,-street.eye.z));
-            // Spend the remaining slots on the closest blocks first.
+            bool stale=selfie141Cursor==0||(street.eye-selfie141Origin).sqrMagnitude>12*12||
+                Vector3.Dot(street.forward,selfie141Forward)<.996f; // the 14 m margin covers about 5 degrees
+            if(stale){
+                Selfie141Reset(street.eye,street.forward,street.planes,0);
+                Selfie141Scan(Selfie141Ring.Length,125f,215f);
+            }else if(selfie141Cursor<Selfie141Ring.Length){
+                Selfie141Scan(Selfie141Ring.Length-selfie141Cursor,140f,232f);
+            }
+            selfie141Consumed=true;
+            int mainMask=0;
+            for(int i=0;i<Selfie141Ring.Length;i++)
+                if((selfie141Mask&(1<<i))!=0&&GeometryUtility.TestPlanesAABB(planes,selfie141Bounds[i]))mainMask|=1<<i;
             int parked=0;
-            for(int ring=0;ring<=2;ring++)
-            for(int y=-ring;y<=ring;y++)for(int x=-ring;x<=ring;x++){
+            for(int i=0;i<selfie141CarCount&&parked<3;i++){
+                if(street.Free<6)break;
+                ref readonly var c=ref selfie141Cars[i];
+                int before=street.Free;
+                fleet.Selfie141Car(street,(mainMask&(1<<c.cell))!=0?planes:null,c.type,c.paint,c.pose,0,false);
+                if(street.Free<before)parked++;
+            }
+            if(kinds18==null)return;
+            for(int i=0;i<selfie141TreeCount;i++){
                 if(street.Free<2)return;
-                if(Math.Max(Math.Abs(x),Math.Abs(y))!=ring||
-                   !active.TryGetValue(cell+new Vector2Int(x,y),out var block)||
-                   !GeometryUtility.TestPlanesAABB(street.planes,block.bounds))continue;
-                bool main=GeometryUtility.TestPlanesAABB(planes,block.bounds);
-                if(block.fixedCars!=null)foreach(var c in block.fixedCars){
-                    if(parked>=3)break;
-                    int before=street.Free;
-                    fleet.Selfie141Car(street,main?planes:null,c.type,c.paint,c.pose,0);
-                    if(street.Free<before)parked++;
-                }
-                if(kinds18==null||block.grove==null)continue;
-                foreach(var tree in block.grove){
-                    if(street.Free<2)return;
-                    if(tree.model13==0||tree.model13>Trees13)continue;
-                    var at=tree.pose.GetPosition();
-                    if((at-street.eye).sqrMagnitude>215*215||
-                       !GeometryUtility.TestPlanesAABB(street.planes,new Bounds(at+Vector3.up*10,new Vector3(28,40,28)))||
-                       stand18.ContainsKey(new Vector2(at.x,at.z)))continue;
-                    // Grove21 already submitted trees inside the main view or its shadow margin.
-                    if(main&&Inside((at-mainEye).sqrMagnitude>105*105?canopyPlanes:shadePlanes,at.x,at.y,at.z))continue;
-                    int which=Which18(tree.model13);
-                    var k=kinds18[which];
-                    var pose=Pose18(which,tree.species,tree.treeWell,tree.pose,out _);
-                    street.Add(k.wood,pose,k.trunk);
-                    street.Add(k.leaves,pose,k.leaf);
-                }
+                ref readonly var t=ref selfie141Trees[i];
+                if((t.at-street.eye).sqrMagnitude>215*215||
+                   !GeometryUtility.TestPlanesAABB(street.planes,new Bounds(t.at+Vector3.up*10,new Vector3(28,40,28))))continue;
+                // Grove21 already submitted trees inside the main view or its shadow margin.
+                if((mainMask&(1<<t.cell))!=0&&
+                   Inside((t.at-mainEye).sqrMagnitude>105*105?canopyPlanes:shadePlanes,t.at.x,t.at.y,t.at.z))continue;
+                var k=kinds18[t.which];
+                street.AddStatic(k.wood,t.pose,k.trunk);
+                street.AddStatic(k.leaves,t.pose,k.leaf);
             }
         }
     }
@@ -208,6 +358,8 @@ namespace Amherst
             foreach(var f in folks){
                 if(left==0||selfie141Street.Free==0)break;
                 if(!f.alive||f.near>=0)continue;
+                float dx=f.map.x-selfie132Eye.x,dz=-f.map.y-selfie132Eye.z;
+                if(dx*dx+dz*dz>80*80)continue;
                 var at=data.World(f.map,f.lift+.004f);
                 if((at-selfie132Eye).sqrMagnitude>80*80||Valley.Visible(at+Vector3.up*.9f,f.park100?.role==2?7:1.3f)||
                    !GeometryUtility.TestPlanesAABB(selfie141Street.planes,new Bounds(at+Vector3.up,Vector3.one*2)))continue;
@@ -259,6 +411,7 @@ namespace Amherst
         internal void Selfie132Clear(bool leaving=true){
             selfie141Street?.Release();
             selfie141Street=null;
+            town?.Selfie141Clear();
             selfie141Budget=0;
             selfie138ReleaseAt=0;
             if(selfie132Lens)selfie132Lens.owner=null;
@@ -279,6 +432,17 @@ namespace Amherst
             if(leaving){selfie132Streams=null;selfie132Links=null;selfie132Writer=null;}
         }
 
+        static readonly float[] Selfie132LayerCull=Selfie132CullDistances();
+        static float[] Selfie132CullDistances(){
+            var distances=new float[32];
+            // World art shares layer 0, so spherical culling trims frustum corners to 420 m;
+            // distant own car (8) and knocked debris (12) are sub-pixel at portrait size.
+            distances[0]=420;
+            distances[8]=80;
+            distances[12]=60;
+            return distances;
+        }
+
         void Selfie132Open(){
             var go=new GameObject("Call portrait");
             go.transform.SetParent(transform,false);
@@ -287,6 +451,11 @@ namespace Amherst
             cam.cameraType=CameraType.Preview;
             cam.clearFlags=CameraClearFlags.Skybox;
             cam.nearClipPlane=.038f;cam.farClipPlane=420;
+            cam.useOcclusionCulling=false;
+            // Exclude UI (5) and physics-only layers (10, 11, 13, 14).
+            cam.cullingMask=~((1<<5)|(1<<10)|(1<<11)|(1<<13)|(1<<14));
+            cam.layerCullDistances=Selfie132LayerCull;
+            cam.layerCullSpherical=true;
             cam.eventMask=0;
             cam.aspect=(float)Selfie132Width/Selfie132Height;
             cam.allowDynamicResolution=cam.allowMSAA=cam.allowHDR=false;
@@ -339,6 +508,7 @@ namespace Amherst
             if(selfie132Encoder!=null&&selfie132Encoder.mask!=audience)selfie132Encoder.mask=0;
             // On slow frames a stream must still get a turn between captures.
             if(now<selfie132Due||selfie132LastFilm==Time.frameCount-1&&Selfie132Waiting()){
+                if(selfie132Tracked&&town!=null)town.Selfie141Prepare(selfie132Camera);
                 Selfie132DecodeTimed();return;
             }
             selfie132Film=true;
@@ -383,14 +553,30 @@ namespace Amherst
                 }
 #if AMHERST_TESTS
                 long aimed=Stopwatch.GetTimestamp();
+                long began=aimed,peopleAt=aimed,townAt=aimed,showAt=aimed,requestAt=aimed;
 #endif
                 long sceneStart=Stopwatch.GetTimestamp();
                 selfie141Street.Begin(selfie132Camera);
                 try{
+#if AMHERST_TESTS
+                    began=Stopwatch.GetTimestamp();
+#endif
                     Selfie141People();
+#if AMHERST_TESTS
+                    peopleAt=Stopwatch.GetTimestamp();
+#endif
                     town.Selfie141Town(selfie141Street,lens.transform.position);
+#if AMHERST_TESTS
+                    townAt=Stopwatch.GetTimestamp();
+#endif
                     selfie141Street.Show();
+#if AMHERST_TESTS
+                    showAt=Stopwatch.GetTimestamp();
+#endif
                     RenderPipeline.SubmitRenderRequest(selfie132Camera,selfie132Request);
+#if AMHERST_TESTS
+                    requestAt=Stopwatch.GetTimestamp();
+#endif
                 }finally{selfie141Street.Hide();}
                 // Pace the full view against the old 32 ms per second budget.
                 double seconds=(Stopwatch.GetTimestamp()-sceneStart)/(double)Stopwatch.Frequency;
@@ -417,6 +603,10 @@ namespace Amherst
                 if(selfie132Testing){
                     long submitted=Stopwatch.GetTimestamp();
                     selfie138Aim.Add(start,aimed);
+                    selfie138People.Add(began,peopleAt);
+                    selfie138Town.Add(peopleAt,townAt);
+                    selfie138Show.Add(townAt,showAt);
+                    selfie138Request.Add(showAt,requestAt);
                     selfie138Render.Add(aimed,rendered);
                     selfie138Mirror.Add(rendered,mirrored);
                     if(upload)selfie138Submit.Add(mirrored,submitted);
