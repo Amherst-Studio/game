@@ -294,6 +294,7 @@ namespace Amherst
         [Serializable] class Appearance {
             public int person,selection78,owned78;
             public int[] paints78;
+            public System.Collections.Generic.List<Title124> titles124;
         }
         void Save(){
             if(!ready||coop16ServerOn||openingOn||active72)return;
@@ -303,12 +304,12 @@ namespace Amherst
             Switch30Save(save);
             U4Save.Set(SaveKey,JsonUtility.ToJson(save));
             U4Save.Set(AppearanceKey,JsonUtility.ToJson(new Appearance{
-                person=traveler,selection78=SavedModel78+1,owned78=owned78,paints78=selectedColors
+                person=traveler,selection78=SavedModel78+1,titles124=Dealer126Save()
             }));
             SaveHooks();
             U4Save.Flush();
         }
-        void OnDestroy(){DealerSiteDispose78();Dispose72();Intro30Dispose();Hud.Paint-=I4Paint;Hud.Paint-=Switch30Caption;EndTests();Actions.Stop();Coop16Dispose();Crash8Dispose();DisposeHooks();ReleaseLights();}
+        void OnDestroy(){Props124.Dispose();DealerSiteDispose78();Dispose72();Intro30Dispose();Hud.Paint-=I4Paint;Hud.Paint-=Switch30Caption;EndTests();Actions.Stop();Coop16Dispose();Crash8Dispose();DisposeHooks();ReleaseLights();}
         void OnApplicationQuit(){Save();DriveSave();driveSaving.Wait(500);}
         void OnApplicationFocus(bool active){Intro30Focus(active);if(!active&&ready&&!testing&&!active72&&!openingOn){Save();if(page==0&&!cleanFrame)page=3;}}
         bool preparingPlace31;
@@ -386,6 +387,7 @@ namespace Amherst
             gaze=Angle(heading,Heading(new Vector2(-351,-2853)-player));pitch=.8f;
         }
         void Recover(){
+            if(summon124Active){Tell("Your car is on the way.");return;}
             if(BoltwoodRecover()||Recover21())return;
             var p=street.distance<32?street.point:data.Snap(player);
             float a=street.distance<32?street.heading:heading;
@@ -488,6 +490,7 @@ namespace Amherst
                 if(Tour46&&chapter==0&&Near(1,70))Tell("Walk down the sandy path and "+Pad16Hints.Either("press {Postcard} by the pond","use Postcard on the {Wheel} wheel by the pond"),6);
                 else Tell(Move10On?Pad16Hints.Either("{Forward} {Left} {ReverseDrop} {Right} Walk  /  {Run} Run  /  {JumpBrake} Jump, climb  /  {EnterExit} Get in","{Move} Walk  /  {Sprint} Run  /  {Jump} Jump  /  {Board} Get in"):
                     Pad16Hints.Either("{Forward} {Left} {ReverseDrop} {Right} Walk    /    {Run} Run    /    {Traveler} Switch / hold to choose    /    {EnterExit} Get in","{Move} Walk    /    {Sprint} Run    /    {Wheel} + {Look}: Switch    /    {Board} Get in"),5);
+            }else if(Summon124Moving){Tell("Wait for the driver to step out.");
             }else if(BoltwoodBelow==boltwoodParked&&(!BoltwoodBelow||InteriorLayer(boltwoodPose.Surface)==CarInterior)&&Vector2.Distance(player,parked)<=5){
                 if(Wreck31Dead(Wreck31Active)){Tell("The engine is dead");return;}
                 walking=onFootView=false;player=lastPose=parked;floor=parkFloor;heading=parkedHeading;speed=gaze=pitch=0;Navigate(target);
@@ -496,6 +499,7 @@ namespace Amherst
         // Block the actual length and width of the parked car. A circle
         // around the cabin lets the walker pass through both bumpers.
         bool InParkedCar(Vector2 p){
+            if(Summon124Moving)return false;
             var v=p-parked;
             var forward=Direction(parkedHeading);
             float along=Vector2.Dot(v,forward)-OwnOffset78;
@@ -722,6 +726,7 @@ namespace Amherst
                 ?Mathf.Max(0,(float)(updateStart-lastUpdate)):Time.unscaledDeltaTime;
             if(!ready||preparingPlace31)return;
             DealerSiteTick78();
+            Props124Tick();
             if(coop16ServerOn){Coop16ServerUpdate(elapsed);return;}
             if(paceDisplay)PaceDisplay(updateStart);
             if(!TimingActive)trackingInterval=false;
@@ -731,12 +736,24 @@ namespace Amherst
             float dt=Mathf.Min(.066f,fixedCapture?Time.deltaTime:Pace19Even(elapsed)*Time.timeScale);ride19Dt=dt;
             if(live80&&dt>0)Tick80(dt);
             if(dt>0)WarmCuts80();
+#if AMHERST_TESTS
+            Load13.Hitch131Step(Load13.Hitch131Control,Load13.Begin312);
+#endif
             BeginHooks(dt,elapsed);
             Coop16Pre(dt);
             DealerTick78(dt);
+#if AMHERST_TESTS
+            Load13.Hitch131Step(Load13.Begin312,Load13.Input312);
+#endif
             Switch30ResumeTick(dt);
             Switch30Input();
+#if AMHERST_TESTS
+            Load13.Hitch131Step(Load13.Input312,Load13.Advance312);
+#endif
             Switch30Advance(elapsed);
+#if AMHERST_TESTS
+            Load13.Hitch131Step(Load13.Advance312,Load13.Menus312);
+#endif
             if(notices36.Count>0&&!HoldNotices36&&page==0&&Time.unscaledTime>=toastUntil){
                 var note=notices36.Dequeue();
                 Tell(note.message,note.seconds,note.literal);
@@ -841,6 +858,9 @@ namespace Amherst
             if(!GameOwnsInput)P1MenuInput(play);
             else p1MenuBrake=0;
             if(play){
+#if AMHERST_TESTS
+            Load13.Hitch131Step(Load13.Menus312,Load13.Track312);
+#endif
                 Track();UpdateTraffic();long k13=Load13.Begin();TickHooks(dt);Swim21Tick(dt);Load13.End(Load13.Tick,k13);P1Draw(dt);Street13OtherSubmit(dt);SubmitOwn78(dt);Move10After(dt);Board18Camera();Bike29Draw();
                 if(Time.time>nextSave&&!Switch30Flying){Save();nextSave=Time.time+12;}
             }

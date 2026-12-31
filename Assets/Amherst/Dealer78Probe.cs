@@ -88,7 +88,7 @@ namespace Amherst
             yield return Picture78("card-keys",show78[0].position+Vector3.up*.72f,default);
             counter78.ProbeSubmit("buy78");
             Check78(DealerUp78&&StreetCash==10&&!Owned78(0)&&counter78.Root.Q<Label>("said78").text.Contains("Short"),
-                $"declined cash={StreetCash} owned={owned78}");
+                $"declined cash={StreetCash} owned={OwnCount78}");
             host.pad16UsingPad=true;
             counter78.Root.Q<Button>("paint78").Focus();
             yield return PadPress47(GamepadButton.South);

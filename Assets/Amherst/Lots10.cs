@@ -674,10 +674,19 @@ namespace Amherst
             if(jumped||Mathf.Abs(Mathf.DeltaAngle(hour*15,lots10Hour*15))>15){lots10Share=share;lots10Hour=hour;lots10Stale=true;host.Lots10Resolid();}
             lots10Paint.SetFloat("_Smoothness",stripeFinish.GetFloat("_Smoothness"));
             var centre=Lots10.At(at);
+#if AMHERST_TESTS
+            long lots301=Load13.Begin();
+#endif
             Lots10Stream(centre,jumped);
+#if AMHERST_TESTS
+            Load13.Next(Load13.Flight301Lots,ref lots301);
+#endif
             Lots10Stand(at);
             if((lots10Wait--<=0&&lots10Stale)||(at-lots10From).sqrMagnitude>6*6){lots10Wait=12;Lots10Gather(at);}
 
+#if AMHERST_TESTS
+            Load13.End(Load13.Flight301Gather,lots301);
+#endif
             foreach(var car in lots10Near)
                 if(!car.gone)fleet.Add(car.type,car.pose,car.paint,false,false,0,eye,planes);
             Lots10FarInView(eye);
@@ -686,6 +695,11 @@ namespace Amherst
                 var batch=lots10Batches[i];
                 if(batch.panes.Count==0)continue;
                 bool middle=(i&1)==0;
+                if(middle)for(int j=0;j<batch.panes.Count;j++){
+                    var pose=batch.panes[j];
+                    if((pose.GetPosition()-eye).sqrMagnitude<48*48&&GeometryUtility.TestPlanesAABB(planes,new Bounds(pose.GetPosition(),Vector3.one*7)))
+                        fleet.Cars128Lot(i/2,pose,batch.wheels,j*4);
+                }
                 fleet.Lots10Parts(i/2,middle?1:2,out var shell,out var windows,out var tire);
                 foreach(var entry in batch.paint)fleet.Lots10Render(entry.Value,fleet.Paints[entry.Key],shell,middle);
                 if(shell.subMeshCount>1)fleet.Lots10Render(batch.panes,fleet.Trim18(0),shell,middle,1);

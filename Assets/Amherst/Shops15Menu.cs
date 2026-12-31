@@ -23,7 +23,7 @@ namespace Amherst
             shops15Kind=place.kind;
             shops15HourPick=Mathf.Clamp(Mathf.RoundToInt(Valley.Hour)+1,0,23);
             var root=i3Shop.Root;
-            I3Menu.Show(root.Q("tune"),false);I3Menu.Show(root.Q("sales"),false);
+            I3Menu.Show(root.Q("tune"),false);
             root.Q<Label>("place").text=rooms19Title??place.name;
             root.Q("shade").EnableInClassList("preview",shops15Kind==Shops15Places.Look);
             I3Menu.Show(root.Q("food"),shops15Kind==Shops15Places.Food);
@@ -40,7 +40,7 @@ namespace Amherst
                 case Shops15Places.Food: Shops15FoodMenu();break;
                 case Shops15Places.Look: Shops15LookMenu();break;
                 case Shops15Places.Garage: Shops15GarageMenu();
-                    try{Upgrades20Menu(place.name==Homecoming.Tuning20Name);}
+                    try{Upgrades20Menu();}
                     catch(System.Exception e){Debug.LogException(e);Valley.Disable(Upgrades20.Fault,e.Message);}
                     break;
                 case Shops15Places.Home: Shops15HomeMenu();break;
@@ -164,15 +164,28 @@ namespace Amherst
             };
         }
 
+        bool Garage124Trim=>shops15Game.Shops15BodyPaint()!=null;
+        int garage124Finish;
+        void Garage124Buy(bool glass){
+            if(!Garage124Trim||coatSlot78<0||coatSlot78!=shops15Game.GarageSlot78)return;
+            if(!Shops15Pay(glass?Shops15Places.GlassPrice:Shops15Places.WheelPrice,glass?"glass":"wheels",false))return;
+            if(glass)shops15Glass=(shops15Glass+1)%4;
+            else shops15Wheel=(shops15Wheel+1)%Shops15Places.Cloth.Length;
+            SaveCoat78();
+            Shops15ApplyCar();
+        }
+
         void Shops15GarageMenu()
         {
             var repair=i3Shop.Bind("repair",()=>{
+                if(shops15Game.Repair128Pending){shops15Game.Shops15Tell("Waiting for the garage");return;}
                 if(!shops15Game.Shops15CanRepair){shops15Game.Shops15Tell("This car cannot be repaired");return;}
-                if(!Shops15Pay(Skills16.RepairPrice(Shops15Places.RepairPrice),"repair"))return;
-                shops15Game.Shops15Repair();
-                shops15Game.Shops15Tell("Panels set");
+                int price=Skills16.RepairPrice(Shops15Places.RepairPrice);
+                if(Shops15Pay(price,"repair",false))shops15Game.Repair128Order(price);
             });
             I3Menu.FocusShown(repair);
+            shops15Paint=Mathf.Max(0,shops15Game.spray78-1);
+            garage124Finish=shops15Finish;
             var paint=i3Shop.Root.Q<Label>("paint-name");
             var paints=i3Shop.Root.Q("paints");
             for(int i=0;i<Shops15Places.Paints;i++)
@@ -183,33 +196,27 @@ namespace Amherst
                 paints.Add(swatch);
                 i3Shop.Bind(swatch,()=>shops15Paint=pick);
             }
-            var finish=i3Shop.Bind("finish",()=>shops15Finish=(shops15Finish+1)%3);
+            var finish=i3Shop.Bind("finish",()=>garage124Finish=(garage124Finish+1)%3);
             i3Shop.Bind("respray",Shops15Respray).text="RESPRAY   $"+Shops15Places.ResprayPrice;
-            i3Shop.Bind("glass",()=>{
-                if(!Shops15Pay(Shops15Places.GlassPrice,"glass"))return;
-                shops15Glass=(shops15Glass+1)%4;SaveCoat78();
-                shops15Painted=true;
-                Shops15ApplyCar();
-            }).text="GLASS   $"+Shops15Places.GlassPrice;
+            var glass=i3Shop.Bind("glass",()=>Garage124Buy(true));
+            glass.text="GLASS   $"+Shops15Places.GlassPrice;
             var tint=i3Shop.Root.Q<Label>("tint");
-            i3Shop.Bind("wheels",()=>{
-                if(!Shops15Pay(Shops15Places.WheelPrice,"wheels"))return;
-                shops15Wheel=(shops15Wheel+1)%Shops15Places.Cloth.Length;SaveCoat78();
-                shops15Painted=true;
-                Shops15ApplyCar();
-            }).text="WHEELS   $"+Shops15Places.WheelPrice;
+            var wheels=i3Shop.Bind("wheels",()=>Garage124Buy(false));
+            wheels.text="WHEELS   $"+Shops15Places.WheelPrice;
+            bool trim=Garage124Trim;
+            I3Menu.Show(finish,trim);I3Menu.Show(glass,trim);I3Menu.Show(tint,trim);I3Menu.Show(wheels,trim);
             int lastPaint=-1,lastFinish=-1,lastGlass=-1,lastPrice=-1;
             i3Shop.Refresh+=()=>{
                 int price=Skills16.RepairPrice(Shops15Places.RepairPrice);
                 if(lastPrice!=price){lastPrice=price;repair.text="REPAIR   $"+price;}
                 if(lastGlass!=shops15Glass){lastGlass=shops15Glass;tint.text="Tint  "+shops15Glass;}
-                if(lastPaint==shops15Paint&&lastFinish==shops15Finish)return;
+                if(lastPaint==shops15Paint&&lastFinish==garage124Finish)return;
                 if(lastPaint>=0)paints[lastPaint].RemoveFromClassList("selected");
                 lastPaint=shops15Paint;
-                lastFinish=shops15Finish;
+                lastFinish=garage124Finish;
                 paints[lastPaint].AddToClassList("selected");
                 I3Menu.Text(finish,Shops15Places.FinishName[lastFinish]);
-                paint.text=Shops15Places.PaintName[lastPaint]+"   "+finish.text;
+                paint.text=Shops15Places.PaintName[lastPaint]+(trim?"   "+finish.text:"");
             };
         }
 
@@ -281,7 +288,9 @@ namespace Amherst
 
         void Shops15Respray()
         {
-            if(!Shops15Pay(Shops15Places.ResprayPrice,"respray"))return;
+            if(coatSlot78<0||coatSlot78!=shops15Game.GarageSlot78)return;
+            if(!Shops15Pay(Shops15Places.ResprayPrice,"respray",false))return;
+            if(Garage124Trim)shops15Finish=garage124Finish;
             SaveCoat78();
             shops15Painted=true;
             Shops15ApplyCar();

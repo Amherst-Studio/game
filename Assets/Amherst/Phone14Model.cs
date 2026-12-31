@@ -168,6 +168,8 @@ namespace Amherst
         }
         // Read by the probe: the paint as it stands in the palette on the graphics card.
         int paintCell=-1;
+        internal Bounds cars128Front,cars128Rear;
+        internal Matrix4x4 Cars128Pose=>inside?pose:motion.Body(in pose);
         internal Color32 PaintNow(){
             var small=RenderTexture.GetTemporary(Entries,1,0,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB);
             var was=RenderTexture.active;Graphics.Blit(colours,small);RenderTexture.active=small;
@@ -291,6 +293,12 @@ namespace Amherst
                                 int i=ids[t+k]*Stride;
                                 b.seen[key]=at=b.p.Count;
                                 var p=new Vector3(v[i],v[i+2],v[i+1]);
+                                if(q==0&&piece.slot=="plate"){
+                                    var point=p+pivot;
+                                    ref var mount=ref (point.z>0?ref cars128Front:ref cars128Rear);
+                                    if(mount.center==Vector3.zero)mount=new Bounds(point,Vector3.zero);
+                                    else mount.Encapsulate(point);
+                                }
                                 b.p.Add(door>=0?p+pivot-hinge[door]:turns?p:p+pivot);b.n.Add(new Vector3(v[i+3],v[i+5],v[i+4]));
                                 b.uv.Add(mapped?new Vector2((coord&65535)/65535f,(coord>>16)/65535f)
                                                :new Vector2((cell+.5f)/Entries,.5f));
@@ -355,7 +363,7 @@ namespace Amherst
                 q=Mathf.Min(q,levels.Length-1);
                 var set=levels[q].mesh;
                 bool cast=q<2;
-                Matrix4x4 body=inside?pose:motion.Body(in pose);
+                Matrix4x4 body=Cars128Pose;
                 Put(set[(int)Group.Body],plain,cast,body);
                 Put(set[(int)Group.Inside],plain,false,body);
                 Put(set[(int)Group.Cabin],upholstery,false,body);

@@ -57,6 +57,7 @@ namespace Amherst
         }
         Solid8Shape m10Block;bool m10HasBlock;float m10CamSlow;
         void Move10ParkedCar(Vector2 p,float reach){
+            if(Summon124Moving)return;
             if((parked-p).sqrMagnitude>=(reach+4)*(reach+4))return;
             BoltwoodSupport.Pose pose=default;
             bool onSite=InteriorAt(parked,parkedInterior,out pose);

@@ -495,9 +495,10 @@ namespace Amherst
         // Homecoming.Update, playing frames only, between UpdateTraffic and Pose.
         void TickHooks(float dt){
             if(!valleyOn)return;
+            flight275FolkTurn=!flight275FolkTurn;
             long t13=Load13.Begin();if(On(Valley.Sys.Light))try{LightTick(dt);}catch(Exception e){Fault(Valley.Sys.Light,e);}Load13.End(Load13.SysTick+0,t13);
-            t13=Load13.Begin();if(On(Valley.Sys.Folk))try{FolkTick(dt);}catch(Exception e){Fault(Valley.Sys.Folk,e);}Load13.End(Load13.SysTick+2,t13);
-            t13=Load13.Begin();if(On(Valley.Sys.Traffic))try{TrafficTick(dt);}catch(Exception e){Fault(Valley.Sys.Traffic,e);}Load13.End(Load13.SysTick+3,t13);
+            t13=Load13.Begin();if(On(Valley.Sys.Folk))try{Flight275Folk(dt);}catch(Exception e){Fault(Valley.Sys.Folk,e);}Load13.End(Load13.SysTick+2,t13);
+            t13=Load13.Begin();if(On(Valley.Sys.Traffic))try{Flight275Traffic(dt);}catch(Exception e){Fault(Valley.Sys.Traffic,e);}Load13.End(Load13.SysTick+3,t13);
             t13=Load13.Begin();if(On(Valley.Sys.CarFeel))try{CarFeelTick(dt);}catch(Exception e){Fault(Valley.Sys.CarFeel,e);}Load13.End(Load13.SysTick+4,t13);
             t13=Load13.Begin();if(On(Valley.Sys.Play))try{PlayTick(dt);}catch(Exception e){Fault(Valley.Sys.Play,e);}Load13.End(Load13.SysTick+9,t13);
 #if AMHERST_TESTS
@@ -532,7 +533,7 @@ namespace Amherst
             Stage82();
 #endif
             t13=Load13.Begin();if(On(Valley.Sys.Audio))try{AudioLate(dt);Late82(dt);}catch(Exception e){Fault(Valley.Sys.Audio,e);}Load13.End(Load13.SysLate+5,t13);
-            t13=Load13.Begin();if(On(Valley.Sys.Kerbside))try{KerbsideLate(dt);}catch(Exception e){Fault(Valley.Sys.Kerbside,e);}Load13.End(Load13.SysLate+6,t13);
+            t13=Load13.Begin();if(On(Valley.Sys.Kerbside))try{Flight275Kerb(dt);}catch(Exception e){Fault(Valley.Sys.Kerbside,e);}Load13.End(Load13.SysLate+6,t13);
             t13=Load13.Begin();if(On(Valley.Sys.Play))try{PlayLate(dt);}catch(Exception e){Fault(Valley.Sys.Play,e);}Load13.End(Load13.SysLate+9,t13);
             t13=Load13.Begin();if(On(Valley.Sys.Missions))try{MissionsLate(dt);}catch(Exception e){Fault(Valley.Sys.Missions,e);}Load13.End(Load13.SysLate+11,t13);
             WildLate22(dt);
@@ -540,6 +541,8 @@ namespace Amherst
         }
         // Homecoming.Place, after the new position is streamed and posed.
         void ResetHooks(bool switch30Shared=false){
+            flight275Folk=flight275Traffic=flight275Kerb=0;
+            flight275FolkTurn=false;
             long part44=Load13.Begin();
             WildReset22();
             lastPlayerKnown=false;safeStamp=-9;surfaceAt=new Vector2(1e9f,1e9f);regionClock=0;

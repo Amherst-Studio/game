@@ -117,6 +117,7 @@ namespace Amherst
             Destroy(props32Glass);Destroy(props32Wick);
             props32Glass=props32Wick=props32Leaves=props32Timber=null;
             props32Meshes.Clear();props32Tried=false;
+            Props32ResetAsync();
         }
     }
 }

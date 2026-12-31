@@ -87,7 +87,7 @@ namespace Amherst
             town.FleetSizes(Valley.CarLength,Valley.CarWidth);
             rareSchedule78.Start78(System.Environment.TickCount);
             // Build the shared rows before the first chase.
-            for(int shape79=0;shape79<tune18Kind.Length;shape79++)Tune18Row(shape79);
+            for(int shape79=0;shape79<tune18Kind.Length;shape79++)if(!Rally21.Is(shape79))Tune18Row(shape79);
             trafficLive=true;Valley.CarsOwned=true;
             SolidStart();
             Bus30Start();
@@ -97,7 +97,29 @@ namespace Amherst
             Debug.Log($"AMHERST traffic ready: {roadNodes.Length} road nodes, {junctions} junctions, {traffic.Count} cars, target {trafficTarget}");
             if(Valley.Probe("-trafficProbe"))Debug.Log("AMHERST traffic probe armed");
         }
-        partial void TrafficReset(){ if(Living){SolidClear(coop16On);FillStreets();SolidPlace();} }
+        int steps268TrafficFilled=-1;
+        partial void TrafficReset(){
+            if(!Living)return;
+#if AMHERST_TESTS
+            long part312=Load13.Begin();
+#endif
+            SolidClear(coop16On);
+#if AMHERST_TESTS
+            Load13.Next(Load13.Clear312,ref part312);
+#endif
+            FillStreets();
+#if AMHERST_TESTS
+            part312=Load13.Begin();
+#endif
+            // At a solo flight cut the player is on foot high in the air; SolidStep places
+            // kinematic traffic colliders on the next tick.
+            if(Flight301Solo&&Flight259Cut)SolidShell();
+            else SolidPlace();
+#if AMHERST_TESTS
+            Load13.End(Load13.Place312,part312);
+#endif
+            if(Flying44&&!Coop16Runs&&Flight259Cut)steps268TrafficFilled=Time.frameCount;
+        }
         partial void TrafficDispose(){ Valley.CarsOwned=false;Valley.CarCount=0;SolidDispose(); }
 
         void BuildRoadGraph(){
@@ -170,7 +192,8 @@ namespace Amherst
         }
         // The main roads fill up at going-to-work and going-home time.
         static float Rush(float h)=>!StreetLife?1:1+.25f*Mathf.Max(Mathf.Clamp01(1-Mathf.Abs(h-8)/1.6f),Mathf.Clamp01(1-Mathf.Abs(h-17)/1.8f));
-        int DensityTarget(){
+        struct RoadLengths312 { internal float arterial,collector,local; }
+        RoadLengths312 MeasureRoads312(Vector2 player){
             float arterial=0,collector=0,local=0;
             var centre=WorldData.Cell(player);
             for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++){
@@ -183,7 +206,12 @@ namespace Amherst
                     if(road.type>=3)arterial+=length;else if(road.type==2)collector+=length;else local+=length;
                 }
             }
-            var district=DistrictOf(player);
+            return new RoadLengths312{arterial=arterial,collector=collector,local=local};
+        }
+        int DensityTarget()=>DensityTargetFor(player,Flight312Ready?flight312Lengths:MeasureRoads312(player));
+        int DensityTargetFor(Vector2 at,RoadLengths312 lengths){
+            float arterial=lengths.arterial,collector=lengths.collector,local=lengths.local;
+            var district=DistrictOf(at);
             float busy=district==Valley.District.Downtown?1.2f:district==Valley.District.Commercial?1.35f:
                 district==Valley.District.College||district==Valley.District.Campus?1.1f:
                 district==Valley.District.Woods||district==Valley.District.Rural?.75f:1;
@@ -193,7 +221,210 @@ namespace Amherst
         }
 
         // ------------------------------------------------------------ spawning
-        int GatherSites(float near,float far){
+        const int Flight312Done=5;
+        struct Flight325Car {
+            public Road road;
+            public int step,to,type,color;
+            public Vector2 position,lane,forward;
+            public Overpasses.Deck deck;
+            public float offset,shift71,speed,corridorAt;
+            public bool stream,inStream,sameWay;
+        }
+        readonly RoadLink[] flight312Sites=new RoadLink[SiteLimit];
+        readonly float[] flight312Weights=new float[SiteLimit];
+        readonly StreamSegment[] flight325Stream=new StreamSegment[StreamSegments];
+        readonly Flight325Car[] flight325Cars=new Flight325Car[PoolCars];
+        RoadLengths312 flight312Lengths;
+        Vector2 flight312Map;
+        int flight312Stage,flight312Count;
+        int flight325StreamCount,flight325StreamType,flight325WantOwn,flight325WantOncoming;
+        int flight325Target,flight325Count,flight325StreamIndex,flight325TryIndex,flight325SpawnSerial,flight325StreamDraw;
+        bool flight312Night;
+        // Switch30Prepare can nudge a first landing by up to ~3.8 m.
+        bool Flight312Ready=>flight312Stage>=2&&Flight301Solo&&Flight259Cut&&traveler==Switch30Target&&(player-flight312Map).sqrMagnitude<=16;
+        bool Flight325Ready=>flight312Stage==Flight312Done&&Flight312Ready&&!trafficNone&&flight312Night==(Valley.Hour<6||Valley.Hour>22);
+        // Spread road survey, stream trace, and spawn placement across climb frames (<= 0.45 ms each).
+        void Flight312Survey(Vector2 at){
+            if(flight312Stage==0){
+                flight312Map=at;
+                flight312Lengths=MeasureRoads312(at);
+                flight325Count=flight325StreamCount=0;
+                flight312Stage=1;
+            }else if(flight312Stage==1){
+                flight312Night=Valley.Hour<6||Valley.Hour>22;
+                flight312Count=GatherSites(20,285,flight312Map,flight312Sites,flight312Weights);
+                flight312Stage=2;
+            }else if(flight312Stage==2){
+                if(town.Tile(flight312Map)==null)return;
+                var landing=Switch30Lives[Switch30Target];
+                var deck=landing.layer>0?data.spans.At(flight312Map):null;
+                TraceStreamAt(flight312Map,landing.yaw,town.Street(flight312Map,deck),flight325Stream,out flight325StreamCount,out flight325StreamType);
+                flight325Target=StreamTargetFor(DensityTargetFor(flight312Map,flight312Lengths),flight325Stream,flight325StreamCount,flight325StreamType,out flight325WantOwn,out flight325WantOncoming);
+                flight325Count=flight325StreamIndex=flight325TryIndex=0;
+                flight325SpawnSerial=spawnSerial;
+                flight325StreamDraw=streamDraw;
+                flight312Stage=3;
+            }else if(flight312Stage==3){
+                int total=Mathf.Max(flight325WantOwn,flight325WantOncoming);
+                if(flight325StreamCount>0&&total>0){
+                    double until=Time.realtimeSinceStartupAsDouble+.00045;
+                    while(flight325StreamIndex<total){
+                        int i=flight325StreamIndex++;
+                        for(int side=0;side<2;side++){
+                            bool same=side==0;
+                            int want=same?flight325WantOwn:flight325WantOncoming;
+                            if(i>=want)continue;
+                            float first=same?24:18,gap=(same?250f:280f)/want;
+                            for(int attempt=0;attempt<4;attempt++)
+                                if(Flight325StreamSpawn(first+gap*i+Valley.Hash01(++flight325StreamDraw,side)*gap*.45f+attempt*7,same))break;
+                        }
+                        if(flight325StreamIndex<total&&Time.realtimeSinceStartupAsDouble>=until)return;
+                    }
+                    if(flight325WantOwn>2)Flight325StreamSpawn(-60,true);
+                }
+                flight312Stage=4;
+            }else if(flight312Stage==4){
+                double until=Time.realtimeSinceStartupAsDouble+.00045;
+                while(flight325TryIndex<900&&flight325Count<flight325Target){
+                    Flight325TrySpawn(flight312Count);
+                    flight325TryIndex++;
+                    if((flight325TryIndex&7)==0&&Time.realtimeSinceStartupAsDouble>=until)return;
+                }
+                flight312Stage=Flight312Done;
+            }
+        }
+        bool Flight325StreamSpawn(float at,bool same){
+            for(int k=0;k<flight325StreamCount;k++){
+                ref var s=ref flight325Stream[k];
+                if(at<s.at||at>s.at+s.length||s.length<1)continue;
+                var road=data.roads[s.road];
+                if(road.type<2)continue;
+                int to=same?s.b:s.a,step=same?s.b-s.a:s.a-s.b;
+                int only=data.controls.direction[road.id];
+                if(only!=0&&only!=step)continue;
+                if(!Flight325PlanAt(road,step,to,Vector2.Lerp(s.from,s.to,(at-s.at)/s.length),true,out int idx))continue;
+                ref var car=ref flight325Cars[idx];
+                car.inStream=true;car.sameWay=same;car.corridorAt=at;car.speed=9;
+                return true;
+            }
+            return false;
+        }
+        bool Flight325TrySpawn(int count){
+            if(count==0||flight325Count>=PoolCars)return false;
+            int serial=++flight325SpawnSerial;
+            float total=flight312Weights[count-1];
+            float pick=Valley.Hash01(serial,7919)*total;
+            int lo=0,hi=count-1;
+            while(lo<hi){int mid=(lo+hi)/2;if(flight312Weights[mid]<pick)lo=mid+1;else hi=mid;}
+            var road=data.roads[flight312Sites[lo].road];
+            int end=flight312Sites[lo].index;
+            int step=data.controls.direction[road.id];
+            if(step==0){
+                int balance=0;
+                for(int i=0;i<flight325Count;i++)if(flight325Cars[i].road==road)balance+=flight325Cars[i].step;
+                step=balance==0?(Valley.Hash01(serial,104729)<.5f?1:-1):balance>0?-1:1;
+            }
+            int to=step>0?end:end-1,from=to-step;
+            Vector2 a=road.points[from],b=road.points[to];
+            float length=Vector2.Distance(a,b);
+            if(length<1)return false;
+            var p=Vector2.Lerp(a,b,.1f+.8f*Valley.Hash01(serial,611953));
+            return Flight325PlanAt(road,step,to,p,false,out _)||
+                data.controls.direction[road.id]==0&&Flight325PlanAt(road,-step,from,p,false,out _);
+        }
+        bool Flight325PlanAt(Road road,int step,int to,Vector2 p,bool streamed,out int index){
+            index=-1;
+            if(trafficNone||data.controls.direction[road.id]==-step)return false;
+            int from=to-step;
+            if(flight325Count>=PoolCars||from<0||from>=road.points.Length||to<0||to>=road.points.Length)return false;
+            Vector2 a=road.points[from],b=road.points[to];
+            // Add 4 m clearance so Switch30Prepare's foot nudge keeps cars outside the minimum radius.
+            float distance=Vector2.Distance(p,flight312Map);
+            if(distance<(streamed?18:28))return false;
+            int na=NodeAt(a),nb=NodeAt(b);
+            if(na>=0&&roadNodes[na].legs>=3&&Vector2.Distance(p,a)<14)return false;
+            if(nb>=0&&roadNodes[nb].legs>=3&&Vector2.Distance(p,b)<14)return false;
+            if(!streamed&&DeadEnd(road,from,step))return false;
+            int uidGuess=carSerial+flight325Count+1;
+            int seed=unchecked(road.id*8317+uidGuess*2381)&int.MaxValue;
+            int type=Cars18.Pick(seed),color=(seed/23)%12;
+            var layout=lanes71[road.id];
+            float shift71=layout.count71>1&&Valley.Hash01(uidGuess,731)<.35f?layout.pitch71*(1+uidGuess%(layout.count71-1)):0;
+            float offset=SideOffset(road);
+            carProbe.road=road;carProbe.step=step;carProbe.to=to;carProbe.position=p;
+            carProbe.type=type;carProbe.duty22=Duty22.None;carProbe.offset=offset;
+            carProbe.shift71=shift71;carProbe.drift71=0;
+            var lane=TrafficLane(carProbe,p,to,out var forward);
+            carProbe.shift71=0;
+            var rel=flight312Map-lane;
+            float ahead=Vector2.Dot(rel,forward);
+            if(Mathf.Abs(rel.x*forward.y-rel.y*forward.x)<2.5f&&ahead>-14&&ahead<(streamed?22:34))return false;
+            float len=Valley.CarLength[type%Valley.CarLength.Length],wid=Valley.CarWidth[type%Valley.CarWidth.Length];
+            for(int i=0;i<flight325Count;i++){
+                ref var other=ref flight325Cars[i];
+                var gap=other.lane-lane;
+                float olen=Valley.CarLength[other.type%Valley.CarLength.Length],owid=Valley.CarWidth[other.type%Valley.CarWidth.Length];
+                if(gap.sqrMagnitude<12*12&&(Mathf.Abs(Vector2.Dot(other.forward,forward))<.98f||
+                    Mathf.Abs(gap.x*forward.y-gap.y*forward.x)<(wid+owid)*.5f+.55f||
+                    Overlap(lane,forward,len+1,wid+.5f,other.lane,other.forward,olen,owid)))return false;
+                if(Vector2.Dot(other.forward,forward)>.7f&&gap.sqrMagnitude<28*28&&
+                   Mathf.Abs(gap.x*forward.y-gap.y*forward.x)<2.4f)return false;
+            }
+            if(data.boltwood?.Opening(lane,3)==true||Rally21Closed(lane,6))return false;
+            index=flight325Count++;
+            flight325Cars[index]=new Flight325Car{
+                road=road,step=step,to=to,type=type,color=color,
+                position=p,lane=lane,forward=forward,
+                deck=data.spans.ForRoad(lane,road.id),
+                offset=offset,shift71=shift71,speed=streamed?10:7,stream=streamed
+            };
+            return true;
+        }
+        void Flight325Commit(){
+            streamCount=flight325StreamCount;
+            streamType=flight325StreamType;
+            streamWantOwn=flight325WantOwn;
+            streamWantOncoming=flight325WantOncoming;
+            if(streamCount>0)System.Array.Copy(flight325Stream,streamPath,streamCount);
+            trafficTarget=flight325Target;
+            Valley.TrafficCap=trafficTarget;
+            spawnSerial=flight325SpawnSerial;
+            streamDraw=flight325StreamDraw;
+            if(StreetLife)ParkedFill();
+            fillCursor312=0;
+            try{
+                for(int i=0;i<flight325Count&&traffic.Count<PoolCars;i++){
+                    ref var s=ref flight325Cars[i];
+                    var rel=player-s.lane;
+                    float ahead=Vector2.Dot(rel,s.forward);
+                    if(Mathf.Abs(rel.x*s.forward.y-rel.y*s.forward.x)<2.5f&&ahead>-14&&ahead<(s.stream?22:34))continue;
+                    bool copNear=false;
+                    foreach(var cop in street13Cops)if(cop!=null&&cop.on&&(cop.map-s.lane).sqrMagnitude<12*12){copNear=true;break;}
+                    if(copNear)continue;
+                    var car=FreeCar();
+                    if(car==null)break;
+                    car.Fresh();
+                    car.uid=++carSerial;
+                    car.road=s.road;car.step=s.step;car.to=s.to;car.position=s.position;
+                    car.type=s.type;car.color=s.color;car.factor=1;
+                    car.target71=car.shift71=s.shift71;
+                    car.offset=s.offset;car.stream=s.stream;
+                    car.inStream=s.inStream;car.sameWay=s.sameWay;car.corridorAt=s.corridorAt;
+                    car.lane=s.lane;car.forward=s.forward;
+                    car.speed=car.startSpeed=s.speed;
+                    car.deck=s.deck;car.duty22=Duty22.None;
+                    try{SpawnManners22(car);}catch(System.Exception e){MannersFault22(e);}
+                    if(rareDriveDue78)RareDrive78(car,rel);
+                    traffic.Add(car);spawnedCars++;
+#if AMHERST_TESTS
+                    Hitch36.Current?.Vehicle(car.type);
+#endif
+                    if(mannersLive22)try{FarmLine22(car);}catch(System.Exception e){MannersFault22(e);}
+                }
+            }finally{fillCursor312=-1;}
+        }
+        int GatherSites(float near,float far)=>GatherSites(near,far,player,sites,siteWeight);
+        int GatherSites(float near,float far,Vector2 player,RoadLink[] sites,float[] siteWeight){
             int n=0;float total=0;
             var centre=WorldData.Cell(player);
             int reach=Mathf.CeilToInt(far/WorldData.Size);
@@ -213,8 +444,13 @@ namespace Amherst
             }
             return n;
         }
+        int fillCursor312=-1;
         Neighbor FreeCar(){
-            for(int i=0;i<PoolCars;i++)if(!traffic.Contains(carPool[i]))return carPool[i];
+            // Filling only appends. A rejected spawn retries the same slot.
+            for(int i=Mathf.Max(0,fillCursor312);i<PoolCars;i++)if(!traffic.Contains(carPool[i])){
+                if(fillCursor312>=0)fillCursor312=i;
+                return carPool[i];
+            }
             return null;
         }
         // On a narrow road with one lane for both ways a car keeps its wheels just inside the edge of the pavement.
@@ -317,19 +553,57 @@ namespace Amherst
         }
         // After a teleport the streets are already busy.
         void FillStreets(){
+#if AMHERST_TESTS
+            long part312=Load13.Begin();
+#endif
             try{ResetManners22();}catch(System.Exception e){MannersFault22(e);}
             ResetTraffic();
             spawnClock=densityClock=0;
             streamClock=0;
+            if(Flight325Ready){
+                Flight325Commit();
+#if AMHERST_TESTS
+                Load13.Next(Load13.Spawn312,ref part312);
+#endif
+                PublishCars();
+                SubmitCars(0);
+#if AMHERST_TESTS
+                Load13.End(Load13.Publish312,part312);
+#endif
+                return;
+            }
             TraceStream();
             trafficTarget=StreamTarget(DensityTarget());
             Valley.TrafficCap=trafficTarget;
             if(StreetLife)ParkedFill();
-            StreamFill();
-            int count=GatherSites(20,285);
-            for(int i=0;i<900&&traffic.Count<trafficTarget;i++)TrySpawn(count,true);
+#if AMHERST_TESTS
+            Load13.Next(Load13.Trace312,ref part312);
+#endif
+            fillCursor312=0;
+            try{
+                StreamFill();
+#if AMHERST_TESTS
+            Load13.Next(Load13.Stream312,ref part312);
+#endif
+                int count;
+                if(Flight312Ready&&flight312Night==(Valley.Hour<6||Valley.Hour>22)){
+                    count=flight312Count;
+                    System.Array.Copy(flight312Sites,sites,count);
+                    System.Array.Copy(flight312Weights,siteWeight,count);
+                }else count=GatherSites(20,285);
+#if AMHERST_TESTS
+            Load13.Next(Load13.Sites312,ref part312);
+#endif
+                for(int i=0;i<900&&traffic.Count<trafficTarget;i++)TrySpawn(count,true);
+            }finally{fillCursor312=-1;}
+#if AMHERST_TESTS
+            Load13.Next(Load13.Spawn312,ref part312);
+#endif
             PublishCars();
             SubmitCars(0);
+#if AMHERST_TESTS
+            Load13.End(Load13.Publish312,part312);
+#endif
         }
         void RetireCars(){
             float farthest=0;int spare=-1;
@@ -1146,16 +1420,18 @@ namespace Amherst
             carsFrame72=Time.frameCount;
             town.passing.Clear();town.model14=null;
             if(StreetLife)ParkedSubmit();
-            Crash8SubmitParked();Events16SubmitCars();
+            Crash8SubmitParked();Events16SubmitCars();Summon124Mirrors(dt);
             for(int i=0;i<traffic.Count&&!hiddenTraffic;i++){
                 var car=traffic[i];
                 var pose=car.crash8!=0?Crash8Pose(car):Matrix4x4.TRS(data.spans.Position(car.lane,car.deck,.012f),data.spans.Rotation(car.lane,Heading(car.Facing),car.deck),Vector3.one);
                 if(car.duty22!=Duty22.None)try{if(Vehicle22(car,ref pose,dt))continue;}catch(System.Exception e){RoutineFault22(e);}
+                if(car.ride14&&summon124Active&&Summon124Body(car,pose))continue;
                 Pass82(car,pose.GetPosition());
                 if(PoseManners22(car,pose))continue;
-                town.passing.Add(new Neighborhood.PassingCar{type=car.type,paint=car.color,travel=car.traveled,braking=car.braking,
+                town.passing.Add(new Neighborhood.PassingCar{type=car.type,paint=car.color,cars128Id=car.ride14?Cars128Phone(Coop16Me):Cars128Traffic(car.uid),travel=car.traveled,braking=car.braking,
                     reverse79=car.backing79&&car.crash8==0,rack79=car.crash8==0?car.steer79.wheel79:null,dent=Crash8Shell(car),pose=pose,own=ModelOwn14(car,pose)});
             }
+            flight275Cars=town.passing.Count;
         }
         void PublishCars(){
             int n=0;
