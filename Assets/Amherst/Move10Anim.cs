@@ -22,7 +22,7 @@ namespace Amherst
         // Keep two samples before foot IK. A planted leg must never feed back into the next stride.
         sealed partial class Anim128Motion {
             struct Joint {
-                internal Quaternion previous,shown,entry,step;
+                internal Quaternion previous,shown,entry,step,raw277;
                 internal Vector3 previous277,shown277,entry277,step277;
                 internal bool catching277;
             }
@@ -68,7 +68,7 @@ namespace Amherst
                 }else if(change){
                     stride=ground&&last>=100;
                     step131Entry=step131Handoff=stride&&step131Settle;
-                    entryInterval=interval;entrySupport=support;
+                    entryInterval=interval;entrySupport=stride?support:(byte)0;
                     duration=seconds;elapsed=0;
                 }
                 elapsed+=dt;
@@ -88,6 +88,7 @@ namespace Amherst
                     if(joint==root)continue;
                     ref var h=ref history[i];
                     joint.GetLocalPositionAndRotation(out var position,out var now);
+                    var raw=now;
                     if(blend){
                         if(change){
                             h.entry=h.shown;
@@ -103,15 +104,20 @@ namespace Amherst
                     if(cut)h.catching277=false;
                     if(blend||h.catching277){
                         float angle=Quaternion.Angle(h.shown,now);
-                        h.catching277=angle>700*dt;
-                        if(h.catching277)now=Quaternion.SlerpUnclamped(h.shown,now,700*dt/angle);
+                        // Carry the sampled swing speed. Limit only extra rotation from the fade.
+                        float natural=Quaternion.Angle(h.raw277,raw);
+                        float limit=natural+330*dt;
+                        h.catching277=angle>limit;
+                        if(h.catching277)now=Quaternion.SlerpUnclamped(h.shown,now,limit/angle);
                         joint.SetLocalPositionAndRotation(position,now);
                     }
+                    h.raw277=raw;
                     h.previous=cut?now:h.shown;h.shown=now;
                     h.previous277=cut?position:h.shown277;h.shown277=position;
                 }
                 last=key;interval=dt;source=body;
-                support=blend&&w<.5f?entrySupport:contact;
+                // A fast stride can cover a whole stance during the fade.
+                support=blend&&w<.5f?(byte)(entrySupport&contact):contact;
                 return support;
             }
 
@@ -210,7 +216,8 @@ namespace Amherst
             }
             internal void Move132Torso(CastRig rig,Transform root){
                 float inhale=Mathf.Sin(cycle)*breath;
-                float pitch=lean+grade*(grade>0?16:10)+breath*3+2.7f*inhale;
+                float breathing=Mathf.Lerp(1,.16f,Move10Ease(4,6,speed));
+                float pitch=lean+grade*(grade>0?16:10)+(breath*3+2.7f*inhale)*breathing;
                 var yaw=Quaternion.AngleAxis(9*turn,Vector3.up);
                 rig.pelvis.rotation=yaw*rig.pelvis.rotation;
                 var chest=Quaternion.AngleAxis(pitch,root.right)*Quaternion.AngleAxis(-5*turn,root.forward);
@@ -267,6 +274,8 @@ namespace Amherst
             m10LandTime+=dt;
             var land=set["land"];
             float w=m10LandWeight*(1-Move10Ease(.12f,.6f,m10LandTime));
+            // The fixed landing pose puts both feet down. A running landing needs a stride.
+            if(m10Speed>2)w*=.22f;
             pose.Over(land,Mathf.Min(.95f,m10LandTime*1.3f/land.length),w);
             if(!walk12Roll)pose.Over(set["crouch_idle"],0,Move132Compression(m10LastLandFall,m10LandTime/.6f));
         }
@@ -303,6 +312,13 @@ namespace Amherst
             if(m10State==M10.Swim){Swim21Posed(rig,dt);return true;}
             if(m10State==M10.Ground||Move10Running){
                 if(was!=M10.Ground){
+                    folk9Metres=0;
+                    if(m10Speed>.45f){
+                        // Resume at the forward shoe instead of replaying the takeoff contact.
+                        float ahead=Vector3.Dot(rig.left.ankle.position-rig.right.ankle.position,walker.forward);
+                        folk9Gait.phase=ahead>=0?0:.5f;
+                        folk9Metres=m10Speed*dt;
+                    }
                     move277Root=walker.position;
                     move277LastHeight=walker.position.y;
                     motion277.grade=0;
@@ -369,10 +385,30 @@ namespace Amherst
             rig.body.localPosition=Vector3.zero;
             rig.body.position+=U*rise;
             Swim21Carry(rig,dt);
-            if(m10State==M10.Mantle||m10State==M10.Vault&&m10Over)Move10Climbing(rig,O,F,R,U,.94f*body.ratio,m10State==M10.Vault?t*1.2f:t);
+            if(m10State==M10.Land){
+                // Continue the incoming velocity briefly while the supporting knee compresses.
+                float incoming=Mathf.Sqrt(2*M10Gravity*m10LastLandFall);
+                float absorb=Mathf.Min(.16f,incoming*.022f);
+                float load=Move10Ease(0,.06f,m10Time)*(1-Move10Ease(.06f,.24f,m10Time));
+                rig.pelvis.position-=U*(absorb*load);
+            }
+            if(m10State==M10.Mantle||m10State==M10.Vault&&m10Over)Move10Climbing(rig,O,F,R,U,
+                .94f*body.ratio,m10State==M10.Vault?t*1.2f:t);
             else if(m10State==M10.Lower||m10State==M10.Hang)Move10Hung(rig,O,F,R,U,.94f*body.ratio,m10State==M10.Hang?1:t);
             Move10Ease(body,key,seconds,dt);
-            if(Vault144Plant)Vault144Hand(rig,t,Move277VaultPoint(rig),Hit132World(m10Dir));
+            if(Vault144Plant){
+                var point=Move277VaultPoint(rig);
+                Vault144Hand(rig,t,point,Hit132World(m10Dir));
+                if(t>=.25f&&t<=.60f)Move10Measure(Vector3.Distance(Move277Pad(rig.right),point));
+            }else if(m10State==M10.Mantle||m10State==M10.Vault&&m10Over){
+                float at=m10State==M10.Vault?t*1.2f:t;
+                var forward=Hit132World(m10Dir);
+                Move277ClimbHands(rig,m10Edge,forward,at,m10TopY-m10FromY);
+                if(at>=.25f&&at<=.60f&&m10TopY-m10FromY>=.9f){
+                    Move10Measure(Vector3.Distance(Move277Pad(rig.left),Move277ClimbPoint(rig,m10Edge,forward,-1)));
+                    Move10Measure(Vector3.Distance(Move277Pad(rig.right),Move277ClimbPoint(rig,m10Edge,forward,1)));
+                }
+            }
             return true;
         }
         const float M10VaultFrom=.05f,M10VaultTo=.75f,M10VaultHeight=1.24f,M10VaultHop=.4f;   // measured on the clip
@@ -393,8 +429,8 @@ namespace Amherst
             if(weight<=0)return;
             var turn=side.ankle.rotation;
             if(weight<1)goal=Vector3.Lerp(side.ankle.position,goal,weight);
-            Reach(side.thigh,side.knee,side.ankle,goal,walker.forward+walker.right*(side.sign*.12f));
-            side.ankle.rotation=Quaternion.Slerp(turn,Quaternion.AngleAxis(pitch,walker.right)*walker.rotation*side.restFoot,weight);
+            Reach(side.thigh,side.knee,side.ankle,goal,rig.body.forward+rig.body.right*(side.sign*.12f));
+            side.ankle.rotation=Quaternion.Slerp(turn,Quaternion.AngleAxis(pitch,rig.body.right)*rig.body.rotation*side.restFoot,weight);
         }
         Vector3 Move10Shoulder(BodySide side)=>side.upper.position;
         // goal is where the wrist goes; 'flat' lays the palm down with the fingers ahead.
@@ -402,7 +438,7 @@ namespace Amherst
             if(weight<=0)return;
             var hand=side.wrist;
             if(weight<1)goal=Vector3.Lerp(hand.position,goal,weight);
-            var F=walker.forward;var R=walker.right;
+            var F=rig.body.forward;var R=rig.body.right;
             // Elbows out and back for a grip; tucked down and back for a free swing.
             Reach(side.upper,side.lower,hand,goal,low?R*(side.sign*.3f)-F*.6f-Vector3.up*.6f:R*(side.sign*.7f)-F*.55f-Vector3.up*.2f);
             if(flat<=0)return;
@@ -426,43 +462,48 @@ namespace Amherst
                 var side=i==0?rig.left:rig.right;
                 var goal=Move10GripAt(side,R,F,apart);
                 Move10Hand(rig,side,goal,weight,1);
-                if(weight>.98f&&(m10State!=M10.Mantle||m10Time>.25f*m10Length&&m10Time<.55f*m10Length))Move10Measure(Vector3.Distance(side.wrist.position,goal));
+                if(weight>.98f)Move10Measure(Vector3.Distance(side.wrist.position,goal));
             }
         }
         void Move10Measure(float error){
             m10HandError=error;
             if(error>m10HandWorst)m10HandWorst=error;
         }
+        void Move10Climbing(CastRig rig,Vector3 O,Vector3 F,Vector3 R,Vector3 U,float hip,float t)=>
+            Move10Climbing(rig,O,F,R,U,hip,t,m10Edge,m10FromY,swim21Carry);
+
         // Reach, pull, knee up, stand.
-        void Move10Climbing(CastRig rig,Vector3 O,Vector3 F,Vector3 R,Vector3 U,float hip,float t){
+        void Move10Climbing(CastRig rig,Vector3 O,Vector3 F,Vector3 R,Vector3 U,float hip,float t,
+            Vector3 edge,float ground,float carry){
             t=Mathf.Clamp01(t);
             float reach=Move10Ease(0,.2f,t),pull=Move10Ease(.24f,.55f,t),push=Move10Ease(.55f,.75f,t),stand=Move10Ease(.75f,.96f,t);
             // Little to hold on something low: it is stepped up, with the hands left free.
-            float hold=Move10Ease(.55f,.9f,m10TopY-m10FromY);
-            float low=Mathf.Min(m10FromY+hip-.14f*reach,Mathf.Max(m10FromY+hip-.34f*reach,m10TopY+.35f)),waist=Mathf.Max(low,m10TopY-.08f),over=m10TopY+.38f;
+            float hold=Move10Ease(.55f,.9f,edge.y-ground);
+            float low=Mathf.Min(ground+hip-.14f*reach,Mathf.Max(ground+hip-.34f*reach,edge.y+.35f)),waist=Mathf.Max(low,edge.y-.08f),over=edge.y+.38f;
             float y=Mathf.Lerp(Mathf.Lerp(low,waist,pull),over,push);
             y=Mathf.Lerp(y,O.y+hip,stand);
-            var pelvis=new Vector3(O.x,y,O.z)+F*(.08f*push*(1-stand));
-            Move10Pelvis(rig,pelvis+U*swim21Carry);
+            // Keep room for the elbows as the shoulders pass through ledge height.
+            float space=.17f*hold*reach*(1-Move10Ease(.40f,.59f,t));
+            var pelvis=new Vector3(O.x,y,O.z)+F*(.08f*push*(1-stand)-space);
+            Move10Pelvis(rig,pelvis+U*carry);
             Move10Bend(rig,R,(20*reach+14*pull+26*push)*(1-stand));
-            float grip=Move10Ease(.04f,.2f,t)*(1-Move10Ease(.66f,.82f,t))*hold;
-            Move10Draw(rig,rig.left,Move10GripAt(rig.left,R,F,.23f),grip,.4f);
-            Move10Draw(rig,rig.right,Move10GripAt(rig.right,R,F,.23f),grip,.4f);
-            pelvis=rig.pelvis.position;y=pelvis.y;
+            y=rig.pelvis.position.y;
             float ankle=rig.left.heelHeight;
-            var wall=new Vector3(m10Edge.x,0,m10Edge.z)-F*.13f;
+            var wall=new Vector3(edge.x,0,edge.z)-F*.13f;
             // Toes against the face while hanging from the arms.
-            var down0=new Vector3(wall.x,Mathf.Max(m10FromY+ankle,y-.72f),wall.z)-R*.15f;
-            var down1=new Vector3(wall.x,Mathf.Max(m10FromY+ankle,y-.9f),wall.z)+R*.15f;
-            var knee=m10Edge-R*.2f+F*.14f+U*(ankle+.02f);
+            var down0=new Vector3(wall.x,Mathf.Max(ground+ankle,y-.72f),wall.z)-R*.15f;
+            var down1=new Vector3(wall.x,Mathf.Max(ground+ankle,y-.9f),wall.z)+R*.15f;
+            // Fold the lead shin back until the knee reaches the cap.
+            var knee=edge-R*.16f-F*.24f-U*.23f;
+            var plant=edge-R*.16f+F*.14f+U*(ankle+.02f);
             var top0=O+F*.08f-R*.12f+U*ankle;var top1=O-F*.08f+R*.12f+U*ankle;
-            var left=Vector3.Lerp(Vector3.Lerp(down0,knee,Move10Ease(.5f,.68f,t)),top0,stand);
+            var fold=Vector3.Lerp(down0,knee,Move10Ease(.42f,.62f,t));
+            var left=Vector3.Lerp(Vector3.Lerp(fold,plant,Move10Ease(.62f,.76f,t)),top0,stand);
             var right=Vector3.Lerp(down1,top1,Move10Ease(.66f,.92f,t));
             // The second shoe clears the edge on the way up.
-            right.y=Mathf.Max(right.y,m10TopY+ankle+.12f*Mathf.Sin(Mathf.PI*Move10Ease(.66f,.92f,t))-(1-Move10Ease(.66f,.74f,t))*2);
+            right.y+=.16f*Mathf.Sin(Mathf.PI*Move10Ease(.66f,.92f,t));
             Move10Foot(rig,rig.left,left,10*pull*(1-push),reach);
             Move10Foot(rig,rig.right,right,25*pull*(1-stand),reach);
-            Move10Grip(rig,R,F,grip,.23f);
             float free=(1-hold)*Move10Ease(.1f,.35f,t)*(1-stand);
             for(int i=0;i<2;i++){
                 var side=i==0?rig.left:rig.right;

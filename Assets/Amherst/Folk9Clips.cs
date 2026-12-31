@@ -324,13 +324,13 @@ namespace Amherst
         }
         internal float Anim128Lip(float lip,float dt){
             // Load the next tread while the toe is still approaching it.
-            return anim128Lip=lip>.045f&&lip<=.22f?Mathf.Min(lip,anim128Lip+4*dt):0;
+            return anim128Lip=Mathf.MoveTowards(anim128Lip,lip>.045f&&lip<=.22f?lip:0,dt*2.1f);
         }
         bool pointed;
         float anim124Slope,anim124Height,anim124Rate;
         bool anim124Placed,anim124Pivot,anim124Settling;
         bool anim128Loaded;
-        Vector3 anim124From;
+        Vector3 anim124From,approach277;
         internal void Anim124Pivot(){
             step=.001f;anim124Pivot=true;locked=false;
             anim124From=ankleWas;anim128Twist=turn;
@@ -342,7 +342,7 @@ namespace Amherst
         float anim124HeelFloor,anim124ToeFloor;
         internal void Anim124Surface(ref float heelY,ref float toeY){
             // Keep both ends on their own tread through a heel roll.
-            if(!anim124WasDown||!Planted||Mathf.Abs(heelY-anim124HeelFloor)>.26f){
+            if(!anim124WasDown||!Planted){
                 anim124HeelFloor=heelY;anim124ToeFloor=toeY;
             }
             anim124WasDown=Planted;
@@ -358,14 +358,13 @@ namespace Amherst
             anim128Loaded=anim124Placed&&Planted&&Mathf.Abs(delta)<.45f;
             // A braking foot needs the same landing speed as one coming off a tread.
             const float fall=3.2f;
-            if(!anim124Placed||Mathf.Abs(delta)>.45f||delta>=(anim124Settling?0:-fall*dt)&&delta<=5.5f*dt){
+            if(!anim124Placed||delta>=(anim124Settling?0:-fall*dt)&&delta<=5.5f*dt){
                 anim124Height=goal;anim124Rate=0;anim124Placed=true;anim124Settling=false;
                 return goal;
             }
             // Let a rising shoe clear the lip. Rate-limit the drop past the far edge.
             float smooth=Mathf.SmoothDamp(anim124Height,goal,ref anim124Rate,.035f,6,dt);
-            float floor=Mathf.Min(goal-.012f,anim124Height+5.5f*dt);
-            anim124Height=Mathf.Max(anim124Height-fall*dt,Mathf.Max(floor,smooth));
+            anim124Height=Mathf.Clamp(smooth,anim124Height-fall*dt,anim124Height+5.5f*dt);
             anim124Settling=Mathf.Abs(goal-anim124Height)>.004f;
             return anim124Height;
         }
@@ -405,10 +404,11 @@ namespace Amherst
         float ground,under;
         bool grounded,anim124WasDown;
         public void Clear(){locked=grounded=anim124WasDown=false;step=air=tiptoe=0;offset=default;lift=0;turn=0;pointed=false;
-            anim124Placed=anim124Pivot=false;anim124Slope=anim128Lip=0;}
+            anim124Placed=anim124Pivot=anim124Settling=anim128Loaded=false;anim124Rate=anim124Slope=anim128Lip=0;}
         // The clip twists a planted shoe round its ankle, which sweeps the toe over the ground: hold it still.
         // Call before Solve, and give Solve the turned toe.
         public Vector3 Turn(Vector3 ankle,Vector3 toe,Quaternion shoe,float clear,bool down,float dt){
+            approach277=ankle;
             Vector3 line=toe-ankle;
             if(dt<=0)return ankle+Quaternion.AngleAxis(turn,Vector3.up)*line;
             // Twist about up stays defined when the toe points straight down.
@@ -452,6 +452,9 @@ namespace Amherst
                 }
             }
             float ground=Mathf.Min(heelClear,toeClear);
+            // A clip marker can lead the blended sole by several frames after flight.
+            bool tread277=(ankle-approach277).sqrMagnitude>.000001f;
+            if(!locked&&!tread277&&(ground>.035f||anim124Placed&&anim124Height-ankle.y>.045f))down=false;
             // Epic's walk swings the shoe past only 2 cm up, which scrapes on real ground: carry it higher.
             // It stays up until the clip's own contact mark: landing it by height as well held and
             // released the shoe on alternate frames, so it shook and skimmed the ground before every step.
@@ -467,7 +470,16 @@ namespace Amherst
             bool lower=locked?(heel?heelClear<toeClear+.015f:heelClear<toeClear-.015f):heelClear<toeClear;
             Vector3 point=lower?ankle:toe;
             point.y=0;
-            if(!locked){locked=true;heel=lower;anchor=point+offset;}
+            if(!locked){
+                // Centering on a tread can shift the target by half a step in one tick.
+                // Land within reach of the previous ankle, then keep that world pin.
+                if(anim124Placed&&tread277){
+                    var previous=lower?ankleWas:toeWas;
+                    previous.y=0;
+                    offset=Vector3.MoveTowards(previous,point+offset,dt*2.1f)-point;
+                }
+                locked=true;heel=lower;anchor=point+offset;
+            }
             // The heel hands over to the toe where the toe already is. Held from where the clip has it now,
             // the shoe slid by what the clip's own foot drifts in one frame.
             else if(lower!=heel){heel=lower;anchor=lower?ankleWas:toeWas;anchor.y=0;}

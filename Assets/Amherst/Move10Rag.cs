@@ -68,7 +68,7 @@ namespace Amherst
         delegate void Step162People(Vector2 from,Vector2 to,ref bool blocked);
         delegate ReadOnlySpan<int> Step162Nearby(Vector2 p,float radius);
         delegate void Fall263Impact(Vector3 velocity,ref bool handled);
-        const int Move277Slices=15;
+        const int Move277Slices=19;
         int Move277Prepared;
 
         System.Collections.IEnumerator Move277Warm(){
@@ -81,39 +81,64 @@ namespace Amherst
         void Move277Prepare(int slice){
             switch(slice){
                 case 0:
-                    // A walking spawn can use these before the coroutine resumes.
+                    Move10Compile56((Func<float,Vector2,bool,Vector2>)Move277Move);
+                    Move10Compile56((Func<float,bool>)Move277Bodies);
+                    Move10Compile56((Func<Vector2,bool,bool>)Move277Meet);
+                    Move10Compile56((Func<Neighborhood.Open18,bool>)Move277Door);
+                    break;
+                case 1:
+                    Move10Compile56((Func<Vector2,float>)Move277Under);
+                    Move10Compile56((Func<Valley.Ground,float>)Move277Material);
+                    Move10Compile56((Action<float,Vector2>)Move277Control);
+                    Move10Compile56((Func<Vector2,bool>)Move277Leave);
+                    break;
+                case 2:
+                    Move10Compile56((Func<float,float,bool,float>)Move277Turn);
+                    Move10Compile56((Action<Vector2,Vector2,float,bool>)Move277Resolve);
+                    Move10Compile56((Action<float>)Move277Safe);
+                    break;
+                case 3:
+                    // Touch the curves on a private sample. Leave player input and stamina alone.
+                    var sample=new Speed277();
+                    sample.Sample(0,M10WalkSpeed,.016f);
+                    sample.Sample(M10WalkSpeed,0,.016f);
+                    var reserves=new Move277Effort();
+                    reserves.Exert(M10SprintSpeed,0,.016f);
+                    reserves.Rest(.016f);
+                    break;
+                case 4:
                     Move10Compile56((Func<Vector2,float,bool>)Move10House);
                     Move10Compile56((Func<Vector2,float,bool>)Move10House1);
                     Move10Compile56((Func<Vector2,bool>)Rooms19Apron);
                     Move10Travel(default,false,out _);
                     Move10House(player,0);
                     break;
-                case 1:
+                case 5:
                     // Mono compiles the timed wrapper separately from the first jump search.
                     Move10Compile56((Func<Vector2,bool,bool>)Move10Plan1);
                     Move10Compile56((Func<Vector2,float,bool>)Move10Wall);
                     Move10Compile56((Func<Vector2,float,float>)Move10Reach);
                     break;
-                case 2:
+                case 6:
                     Move10Compile56((Action<string,Vector3>)PlayerBody76);
                     Move10Compile56((Func<int,int,bool,string,Vector3,bool>)Body76);
                     Move10Compile56((Func<string,int,Voice76.Line76>)NextBody76);
                     Move10Compile56((Func<Vector2,bool,Valley.Ground>)GroundKind);
                     break;
-                case 3:
+                case 7:
                     Move10Compile56((Step162Nearby)NearPeople22);
                     break;
-                case 4:
+                case 8:
                     Move10Compile56((Action<Folk>)FolkSteer);
                     Move10Compile56((Func<Folk,bool>)FolkSeekCrossing);
                     Move10Compile56((Func<Vector2,bool>)FolkOnRoad);
                     Move10Compile56((Func<Vector2,Vector2,bool,bool>)FolkBumps);
                     Move10Compile56((Func<Vector2,Vector2,float,float>)FolkRun);
                     break;
-                case 5:
+                case 9:
                     Move10Compile56((Action<int,Folk,float>)FolkStep);
                     break;
-                case 6:
+                case 10:
                     var footprint=new Footprint{cos=1,half=Vector2.one,poly=Array.Empty<Vector2>()};
                     footprint.Contains(default,.16f,true);
                     Move10Compile56((Action<Vector2,float>)Move10Gather);
@@ -123,7 +148,7 @@ namespace Amherst
                     Move10Compile56((Func<Vector2,float,float>)Move10Base);
                     Move10Compile56((Action<Vector2,float,bool>)Walk12Went);
                     break;
-                case 7:
+                case 11:
                     Move10Compile56((Step162Slide)Move10Slide);
                     Move10Compile56((Step162Slide)Move10Push);
                     Move10Compile56((Func<Vector2,float,bool>)Move10Legal);
@@ -132,19 +157,20 @@ namespace Amherst
                     Move10Compile56((Step162People)MissionsWalkBlocked);
                     Move10Compile56((Func<Vector2,float,bool>)ParkedAt);
                     break;
-                case 8:
-                    Move10Compile56((Func<float,Vector2,bool,Vector2>)Move277Move);
+                case 12:
+                    Move10Compile56((Func<Vector2,bool>)Move277HoldEdge);
+                    Move10Compile56((Func<float,float,float>)Move277Stride);
                     break;
-                case 9:
+                case 13:
                     Move10Compile56((Func<float>)Swim21Drag);
                     Move10Compile56((Func<float>)Swim21Immersion);
                     Move10Compile56((Func<float,float>)Hoops21Host.Hoops21Speed);
                     break;
-                case 10:
+                case 14:
                     // Allocate the two triangle grids before the first walk.
                     town.Flight168WarmGrids(player);
                     break;
-                case 11:
+                case 15:
                     // Prime the shared bins without resolving contacts or pushing anyone.
                     NearPeople22(player,1.27f);
                     Move10Compile56((Func<Vector2,float,bool>)Move10Thin);
@@ -152,11 +178,11 @@ namespace Amherst
                     Move10Compile56((Func<bool>)Swim21Plunge);
                     Move10Compile56((Func<float,float,bool>)Walk12Land);
                     break;
-                case 12:
+                case 16:
                     Move10Compile56((Action<int,Vector3>)Footfall);
                     Move10Compile56((Action<Vector3,Valley.Ground,float>)Stride82);
                     break;
-                case 13:
+                case 17:
                     // The warm doll skips the player's impact and damage callbacks.
                     if(!Rag10On)break;
                     Move10Compile56((Fall263Impact)Move10Ragdoll);
@@ -166,7 +192,7 @@ namespace Amherst
                     Move10Compile56((Action<Rag10Body,int,int,bool>)Hit80);
                     Move10Compile56((Action<float>)Move10LimpStep);
                     break;
-                case 14:
+                case 18:
                     if(!Rag10On)break;
                     Move10Compile56((Action<Body80>)Clear80);
                     Move10Compile56((Action<Vector3,Vector3,int,Vector3>)Burst80);

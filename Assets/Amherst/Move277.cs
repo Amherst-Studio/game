@@ -31,6 +31,7 @@ namespace Amherst
         Speed277 move277Curve;
         Vector2 move277Remainder,move277SoundAt;
         float move277HeightRate,move277Angular,move277Sign,move277Angle,move277TurnTime,move277TurnLength,move277From;
+        float move277CutEnd,move277Blocked;
         bool move277Turning,move277Sound,Move277Look,move277Pivot;
         float Move277TurnGoal;
         bool Move277OnFoot=>Move10Active&&m10State==M10.Ground&&rooms19Room==null;
@@ -44,7 +45,7 @@ namespace Amherst
         void Move277Reset(){
             move277Curve=default;
             move277Remainder=default;
-            move277Angular=move277Recoil=Move277Lower=0;
+            move277Angular=move277Recoil=Move277Lower=move277CutEnd=move277Blocked=0;
             Move277Crouched=false;
             move277Turning=Move277Look=move277Sound=Move277Person=move277Pivot=false;
             Move277Panel=null;
@@ -52,6 +53,11 @@ namespace Amherst
         }
 
         float Move277Turn(float goal,float dt,bool allowed){
+            bool expired=move277Turning&&move277CutEnd<=0;
+            if(expired){
+                move277Turning=false;move277Angular=0;
+                move277Curve=default;
+            }
             if(!allowed){
                 if(move277Turning)move277Curve=default;
                 move277Turning=false;move277Angular=0;return 1;
@@ -59,7 +65,7 @@ namespace Amherst
             float off=Angle(bodyAngle,goal)*Mathf.Rad2Deg;
             if(move277Turning&&Mathf.Abs(Mathf.DeltaAngle(move277From+move277Angle,goal*Mathf.Rad2Deg))>26)
                 {move277Turning=false;move277Curve=default;}
-            if(!move277Turning&&Mathf.Abs(off)>=65){
+            if(!expired&&!move277Turning&&move277Blocked<=0&&Mathf.Abs(off)>=65){
                 move277Pivot=m10Vel.sqrMagnitude<.04f;
                 move277From=bodyAngle*Mathf.Rad2Deg;
                 move277Angle=Mathf.Abs(off)>179.5f&&move277Sign!=0?move277Sign*180:off;
@@ -67,6 +73,7 @@ namespace Amherst
                 move277TurnLength=Mathf.Lerp(.30f,.50f,Mathf.InverseLerp(65,180,Mathf.Abs(off)));
                 move277TurnTime=0;
                 move277Turning=true;
+                if(move277CutEnd<=0)move277CutEnd=.60f;
             }
             float step,scale=1;
             if(move277Turning){
@@ -90,9 +97,12 @@ namespace Amherst
         Vector2 Move277Move(float dt,Vector2 input,bool pushing){
             Move277Person=false;
             move277VaultWait-=dt;
+            move277Blocked-=dt;
+            move277CutEnd-=dt;
             move277Recoil-=dt;
             if(move277Recoil<=0&&!Move277Bodies(dt)&&!Move277Door(Neighborhood.Player18))
                 foreach(var door in Neighborhood.peers52)if(Move277Door(door))break;
+            Door149Split("body and door contacts");
             float radius=move10Scripted?Mathf.Min(1,input.magnitude):Move277Stick;
             bool analog=move10Scripted?radius<.9999f:radius>0;
             float demand=m10InRun?M10SprintSpeed*Skills16.SprintBoost:m10InJog||analog?M10JogSpeed:M10WalkSpeed;
@@ -115,6 +125,7 @@ namespace Amherst
             effort.Carry=arms29Held>8||Shelter28Hands?1:Arms29Tool?.66f:0;
             demand-=Mathf.Max(0,demand-M10JogSpeed)*.36f*effort.Fatigue;
 
+            Door149Split("pace and effort");
             float goal=pushing?Heading(input):Move277TurnGoal;
             float cut=Move277Turn(goal,dt,!strafe&&(pushing||Move277Look&&!Anim125Directed));
             Move277Look=false;
@@ -127,6 +138,7 @@ namespace Amherst
             if(strafe||move277Recoil>0)target=Vector2.MoveTowards(m10Vel,target,dt*(strafe?18:12));
             m10Vel=target;
             effort.Exert(m10Speed,anim128Player.move132Load.grade,dt);
+            Door149Split("heading and speed");
             if(!move277Sound||(player-move277SoundAt).sqrMagnitude>.16f){
                 move277SoundAt=player;move277Sound=true;Move277Noise=Move277Under(player);
             }
@@ -135,8 +147,14 @@ namespace Amherst
 
         void Move277Resolve(Vector2 move,Vector2 actual,float dt,bool hit){
             move277Remainder=hit||move==default?default:Vector2.ClampMagnitude(move-actual,.001f);
-            if(!hit||move277Recoil>0||actual.sqrMagnitude>=.96f*move.sqrMagnitude)return;
-            m10Vel=actual/dt;
+            if(!hit||move277Recoil>0||move==default||Vector2.Dot(actual,move)>=.96f*move.sqrMagnitude)return;
+            // Do not keep running in place or replay a pivot against a post.
+            if(Vector2.Dot(actual,move)<.22f*move.sqrMagnitude){
+                move277Turning=move277Pivot=false;
+                move277Angular=0;
+                move277Blocked=.12f;
+                m10Vel=default;
+            }else m10Vel=actual/dt;
             move277Curve=default;
         }
     }

@@ -315,7 +315,10 @@ namespace Amherst
                     ahead=Move10Slide(player,part,m10Y,step,out caught);
                     // A clear detour still means the forward step hit a wall.
                     hit|=caught;
-                    if(caught&&Walk12Stalled(player,part,ahead))side=Walk12Way(m10Near,m10Count,player,part);
+                    if(caught&&Walk12Stalled(player,part,ahead)){
+                        if(move277CutEnd>0||move277Blocked>0)return covered;
+                        side=Walk12Way(m10Near,m10Count,player,part);
+                    }
                 }
                 int rounds=air?1:m10Rounds.Length,follows=side!=0?walk12Turns.Length:0;
                 for(int a=0;a<follows+rounds;a++){
@@ -592,7 +595,7 @@ namespace Amherst
             Door149Split("ground travel");
             // Running at something low goes over it without asking.
             if(hit&&Move277Person&&move277Recoil<=0)Move277Meet(m10Vel,true);
-            if(!BoltwoodBelow&&hit&&pushing&&m10InRun&&speed>2.4f&&move277VaultWait<=0&&
+            if(!BoltwoodBelow&&hit&&pushing&&m10InRun&&speed>2.4f&&move277VaultWait<=0&&move277CutEnd<=0&&move277Blocked<=0&&
                 !Move277Person&&Move10Reach(player+input.normalized*.38f,m10Y)>m10Y+M10Step){
                 move277VaultWait=.25f;
                 if(Move10Plan(input.normalized,false))return covered;
@@ -833,7 +836,22 @@ namespace Amherst
                 }else low=-1;
             }
             float depth=far<0?9:far-near;
+            // The broad search has a 4 cm margin. Locate the face again without it.
+            float front=near+.055f;
+            if(Move10Top(player+f*front,y,peak+.02f,0)>=peak-.03f){
+                for(int i=0;i<7;i++){
+                    float middle=(front+last)*.5f;
+                    if(Move10Top(player+f*middle,y,peak+.02f,0)>=peak-.03f)front=middle;
+                    else last=middle;
+                }
+                near=front;
+            }
             var edge=player+f*near;
+            var across=new Vector2(-f.y,f.x)*(.286f*PlayerSize);
+            var support=edge+f*Mathf.Min(.051f,depth*.38f);
+            // A meter or a bin is not a rail. Both shoulders need a clear path across.
+            if(!asked&&(Move10Top(support+across,y,peak+.03f,0)<peak-.03f||
+                Move10Top(support-across,y,peak+.03f,0)<peak-.03f))return false;
             bool low1=peak<=y+Vault144Height,thin=depth<=(car>0?2.35f:1.1f);
             if(far>0&&thin&&(low1||depth<.3f)){
                 for(float beyond=.4f;beyond<=1.05f;beyond+=.2f){
