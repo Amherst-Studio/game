@@ -59,14 +59,14 @@ namespace Amherst
                     if(b.heading<-Turn||b.heading>Turn)r.Ok=false;
                     s.body[k]=b;
                 }
-                return r.Ok;
+                return r.Ok=r.Ok&&r.Left==0;
             }
             public static void WriteSay(Net16Writer w,int member,int situation,int line,bool night){
                 w.Byte(member);w.Byte(situation);w.Byte(line);w.Bool(night);
             }
             public static bool ReadSay(Net16Reader r,out int member,out int situation,out int line,out bool night){
                 member=Flag(r,12);situation=r.Byte();line=r.Byte();night=Flag(r,2)!=0;
-                return r.Ok;
+                return r.Ok=r.Ok&&r.Left==0;
             }
             public static void WriteHit(Net16Writer w,in Hit h){
                 w.Byte(h.yard);w.Byte(h.target);w.Byte(h.index);w.Byte(h.how);
@@ -77,15 +77,14 @@ namespace Amherst
                 h.heading=r.Fixed16(10000);h.speed=Within(r.U16()*.01f,60);h.fault=Flag(r,2)!=0;
                 if(h.heading<-Turn||h.heading>Turn)r.Ok=false;
                 h.harm=r.Byte();
-                if(r.Left!=0)r.Ok=false;
                 if(h.target==Member?h.index>=12||h.index/6!=h.yard:h.target==Bike?h.yard!=1||h.index>=4:h.index!=0)r.Ok=false;
-                return r.Ok;
+                return r.Ok=r.Ok&&r.Left==0;
             }
             public static void WriteAsk(Net16Writer w,int what,int yard,int cash){w.Byte(what);w.Byte(yard);w.I32(cash<0?0:cash);}
             public static bool ReadAsk(Net16Reader r,out int what,out int yard,out int cash){
                 what=Flag(r,3);yard=Flag(r,2);cash=r.I32();
                 if(cash<0)r.Ok=false;
-                return r.Ok;
+                return r.Ok=r.Ok&&r.Left==0;
             }
             public static void WriteAnswer(Net16Writer w,in Answer a){
                 w.Byte(a.type);
@@ -98,14 +97,14 @@ namespace Amherst
                     a.what=Flag(r,3);a.yard=Flag(r,2);a.yes=Flag(r,2)!=0;a.price=r.I32();
                     if(a.price<0||a.price>MostPrice)r.Ok=false;
                 }else if(a.type==Loot){a.member=Flag(r,12);a.x=r.Fixed32(100,Edge);a.y=r.Fixed32(100,Edge);}
-                return r.Ok;
+                return r.Ok=r.Ok&&r.Left==0;
             }
             public static void WriteMe(Net16Writer w,int bits,int sinceJump,int health){
                 w.Byte(bits&63);w.Byte(Upto(sinceJump,255));w.Byte(Upto(health,100));
             }
             public static bool ReadMe(Net16Reader r,out int bits,out int sinceJump,out int health){
                 bits=Flag(r,64);sinceJump=r.Byte();health=Flag(r,101);
-                return r.Ok;
+                return r.Ok=r.Ok&&r.Left==0;
             }
         }
         // factions28-wire end
@@ -659,9 +658,9 @@ namespace Amherst
             else Street13Leaves(new Vector2(a.x,a.y),a.member);
         }
         void Factions28NetHearMe(int from,Net16Reader r){
-            if(!Factions28Wire.ReadMe(r,out int bits,out int since,out int health)||from<1||from>=Factions28Seats)return;
+            if(!Factions28Wire.ReadMe(r,out int bits,out _,out int health)||from<1||from>=Factions28Seats)return;
             factions28NetBits[from]=bits;factions28NetHealth[from]=health;factions28NetToldAt[from]=Valley.Time;
-            if(since<15)factions28NetImmune[from]=Mathf.Max(factions28NetImmune[from],Valley.Time+15-since);
+            // Only Factions28NetMoved grants protection for a jump the host observed.
         }
     }
 }

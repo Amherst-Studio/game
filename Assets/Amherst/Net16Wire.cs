@@ -5,7 +5,7 @@ namespace Amherst.Net16 {
         public readonly byte[] Data;public int Length;public bool Ok=true;
         public Net16Writer(int capacity){Data=new byte[capacity];}
         public Net16Writer Reset(){Length=0;Ok=true;return this;}
-        bool Room(int n){if(Length+n>Data.Length){Ok=false;return false;}return true;}
+        bool Room(int n){if(!Ok||n<0||n>Data.Length-Length){Ok=false;return false;}return true;}
         public void Byte(int v){if(Room(1))Data[Length++]=(byte)v;}
         public void Bool(bool v)=>Byte(v?1:0);
         public void U16(int v){if(!Room(2))return;Data[Length++]=(byte)v;Data[Length++]=(byte)(v>>8);}
@@ -20,7 +20,7 @@ namespace Amherst.Net16 {
         public void Text(string s,int most=255){
             int n=s==null?0:Math.Min(s.Length,Math.Min(most,255));Byte(n);
             if(!Room(n))return;
-            for(int i=0;i<n;i++){char c=s[i];Data[Length++]=(byte)(c>=32&&c<127?c:'?');}
+            for(int i=0;i<n;i++){char c=s[i];Data[Length++]=(byte)(c>=32&&c<127&&c!='<'&&c!='>'?c:'?');}
         }
         public void Bytes(byte[] from,int offset,int count){if(!Room(count))return;Buffer.BlockCopy(from,offset,Data,Length,count);Length+=count;}
     }
@@ -31,9 +31,9 @@ namespace Amherst.Net16 {
             Data=data;At=offset;End=offset+count;Ok=data!=null&&offset>=0&&count>=0&&offset<=data.Length-count;return this;
         }
         public int Left=>Ok?End-At:0;
-        bool Has(int n){if(!Ok||n<0||At+n>End){Ok=false;return false;}return true;}
+        bool Has(int n){if(!Ok||n<0||n>End-At){Ok=false;return false;}return true;}
         public int Byte()=>Has(1)?Data[At++]:0;
-        public bool Bool()=>Byte()!=0;
+        public bool Bool(){int b=Byte();if(b>1)Ok=false;return b==1;}
         public int U16(){if(!Has(2))return 0;int v=Data[At]|Data[At+1]<<8;At+=2;return v;}
         public int I16()=>(short)U16();
         public uint U32(){if(!Has(4))return 0;uint v=(uint)(Data[At]|Data[At+1]<<8|Data[At+2]<<16|Data[At+3]<<24);At+=4;return v;}
@@ -46,8 +46,12 @@ namespace Amherst.Net16 {
         public int Index(int value,int count){if(value<0||value>=count){Ok=false;return 0;}return value;}
         public string Text(int most){
             int n=Byte();if(n>most||!Has(n)){Ok=false;return "";}
-            var c=new char[n];for(int i=0;i<n;i++){int b=Data[At++];if(b<32||b>=127){Ok=false;return "";}c[i]=(char)b;}
-            return new string(c);
+            int start=At;
+            for(int i=0;i<n;i++){
+                int b=Data[At++];
+                if(b<32||b>=127||b=='<'||b=='>'){Ok=false;return "";}
+            }
+            return System.Text.Encoding.ASCII.GetString(Data,start,n);
         }
     }
 }
