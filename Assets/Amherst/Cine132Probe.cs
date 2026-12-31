@@ -233,6 +233,9 @@ namespace Amherst
                 Press(false);yield return null;
                 Cine132Check(Cine132Active&&cine132Held==0,device.layout+" tap resets the ring");
                 Press(true);yield return new WaitForSecondsRealtime(.95f);
+                Cine132Check(!Cine132Active&&page==0&&!up14,device.layout+" local hold ends the scene");
+                // The view glides back to the game camera instead of cutting.
+                for(float t=0;t<easeTalk32+.5f&&shotCamera;t+=Time.unscaledDeltaTime)yield return null;
                 Cine132Check(!Cine132Active&&!shotCamera&&page==0&&!up14,device.layout+" local hold releases camera");
                 Press(false);yield return null;
             }finally{InputSystem.RemoveDevice(device);}
