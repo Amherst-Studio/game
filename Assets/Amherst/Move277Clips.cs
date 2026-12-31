@@ -8,12 +8,13 @@ namespace Amherst
             internal Step20 step;
             internal Folk9Clip edge,air,land;
             internal float phase,grade;
+            internal bool onStairs;
             Folk9Clip mode,turn;
             float gradeRate,yaw,turnAngle,turned,turnTime,rest,landing,landingEnd,distance,stopDistance,previousSpeed;
             int key;
             bool seen,idleB;
             Folk9Clip leftPlant,rightPlant;
-            internal void LeaveGround(){leftPlant=rightPlant=null;}
+            internal void LeaveGround(){leftPlant=rightPlant=null;onStairs=false;}
 
             // A weak incoming layer cannot lift a shoe that the outgoing stride still supports.
             static int Contact308(Folk9Pose pose,int bit,int down,ref Folk9Clip owner){
@@ -22,8 +23,8 @@ namespace Amherst
                 for(int i=0;i<pose.count;i++){
                     ref var layer=ref pose.layers[i];
                     if((layer.clip.Contact(layer.phase)&bit)==0)continue;
-                    // A finished take can't lift again. Hand it off as the next pose takes over.
-                    if(layer.clip==owner&&(layer.clip.cycle>0||!layer.clip.Loops&&layer.phase<.999f))return bit;
+                    // Hold only while the owning clip still dominates the pose and has not finished.
+                    if(layer.clip==owner&&layer.weight>=.5f&&(layer.clip.cycle>0||!layer.clip.Loops&&layer.phase<.999f))return bit;
                     if(layer.weight>weight){weight=layer.weight;next=layer.clip;}
                 }
                 owner=(down&bit)!=0?next:null;
@@ -129,8 +130,6 @@ namespace Amherst
                 Folk9Pose pose,Folk9Fade fade,ref Folk9Gait gait,float speed,float metres,float size,float clock,
                 float dt,Vector3 delta,bool wants,bool fast,float low,Move277Peer peer,bool local){
                 float rise=delta.y;delta.y=0;
-                float slope=Mathf.Clamp(rise/Mathf.Max(.006f,Mathf.Max(metres,dt*.85f)),-.55f,.55f)*Move10Ease(.05f,.55f,speed);
-                if(dt>0)grade=Mathf.SmoothDamp(grade,slope,ref gradeRate,.19f,4,dt);
                 bool returning=air!=null;
                 air=null;
                 var priorTurn=turn;
@@ -146,6 +145,10 @@ namespace Amherst
                 float x=Vector3.Dot(travel,root.right),z=Vector3.Dot(travel,root.forward);
                 float tread=0;
                 float runLength=speed>.05f&&game.town!=null?game.town.Move277Run(Move10Map(root.position),Move10Map(travel),out tread):0;
+                onStairs=tread!=0;
+                float slope=Mathf.Clamp(rise/Mathf.Max(.006f,Mathf.Max(metres,dt*.85f)),-.55f,.55f)*Move10Ease(.05f,.55f,speed);
+                // Clear stair grade quickly once back on level ground so stair clips do not linger.
+                if(dt>0)grade=Mathf.SmoothDamp(grade,slope,ref gradeRate,tread==0&&Mathf.Abs(slope)<.02f?.06f:.19f,4,dt);
                 Folk9Clip direction=null;
                 if(low>0){
                     direction=set.clips[speed<=.08f?"own_crouch_idle":"own_crouch_walk"];
@@ -160,6 +163,9 @@ namespace Amherst
                 gait.move=Mathf.Clamp01(gait.speed/M10WalkSpeed);
                 float cycle=direction!=null&&direction.cycle>0?direction.cycle:Folk9Gait.Cycle(set,gait.speed)*Mathf.Max(.25f,gait.move);
                 if(runLength>.12f&&direction!=null&&tread!=0)cycle=2*runLength/size;
+                // Enter backward walk from rest at mid-stance so the standing foot matches idle under the hip.
+                if(direction!=null&&mode!=direction&&step is Step20.Rest or Step20.Stop&&direction==set.clips["own_back"])
+                    gait.phase=.22f;
                 gait.phase=Mathf.Repeat(gait.phase+metres/Mathf.Max(.3f,cycle*size),60);
                 if(turn!=null||direction!=null){
                     step=speed>.08f||wants?Step20.Move:Step20.Rest;

@@ -364,11 +364,14 @@ namespace Amherst
         const float move300LensLimit=travel278PerSecond+.05f;
         float move10CamMost,move10CamHere;int move10LensIn;
         IEnumerator Move10Do(Move10Spot spot,bool[] ok){
-            // A trip across town retires the street. Wait for its props before pressing jump.
+            // A trip across town retires the street. Stand there first, then wait for its props
+            // and for the collision copy that holds them. A walking player never outruns either.
+            int waited=0;
             if(spot.source==Solid8Source.Prop&&kerbside!=null){
+                Move10Put(spot.start,Heading(spot.dir));
                 var key=Cell(spot.start);
-                for(int i=0;i<120;i++){
-                    if(kerbside.cells.TryGetValue(key,out var yard)&&yard.done&&(yard.floors||!town.FabricFloorsReady(key)))break;
+                for(;waited<120;waited++){
+                    if(kerbside.cells.TryGetValue(key,out var yard)&&yard.done&&(yard.floors||!town.FabricFloorsReady(key))&&Move321Ready(key))break;
                     yield return null;
                 }
             }
@@ -406,7 +409,7 @@ namespace Amherst
                 &&(player-spot.centre).magnitude<.6f&&Move10Legal(player,m10Y);
             if(!ok[0]){
                 string reason=m10Refusals>refusals||m10Jumps>jumps?m10Why:"none";
-                Debug.Log(Move10F($"AMHERST move10 climb detail shape={spot.shapeKey} present={present} broken={solid8.broken.Contains(spot.shapeKey)} rise={rise:F2} started={started} jump={m10Jumps>jumps} refusal={reason} state={m10State} resets={m10Resets-resets} settleDrift={drift:F3} heightDrift={heightDrift:F3} landingError={(player-spot.centre).magnitude:F3} house={Move10House(player,0)} legal={Move10Legal(player,m10Y)}"));
+                Debug.Log(Move10F($"AMHERST move10 climb detail shape={spot.shapeKey} waited={waited} present={present} broken={solid8.broken.Contains(spot.shapeKey)} rise={rise:F2} started={started} jump={m10Jumps>jumps} refusal={reason} state={m10State} resets={m10Resets-resets} settleDrift={drift:F3} heightDrift={heightDrift:F3} landingError={(player-spot.centre).magnitude:F3} house={Move10House(player,0)} legal={Move10Legal(player,m10Y)}"));
             }
         }
         IEnumerator Move10Climbs(){
