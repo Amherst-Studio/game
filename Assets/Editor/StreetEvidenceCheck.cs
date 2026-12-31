@@ -15,6 +15,7 @@ namespace AmherstEditor
         const string Key="Amherst.StreetEvidenceCheck";
         static double deadline;
         static int frames;
+        static bool downtown;
         static StreetEvidenceCheck(){
             if(SessionState.GetBool(Key,false))Watch();
         }
@@ -80,11 +81,17 @@ namespace AmherstEditor
                 if(!game||!game.ClubHatchReady||game.ClubHatchBusy)return;
                 if(++frames%60!=0)return;
                 int count=game.CheckStreetEvidence(out int cells,out int benches,out int hydrants);
-                if(cells<3||count==0){
+                if(cells<3||(downtown?benches:hydrants)==0){
                     if(frames%600==0)Debug.Log($"AMHERST STREET waiting cells={cells} fixtures={count}");
                     return;
                 }
-                Debug.Log($"AMHERST STREET play PASS cells={cells} matched={count} benches={benches} hydrants={hydrants}");
+                if(!downtown){
+                    Debug.Log($"AMHERST STREET start PASS cells={cells} matched={count} benches={benches} hydrants={hydrants}");
+                    downtown=true;
+                    game.VisitStreetEvidenceDowntown();
+                    return;
+                }
+                Debug.Log($"AMHERST STREET play PASS downtown cells={cells} matched={count} benches={benches} hydrants={hydrants}");
                 Finish(0);
             }catch(Exception e){Debug.LogException(e);Finish(1);}
         }
@@ -95,4 +102,3 @@ namespace AmherstEditor
         }
     }
 }
-

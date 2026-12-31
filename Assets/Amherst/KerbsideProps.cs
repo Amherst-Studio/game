@@ -813,6 +813,10 @@ namespace Amherst
     {
         internal KerbsideProps kerbside;
 #if UNITY_EDITOR
+        public void VisitStreetEvidenceDowntown(){
+            if(!Application.isBatchMode||ClubHatchSession!=this)throw new InvalidOperationException("Requires isolated test drive");
+            Teleport(new Vector2(-398.6f,1593.7f),0);
+        }
         public int CheckStreetEvidence(out int complete,out int benches,out int hydrants){
             if(kerbside==null)throw new InvalidOperationException("Kerbside streaming is disabled");
             return kerbside.CheckStreetEvidence(out complete,out benches,out hydrants);
