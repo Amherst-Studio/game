@@ -334,6 +334,8 @@ namespace Amherst
                 }
                 Require(coop16On&&selfie132Decoded[other]>then&&Selfie132Picture(other),"selfie132 remaining call stalled");
                 Debug.Log($"selfie132 post-departure seat={me} peer={other} decoded={then}->{selfie132Decoded[other]}");
+                // Two remain. The shared stage counter would wait for the third one forever.
+                coop29Testing=false;
                 yield return Selfie138Sync(1);
             }
             Debug.Log("PROBE PASS selfie132 departure");
