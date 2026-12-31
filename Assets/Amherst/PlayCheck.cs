@@ -246,6 +246,7 @@ namespace Amherst
             "-heads160Probe",
             "-smear189Probe",
             "-skin157Probe",
+            "-face315Probe",
             "-face127Probe", // Includes close portraits and unvoiced captions for Face132.
             "-fight30Probe", // Add -hit132Probe for the short balance and recovery run.
             "-factions28Probe",
@@ -580,6 +581,11 @@ namespace Amherst
                 bool smear189=Valley.Has("-smear189Probe");
                 yield return ShotGuard(Skin157Probe(smear189));
                 Application.Quit((smear189?smear189Passed:skin157Passed)?0:3);yield break;
+            }
+            if(Valley.Has("-face315Probe")){
+                Directory.CreateDirectory(TestFolder);
+                yield return ShotGuard(Face315Probe());
+                Application.Quit(Face315Passed?0:3);yield break;
             }
             if(Valley.Has("-face127Probe")){
                 Directory.CreateDirectory(TestFolder);

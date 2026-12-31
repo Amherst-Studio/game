@@ -18,7 +18,7 @@ namespace Amherst
             public Props32Dress.Outfit outfit;
             public Props32Things thing;
 
-            public float clock,wave,yaw45,tilt48;
+            public float clock,wave,tilt48;
             public bool candido,stunt;public int female;public Rag10Body doll;
             public readonly List<Material> own=new List<Material>();
         }
@@ -458,11 +458,6 @@ namespace Amherst
                 case A13.Order.Stand:
                     if(a.kind==A13.Stuff.Person&&(a.target-a.at).sqrMagnitude>.3f){
                         if(Missions13Walk(a,a.target,1.5f,dt))a.facing=a.endFacing;
-                    }else if(a.kind==A13.Stuff.Person){
-                        // Turn to whoever is close.
-                        var v=player-a.at;
-                        float want=v.sqrMagnitude<36&&v.sqrMagnitude>.2f?WorldData.Heading(v):a.endFacing;
-                        a.facing+=Mathf.Clamp(Angle(a.facing,want),-3*dt,3*dt);
                     }
                     break;
                 case A13.Order.Ride:{
@@ -634,6 +629,7 @@ namespace Amherst
             var at=data.World(a.at,a.lift);
             var turn=Quaternion.Euler(0,a.facing*Mathf.Rad2Deg,0);
             if(a.kind==A13.Stuff.Person){
+                if(a.body.rig!=null)a.body.rig.Face315Mission=a;
                 float tilt=a.down||a.fallen>2?-88:0;
                 a.body.tilt48=InView48(at)?Mathf.MoveTowards(a.body.tilt48,tilt,360*dt):tilt;
                 turn*=Quaternion.Euler(a.body.tilt48,0,0);
@@ -668,7 +664,6 @@ namespace Amherst
                 var a=missions13Givers[i];
                 if(a==null)continue;
                 var v=player-a.at;
-                if(v.sqrMagnitude<18*18&&v.sqrMagnitude>.2f)a.facing+=Mathf.Clamp(Angle(a.facing,WorldData.Heading(v)),-3*dt,3*dt);
                 Missions13Show(a,dt);
                 if(a.body==null)continue;
                 Greet45(a,v,dt);

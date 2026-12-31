@@ -96,13 +96,10 @@ namespace Amherst
             var rig=body.rig;
             if(rig==null||!rig.head)return;
             float d2=v.sqrMagnitude;
-            if(d2>25*25&&body.wave==0&&body.yaw45==0)return;
+            if(d2>25*25&&body.wave==0)return;
 #if AMHERST_TESTS
             long start=System.Diagnostics.Stopwatch.GetTimestamp();
 #endif
-            float yaw=d2<=25*25&&d2>.2f?Angle(a.facing,WorldData.Heading(v))*Mathf.Rad2Deg:0;
-            body.yaw45=Mathf.MoveTowards(body.yaw45,Mathf.Clamp(yaw,-55,55),dt*210);
-            if(body.yaw45!=0)rig.head.rotation=Quaternion.AngleAxis(body.yaw45,Vector3.up)*rig.head.rotation;
             // Finish the blend even if the player backs out mid-wave.
             if(body.wave>0&&body.wave<1.55f||body.wave==0&&d2<=18*18&&street13Stars==0){
                 body.wave+=dt;

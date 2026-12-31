@@ -76,7 +76,7 @@ namespace Amherst {
                 lower.rotation=Quaternion.AngleAxis(-elbow*rest,right)*lower.rotation;
             }
         }
-        sealed class CastRig {
+        sealed partial class CastRig {
             internal float move132Fall,move132Landing;
             internal Bat132State bat132;
             internal Idle133Motion idle133;
@@ -127,7 +127,10 @@ namespace Amherst {
                 idle=new MotionTrack(person,set["idle_neutral_01"]);walk=new MotionTrack(person,set["walk_easy"]);
                 run=new MotionTrack(person,set["run_easy"]);seat=new MotionTrack(person,set["sit_chair_idle_neutral_01"]);
                 var skins=body.GetComponentsInChildren<SkinnedMeshRenderer>(true);
-                if(!Valley.Headless)person.face127=new Face127Actor(person,head,face61,named,skins);
+                if(!Valley.Headless){
+                    person.face127=new Face127Actor(person,head,face61,named,skins);
+                    Face315Rigs[head]=this;
+                }
                 Cull(skins,pelvis);
                 Blur129.Track(body,bones:named);
             }

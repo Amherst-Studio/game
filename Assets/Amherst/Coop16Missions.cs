@@ -211,6 +211,7 @@ namespace Amherst
             }else if(!who.driving){w.Driving=false;w.Air=0;}
             Array.Clear(landing126Air,0,landing126Air.Length);
             w.Talk=coop16Talker>=0?coop16TalkActor:-1;
+            if(coop16Talker>=0)Face315MissionSeat=coop16Talker;
             w.Shot=coop16Shooter>=0;
             if(w.Shot){w.ShotHeading=coop16ShotHeading;w.ShotWidth=coop16ShotWidth;}
             coop16Talker=coop16Shooter=-1;
@@ -434,6 +435,7 @@ namespace Amherst
                     var job=missions13Book.Activities[activity];
                     if(!Coop29ReadCash(activity,e.A,job.Cash+(cash126First?job.FirstPay:0),job.Tip)){r.Ok=false;return;}
                     break;
+                case A13.EventKind.Say:if((uint)e.C>coop16Guests.Length){r.Ok=false;return;}break;
                 case A13.EventKind.Message:if(e.A<0||e.A>=activities){r.Ok=false;return;}break;
                 case A13.EventKind.Release:
                     if(e.A<0||e.A>=actors){r.Ok=false;return;}

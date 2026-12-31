@@ -263,7 +263,7 @@ namespace Amherst
             if(town!=null)lift=town.WalkLift(at);
             var world=data.World(at,lift);
             bool wave=greeting&&!down&&speed<.2f&&(player-at).sqrMagnitude<64;
-            if(wave)face=WorldData.Heading(player-at);
+            ((CastRig)rig.held).Face315Event=folk+1;
             var turn=Quaternion.Euler(0,face*Mathf.Rad2Deg,0);
             // These two scripted knockdowns have no Rag10 body.
             rig.tilt48=InView48(world)?Mathf.MoveTowards(rig.tilt48,down?-88:0,dt*360):down?-88:0;
@@ -1205,7 +1205,8 @@ namespace Amherst
                 if(pace<=.05f){
                     if(events16Kind==27&&events16Folk[i].act84==4||events16Kind==28&&i==0||events16Kind==25&&i==0&&events16Folk[i].act84==1||
                        events16Kind>=Quest84First&&events16Folk[i].act84>=20)continue;
-                    var v=Events128Focus(i,player)-events16Folk[i].at;
+                    if(!Events128Focus(i,out var focus))continue;
+                    var v=focus-events16Folk[i].at;
                     if(v.sqrMagnitude<64f&&v.sqrMagnitude>.2f)
                         events16Folk[i].face+=Mathf.Clamp(Events16Angle(events16Folk[i].face,WorldData.Heading(v)),-3f*dt,3f*dt);
                     continue;
