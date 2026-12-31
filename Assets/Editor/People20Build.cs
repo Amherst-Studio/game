@@ -75,7 +75,7 @@ public static class People20Build
             throw new InvalidDataException("Expected 26 distinct player clips");
         foreach(var row in rows){
             string name=row.name,path=folder+name+".fbx";
-            string stamp="play308-2-"+Hash128.Compute(File.ReadAllBytes(path))+"-"+row.loop;
+            string stamp="play308-3-"+Hash128.Compute(File.ReadAllBytes(path))+"-"+row.loop;
             var use=new Use{name=name,file=path,loop=row.loop,gender=2,marks=row,stamp=stamp,
                 measurement=stamp+"-"+Hash128.Compute(JsonUtility.ToJson(row))};
             yield return use;
@@ -467,6 +467,7 @@ public static class People20Build
             var changed=uses.Where(Changed).ToArray();
             Import(library,changed);
             foreach(var u in changed)saved[u.name]=Taken(null,u);
+            Upright(library,saved);
             var keep=library.clips.Where(c=>!c.name.StartsWith("own_",StringComparison.Ordinal)&&
                 c.name is not ("jump" or "fall_loop" or "land" or "vault" or "crouch_in" or "crouch_out"));
             var updated=keep.Concat(uses.Select(u=>saved[u.name])).ToArray();
@@ -478,6 +479,23 @@ public static class People20Build
             Debug.Log($"PLAY308 measured {changed.Length} of {uses.Length} player takes");
             EditorApplication.Exit(0);
         }catch(Exception e){Debug.LogException(e);EditorApplication.Exit(1);}
+    }
+    // A wrong axis or scale still imports without an error. Stand the hero in each take that belongs upright.
+    static void Upright(People20Library library,Dictionary<string,People20Library.Clip> takes){
+        var stage=UnityEngine.Object.Instantiate(library.hero.prefab);
+        try{
+            var rig=stage.GetComponent<People20Rig>();
+            var joints=stage.GetComponentsInChildren<Transform>(true).GroupBy(t=>t.name).ToDictionary(g=>g.Key,g=>g.First());
+            foreach(var name in new[]{"own_idle","own_idle_b","own_walk","own_walk_start","own_jog","own_run","own_sprint","own_stairs_up","own_back","own_side_l"})
+                for(int i=0;i<4;i++){
+                    rig.Sample(takes[name].clip,takes[name].clip.length*i*.25f,name);
+                    var head=stage.transform.InverseTransformPoint(joints["head"].position);
+                    float foot=Mathf.Min(stage.transform.InverseTransformPoint(joints["foot_l"].position).y,stage.transform.InverseTransformPoint(joints["foot_r"].position).y);
+                    if(i==0)Debug.Log($"PLAY308 stands {name} head {head.y:F2} foot {foot:F2} aside {new Vector2(head.x,head.z).magnitude:F2}");
+                    if(head.y-foot<1.15f||Mathf.Abs(foot)>.35f||new Vector2(head.x,head.z).magnitude>.7f)
+                        throw new InvalidDataException($"{name} does not stand: head {head} foot {foot}");
+                }
+        }finally{UnityEngine.Object.DestroyImmediate(stage);}
     }
     static void Import(People20Library library,Use[] uses){
         string biped="Assets/Folk9/skeleton.fbx";
@@ -491,6 +509,8 @@ public static class People20Build
             var m=(ModelImporter)AssetImporter.GetAtPath(file.Key);
             string stamp=file.First().stamp??"people20-5";
             if(m.userData==stamp)continue;
+            // A file with one top bone loses it on import, and with it the turn from Z up to Y up. The body then lies down.
+            if(kind=="own")m.preserveHierarchy=true;
             Plain(m);m.importAnimation=true;m.animationCompression=ModelImporterAnimationCompression.Optimal;m.SaveAndReimport();
             // Made on another body: the T pose of that body with this file's own bone lengths.
             var top=AssetDatabase.LoadAssetAtPath<GameObject>(file.Key).transform;
