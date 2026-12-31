@@ -226,7 +226,7 @@ namespace Amherst
         Vector2 Move10Slide425(Vector2 at,Vector2 move,float y,float step,out bool hit,out bool rock){
             var p=Move10Push425(at,move,y,step,out hit,out rock);
             // A filled rock already has a continuous face. Extra turns can alternate at a corner.
-            if(rock&&step==M10Step)return p;
+            if(rock)return p;
             // Caught or turned: take the face of all that is touched as one (Walk12Slide.cs).
             if(hit&&Walk12Along(m10Near,m10Count,at,move,true,y,step,out var along)){
                 var q=Move10Push(at,along,y,step,out _);
@@ -300,6 +300,9 @@ namespace Amherst
                     ahead=Move10Slide425(player,part,m10Y,step,out caught,out rock);
                     // A clear detour still means the forward step hit a wall.
                     hit|=caught;
+                    // Momentum along a face can carry us past the requested bearing and back.
+                    if(rock&&m10State==M10.Ground&&!Weight134Motion.Recovering&&
+                        Vector2.Dot(ahead-player,m10InDir)<0)break;
                     if(caught&&!rock&&Walk12Stalled(player,part,ahead))side=Walk12Way(m10Near,m10Count,player,part);
                 }
                 int rounds=air||rock?1:m10Rounds.Length,follows=side!=0?walk12Turns.Length:0;
@@ -579,14 +582,22 @@ namespace Amherst
         }
         // Is there a direction in which a person here can move 'distance'?
         bool Move10Open(Vector2 p,float y,float distance){
-            for(int k=0;k<8;k++){
-                var dir=Direction(k*Mathf.PI/4);
+            bool Clear(Vector2 dir){
                 var at=p;bool ok=true;
                 for(int i=1;i<=4&&ok;i++){
                     var next=Move10Slide(at,dir*(distance/4),y,M10Step,out bool hit);
                     ok=!hit&&Move10Legal(next,Move10Top(next,y,y+M10Step,.05f));at=next;
                 }
-                if(ok)return true;
+                return ok;
+            }
+            for(int k=0;k<8;k++)if(Clear(Direction(k*Mathf.PI/4)))return true;
+            // A narrow gap can run between all eight rays. Test the actual face tangents.
+            for(int i=0;i<m10Count;i++){
+                var s=m10Near[i];
+                if(!s.boulder444||!Move10Near56(s,p,s.walk+.01f)||!Move10Blocks(s,p,y,M10Step)||
+                    s.Distance(p,out var normal)>s.walk+.01f)continue;
+                var along=new Vector2(-normal.y,normal.x);
+                if(Clear(along)||Clear(-along))return true;
             }
             return false;
         }
@@ -821,7 +832,13 @@ namespace Amherst
             }
             return true;
         }
+        bool m10RockClimb425;
         void Move10Start(M10 state,Vector2 f,Vector2 edge,float top,Vector2 to,float toY,float length,float depth){
+            m10RockClimb425=false;
+            for(int i=0;i<m10Count;i++){
+                var s=m10Near[i];
+                if(s.boulder444&&s.y1>m10Y+M10Step&&s.Distance(edge,out _)<=.05f){m10RockClimb425=true;break;}
+            }
             m10State=state;m10Time=0;m10Length=length;m10Depth=depth;
             m10Dir=f;m10From=player;m10FromY=m10Y;m10To=to;m10ToY=toY;m10TopY=top;
             m10Edge=new Vector3(edge.x,top,-edge.y);
@@ -842,7 +859,9 @@ namespace Amherst
                 float total=Mathf.Max(.1f,(m10To-m10From).magnitude),at=Vector2.Dot(edge-m10From,m10Dir)/total;
                 // Up to clear the top, along it, and down the far side.
                 float up=Move10Ease(0,Mathf.Max(.15f,at),u),down=Move10Ease(Mathf.Min(.85f,at+m10Depth/total+.05f),1,u);
-                m10Y=Mathf.Lerp(Mathf.Lerp(m10FromY,m10TopY-(m10Over?.15f:.28f),up),m10ToY,down);
+                // A filled rock supports the feet across its whole width.
+                float crest=m10RockClimb425?m10TopY:m10TopY-(m10Over?.15f:.28f);
+                m10Y=Mathf.Lerp(Mathf.Lerp(m10FromY,crest,up),m10ToY,down);
             }else if(m10State==M10.Mantle){
                 var hold=edge-m10Dir*.3f;
                 player=t<.25f?Vector2.Lerp(m10From,hold,Move10Ease(0,.25f,t)):Vector2.Lerp(hold,m10To,Move10Ease(.55f,.95f,t));
@@ -852,6 +871,8 @@ namespace Amherst
                 player=Vector2.Lerp(m10From,m10To,Move10Ease(0,.7f,t));
                 m10Y=Mathf.Lerp(m10FromY,m10ToY,Move10Ease(.3f,1,t));
             }
+            // The approach and landing can cross a slope above the scripted arc.
+            if(m10RockClimb425)m10Y=Mathf.Max(m10Y,data.Height(player));
             m10ViewY=m10Y;
             if(t<1)return;
             m10Time=0;
@@ -877,6 +898,7 @@ namespace Amherst
             float ground=Move10Top(to,y,y-.6f,.05f);
             if(y-ground<1.55f||!Move10Legal(to,ground)||Move10House(to,.2f)||Move10Wall(to,ground))return false;
             var face=-f;
+            m10RockClimb425=false;
             m10LipStand56=from;
             m10State=M10.Lower;m10Time=0;m10Length=.7f;
             m10Dir=face;m10From=player;m10FromY=y;m10To=to;m10ToY=Mathf.Max(ground,y-1.95f);m10TopY=y;
