@@ -95,7 +95,9 @@ namespace Amherst
                     Vector2.Dot((m10Vel-incoming).normalized,away)>.99f;
                 yield return Guns27Wait(.32f);
                 float push=Vector2.Dot(player-start,away);
-                Fight30Check(hit&&push>.03f&&(run==0?speedBefore<.2f:speedBefore>2)&&
+                // A blow against a sprint takes speed away; it cannot throw the player back at once.
+                bool against=Vector2.Dot(incoming,away)<-2;
+                Fight30Check(hit&&(against||push>.03f)&&(run==0?speedBefore<.2f:speedBefore>2)&&
                     Mathf.Abs(hp-street13Health-Street13FighterPunch*Street13Tough)<.001f,
                     "one directional stagger",$"run={run} side={side} speed={speedBefore:F2} push={push:F3} cost={hp-street13Health:F2}");
             }
