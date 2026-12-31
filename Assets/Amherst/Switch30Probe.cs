@@ -664,6 +664,7 @@ namespace Amherst {
             internal int frame;
             internal float clock,ms;
             internal double update,late,stream,attach,kerb,lots,folk,traffic,nature,solid;
+            internal double raster,crowd,people,publish,grass,under;
             string step;
             double cost;
             internal void Consider(string label,double elapsed){
@@ -672,7 +673,9 @@ namespace Amherst {
             }
             public override string ToString()=>
                 $"frame={frame} at={clock:F3}s {ms:F2}ms step={step??"unmarked"}/{cost:F2}ms scriptsMs={update:F2} lateScriptsMs={late:F2}"+
-                $" stream={stream:F2} attach={attach:F2} kerb={kerb:F2} lots={lots:F2} folk={folk:F2} traffic={traffic:F2} nature={nature:F2} solid={solid:F2}";
+                $" stream={stream:F2} attach={attach:F2} kerb={kerb:F2} lots={lots:F2} folk={folk:F2} traffic={traffic:F2} nature={nature:F2} solid={solid:F2}"+
+                $" folkRaster={raster:F2} folkCrowd={crowd:F2} folkStep={people:F2} folkPublish={publish:F2}"+
+                $" grass={grass:F2} under={under:F2} yard={nature-grass-under:F2}";
         }
         readonly Flight259Peak[] flight259Top=new Flight259Peak[3];
         void Flight259Rank(float ms,Hitch36 hitch){
@@ -689,6 +692,9 @@ namespace Amherst {
             peak.kerb=parts[Load13.SysLate+6];peak.lots=parts[Load13.DrawLots];
             peak.folk=parts[Load13.SysTick+2];peak.traffic=parts[Load13.SysTick+3];
             peak.nature=parts[Load13.DrawNature];peak.solid=parts[Load13.SolidCell];
+            peak.raster=parts[Load13.FolkRaster];peak.crowd=parts[Load13.FolkCrowd];
+            peak.people=parts[Load13.FolkStep];peak.publish=parts[Load13.FolkPublish];
+            peak.grass=parts[Load13.Hitch130Grass];peak.under=parts[Load13.Hitch130Under];
             for(int k=0;k<Load13.Count;k++){
                 // Rank individual steps, excluding totals and queue counts.
                 if(k==Load13.Attach||k>=Load13.Stream&&k<=Load13.Late||k==Load13.Hitch130Stream||
