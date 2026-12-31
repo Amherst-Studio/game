@@ -183,6 +183,7 @@ namespace Amherst
         static readonly string[] ownTests={
             "-dents177Probe",
             "-dents217First",
+            "-fronts128Probe",
             "-gore80Probe",
             "-weight134Probe",
             "-ground96Probe",
@@ -551,6 +552,7 @@ namespace Amherst
             if(Valley.Has("-dealer78Probe")){Directory.CreateDirectory(TestFolder);yield return ShotGuard(DealerProbe78());Application.Quit(failed78==0?0:3);yield break;}
             if(Valley.Has("-dents177Probe")||Valley.Has("-dents217First")){yield return ShotGuard(Dent177Probe());Application.Quit(dent177Passed?0:3);yield break;}
             if(Valley.Has("-gore80Probe")){yield return ShotGuard(GoreProbe80());Application.Quit();yield break;}
+            if(Valley.Has("-fronts128Probe")){yield return ShotGuard(Fronts128Probe());Application.Quit();yield break;}
             if(Valley.Has("-weight134Probe")){
                 yield return ShotGuard(Move10Probe());
                 Application.Quit(Weight134Finished&&move10Fails==0?0:3);yield break;

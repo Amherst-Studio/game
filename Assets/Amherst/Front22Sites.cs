@@ -161,7 +161,7 @@ namespace Amherst {
             if(best==null)return;
             float close=kind==0?23.5f:kind==3?23:kind==5?18:seed==15?20:22+Mathf.Floor(Mathf.Repeat(seed*.29f,1)*4)*.5f;
             var centre=new Vector3(built.cell.x*144+72,0,-(built.cell.y*144+72))-shift;
-            var xz=best.t*(best.a+.46f)+best.n*(best.o+.025f);
+            var xz=best.t*(best.a+.46f)+best.n*(best.o+(best.fronts128Fitted?.28f:.025f));
             var face=new Vector3(best.n.x,0,best.n.y);
             var at=centre+new Vector3(xz.x,Mathf.Clamp(group.low+1.02f,best.low+.36f,best.high-.36f),xz.y);
             var top=at;top.y=centre.y+best.high-.14f;
