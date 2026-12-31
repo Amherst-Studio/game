@@ -192,7 +192,7 @@ namespace Amherst
                 float bodySide=Vector3.Dot(offset,game.walker.right)*100f;
                 float bodyYaw=body.eulerAngles.y;
                 var soles=game.anim124Floor;
-                if(frames>0&&peak-natural>4&&told348<16){
+                if(frames>0&&peak-natural>4&&told348<40){
                     told348++;
                     Debug.Log(Move10F($"play308 jerk frame={frames} {joint.name} game={peak:F1} source={natural:F1} clip={lead.name} hips={hips-hips348:F3} sink={soles348.sink347:F3}->{soles.sink347:F3} y={bodyY364:F3}/{walkerY364:F3}->{body.position.y:F3}/{game.walker.position.y:F3} body=({bodyFwd354:F1},{bodySide354:F1})->({bodyFwd:F1},{bodySide:F1})cm yaw={bodyYaw354:F1}->{bodyYaw:F1} L {Leg348(soles348.left)} -> {Leg348(soles.left)} R {Leg348(soles348.right)} -> {Leg348(soles.right)}"));
                 }

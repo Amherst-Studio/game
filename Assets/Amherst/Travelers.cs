@@ -382,12 +382,26 @@ namespace Amherst {
             eased.y=Mathf.Max(eased.y,goal.y-Mathf.Max(.015f,sole-foot.Level308));
             return eased;
         }
+        // The hips cannot follow while the other leg is straight. The shoe then comes down a little later,
+        // straight above its spot, rather than snapping the knee open.
+        static Vector3 HeldKnee374(BodySide leg,in Folk9Foot foot,Vector3 goal){
+            var hip=leg.thigh.position;
+            float u=(leg.knee.position-hip).magnitude,v=(leg.ankle.position-leg.knee.position).magnitude;
+            var line=goal-hip;
+            float least=Mathf.Min(160,foot.flex321-foot.change347);
+            if(least<=5)return goal;
+            float square=u*u+v*v+2*u*v*Mathf.Cos(least*Mathf.Deg2Rad),flat=line.x*line.x+line.z*line.z;
+            if(line.sqrMagnitude<=square||square<=flat)return goal;
+            goal.y=Mathf.Clamp(hip.y-Mathf.Sqrt(square-flat),goal.y,goal.y+.03f);
+            return goal;
+        }
         static void Pin308(BodySide leg,ref Folk9Foot foot,Vector3 goal,Quaternion rotation,Transform root,float dt){
             bool free=!foot.Planted&&foot.sampled321&&dt>0;
             // The knee may still be behind the clip when the swing has ended.
             bool late=free&&!foot.Swing308&&Mathf.Abs(foot.rawFlex321-foot.flex321)>foot.change347;
             if(late){goal=leg.ankle.position;rotation=leg.ankle.rotation;}
             if(free&&(late||foot.Swing308))goal=FreeKnee347(leg,foot,goal,rotation,root.lossyScale.y);
+            if(foot.Planted&&foot.sampled321&&dt>0)goal=HeldKnee374(leg,foot,goal);
             if(foot.Planted||foot.Swing308||late){
                 var bend=Vector3.ProjectOnPlane(leg.knee.position-leg.thigh.position,leg.ankle.position-leg.thigh.position);
                 // Close to extension the sampled knee plane can reverse in a single frame.
