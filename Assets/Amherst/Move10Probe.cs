@@ -744,6 +744,13 @@ namespace Amherst
                         if(delta!=default)last=delta;
                     }
                     if(frame==turn-1){
+                        // Where the feet end against the nearest rock: on top, beside it or sunk in.
+                        Solid8Shape by=null;
+                        for(int i=0;i<m10Count;i++)if(Move10Rock425(m10Near[i])&&(by==null||m10Near[i].Distance(player,out _)<by.Distance(player,out _)))by=m10Near[i];
+                        if(by!=null){
+                            float gap=by.Distance(player,out _),over=m10Y-by.y1;
+                            Debug.Log(Move10F($"AMHERST move10 rock {name} trial={trial} source={by.source} climbable={Move10Climbable(by)} top={by.y1-data.Height(player):F3}m above ground feet={over:F3}m to top gap={gap:F3}m {(gap>.05f?"beside":over>-.01f?"on top":gap<-.1f?"EMBEDDED":"at the face")}"));
+                        }
                         // Like SolidProbe, distinguish a slide around a corner from lost motion.
                         float shake=travel-drift.magnitude;
                         maxShake=Mathf.Max(maxShake,shake);
