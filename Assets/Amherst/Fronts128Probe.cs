@@ -61,9 +61,57 @@ namespace Amherst {
     }
 
     sealed partial class FabricBuilt {
+        internal readonly Fronts128Fits fronts128Fits=ZFight179.Enabled?new Fronts128Fits():null;
         internal readonly ZFight179 zFight179=ZFight179.Enabled?new ZFight179():null;
         internal int view132Prints,view133Kicks,view139Slots;
         internal Vector3 view139Goods,view139Panel,view139Normal;
+    }
+
+    // The loader still knows which shop owns each quad before the page combines them.
+    sealed class Fronts128Fits {
+        static readonly Dictionary<Vector2Int,Fronts128Fits> pages=new();
+        readonly List<(Vector2 shop,Vector2 center)> panes=new();
+        bool deliberate;
+
+        internal void Record(Vector2Int cell,Vector2 shop,Vector2 center){
+            lock(pages){
+                pages[cell]=this;
+                panes.Add((shop,center));
+            }
+        }
+
+        internal static int Count(Vector2 at,int quads){
+            lock(pages){
+                if(!pages.TryGetValue(WorldData.Cell(at),out var page))return quads==0?0:-2;
+                if(page.deliberate)quads++;
+                if(page.panes.Count!=quads)return -2;
+                // Pick the closest pane, then include every face of its shop.
+                float best=float.PositiveInfinity;
+                Vector2 shop=default;
+                foreach(var pane in page.panes){
+                    float distance=(pane.center-at).sqrMagnitude;
+                    if(distance<best){best=distance;shop=pane.shop;}
+                }
+                int count=0;
+                foreach(var pane in page.panes)if(pane.shop.Equals(shop))count++;
+                return count;
+            }
+        }
+
+        internal static bool Matches(int actual,int expected)=>actual==expected;
+
+        internal static bool RejectsPane(Neighborhood town,Vector2 at){
+            lock(pages){
+                var cell=WorldData.Cell(at);
+                if(pages.ContainsKey(cell))return false;
+                try{
+                    var control=new Fronts128Fits{deliberate=true};
+                    control.Record(cell,at,at);
+                    int actual=town.Fronts128Panes(at);
+                    return actual==1&&!Matches(actual,0);
+                }finally{pages.Remove(cell);}
+            }
+        }
     }
 
     public sealed partial class Neighborhood {
@@ -71,8 +119,9 @@ namespace Amherst {
             if(!fabricLive.TryGetValue(WorldData.Cell(at),out var live)||!live.nearShown||!live.nearMesh)return -1;
             int slot=Shops12Book.First+Shops12Book.Fronts128Glass;
             int index=Array.IndexOf(live.nearSlots,slot);
-            if(index<0||!fabricShown[slot])return 0;
-            return (int)live.nearMesh.GetIndexCount(index)/6;
+            int quads=index<0?0:(int)live.nearMesh.GetIndexCount(index)/6;
+            if(quads>0&&!fabricShown[slot])return -3;
+            return Fronts128Fits.Count(at,quads);
         }
     }
 
@@ -88,13 +137,14 @@ namespace Amherst {
                 ("pleasant-original",new(-394,1535),new(-387.2f,1532.3f),0),
                 ("main-original",new(-368,1588),new(-374.7f,1580.4f),0),
                 ("main-east",new(139.0f,1602.4f),new(133.65f,1599.24f),5),
-                ("awnings",new(-352.2f,1079.5f),new(-347.77f,1084.13f),12),
-                ("pottery",new(-341.6f,1024.0f),new(-337.18f,1021.1f),12),
+                ("awnings",new(-352.2f,1079.5f),new(-347.77f,1084.13f),10),
+                ("pottery",new(-341.6f,1024.0f),new(-337.18f,1021.1f),2),
                 ("brick",new(-265.9f,1121.25f),new(-263.3f,1121.45f),7)
             };
             foreach(var stop in stops){
                 var direction=(stop.aim-stop.eye).normalized;
-                Teleport(stop.eye-direction*5,Mathf.Atan2(direction.x,-direction.y));
+                // Point the headlights away from the glass.
+                Teleport(stop.eye-direction*5,Mathf.Atan2(-direction.x,direction.y));
                 page=0;
                 var eye=data.World(stop.eye,1.65f);
                 var aim=data.World(stop.aim,stop.name=="brick"?1.38f:1.83f);
@@ -107,7 +157,7 @@ namespace Amherst {
                     while(quiet<28&&Time.realtimeSinceStartupAsDouble<limit){
                         yield return null;
                         bool ready=town.Queued==0&&Mathf.Abs(Valley.Hour-hour)<.15f;
-                        if(stop.panes!=0)ready&=town.Fronts128Panes(stop.aim)==stop.panes;
+                        ready&=Fronts128Fits.Matches(town.Fronts128Panes(stop.aim),stop.panes);
                         quiet=ready?quiet+1:0;
                     }
                     string name="fronts128-"+stop.name+(night==0?"-day":"-night");
@@ -117,7 +167,16 @@ namespace Amherst {
                     try{
                         File.WriteAllBytes(Path.Combine(dir,name+".png"),image.EncodeToPNG());
                     }finally{Destroy(image);}
-                    Require(quiet==28,name+" timed out, page panes "+town.Fronts128Panes(stop.aim));
+                    int actual=town.Fronts128Panes(stop.aim);
+                    Require(actual!=-1,name+" page unloaded");
+                    Require(actual!=-2,name+" fitted panes disagree with page glass");
+                    Require(actual!=-3,name+" glass material missing");
+                    Require(Fronts128Fits.Matches(actual,stop.panes),name+" expected "+stop.panes+" fitted panes, got "+actual);
+                    Require(quiet==28,name+" timed out");
+                    if(stop.panes==0&&night==0){
+                        Require(Fronts128Fits.RejectsPane(town,stop.aim),name+" missed deliberate fit");
+                        Require(town.Fronts128Panes(stop.aim)==0,name+" fit left behind");
+                    }
                     Debug.Log("PROBE PASS "+name+" hour "+Valley.Hour);
                 }
             }
