@@ -371,7 +371,7 @@ namespace Amherst
             }
         }
         const float move300LensLimit=travel278PerSecond+.05f;
-        float move10CamMost,move10CamHere;int move10LensIn;
+        float move10CamMost,move10CamHere;int move10LensIn;bool move10Gone;
         IEnumerator Move10Do(Move10Spot spot,bool[] ok){
             // A trip across town retires the street. Stand there first, then wait for its props
             // and for the collision copy that holds them. A walking player never outruns either.
@@ -385,7 +385,7 @@ namespace Amherst
                     yield return null;
                 }
             }
-            // Fall decorations stand in the yards later than the street props do. Wait for the very shape.
+            // Yard props keep clear of what the next yards already hold, so another loading order can leave one out.
             for(;spot.source==Solid8Source.Prop&&waited<720;waited++){
                 Move10Gather(player,2);
                 bool stands=false;
@@ -393,6 +393,7 @@ namespace Amherst
                 if(stands)break;
                 yield return null;
             }
+            if(spot.source==Solid8Source.Prop&&waited>=720){move10Gone=true;ok[0]=false;yield break;}
             Move10Put(spot.start,Heading(spot.dir));
             Pose(1);yield return Move10Frames(8);
             // Discovery plans immediately after placement. Reapply it after the scene settles.
@@ -471,12 +472,14 @@ namespace Amherst
                 }
             }
             order.Sort((a,b)=>a.area.CompareTo(b.area));
-            int good=0,area=-1;var ok=new bool[1];var bySort=new SortedDictionary<string,int>();
+            int good=0,gone=0,area=-1;var ok=new bool[1];var bySort=new SortedDictionary<string,int>();
             move10GapWorst=0;
             foreach(var s in order){
                 if(s.area!=area){area=s.area;yield return Move10Visit(move10Areas[area]);}
                 m10HandError=0;m10HandWorst=0;
+                move10Gone=false;
                 yield return Move10Do(s,ok);
+                if(move10Gone){gone++;Debug.Log(Move10F($"AMHERST move10 climb left out: {s.kind} {s.source} rise {s.rise:F2} at ({s.start.x:F1},{s.start.y:F1}) no longer stands"));continue;}
                 move10GapWorst=Mathf.Max(move10GapWorst,m10HandWorst);
                 if(ok[0])good++;
                 string key=s.source+" "+s.kind;
@@ -484,7 +487,7 @@ namespace Amherst
                 Debug.Log(Move10F($"AMHERST move10 climb {(ok[0]?"ok":"FAILED")} {s.kind} {s.source} rise {s.rise:F2} depth {Mathf.Min(s.depth,9):F2} at ({s.start.x:F1},{s.start.y:F1}) ended ({player.x:F1},{player.y:F1}) hand gap {m10HandWorst*100:F0} cm peak lens speed {move10CamHere:F2} m/s"));
             }
             var say="";foreach(var p in bySort)say+=$"{p.Key} {p.Value}, ";
-            Move10Line(order.Count>=20&&good==order.Count,$"vaults and climbs on real things {good} of {order.Count}: {say}");
+            Move10Line(order.Count-gone>=20&&good==order.Count-gone&&gone<4,$"vaults and climbs on real things {good} of {order.Count-gone}, {gone} no longer standing: {say}");
             Move10Line(move10CamMost<=move300LensLimit&&move10LensIn==0,Move10F($"peak lens speed during climbs {move10CamMost:F2} m/s; lens inside a wall {move10LensIn} frames"));
             Debug.Log(Move10F($"AMHERST move10 worst hand-to-edge gap while gripping {move10GapWorst*100:F0} cm"));
             // Running at something low goes over it.
