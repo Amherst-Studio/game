@@ -91,7 +91,7 @@ namespace Amherst
                 var start=player;
                 var away=Direction(bodyAngle+side*Mathf.PI*.5f);
                 Street13Blow32(Street13FighterPunch,Heading(away));
-                bool hit=Street13Hit36&&Weight134Motion.Recovering&&
+                bool hit=Street13Hit36&&move277Recoil>0&&
                     Vector2.Dot((m10Vel-incoming).normalized,away)>.99f;
                 yield return Guns27Wait(.32f);
                 float push=Vector2.Dot(player-start-incoming*.32f,away);

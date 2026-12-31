@@ -2,7 +2,7 @@ using System;
 
 namespace Amherst
 {
-    internal struct Weight134Packet
+    internal struct Move277Packet
     {
         internal double time;
         internal float phase,speed;
@@ -10,9 +10,9 @@ namespace Amherst
     }
 
     // The same display time drives the feet and the interpolated shell. Never extrapolate a missing plant.
-    internal class Weight134Playback
+    internal class Move277Playback
     {
-        readonly Weight134Packet[] samples=new Weight134Packet[16];
+        readonly Move277Packet[] samples=new Move277Packet[16];
         int count,head,player=-1;
         protected bool Empty=>count==0;
 
@@ -23,12 +23,12 @@ namespace Amherst
             if(!onFoot)return true;
             player=person;
             head=(head+1)&15;
-            samples[head]=new Weight134Packet{time=time,phase=stride/256f,speed=Math.Abs(speed),flags=flags};
+            samples[head]=new Move277Packet{time=time,phase=stride/256f,speed=Math.Abs(speed),flags=flags};
             count=Math.Min(16,count+1);
             return reset;
         }
 
-        internal Weight134Packet Sample(double time){
+        internal Move277Packet Sample(double time){
             if(Empty)return default;
             var next=samples[head];
             for(int i=1;i<count&&time<next.time;i++){

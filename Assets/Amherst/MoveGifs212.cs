@@ -67,7 +67,7 @@ namespace Amherst
         Folk Gif212Adult(Vector2 at,Vector2 way,out int slot){
             for(slot=0;slot<12;slot++){
                 var f=FolkMake(slot,at,Heading(-way));
-                if((f.wear&Child22)==0&&Weight134Near(f)&&f.act==Doing.None){
+                if((f.wear&Child22)==0&&Move277Near(f)&&f.act==Doing.None){
                     f.state=FolkState.Standing;
                     f.think=f.clock=8;f.pace=0;f.vel=default;
                     return f;
@@ -115,12 +115,12 @@ namespace Amherst
                     if(adult==null){result.failure="adult unavailable";yield break;}
                 }
                 if(vault){
-                    m10Block=Weight134Box(at+way*4.75f,way,.09f,.88f);
+                    m10Block=Move277Box(at+way*4.75f,way,.09f,.88f);
                     m10HasBlock=true;wall=Move10ShowWall();
                 }
                 yield return Move10Frames(25);
                 int lead=turn||stop?216:0,length=sprint?300:turn?240:180;
-                int impacts=Weight134Catches,vaults=m10Vaults,resets=m10Resets,hidden=0,count=0;
+                int impacts=Move277Catches,vaults=m10Vaults,resets=m10Resets,hidden=0,count=0;
                 bool full=false,reacted=false,recovered=false,caught=false,cleared=false,walked=false,jogged=false;
                 var end=new WaitForEndOfFrame();
                 var reverse=Move10Turn(way,Mathf.PI);
@@ -137,10 +137,10 @@ namespace Amherst
                         if(sprint&&n<67)walked|=m10Vel.magnitude>M10WalkSpeed-.2f;
                         if(sprint&&n<107)jogged|=m10Vel.magnitude>M10JogSpeed-.5f;
                         if(n<54||sprint)full|=m10Vel.magnitude>=M10SprintSpeed-.12f;
-                        caught|=Weight134Catches>impacts;
+                        caught|=Move277Catches>impacts;
                         if(bump){
-                            reacted|=adult.Weight134Walk.body.Recoveries>0;
-                            recovered|=Weight134Motion.Recoveries>0;
+                            reacted|=adult.hit132!=null;
+                            recovered|=move277Recoil>0;
                         }
                         if(vault&&m10State==M10.Vault)cleared=true;
                         if(!walker.gameObject.activeInHierarchy||!activePerson.body.gameObject.activeInHierarchy||

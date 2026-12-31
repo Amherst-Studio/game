@@ -152,7 +152,7 @@ namespace Amherst
             if(jump70){BailKnock70(new Vector3(f.x,0,-f.y)*carry70,Vector2.Dot(spot-Bike29At,r)>0?1:-1);return;}
             if (Move10On) {
                 Move10Begin();
-                Weight134Impact(f*103,.85f,.58f);
+                Move277Impact(f*103,.85f,.58f);
             }
             Tell("A tumble. Walk back to pick up the bicycle.",3);
         }

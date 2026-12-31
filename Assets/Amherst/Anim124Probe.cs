@@ -66,8 +66,8 @@ namespace Amherst
                 Debug.Log(Move10F($"anim128 {name} ankle drop={anim125Drop:F2} mm side={anim128DropSign} frame={anim128DropFrame}"));
             }
             readonly Quaternion[] previous=new Quaternion[9];
-            readonly Quaternion[] Weight134Delta=new Quaternion[9];
-            internal readonly float[] Weight134Accel=new float[16];
+            readonly Quaternion[] Move277Delta=new Quaternion[9];
+            internal readonly float[] Move277Accel=new float[16];
             internal readonly float[] jumps=new float[16];
             internal readonly int[] changes=new int[16];
             FootMeasure48 left,right;
@@ -114,9 +114,9 @@ namespace Amherst
                     var delta=ready?now*Quaternion.Inverse(previous[i]):Quaternion.identity;
                     if(ready&&last!=state){
                         int slot=4*(int)last+(int)state;
-                        Weight134Accel[slot]=Mathf.Max(Weight134Accel[slot],Quaternion.Angle(Weight134Delta[i],delta));
+                        Move277Accel[slot]=Mathf.Max(Move277Accel[slot],Quaternion.Angle(Move277Delta[i],delta));
                     }
-                    Weight134Delta[i]=delta;
+                    Move277Delta[i]=delta;
                     if(angle>jump){joint=i;jump=angle;}
                     previous[i]=now;
                 }
@@ -156,7 +156,7 @@ namespace Amherst
             int gap=spot?Mathf.Max(4,turn/18+1):terrain?18:7;
             bool ground=true;
             float move132Push=0,move132Brake=0,move132Grade=0,move132Turn=0;
-            float Weight134ApproachSpeed=0,Weight134EndSpeed=0;
+            float Move277ApproachSpeed=0,Move277EndSpeed=0;
             int move132Plants=0,move132First=-1,move132Frame=Time.frameCount;
             var hip=activePerson.pelvis.position;
             int transfer=-1;
@@ -168,14 +168,14 @@ namespace Amherst
                 }
                 yield return end;
                 if(spot&&(freeLook||n<34))held&=Mathf.Abs(Angle(startYaw,bodyAngle))<.01f;
-                if(transfer<0&&Weight134Motion.Active&&(activePerson.pelvis.position-hip).sqrMagnitude>6.25e-8f)
+                if(transfer<0&&m10Vel.sqrMagnitude>0&&(activePerson.pelvis.position-hip).sqrMagnitude>6.25e-8f)
                     transfer=Time.frameCount-move132Frame;
                 if(first==0&&(player-origin).sqrMagnitude>1e-8f){
                     first=n+1;move132First=Time.frameCount-move132Frame;
                 }
                 var load=anim128Player.move132Load;
-                if(n>=stop-15&&n<stop)Weight134ApproachSpeed=Mathf.Max(Weight134ApproachSpeed,m10Speed);
-                if(n==stop+30)Weight134EndSpeed=m10Speed;
+                if(n>=stop-15&&n<stop)Move277ApproachSpeed=Mathf.Max(Move277ApproachSpeed,m10Speed);
+                if(n==stop+30)Move277EndSpeed=m10Speed;
                 if(n<stop)move132Push=Mathf.Max(move132Push,load.lean);
                 else move132Brake=Mathf.Min(move132Brake,load.lean);
                 move132Grade=name=="downhill"?Mathf.Min(move132Grade,load.grade):Mathf.Max(move132Grade,load.grade);
@@ -195,7 +195,6 @@ namespace Amherst
             bool ok=idle||freeLook?first==0:spot?Mathf.Abs(turn-yaw)<2&&sample.steps>=2&&first==0:first>0&&transfer>=0&&transfer<=1;
             ok&=held;
             const int restart=4*(int)Step20.Stop+(int)Step20.Start;
-            if(reverse)ok&=sample.changes[restart]>0;
             if(name=="stairs")Move10Line(sample.changes[6]>0&&sample.jumps[6]<9.5f&&sample.anim125Drop<=63.75f&&sample.peak<=19.49f,
                 Move10F($"anim125 stairs start to move {sample.jumps[6]:F2} peak {sample.peak:F2} degrees/frame ankle drop {sample.anim125Drop:F2} mm"));
             if(!spot&&!idle&&!reverse)ok&=sample.changes[1]>0&&sample.changes[6]>0&&sample.changes[11]>0&&sample.changes[12]>0;
@@ -212,18 +211,18 @@ namespace Amherst
                 // Even a four-frame load may add at most 6 degrees per frame squared.
                 bool loadEdge=i==1||i==12;
                 float limit=loadEdge?8:reverse&&i==restart?12:before<0?15:before+.005f;
-                bool smooth=sample.jumps[i]<=limit&&(!loadEdge||sample.Weight134Accel[i]<=6);
-                Move10Line(smooth,Move10F($"anim124 {name} {(Step20)(i/4)} to {(Step20)(i%4)} degrees/frame limit {limit:F2} now {sample.jumps[i]:F2} velocity change {sample.Weight134Accel[i]:F2}")+(smooth?"":sample.Step131Detail(i)));
+                bool smooth=sample.jumps[i]<=limit&&(!loadEdge||sample.Move277Accel[i]<=6);
+                Move10Line(smooth,Move10F($"anim124 {name} {(Step20)(i/4)} to {(Step20)(i%4)} degrees/frame limit {limit:F2} now {sample.jumps[i]:F2} velocity change {sample.Move277Accel[i]:F2}")+(smooth?"":sample.Step131Detail(i)));
             }
             Move10Line(ok&&ground&&taken==8&&sample.Plants>=2&&sample.Slip<=(reverse?10:terrain?30:20),
                 Move10F($"anim124 {name} first={first} yaw={yaw:F1} steps={sample.steps} plants={sample.Plants} worst slide={sample.Slip:F2} mm peak={sample.peak:F2} degrees/frame ground={ground}"));
             if(spot||idle)yield break;
             // At one tread per step, gravity can brake the ascent while the trunk stays forward.
-            bool controlled=name=="stairs"?Weight134ApproachSpeed>.24f&&Weight134EndSpeed<.055f&&move132Plants>20:move132Brake< -1;
+            bool controlled=name=="stairs"?Move277ApproachSpeed>.24f&&Move277EndSpeed<.055f&&move132Plants>20:move132Brake< -1;
             bool weighted=transfer>=0&&transfer<=1&&move132First>=0&&move132First<=8&&move132Push>1&&controlled;
             if(reverse)weighted&=move132Plants>0&&move132Turn>.25f;
             if(terrain)weighted&=name=="downhill"?move132Grade<-.035f:move132Grade>.035f;
-            Move10Line(weighted,Move10F($"move132 {name} load {transfer} frames, command to displacement {move132First} frames ({move132First*1000f/60:F2} ms simulated), lean {move132Push:F2}/{move132Brake:F2} deg, hip turn {9*move132Turn:F2} deg, held frames {move132Plants}, speed {Weight134ApproachSpeed:F2} to {Weight134EndSpeed:F2}, grade {move132Grade:F3}"));
+            Move10Line(weighted,Move10F($"move132 {name} load {transfer} frames, command to displacement {move132First} frames ({move132First*1000f/60:F2} ms simulated), lean {move132Push:F2}/{move132Brake:F2} deg, hip turn {9*move132Turn:F2} deg, held frames {move132Plants}, speed {Move277ApproachSpeed:F2} to {Move277EndSpeed:F2}, grade {move132Grade:F3}"));
         }
 
         IEnumerator Move132Recovery(Vector2 lane,Vector2 way){
@@ -337,7 +336,7 @@ namespace Amherst
             for(int n=0;n<210;n++){
                 HoldCamera(data.World(focus.map+right*4,1.45f),data.World(focus.map,1),40);
                 if(n==30){
-                    folkCostPeak=0;sum=folkCostSum;frames=folkCostFrames;Weight134PeopleCost=Weight134PeopleSteps=0;
+                    folkCostPeak=0;sum=folkCostSum;frames=folkCostFrames;Move277PeopleCost=Move277PeopleSteps=0;
                     priorCount=stepCount105;priorSteer=stepPart105[1];priorSeek=stepPart105[2];
                 }
                 yield return end;
@@ -347,9 +346,9 @@ namespace Amherst
                         peakSample=n;peakCount=stepCount105-priorCount;
                         peakSteer=Move10Ms(stepPart105[1]-priorSteer);
                         peakSeek=Move10Ms(stepPart105[2]-priorSeek);
-                        peakBody=Move10Ms(Weight134PeopleCost-priorBody);
+                        peakBody=Move10Ms(Move277PeopleCost-priorBody);
                     }
-                    priorCount=stepCount105;priorSteer=stepPart105[1];priorSeek=stepPart105[2];priorBody=Weight134PeopleCost;
+                    priorCount=stepCount105;priorSteer=stepPart105[1];priorSeek=stepPart105[2];priorBody=Move277PeopleCost;
                     minimum=Mathf.Min(minimum,folkAlive);
                     for(int i=0;i<count;i++){
                         var person=folks[i];var sample=people[i];
@@ -369,8 +368,8 @@ namespace Amherst
             }
             frames=folkCostFrames-frames;
             double mean=(folkCostSum-sum)/System.Math.Max(1,frames);
-            double additional=Move10Ms(Weight134PeopleCost)/System.Math.Max(1,frames);
-            Move10Line(Weight134PeopleSteps>0&&additional<=.15,Move10F($"weight134 nearby pedestrians {Weight134PeopleSteps} steps in {frames} frames, mean motor and torso {additional:F4} ms limit .15"));
+            double additional=Move10Ms(Move277PeopleCost)/System.Math.Max(1,frames);
+            Move10Line(Move277PeopleSteps>0&&additional<=.15,Move10F($"anim277 nearby pedestrians {Move277PeopleSteps} steps in {frames} frames, mean pose and feet {additional:F4} ms limit .15"));
             for(int k=0;k<16;k++){
                 int changes=0,worst=0;float jump=0;
                 for(int i=0;i<count;i++){

@@ -114,7 +114,7 @@ namespace Amherst
                 Move10Knock(new Vector3(d.x,.55f,-d.y)*2.6f,default,default,"blow"))return;
             if(m10State!=M10.Ground||Street13Hit36)return;
             float impulse=(h.bits&1)!=0?125:81;
-            Weight134Impact(d*impulse,(h.bits&2)!=0?1.6f:h.how==3?1.05f:1.3f,wound:true);
+            Move277Impact(d*impulse,(h.bits&2)!=0?1.6f:h.how==3?1.05f:1.3f,wound:true);
         }
         static int Coop29Shown(Coop16Track track)=>(int)Math.Round(track.Shown*1000);
         void Coop29TracePlayers(Vector3 from,Vector3 dir,float least,ref float best,ref Guns27Hit hit){

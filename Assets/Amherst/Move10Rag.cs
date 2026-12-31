@@ -64,31 +64,24 @@ namespace Amherst
         // Ask Mono to compile the entry points without simulating a step or a collision.
         static void Move10Compile56(Delegate method)=>method.Method.MethodHandle.GetFunctionPointer();
         // Compile callees too. Mono only compiles the method named by a delegate.
-        delegate void Weight134InputCall(float dt,ref Vector2 input);
-        delegate void Weight134ApproachCall(float dt,ref float yaw,ref float speed,bool strafe);
-        delegate float Weight134TreadCall(Vector2 at,Vector2 way,out float step);
-        delegate void Weight134EffortCall(ref Weight134Body body);
         delegate Vector2 Step162Slide(Vector2 at,Vector2 move,float y,float step,out bool hit);
         delegate void Step162People(Vector2 from,Vector2 to,ref bool blocked);
         delegate ReadOnlySpan<int> Step162Nearby(Vector2 p,float radius);
         delegate void Fall263Impact(Vector3 velocity,ref bool handled);
-        const int Weight134Slices=15;
-        int Weight134Prepared;
+        const int Move277Slices=15;
+        int Move277Prepared;
 
-        System.Collections.IEnumerator Weight134Warm(){
-            while(Weight134Prepared<Weight134Slices){
-                Weight134Prepare(Weight134Prepared);
+        System.Collections.IEnumerator Move277Warm(){
+            while(Move277Prepared<Move277Slices){
+                Move277Prepare(Move277Prepared);
                 yield return null;
             }
         }
 
-        void Weight134Prepare(int slice){
+        void Move277Prepare(int slice){
             switch(slice){
                 case 0:
                     // A walking spawn can use these before the coroutine resumes.
-                    Move10Compile56((Func<float,Vector2,bool,Vector2>)Weight134Move);
-                    Move10Compile56((Action<Vector2>)Weight134SampleGround);
-                    Move10Compile56((Func<Vector2,Weight134Surface>)Weight134Under);
                     Move10Compile56((Func<Vector2,float,bool>)Move10House);
                     Move10Compile56((Func<Vector2,float,bool>)Move10House1);
                     Move10Compile56((Func<Vector2,bool>)Rooms19Apron);
@@ -100,31 +93,15 @@ namespace Amherst
                     Move10Compile56((Func<Vector2,bool,bool>)Move10Plan1);
                     Move10Compile56((Func<Vector2,float,bool>)Move10Wall);
                     Move10Compile56((Func<Vector2,float,float>)Move10Reach);
-                    Move10Compile56((Weight134InputCall)Weight134Control);
-                    Move10Compile56((Weight134EffortCall)Weight134Breathe);
-                    Move10Compile56((Weight134EffortCall)Weight134EffortNow);
-                    Move10Compile56((Action<float>)Weight134ReachLoad);
-                    Move10Compile56((Func<float,Vector2,bool>)Weight134Leave);
-                    Move10Compile56((Action)Weight134Fall);
                     break;
                 case 2:
                     Move10Compile56((Action<string,Vector3>)PlayerBody76);
                     Move10Compile56((Func<int,int,bool,string,Vector3,bool>)Body76);
                     Move10Compile56((Func<string,int,Voice76.Line76>)NextBody76);
                     Move10Compile56((Func<Vector2,bool,Valley.Ground>)GroundKind);
-                    Move10Compile56((Func<Valley.Ground,Weight134Surface>)Weight134Material);
-                    Move10Compile56((Weight134TreadCall)town.Weight134Run);
-                    Move10Compile56((Weight134ApproachCall)Weight134Approach);
-                    Move10Compile56((Func<Vector2,float,Vector2>)Weight134Chest);
-                    Move10Compile56((Action<Solid8Shape,Vector2,float>)Weight134Hurdle);
                     break;
                 case 3:
                     Move10Compile56((Step162Nearby)NearPeople22);
-                    Move10Compile56((Action<float,Vector2,bool>)Weight134Balance);
-                    Move10Compile56((Func<float,bool>)Weight134Bodies);
-                    Move10Compile56((Func<Vector2,bool,bool>)Weight134Meet);
-                    Move10Compile56((Func<Neighborhood.Open18,bool>)Weight134Door);
-                    Move10Compile56((Action<Vector2,Vector2,float,bool,float>)Weight134ObstacleHit);
                     break;
                 case 4:
                     Move10Compile56((Action<Folk>)FolkSteer);
@@ -134,9 +111,6 @@ namespace Amherst
                     Move10Compile56((Func<Vector2,Vector2,float,float>)FolkRun);
                     break;
                 case 5:
-                    Move10Compile56((Action<Folk,float,bool>)Weight134PeopleStart);
-                    Move10Compile56((Action<Folk>)Weight134WalkStep);
-                    Move10Compile56((Action<Folk,CastRig,float>)Weight134PersonPose);
                     Move10Compile56((Action<int,Folk,float>)FolkStep);
                     break;
                 case 6:
@@ -147,8 +121,6 @@ namespace Amherst
                     Move10Compile56((Func<Vector2,float,float,float,float>)Move10Top);
                     Move10Compile56((Func<Vector2,float>)Move10Base);
                     Move10Compile56((Func<Vector2,float,float>)Move10Base);
-                    Move10Compile56((Action<Vector2,Vector2>)Weight134Anticipate);
-                    Move10Compile56((Action)Weight134Support);
                     Move10Compile56((Action<Vector2,float,bool>)Walk12Went);
                     break;
                 case 7:
@@ -161,29 +133,9 @@ namespace Amherst
                     Move10Compile56((Func<Vector2,float,bool>)ParkedAt);
                     break;
                 case 8:
-                    // Prime both finite support and flight without moving a character or reading input.
-                    Weight134Body mover=default;
-                    mover.Reset(0,default);
-                    var run=new Weight134Request(0,M10SprintSpeed);
-                    for(var kind=Weight134Surface.Asphalt;kind<=Weight134Surface.Metal;kind++){
-                        var ground=new Weight134Ground(kind);
-                        mover.Advance(1f/60,default,ground);
-                        mover.Advance(1f/30,run,ground);
-                    }
-                    mover.Advance(1f/30,default,new Weight134Ground(Weight134Surface.Asphalt));
-                    mover.React(default,default,1f/30);
+                    Move10Compile56((Func<float,Vector2,bool,Vector2>)Move277Move);
                     break;
                 case 9:
-                    // Exercise input transitions on a copy so no command reaches the player.
-                    Weight134Action order=default;
-                    order.Elapse(1f/30);
-                    order.Crouch(true,1f/30);
-                    var bearing=Weight134Body.Forward(0);
-                    order.Plan(bearing,false);
-                    order.Push(bearing,true,1f/30);
-                    order.Cancel();
-                    Weight134Body rested=default;
-                    Weight134EffortNow(ref rested);
                     Move10Compile56((Func<float>)Swim21Drag);
                     Move10Compile56((Func<float>)Swim21Immersion);
                     Move10Compile56((Func<float,float>)Hoops21Host.Hoops21Speed);
@@ -191,26 +143,18 @@ namespace Amherst
                 case 10:
                     // Allocate the two triangle grids before the first walk.
                     town.Flight168WarmGrids(player);
-                    town.Weight134Run(player,Direction(bodyAngle),out _);
-                    Weight134Under(player);
                     break;
                 case 11:
                     // Prime the shared bins without resolving contacts or pushing anyone.
                     NearPeople22(player,1.27f);
-                    Move10Compile56((Func<Vector2,bool>)Weight134HoldEdge);
                     Move10Compile56((Func<Vector2,float,bool>)Move10Thin);
                     Move10Compile56((Func<Vector2,float,float,bool>)Move10Supported);
                     Move10Compile56((Func<bool>)Swim21Plunge);
                     Move10Compile56((Func<float,float,bool>)Walk12Land);
                     break;
                 case 12:
-                    Move10Compile56((Action<float>)Weight134Landing);
-                    Move10Compile56((Action<Vector2,float,float,float,bool>)Weight134Impact);
                     Move10Compile56((Action<int,Vector3>)Footfall);
                     Move10Compile56((Action<Vector3,Valley.Ground,float>)Stride82);
-                    Weight134Body landing=default;
-                    landing.Reset(0,default);
-                    landing.Impulse(default,0,.4f);
                     break;
                 case 13:
                     // The warm doll skips the player's impact and damage callbacks.
@@ -232,7 +176,7 @@ namespace Amherst
                     if(walk12Hits)Move10Compile56((Action<int,float,float,float,float,float,float>)Walk12Slab);
                     break;
             }
-            Weight134Prepared=slice+1;
+            Move277Prepared=slice+1;
         }
 #endif
         // The first doll and the first get-up cost several milliseconds (the code is
@@ -245,9 +189,6 @@ namespace Amherst
                 Move10Compile56((Action<float>)Move10Step10);
                 Move10Compile56((Func<float,float>)Move10Grounded);
                 Move10Compile56((Func<float,bool>)Move10Cars);
-                Move10Compile56((Action<Vector2,Vector2,float,bool>)Weight134Resolve);
-                Move10Compile56((Action)Weight134Begin);
-                Move10Compile56((Action<float>)Weight134Safe);
                 Move10Compile56((Action)Move10Takeoff);
                 Move10Compile56((Action<float>)Move10Airborne);
                 Move10Compile56((Action<float>)Move10Touchdown);
@@ -262,7 +203,7 @@ namespace Amherst
                     Move10Compile56((Action<Vector2,Vector2,Vector2,float,float,float,int>)Walk12Strike);
                 }
                 // A walking spawn can skip the driver's loading sequence.
-                if(Weight134Prepared==0)StartCoroutine(Weight134Warm());
+                if(Move277Prepared==0)StartCoroutine(Move277Warm());
 #endif
                 // Read each shell once before a driver can hit the walker.
                 if(walk12Hits&&Rag10On){
@@ -457,15 +398,13 @@ namespace Amherst
             if(closing<=0)return false;
             float pen=flank?-overX:-overZ;
             float impulse=Mathf.Max(62,closing*76);
-            if(m10State==M10.Ground&&(closing<Move10HitSpeed||Weight134OnFoot&&
-                Weight134Motion.CanStand(impulse,Weight134Floor.Shoe.Grip))){
+            if(m10State==M10.Ground&&closing<Move10HitSpeed){
                 if(m10HitWait>0)return false;
                 // Separate the shells once. Subsequent travel belongs to the recovery steps.
                 if(pen>0)Move10Travel(n*Mathf.Min(pen,.14f),false,out _);
-                if(closing<Move10HitSpeed)m10Shoves++;
-                else{m10Staggers++;m10LastHit=closing;knocked=true;}
+                m10Shoves++;
                 m10HitWait=.6f;
-                Weight134Impact(n*impulse,.72f);
+                Move277Impact(n*impulse,.72f);
                 return true;
             }
             if(m10HitWait>0)return false;
@@ -483,7 +422,7 @@ namespace Amherst
             // No doll to be had: knocked back on their feet.
             m10Staggers++;
             m10State=M10.Ground;m10Time=0;
-            Weight134Impact((n*.7f+vel.normalized*.5f).normalized*250,.66f,.7f);
+            Move277Impact((n*.7f+vel.normalized*.5f).normalized*250,.66f,.7f);
             Rag10Thump(low,closing);
             return true;
         }

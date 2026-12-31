@@ -213,9 +213,20 @@ namespace Amherst {
                     gaitBlend=pace;landingSide=0;
                     return;
                 }
-                if(Move10Active&&Move10PoseBody(rig,dt)){Attention(rig,dt,0);Hold14(rig,dt);return;}
+#if AMHERST_TESTS
+                Anim277Begin();
+#endif
+                if(Move10Active&&Move10PoseBody(rig,dt)){
+#if AMHERST_TESTS
+                    Anim277End();
+#endif
+                    Attention(rig,dt,0);Hold14(rig,dt);return;
+                }
                 stair=Folk9Stroll(rig,dt);
                 PlantFeet(rig,dt);Swim21Settle(rig,dt);
+#if AMHERST_TESTS
+                Anim277End();
+#endif
             }else{
                 seatTime=Mathf.Repeat(seatTime+dt,rig.seat.duration);
                 SeatTraveler(rig,seatTime/rig.seat.duration);
@@ -280,7 +291,7 @@ namespace Amherst {
             float distance=line.magnitude;
             if(distance<.0001f||u<.001f||v<.001f)return;
             line/=distance;
-            float d=Mathf.Clamp(distance,Mathf.Abs(u-v)+.0005f,flex>0?Weight134Stance.Length(u,v,flex):u+v-.0005f);
+            float d=Mathf.Clamp(distance,Mathf.Abs(u-v)+.0005f,flex>0?Mathf.Sqrt(u*u+v*v+2*u*v*Mathf.Cos(flex*Mathf.Deg2Rad)):u+v-.0005f);
             float along=(u*u-v*v+d*d)/(2*d);
             float height=Mathf.Sqrt(Mathf.Max(0,u*u-along*along));
             Vector3 side=Vector3.ProjectOnPlane(bend,line);
@@ -301,7 +312,7 @@ namespace Amherst {
             public readonly Quaternion rotation;
             public readonly float bodyRise,settle;
             internal readonly float Weight134Flex;
-            public FootTarget(Homecoming game,BodySide side,CastRig guest,float dt,Anim128Motion motion,Weight134View view=null){
+            public FootTarget(Homecoming game,BodySide side,CastRig guest,float dt,Anim128Motion motion){
                 Vector3 a=side.ankle.position,b=side.toe.position;
                 float baseY=guest==null?game.walker.position.y:guest.body.position.y;
                 bool left=side.sign<0;
@@ -311,16 +322,17 @@ namespace Amherst {
                 ref var other=ref (left?ref soles.right:ref soles.left);
                 var gait=guest==null?game.folk9Gait:state.gait;
                 var mount=guest==null?game.walker:guest.body;
-                if(view!=null){
-                    game.Weight134FootTarget(view,guest??game.activePerson,mount,side,ref foot,dt,out goal,out rotation,out bodyRise);
-                    settle=0;
-                    Weight134Flex=view.post.Flex(left?view.left:view.right);
-                    return;
-                }
-                Weight134Flex=0;
+                Weight134Flex=6;
                 bool down=(gait.contact&(left?1:2))!=0||motion.move132Load.pin==side.sign;
                 float heel=a.y-side.heelHeight-baseY,toe=b.y-side.toeHeight-baseY;
                 b=foot.Turn(a,b,side.ankle.rotation*Quaternion.Inverse(side.restFoot),Mathf.Min(heel,toe),down,dt);
+                if(down&&!foot.Planted&&game.town!=null){
+                    var tread=a;
+                    if(game.town.Move277Tread(ref tread,mount.forward)){
+                        var into=Vector3.ProjectOnPlane(tread-a,Vector3.up);
+                        a+=into;b+=into;
+                    }
+                }
                 var turn=Quaternion.AngleAxis(foot.turn,Vector3.up);
                 var pin=foot.Solve(a,b,heel,toe,Vector3.Dot(a-side.thigh.position,mount.forward),
                     down,gait.move>.5f?.24f:.12f,!other.Stepping,dt);
@@ -399,12 +411,9 @@ namespace Amherst {
             load.Move132Step(root,soles,dt);
             Move132Clearance(root,guest,ref load,dt);
             var facing=motion.Step131Stance(rig,root);
-            var view=Weight134Scene(rig,guest);
-            var left=new FootTarget(this,rig.left,guest?rig:null,dt,motion,view);
-            var right=new FootTarget(this,rig.right,guest?rig:null,dt,motion,view);
-            if(view!=null)Weight134Pose(view,rig,root,motion,ref load,left,right,dt);
-            else{
-                if(!guest)Weight134Release();
+            var left=new FootTarget(this,rig.left,guest?rig:null,dt,motion);
+            var right=new FootTarget(this,rig.right,guest?rig:null,dt,motion);
+            {
                 float low=Mathf.Min(left.bodyRise,right.bodyRise);
                 float high=Mathf.Max(left.bodyRise,right.bodyRise);
                 float rise=soles.Anim124Height(root.position.y,Mathf.Clamp(.55f*low+.23f*high,-.155f,.155f),dt);
@@ -422,8 +431,8 @@ namespace Amherst {
             SetFoot(rig.right,right,facing,ref soles.right,hipRise,dt);
 #if AMHERST_TESTS
             if(!guest){
-                Weight134FootCost+=System.Diagnostics.Stopwatch.GetTimestamp()-began134;
-                Weight134FootSamples++;
+                Move277FootCost+=System.Diagnostics.Stopwatch.GetTimestamp()-began134;
+                Move277FootSamples++;
                 anim128Probe?.Anim128Layer(rig,2);
             }
 #endif

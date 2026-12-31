@@ -10,7 +10,6 @@ namespace Amherst {
         delegate void Hitch131Slide(float dt,float range,bool onFoot,ref Vector2 pivot,ref Vector2 offset,out float tight);
         delegate void Move132Steady(float dt,ref Vector3 eye);
         delegate void Move132Out(Vector2 player,ref Vector3 eye);
-        delegate void Perf132Weight(CastRig rig,Transform root,float speed,float clock,float dt,ref Folk9Foot left,ref Folk9Foot right,float carry);
         delegate void Perf132Foot(BodySide side,FootTarget target,Quaternion facing,ref Folk9Foot foot,float rise,float dt);
         delegate Vector3 Perf132Goal(bool left,Vector3 goal,in Folk9Foot foot,float floor);
         delegate Quaternion Perf132Turn(bool left,Quaternion target,in Folk9Foot foot);
@@ -21,7 +20,6 @@ namespace Amherst {
         // Mono compiles callees separately. Keep the first foot solve off the exit frame.
         void Perf132Feet(){
             Move10Compile56((Action<Folk9Library.Set,Folk9Pose,float>)Move10OverStride);
-            Move10Compile56((Perf132Weight)anim124Weight.Apply);
             Move10Compile56((Func<Folk9Body,int,float,float,byte,bool,byte>)anim128Player.Apply);
             Move10Compile56((Func<CastRig,Transform,Quaternion>)anim128Player.Step131Stance);
             Move10Compile56((Perf132Goal)anim128Player.Step131Goal);
@@ -87,7 +85,7 @@ namespace Amherst {
                 yield return null;
             }
             if(Move10On){
-                var prepare=Weight134Warm();
+                var prepare=Move277Warm();
                 while(prepare.MoveNext())yield return prepare.Current;
             }
 #endif

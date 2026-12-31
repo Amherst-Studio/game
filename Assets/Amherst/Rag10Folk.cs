@@ -481,15 +481,12 @@ namespace Amherst
                     return true;
                 }
             }
-            Weight134PeopleStart(f,dt);
             return false;
         }
         void Rag10Walk(Folk f,Vector2 move,float dt,bool backwards){
-            if(!backwards&&f.flee>0)Weight134PeopleStart(f,dt,true);
             var before=f.map;
             var next=before+move*dt;
             if(move!=default&&!town.InBuilding(next))f.map=next;
-            if(f.Weight134Walk.elapsed>0)Weight134WalkStep(f);
             f.vel=(f.map-before)/dt;
             float moved=(f.map-before).magnitude;
             f.pace=f.speed>.1f?f.vel.magnitude/f.speed:0;
