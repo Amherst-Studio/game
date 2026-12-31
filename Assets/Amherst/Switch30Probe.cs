@@ -733,6 +733,25 @@ namespace Amherst {
             }
             flight259Top[i]=peak;
         }
+        // Work held back for the landing must not turn into a hitch on the first steps.
+        IEnumerator Landing337(string name,Hitch36 hitch){
+            double began=Time.realtimeSinceStartupAsDouble,last=began;
+            double longest=0,at=0;int frames=0,over=0;
+            while(last-began<1.5){
+                yield return null;
+                yield return Switch30Frame;
+                double now=Time.realtimeSinceStartupAsDouble,ms=(now-last)*1000;
+                if(ms>longest){longest=ms;at=now-began;}
+                if(ms>25)over++;
+                frames++;last=now;
+                if(frames>4)continue;
+                FrameTimingManager.CaptureFrameTimings();
+                if(FrameTimingManager.GetLatestTimings(1,gfx15Timing)>0)hitch.Hitch130Timing(gfx15Timing[0]);
+            }
+            Debug.Log(FormattableString.Invariant($"AMHERST flight337 {name} after landing frames={frames} longest={longest:F2} ms at {at:F2} s over25={over}"));
+            hitch.Hitch130Report(System.IO.Path.Combine(TestFolder,name+"_hitch130.txt"),name);
+        }
+
         IEnumerator Switch30Measure(string name,bool glide,RenderTexture[] pics=null,Hitch36 hitch=null){
             var material41=town.Ground41;
             int seen44=0,standing44=0,pictures44=0;
@@ -772,6 +791,9 @@ namespace Amherst {
                     totalBytes+=bytes;maxBytes=Math.Max(maxBytes,bytes);
                     for(int k=0;k<worst.Length;k++)worst[k]=Math.Max(worst[k],Load13.Ms[k]);
                     Flight259Rank(ms,hitch);
+                    // Main, render and GPU time arrive four frames late.
+                    FrameTimingManager.CaptureFrameTimings();
+                    if(FrameTimingManager.GetLatestTimings(1,gfx15Timing)>0)hitch.Hitch130Timing(gfx15Timing[0]);
                 }
                 lastGC49=gc49;now=end;
                 if(!Switch30Flying)break;
@@ -830,6 +852,7 @@ namespace Amherst {
             if(!glide){
                 Load13.On=false;
                 hitch.Stop();
+                StartCoroutine(Landing337(name,hitch));
                 Debug.Log($"AMHERST flight197 {name} top3 {flight259Top[0]} | {flight259Top[1]} | {flight259Top[2]}");
                 Debug.Log($"AMHERST flight31 {name} peak ms start={worst[Load13.FlightStart]:F2} floor={worst[Load13.FlightFloor]:F2} "+
                     $"arrive={worst[Load13.FlightArrive]:F2} reset={worst[Load13.FlightReset]:F2} repair={worst[Load13.FlightRepair]:F2} "+
