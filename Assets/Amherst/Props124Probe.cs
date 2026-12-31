@@ -106,8 +106,10 @@ namespace Amherst
                     heading=parkedHeading=WorldData.Heading(along);speed=14;
                     float passed=0,engine=Wreck31Current?.engine??0;
                     bool shot=false;
+                    // Without this the game's own controls brake between two steps.
+                    crash8Scripted=true;
                     for(int i=0;i<190;i++){
-                        Motor(.01f,0,0,false);
+                        Motor(Step,0,0,false);
                         if(!motoring)break;
                         passed=Vector2.Dot(player-from,along);
                         if(!shot&&passed>7){
@@ -117,12 +119,13 @@ namespace Amherst
                         if(passed>18)break;
                         if(i%4==3)yield return null;
                     }
+                    float exit=speed;
                     int broken=0;
                     foreach(var key in keys)if(solid8.broken.Contains(key))broken++;
                     yield return Props124Photo("after",eye,focus,52);
-                    float loss=(Wreck31Current?.engine??0)-engine,exit=speed;
+                    float loss=(Wreck31Current?.engine??0)-engine;
                     Debug.Log($"Props124 car broke {broken}/{line.Length}, traveled {passed:F2} m, exit {exit:F1} m/s, engine damage {loss:F4}");
-                    ParkPhysics();speed=0;
+                    crash8Scripted=false;ParkPhysics();speed=0;
                     foreach(var prop in props)Props124.Remove(prop);
                     ReleaseCamera();
                     if(broken!=line.Length||passed<15||exit<10||loss>0)throw new InvalidOperationException("Props124 impact failed");

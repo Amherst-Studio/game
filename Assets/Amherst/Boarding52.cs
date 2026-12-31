@@ -229,8 +229,7 @@ namespace Amherst
                     planted=true;
                 }
                 var street=ground;
-                // Step from the door arc to the walker while pulling the door shut.
-                float leave=entering?0:Ease(Close,End,t);
+                float leave=entering?0:Ease(End-Release55-.035f,End,t);
                 approaching=entering&&t<-.18f;
                 if(entering&&t<.10f){
                     float k=walk>.001f?Mathf.Clamp01(time/walk):1;
@@ -277,7 +276,8 @@ namespace Amherst
                 var hip=Vector3.Lerp(uprightHip53,standing,settle);
                 var rotation=Quaternion.Slerp(rig.body.rotation,facing,settle);
                 if(!entering){
-                    hip=Vector3.Lerp(standing,end,leave);
+                    // The walker may already be running. Keep the shoulder by the latch until release.
+                    hip=Vector3.Lerp(standing,end,Ease(End-Release55,End,t));
                     rotation=Quaternion.Slerp(facing,endTurn,leave);
                 }
                 float sit=Ease(.12f,.94f,inside);
@@ -295,7 +295,7 @@ namespace Amherst
                 if(forced94)within=outside=0;
                 float swing53=Swing(t);
                 // Shift weight along the door, leaving the planted soles behind its edge.
-                hip+=frame*tangent55*(outside*.46f*(swing53-.5f)*(1-leave));
+                hip+=frame*tangent55*(outside*.46f*(swing53-.5f));
                 var pull53=Local(Handle(false,swing53));
                 var bench=seat;
                 // Move across the bench before the inside hand takes the pull.
@@ -338,8 +338,8 @@ namespace Amherst
                         float step=Ease(.55f,.96f,u);
                         near+=frame*new Vector3(-side*.13f*(1-step)*Ease(.30f,.55f,u),.095f*Mathf.Sin(Mathf.PI*step),0);
                     }
-                    float plant=entering?Ease(Mathf.Max(-walk,-.18f),.034f,t):1-leave;
-                    float weight=entering?Ease(Mathf.Max(-walk,-.095f),.115f,t):1-Ease(Close,End-.04f,t);
+                    float plant=entering?Ease(Mathf.Max(-walk,-.18f),.034f,t):1-Ease(End-Release55,End,t);
+                    float weight=entering?Ease(Mathf.Max(-walk,-.095f),.115f,t):1-Ease(End-Release55-.04f,End-.02f,t);
                     innerDown=plant>=1&&lead==0;outerDown=weight>=1&&trail==0;
                     // The last shoe clears the pavement on its way to the loaded stance.
                     if(entering){
