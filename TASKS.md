@@ -17,6 +17,7 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 
 | Task | Assigned Agent | Locked Files | Status |
 | --- | --- | --- | --- |
+| #289 Reliance mechanic | Codex | `Assets/Amherst/GarageFabric.cs`, `Assets/Amherst/Upgrades20Shop.cs`, `Assets/Amherst/ClubHatchProbe.cs`, `Assets/Amherst/Shops15.cs`, `Assets/Amherst/I5aMap.cs`, `Assets/Editor/ClubHatchBuild.cs`, `Assets/StreamingAssets/Amherst/garages.bin`, `Assets/StreamingAssets/Amherst/garages.bin.meta`, `Assets/Amherst/MechanicDrive.cs`, `Assets/Amherst/MechanicDrive.cs.meta`, `Assets/Amherst/MechanicCheck.cs`, `Assets/Amherst/MechanicCheck.cs.meta`, `Assets/Editor/MechanicCheckRunner.cs`, `Assets/Editor/MechanicCheckRunner.cs.meta`, `Assets/Amherst/UI/Resources/Mechanic.uxml`, `Assets/Amherst/UI/Resources/Mechanic.uxml.meta`, `Assets/Amherst/UI/Resources/MechanicStyles.uss`, `Assets/Amherst/UI/Resources/MechanicStyles.uss.meta` | In progress |
 | #126 asphalt126 | Codex | `Assets/Amherst/GroundPaving.cs` | In progress |
 | #128 arcade128 | Codex | `Assets/Amherst/Fabric.cs` | In progress |
 | #128 arcade-low | Codex | `Assets/Amherst/SolidWorld.cs` | In progress |
