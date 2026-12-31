@@ -451,6 +451,7 @@ namespace Amherst
 
         // Try to stand one prop at a map point, its front along 'forward'.
         bool Place(Kind kind,Vector2 p,Vector2 forward,bool urban,string street=null,bool yard=false){
+            if(town.InServiceYard(p))return Reject(Why.Blocked);
             float thin=Valley.Hash01(p.x,p.y,907);
             if(thin>Mathf.Lerp(.55f,1f,Mathf.InverseLerp(.35f,1,Valley.Quality)))return false;
             var h=half[(int)kind];
@@ -664,7 +665,7 @@ namespace Amherst
 
         // Household things for one building: kerbside bins and mailbox, and the October yard.
         IEnumerator<bool> Yard(WorldData.Footprint h){
-            if(Urban(h.center))yield break;
+            if(Urban(h.center)||town.InServiceYard(h.center))yield break;
             var district=game.DistrictOf(h.center);
             if(district==Valley.District.Campus||district==Valley.District.College||district==Valley.District.Commercial)yield break;
             var tile=town.Tile(h.center);
