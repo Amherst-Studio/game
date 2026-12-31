@@ -322,7 +322,8 @@ namespace Amherst {
             bool stairs=town!=null&&town.Move277Tread(ref tread,root.forward);
             float floor=stairs?tread.y:guest?GuestFloor48(point,height):FootSurface(point);
             float clearance=Mathf.Min(heel,toe)-floor;
-            if(clearance>(stairs?.19f:.055f)){
+            // A rolling heel can briefly clear the acquisition height during a blend.
+            if(clearance>(stairs?.19f:foot.Planted?.08f:.055f)){
                 foot.Clear();leg.planted=false;return a;
             }
             var shift=foot.Hold(a,b,onToe);
@@ -359,8 +360,8 @@ namespace Amherst {
             var contact=guest?rig.steps48.gait.contact:folk9Gait.contact;
             var left=Plant308(rig.left,ref soles.left,(contact&1)!=0,root,guest);
             var right=Plant308(rig.right,ref soles.right,(contact&2)!=0,root,guest);
-            float drop=Mathf.Max(soles.left.Planted?Folk9Drop(rig.left,left,.055f):0,
-                soles.right.Planted?Folk9Drop(rig.right,right,.055f):0);
+            float drop=Mathf.Max(soles.left.Planted?Folk9Drop(rig.left,left,.08f):0,
+                soles.right.Planted?Folk9Drop(rig.right,right,.08f):0);
             rig.pelvis.position-=Vector3.up*soles.Anim124Drop(drop,dt,0);
             Pin308(rig.left,ref soles.left,left);
             Pin308(rig.right,ref soles.right,right);

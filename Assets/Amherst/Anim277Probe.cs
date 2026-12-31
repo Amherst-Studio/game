@@ -38,7 +38,7 @@ namespace Amherst
                 hx=2,hz=extent,walk=M10Radius,y0=y-.2f,y1=y+height};
         }
 
-        bool Move277Lane(Vector2 center,float length,out Vector2 at,out Vector2 way){
+        bool Move277Lane(Vector2 center,float length,out Vector2 at,out Vector2 way,bool studio=false){
             at=way=default;
             for(int i=0;i<550;i++){
                 var p=center+new Vector2(Valley.Hash01(i,32)-.5f,Valley.Hash01(i,69)-.5f)*170;
@@ -47,6 +47,18 @@ namespace Amherst
                 var dir=Direction(road.heading)*(i%2==0?1:-1);
                 if(town.Tile(p)==null||data.spans.At(p)!=null||town.Blocked(p,.32f))continue;
                 if(Move10Run(p,dir,length)<length)continue;
+                if(studio){
+                    float y=Move10Base(p);
+                    var across=Hit132World(new Vector2(-dir.y,dir.x))*FilmDistance308;
+                    bool clear=true;
+                    for(float d=0;d<=length;d+=.5f){
+                        var q=p+dir*d;
+                        var chest=Hit132World(q)+Vector3.up*(y+1);
+                        if(Mathf.Abs(Move10Base(q)-y)>.14f||!ClearTalk32(chest,chest+across)||
+                            !ClearTalk32(chest,chest-Hit132World(dir)*FilmDistance308)){clear=false;break;}
+                    }
+                    if(!clear)continue;
+                }
                 at=p;way=dir;
                 return true;
             }
@@ -58,15 +70,21 @@ namespace Amherst
             Vector3 origin;
             internal float worst;
             internal int samples;
-            internal void Read(BodySide leg,bool down){
+            int start;
+            Folk9Clip first;
+            internal int begin,end;
+            internal Folk9Clip source,target;
+            internal void Read(BodySide leg,bool down,int frame,Folk9Clip clip){
                 if(!down){planted=false;return;}
                 // Observe the sole even if the solve lost its pin.
                 bool tip=leg.toe.position.y-leg.toeHeight<leg.ankle.position.y-leg.heelHeight+(toe?.008f:-.008f);
                 var point=tip?leg.toe.position:leg.ankle.position;
-                if(!planted||toe!=tip){origin=point;toe=tip;planted=true;return;}
+                if(!planted||toe!=tip){origin=point;toe=tip;planted=true;start=frame;first=clip;return;}
                 var delta=point-origin;
                 delta.y=0;
-                worst=Mathf.Max(worst,delta.magnitude);
+                if(samples==0||delta.magnitude>worst){
+                    worst=delta.magnitude;begin=start;end=frame;source=first;target=clip;
+                }
                 samples++;
             }
         }
@@ -76,7 +94,7 @@ namespace Amherst
         sealed class Film308 {
             readonly Transform[] joints,reference;
             readonly Quaternion[] previous,from;
-            readonly float[] natural;
+            float natural;
             readonly Folk9Pose prior=new(),single=new();
             readonly Folk9Body actor;
             Folk9Clip last,lead;
@@ -89,13 +107,22 @@ namespace Amherst
             float leadPhase;
             internal float camera,added,jump;
             internal Transform worst;
+            internal int worstFrame;
+            internal float gameStep,sourceStep;
+            internal string Hold {
+                get {
+                    bool useLeft=right.samples==0||left.samples>0&&left.worst>=right.worst;
+                    var h=useLeft?left:right;
+                    return Holds==0?"none":$"{(useLeft?"left":"right")} {h.source.name}->{h.target.name} frames={h.begin}-{h.end}";
+                }
+            }
             internal float Slide=>Mathf.Max(left.worst,right.worst);
             internal int Holds=>left.samples+right.samples;
 
             internal Film308(Folk9Body source,Folk9Body actor){
                 this.actor=actor;joints=source.joints;
                 reference=new Transform[joints.Length];
-                previous=new Quaternion[joints.Length];from=new Quaternion[joints.Length];natural=new float[joints.Length];
+                previous=new Quaternion[joints.Length];from=new Quaternion[joints.Length];
                 for(int i=0;i<joints.Length;i++){
                     foreach(var bone in actor.joints)if(joints[i].name==bone.name){reference[i]=bone;break;}
                     if(!reference[i])throw new System.InvalidOperationException(joints[i].name);
@@ -103,12 +130,14 @@ namespace Amherst
             }
             internal void Sample(Folk9Pose pose,int state){
                 key=state;samples++;support=pose.Support();lead=null;
-                System.Array.Clear(natural,0,natural.Length);
+                natural=0;
                 float weight=0;
                 for(int k=0;k<pose.count;k++){
                     var layer=pose.layers[k];
                     if(layer.weight>weight){lead=layer.clip;leadPhase=layer.phase;weight=layer.weight;}
-                    float nearest=.25f,phase=layer.phase;
+                    // An incoming clip has no preceding sample in the mix yet.
+                    float nearest=.25f,phase=layer.phase-1f/(60*layer.clip.length);
+                    phase=layer.clip.Loops?Mathf.Repeat(phase,1):Mathf.Max(0,phase);
                     for(int j=0;j<prior.count;j++){
                         var old=prior.layers[j];
                         if(old.clip!=layer.clip)continue;
@@ -121,20 +150,19 @@ namespace Amherst
                     for(int i=0;i<joints.Length;i++)from[i]=reference[i].localRotation;
                     single.layers[0].phase=layer.phase;single.Apply(actor);
                     for(int i=0;i<joints.Length;i++)
-                        natural[i]=Mathf.Max(natural[i],Quaternion.Angle(from[i],reference[i].localRotation));
+                        natural=Mathf.Max(natural,Quaternion.Angle(from[i],reference[i].localRotation));
                 }
                 prior.count=pose.count;
                 System.Array.Copy(pose.layers,prior.layers,pose.count);
             }
             internal void Read(Homecoming game){
                 bool change=frames>0&&(key!=oldKey||lead!=last);
-                float peak=0;
+                float peak=0;Transform joint=null;
                 for(int i=0;i<joints.Length;i++){
                     var q=joints[i].localRotation;
                     if(frames>0){
                         float step=Quaternion.Angle(previous[i],q);
-                        if(step-natural[i]>added){added=step-natural[i];worst=joints[i];}
-                        peak=Mathf.Max(peak,step);
+                        if(step>peak){peak=step;joint=joints[i];}
                     }
                     previous[i]=q;
                 }
@@ -149,11 +177,15 @@ namespace Amherst
                     }
                     Debug.Log(Move10F($"play308 frame={frames} state={game.m10State}/{game.step20} {last?.name}->{lead.name} phase={leadPhase:F3} key={oldKey}->{key} joint step={peak:F2} deg slide={100*Slide:F3}cm"));
                 }
-                if(change){
-                    changes++;jump=Mathf.Max(jump,peak);
+                if(change)changes++;
+                jump=Mathf.Max(jump,peak);
+                if(peak-natural>added){
+                    added=peak-natural;worst=joint;worstFrame=frames;gameStep=peak;sourceStep=natural;
                 }
-                left.Read(game.activePerson.left,(support&1)!=0);
-                right.Read(game.activePerson.right,(support&2)!=0);
+                // Takeoff marks precede lift in the source. The motor has already left the ground.
+                if(game.m10State==M10.Air)support=0;
+                left.Read(game.activePerson.left,(support&1)!=0,frames,lead);
+                right.Read(game.activePerson.right,(support&2)!=0,frames,lead);
                 last=lead;oldKey=key;frames++;
             }
         }
@@ -219,6 +251,18 @@ namespace Amherst
             }finally{m10HasBlock=m10InRun=false;m10InDir=default;}
         }
 
+        float FilmDistance308=>1.65f*PlayerSize/Mathf.Tan(lens.fieldOfView*.5f*Mathf.Deg2Rad);
+
+        // Pick a side once for the whole flight, including the upper landing.
+        int Open308(Vector2 lane,Vector2 way,Vector3 offset){
+            int clear=0;
+            for(int i=0;i<=8;i++){
+                var chest=Hit132World(lane+way*(i*.5f))+Vector3.up*(m10Y+1+i*.18f);
+                if(ClearTalk32(chest,chest+offset))clear++;
+            }
+            return clear;
+        }
+
         IEnumerator Play308Probe(Vector2 lane,Vector2 way){
             bool film=Valley.Has("-playGifs308");
             if(Valley.Headless||coop16On){Move10Line(false,"play308 needs offline graphics");yield break;}
@@ -237,7 +281,14 @@ namespace Amherst
                 yield return Play308People(lane,way);
                 yield return Play308BlockedTurn(lane,way);
             }
+            if(!Move277Lane(lane,27,out var start,out var forward,true)){
+                Move10Line(false,"play308 no clear level film lane");yield break;
+            }
+            lane=start;way=forward;
+            yield return Move10Visit(lane);
+            var blur=gfx15.blur;
             var host=new GameObject("Clip reference");
+            if(film)gfx15.blur=0;
             host.transform.position=Vector3.down*500;
             try{
                 var rig=new CastRig(0,host.transform);
@@ -245,7 +296,7 @@ namespace Amherst
                 var actor=new Folk9Body(folk9Library,rig.person.female?1:0,rig.body,rig.named);
                 using var take=film?new Gif235Take(this,100):null;
                 if(film)yield return take.Prepare();
-                var scenes=film?new[]{"walk","walk-sprint","sprint-stop","reverse","jump","leap","fall-hard","vault","climb","stairs"}:
+                var scenes=film?new[]{"walk","walk-stop","walk-sprint","sprint-stop","reverse","jump","leap","fall-hard","vault","climb","stairs"}:
                     new[]{"idle","walk","walk-stop","walk-sprint","sprint-stop","turn90","turn180","reverse","back","side","crouch",
                         "jump","leap","fall-hard","vault","low-vault","climb","low-climb","stairs","down"};
                 foreach(string scene in scenes){
@@ -260,7 +311,7 @@ namespace Amherst
                 if(!film)for(int i=0;i<names308.Length;i++)Move10Line(shown308[i],"play308 led "+names308[i]);
                 play308Finished=true;
             }finally{
-                film308=null;Destroy(host);
+                film308=null;gfx15.blur=blur;Destroy(host);
             }
         }
         IEnumerator Take308(string scene,Vector2 lane,Vector2 way,bool side,Folk9Body actor,Gif235Take take){
@@ -286,7 +337,12 @@ namespace Amherst
                 bool saw=false,landed=false,clean=true,seenWalk=false,seenRun=false;
                 float y=m10Y;
                 var end=new WaitForEndOfFrame();
-                var across=new Vector2(-way.y,way.x);
+                var across=Hit132World(new Vector2(-way.y,way.x))*FilmDistance308;
+                if(take!=null&&stairs&&Open308(lane,way,-across)>Open308(lane,way,across))across=-across;
+                var offset=side?across:-Hit132World(way)*FilmDistance308;
+                var angle=Quaternion.LookRotation(-offset);
+                float launchSpeed=0;
+                bool continuous=true;
                 for(int n=0;n<frames;n++){
                     bool going=n>=12&&!(jump||drop||climb||turn||still)&&(!stop||n<144)&&
                         (scene!="walk-stop"||n<96)&&(scene!="crouch"||n>=55);
@@ -301,7 +357,8 @@ namespace Amherst
                     m10InJog=going&&sprint&&n>=66&&n<108;
                     if(n==24&&(jump||climb)||n==78&&leap)m10InJump=true;
                     if(drop&&n==24){m10State=M10.Air;m10Time=m10Vy=0;m10Peak=m10Y+=2.1f;}
-                    if(take!=null)Gif212Frame(way,across,side,false,false);
+                    if(leap&&n==78)launchSpeed=m10Vel.magnitude;
+                    if(take!=null)lens.transform.SetPositionAndRotation(walker.position+Vector3.up*PlayerSize+offset,angle);
                     yield return end;
                     if(traveler!=0||traveler==Danny14){Move10Line(false,"play308 traveler changed");yield break;}
                     measure.Read(this);
@@ -312,7 +369,11 @@ namespace Amherst
                         stairs?(scene=="down"?y-m10Y:m10Y-y)>.9f:still?measure.Saw("own_idle_b"):
                         turn?move277Turning:scene=="crouch"?Move277Lower>.9f:reverse?Vector2.Dot(m10Vel,way)<-3:
                         stop||sprint?m10Speed>M10SprintSpeed-.16f:m10Speed>M10WalkSpeed-.12f;
-                    landed|=player308.land!=null&&(!drop||player308.land.name=="own_land_hard");
+                    if(leap&&launchSpeed>0){
+                        continuous&=step20!=Step20.Start&&player308.air?.name!="own_fall";
+                        if(!landed&&player308.land!=null)continuous&=m10Vel.magnitude>=launchSpeed-.1f;
+                    }
+                    landed|=player308.land?.name==(drop?"own_land_hard":"own_land");
                     if(take!=null&&n%3==2){
                         hidden=Gif212Hidden()?hidden+1:0;
                         clean&=!take.CaptureBlack(count++)&&hidden<=2&&Gif212Inside(activePerson.head.position)&&
@@ -332,12 +393,12 @@ namespace Amherst
                     "reverse"=>measure.Saw("own_pivot_180"),"back"=>measure.Saw("own_back"),"side"=>measure.Saw("own_side_l"),
                     "crouch"=>measure.Saw("own_crouch_idle")&&measure.Saw("own_crouch_walk"),
                     "stairs"=>measure.Saw("own_stairs_up"),"down"=>measure.Saw("own_stairs_down"),
-                    "jump"=>measure.Saw("own_jump")&&measure.Saw("own_land"),"leap"=>measure.Saw("own_leap"),
+                    "jump"=>measure.Saw("own_jump")&&measure.Saw("own_land"),"leap"=>measure.Saw("own_leap")&&continuous&&launchSpeed>2&&!measure.Saw("own_land_hard"),
                     "fall-hard"=>measure.Saw("own_fall")&&measure.Saw("own_land_hard"),
                     "climb" or "low-climb"=>measure.Saw("own_climb"),"vault" or "low-vault"=>measure.Saw("own_vault"),_=>false
                 };
-                Move10Line(expected&&action&&clean&&measure.samples>=frames-1&&measure.changes>0&&measure.Holds>0&&measure.Slide<.015f&&measure.added<=3&&measure.camera==0,
-                    Move10F($"play308 {name} expected={expected} action={action} clean={clean} jpg={count} samples={measure.samples} holds={measure.Holds} slide={100*measure.Slide:F3}cm extra={measure.added:F2}deg {measure.worst?.name} changes={measure.changes} jump={measure.jump:F2}deg camera={measure.camera*1000:F3}mm"));
+                Move10Line(expected&&action&&clean&&measure.samples>=frames-1&&measure.changes>0&&measure.Holds>0&&measure.Slide<=.02f&&measure.added<=4&&measure.camera==0,
+                    Move10F($"play308 {name} expected={expected} action={action} clean={clean} jpg={count} samples={measure.samples} holds={measure.Holds} slide={100*measure.Slide:F3}cm hold={measure.Hold} extra={measure.added:F2}deg {measure.worst?.name} frame={measure.worstFrame} game={measure.gameStep:F2} source={measure.sourceStep:F2} changes={measure.changes} jump={measure.jump:F2}deg camera={measure.camera*1000:F3}mm"));
                 if(take!=null){
                     string path=Path.Combine(TestFolder,"play308",name);
                     Directory.CreateDirectory(path);

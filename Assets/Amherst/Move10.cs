@@ -658,7 +658,6 @@ namespace Amherst
             float height=Mathf.Lerp(.6f,.82f,Mathf.InverseLerp(M10WalkSpeed,M10SprintSpeed,speed));
             move277TakeLeft=folk9Gait.phase%1<.5f;
             m10Vy=Mathf.Sqrt(2*M10Gravity*height);
-            if(speed>M10SprintSpeed*.93f)m10Vel*=M10SprintSpeed*.93f/speed;
             m10State=M10.Air;m10Time=0;m10Peak=m10Y;m10Coyote=0;m10Jumps++;m10Fall=0;
             Door149Split("takeoff setup");
             if(walker)PlayerBody76("jump",walker.position);
@@ -882,7 +881,8 @@ namespace Amherst
                 var forward=Hit132World(f);
                 var palm=Move10Map(VaultPalm308(activePerson,Hit132World(edge),forward,depth));
                 bool supported=rise<.6f;
-                for(int i=0;!supported&&i<=8;i++){
+                // The right hand can reach 23 cm past a narrow cap.
+                for(int i=0;!supported&&i<=16;i++){
                     float offset=((i+1)/2)*(i%2==0?-.03f:.03f);
                     if(near+offset<=0||offset>=depth)continue;
                     if(Move10Top(palm+f*offset,y,peak+.03f,.025f)<peak-.03f)continue;

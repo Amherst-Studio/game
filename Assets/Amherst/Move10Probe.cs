@@ -69,7 +69,7 @@ namespace Amherst
             door149Worst.step=m10CostCount+1;
             door149Worst.state=m10State;
         }
-        struct Move10Spot { public Vector2 start,dir,centre; public M10 kind; public Solid8Source source; public float rise,depth; public int area; }
+        struct Move10Spot { internal long shapeKey; public Vector2 start,dir,centre; public M10 kind; public Solid8Source source; public float rise,depth; public int area; }
         static readonly Vector2[] move10Areas={new Vector2(662,-1030),new Vector2(-389.5f,1575),new Vector2(-1021,113),new Vector2(-315,1608),new Vector2(300,500)};
         static readonly string[] move10AreaNames={"cherry lane","downtown","campus","town hall","school"};
         int move10Fails;
@@ -347,7 +347,7 @@ namespace Amherst
                     if(!Move10Climbable(s)||s.dead)continue;
                     for(int side=0;side<4;side++){
                         if(!Move10Face(s,side,out var start,out var dir)||!Move10Try(start,dir,out var spot))continue;
-                        spot.source=s.source;spot.area=a;
+                        spot.source=s.source;spot.area=a;spot.shapeKey=s.Key;
                         // A few of each sort in each place.
                         int sort=(int)s.source*100+(int)spot.kind*10+(spot.rise>1.15f?1:0);
                         taken.TryGetValue(sort,out int have);
@@ -370,6 +370,14 @@ namespace Amherst
             float drift=(player-spot.start).magnitude,settledY=m10Y;
             Move10Put(spot.start,Heading(spot.dir));
             float heightDrift=settledY-m10Y;
+            // Discovery and the attempted vault straddle a trip across town.
+            bool present=false;
+            float rise=0;
+            for(int i=0;i<m10Count;i++){
+                var shape=m10Near[i];
+                if(shape.dead||shape.source!=spot.source||shape.Key!=spot.shapeKey)continue;
+                present=true;rise=shape.y1-m10Y;break;
+            }
             int v=m10Vaults+m10Mantles,resets=m10Resets,refusals=m10Refusals,jumps=m10Jumps;
             m10InDir=spot.dir;m10InJump=true;
             yield return null;
@@ -390,7 +398,7 @@ namespace Amherst
                 &&(player-spot.centre).magnitude<.6f&&Move10Legal(player,m10Y);
             if(!ok[0]){
                 string reason=m10Refusals>refusals||m10Jumps>jumps?m10Why:"none";
-                Debug.Log(Move10F($"AMHERST move10 climb detail started={started} jump={m10Jumps>jumps} refusal={reason} state={m10State} resets={m10Resets-resets} settleDrift={drift:F3} heightDrift={heightDrift:F3} landingError={(player-spot.centre).magnitude:F3} house={Move10House(player,0)} legal={Move10Legal(player,m10Y)}"));
+                Debug.Log(Move10F($"AMHERST move10 climb detail shape={spot.shapeKey} present={present} rise={rise:F2} started={started} jump={m10Jumps>jumps} refusal={reason} state={m10State} resets={m10Resets-resets} settleDrift={drift:F3} heightDrift={heightDrift:F3} landingError={(player-spot.centre).magnitude:F3} house={Move10House(player,0)} legal={Move10Legal(player,m10Y)}"));
             }
         }
         IEnumerator Move10Climbs(){

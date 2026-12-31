@@ -60,12 +60,12 @@ namespace Amherst
             switch(state){
                 case M10.Air:
                     var launch=set.clips[running?(left?"own_leap_other":"own_leap"):"own_jump"];
-                    if(jump&&elapsed<launch.length){
+                    if(jump&&elapsed<=launch.length+.25f){
                         clip=launch;
-                        phase=elapsed/clip.length;
+                        phase=Mathf.Min(.99999f,elapsed/clip.length);
                     }else{
                         key=-1;
-                        if(jump)phase=(elapsed-launch.length)/clip.length;
+                        if(jump)phase=(elapsed-launch.length-.25f)/clip.length;
                     }
                     break;
                 case M10.Stagger:

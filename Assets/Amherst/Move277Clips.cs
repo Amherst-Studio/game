@@ -149,8 +149,11 @@ namespace Amherst
                 }
                 if(land!=null){
                     landing+=dt;
+                    bool runOn=speed>2&&wants&&land==set.clips["own_land"];
                     if(speed>2)landingEnd=Mathf.Min(landingEnd,Mathf.Max(.37f,landing+.25f));
                     float w=1-Move10Ease(landingEnd-.25f,landingEnd,landing);
+                    // Keep the stride in charge of support through a running landing.
+                    if(runOn)w*=.25f;
                     pose.Over(land,Mathf.Min(.99999f,landing/land.length),w);
                     if(w<=0)land=null;
                 }
