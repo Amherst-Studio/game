@@ -805,7 +805,8 @@ namespace Amherst {
                             float side=Mathf.Abs(d.x*normal.y-d.y*normal.x),out_=Mathf.Abs(Vector2.Dot(d,normal));
                             if(side<door.half+(door.front?1:.75f)&&out_<3.5f){clear=false;break;}
                         }
-                        if(!clear||YardHouse(p,.3f))continue;
+                        // Keep foundation bushes and beds off car dealer lots.
+                        if(!clear||YardHouse(p,.3f)||Homecoming.DealerLot330(p)!=0)continue;
                         var at=YardPoint(p,out _);
                         if(YardFloored(p,at.y)||YardFloored(p+normal*.5f,at.y))continue;
                         if(YardPaved(tile,p,p-origin,.45f,road6)||YardPaved(tile,p,p+normal*.6f-origin,.2f,road6))continue;
@@ -854,7 +855,7 @@ namespace Amherst {
                 Vector2 a=new Vector2(s.x,-s.z),ab=new Vector2(t.x,-t.z)-a;
                 if((p-a-ab*Mathf.Clamp01(Vector2.Dot(p-a,ab)/Mathf.Max(ab.sqrMagnitude,1e-6f))).sqrMagnitude<clear*clear)return false;
             }
-            if(YardPaved(tile,p,local,0,road))return false;
+            if(Homecoming.DealerLot330(p)!=0||YardPaved(tile,p,local,0,road))return false;
             for(int ring=1;ring<=3;ring++)for(int k=0;k<12;k++){
                 float a=k*.5236f,r=clear*ring/3;
                 var d=new Vector2(Mathf.Cos(a)*r,Mathf.Sin(a)*r);

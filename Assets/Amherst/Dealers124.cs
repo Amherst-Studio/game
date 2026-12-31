@@ -145,6 +145,110 @@ namespace Amherst
             }
             return false;
         }
+        // Precomputed lot boxes for worker-thread grass and plant queries.
+        const float CarHalfU330=1.02f,CarHalfV330=2.53f,DeskHalfU330=.93f,DeskHalfV330=.42f,LotPad330=2.5f;
+        readonly struct LotBox330 {
+            internal readonly Vector2 center,across,front;
+            internal readonly float minX,maxX,minY,maxY,minU,maxU,minV,maxV;
+            internal readonly int stalls;
+            internal readonly float stallBias,counterU,counterMinV,counterMaxV;
+            internal readonly bool hasCounter,forecourt;
+            internal LotBox330(Vector2 center,Vector2 across,Vector2 front,float minU,float maxU,float minV,float maxV,
+                int stalls,float stallBias,bool hasCounter,float counterU,float counterMinV,float counterMaxV,bool forecourt){
+                this.center=center;this.across=across;this.front=front;
+                this.minU=minU;this.maxU=maxU;this.minV=minV;this.maxV=maxV;
+                this.stalls=stalls;this.stallBias=stallBias;
+                this.hasCounter=hasCounter;this.counterU=counterU;this.counterMinV=counterMinV;this.counterMaxV=counterMaxV;
+                this.forecourt=forecourt;
+                float midU=(minU+maxU)*.5f,halfU=(maxU-minU)*.5f,midV=(minV+maxV)*.5f,halfV=(maxV-minV)*.5f;
+                var mid=center+across*midU+front*midV;
+                float ex=Mathf.Abs(across.x)*halfU+Mathf.Abs(front.x)*halfV+1e-4f;
+                float ey=Mathf.Abs(across.y)*halfU+Mathf.Abs(front.y)*halfV+1e-4f;
+                minX=mid.x-ex;maxX=mid.x+ex;minY=mid.y-ey;maxY=mid.y+ey;
+            }
+            internal int Test(Vector2 p,float margin){
+                if(p.x<minX||p.x>maxX||p.y<minY||p.y>maxY)return 0;
+                var d=p-center;
+                float u=d.x*across.x+d.y*across.y,v=d.x*front.x+d.y*front.y;
+                if(u<minU||u>maxU||v<minV||v>maxV)return 0;
+                // Nothing grows directly under a display car, delivery bay or counter.
+                if(stalls>0&&Mathf.Abs(v)<CarHalfV330+margin){
+                    int i=Mathf.Clamp(Mathf.RoundToInt(u*(1f/3.3f)+stallBias),0,stalls-1);
+                    if(Mathf.Abs(u-(i-stallBias)*3.3f)<CarHalfU330+margin)return 2;
+                }
+                if(hasCounter&&Mathf.Abs(u-counterU)<DeskHalfU330+margin&&v>counterMinV-margin&&v<counterMaxV+margin)return 2;
+                if(forecourt&&Mathf.Abs(v)<CarHalfV330+margin&&(Mathf.Abs(u)<CarHalfU330+margin||
+                    Mathf.Abs(u-5.6f)<CarHalfU330+margin||Mathf.Abs(u-8.35f)<CarHalfU330+margin||Mathf.Abs(u-12f)<CarHalfU330+margin))return 2;
+                return 1;
+            }
+        }
+        // Built once before the first query so grass workers only do lock-free reads.
+        static class LotTable330 {
+            internal static readonly LotBox330[] lots;
+            internal static readonly System.Collections.Generic.Dictionary<long,int> cells;
+            internal static long Key(Vector2 p)=>Key(Mathf.FloorToInt(p.x*.03125f),Mathf.FloorToInt(p.y*.03125f));
+            static long Key(int cx,int cy)=>((long)cx<<32)|(uint)cy;
+            static LotTable330(){
+                int extra=0;
+                for(int idx=0;idx<dealers124.Length;idx++)if(dealers124[idx].Sport)extra++;
+                lots=new LotBox330[dealers124.Length+extra];
+                cells=new System.Collections.Generic.Dictionary<long,int>(64);
+                int at=0;
+                void Add(LotBox330 box){
+                    int bit=1<<at;
+                    lots[at++]=box;
+                    int x0=Mathf.FloorToInt((box.minX-.5f)*.03125f),x1=Mathf.FloorToInt((box.maxX+.5f)*.03125f);
+                    int y0=Mathf.FloorToInt((box.minY-.5f)*.03125f),y1=Mathf.FloorToInt((box.maxY+.5f)*.03125f);
+                    for(int cy=y0;cy<=y1;cy++)for(int cx=x0;cx<=x1;cx++){
+                        long k=Key(cx,cy);
+                        cells[k]=(cells.TryGetValue(k,out int m)?m:0)|bit;
+                    }
+                }
+                for(int idx=0;idx<dealers124.Length;idx++){
+                    var shop=dealers124[idx];
+                    int stalls=shop.Sport?shop.count:shop.count+3;
+                    float bias=(shop.count+(shop.Sport?-1:2))*.5f;
+                    var first=shop.Spot(0)-shop.center;
+                    var last=shop.Spot(stalls-1)-shop.center;
+                    float minU=Mathf.Min(Vector2.Dot(first,shop.across),Vector2.Dot(last,shop.across))-CarHalfU330;
+                    float maxU=Mathf.Max(Vector2.Dot(first,shop.across),Vector2.Dot(last,shop.across))+CarHalfU330;
+                    float minV=-CarHalfV330,maxV=CarHalfV330;
+                    bool hasCounter=!shop.Sport;
+                    float counterU=0,cMinV=0,cMaxV=0;
+                    if(hasCounter){
+                        var desk=shop.Desk-shop.center;
+                        counterU=Vector2.Dot(desk,shop.across);
+                        float deskV=Vector2.Dot(desk,shop.front);
+                        cMinV=deskV-DeskHalfV330;
+                        cMaxV=deskV+(shop.dealer127Counter?.98f+DeskHalfV330:DeskHalfV330);
+                        minU=Mathf.Min(minU,counterU-DeskHalfU330);maxU=Mathf.Max(maxU,counterU+DeskHalfU330);
+                        minV=Mathf.Min(minV,cMinV);maxV=Mathf.Max(maxV,cMaxV);
+                    }
+                    Add(new LotBox330(shop.center,shop.across,shop.front,
+                        minU-LotPad330,maxU+LotPad330,minV-LotPad330,maxV+LotPad330,
+                        stalls,bias,hasCounter,counterU,cMinV,cMaxV,false));
+                    if(shop.Sport){
+                        // Cover Zbylut's separate forecourt delivery bays and outdoor display car.
+                        float showU=Vector2.Dot(DisplayAt78(2)-Delivery78,shop.across);
+                        Add(new LotBox330(Delivery78,shop.across,shop.front,
+                            -CarHalfU330-LotPad330,Mathf.Max(8.35f,showU)+CarHalfU330+LotPad330,
+                            -CarHalfV330-LotPad330,CarHalfV330+LotPad330,0,0,false,0,0,0,true));
+                    }
+                }
+            }
+        }
+        // Returns 0 outside dealer lots, 1 on mown lot/aisle/+2.5 m pad, 2 under a display car, bay or counter.
+        internal static int DealerLot330(Vector2 p,float margin=0){
+            if(!LotTable330.cells.TryGetValue(LotTable330.Key(p),out int mask))return 0;
+            int hit=0;
+            for(int i=0;mask!=0;i++,mask>>=1){
+                if((mask&1)==0)continue;
+                int state=LotTable330.lots[i].Test(p,margin);
+                if(state==2)return 2;
+                if(state>hit)hit=state;
+            }
+            return hit;
+        }
         void BuildSpot124(Row124 shop,Lot124 lot){
             int i=lot.built++;
             var offer=lot.stock[i];
