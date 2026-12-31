@@ -223,6 +223,8 @@ namespace Amherst
             yield return Cine351StripProbe(only);
             Debug.Log($"AMHERST cine132 done scenes={scenes} pictures={pictures} failures={cine132Failures} folder={folder}");
         }
+        readonly int[] cine351Kept=new int[3];
+        bool Cine351Kept(int id)=>id!=0&&System.Array.IndexOf(cine351Kept,id)>=0;
         IEnumerator Cine351StripProbe(string only){
             if(!folkReady){Cine132Check(false,"wide351 folk not ready");yield break;}
             string[] candidates=only!=null?new[]{only,"leaves","overdue","slice"}:new[]{"leaves","overdue","slice","gourd"};
@@ -359,8 +361,8 @@ namespace Amherst
             wA.act=wB.act=wFar.act=Doing.None;
             wA.lead=wB.lead=wFar.lead=wA.partner=wB.partner=wFar.partner=-1;
             wA.pace=wB.pace=wFar.pace=1;
-            // The crowd retires people nobody sees. These three have a job.
-            wA.pinned=wB.pinned=wFar.pinned=true;
+            // The crowd retires people nobody sees. These three have to stay for the test.
+            cine351Kept[0]=wA.id;cine351Kept[1]=wB.id;cine351Kept[2]=wFar.id;
             int idA=wA.id,idB=wB.id,idFar=wFar.id;
             float headA=WorldData.Heading(rightAt-leftAt),headB=WorldData.Heading(leftAt-rightAt);
             bool stripClear=true,farNeverStopped=true;
@@ -400,9 +402,13 @@ namespace Amherst
                 if(wA.alive&&wA.id==idA&&!wA.cine132Wait&&(wA.map-stopA).sqrMagnitude>.25f&&wA.pace>.3f)movedA=true;
                 if(wB.alive&&wB.id==idB&&!wB.cine132Wait&&(wB.map-stopB).sqrMagnitude>.25f&&wB.pace>.3f)movedB=true;
             }
+            // Standing still would keep the way clear as well: both have to come up to it first.
+            Debug.Log($"AMHERST wide351 walked {(stopA-leftAt).magnitude:F2} and {(stopB-rightAt).magnitude:F2} m of {(rightAt-leftAt).magnitude:F2} m before they waited, far {farMoved:F2} m");
+            Cine132Check((stopA-leftAt).magnitude>.4f&&(stopB-rightAt).magnitude>.4f,"wide351 both walkers come up to the line");
             Cine132Check(elapsed>=6f&&stripClear,"wide351 strip clear for 6s");
             Cine132Check(movedA&&movedB,"wide351 both walkers resume within 4s");
             Cine132Check(farNeverStopped&&farMoved>4f,"wide351 walker 30m away never stops");
+            System.Array.Clear(cine351Kept,0,3);
             if(wA.alive&&wA.id==idA)FolkRemove(slotA);
             if(wB.alive&&wB.id==idB)FolkRemove(slotB);
             if(wFar.alive&&wFar.id==idFar)FolkRemove(slotFar);
