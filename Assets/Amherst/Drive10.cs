@@ -5,9 +5,8 @@ namespace Amherst
 {
     public enum Drive10Surface { Asphalt, Gravel, Grass, Sand, Mud }
 
-    // Our own tyres and body over the four wheel contacts. The WheelColliders keep the contact
-    // and the springs; their friction is zero and every ground force comes from here. -nodrive10
-    // restores the old grip. Off in the classic image harnesses unless -drive10 is given.
+    // Surface lookup, steering geometry and wheel telemetry are shared. Registered cars use
+    // VehicleWheels and native friction. Only the unregistered fallback runs Drive10Step.
     public sealed partial class Homecoming
     {
         // ---- tune by hand ----
@@ -103,6 +102,9 @@ namespace Amherst
             }
         }
         Drive10Surface Drive10Under(Vector3 at,bool own79=true){
+#if UNITY_EDITOR
+            if(safetySplitX.HasValue)return at.x<safetySplitX.Value?Drive10Surface.Gravel:Drive10Surface.Asphalt;
+#endif
             if(drive10Forced>=0)return (Drive10Surface)drive10Forced;
             if(drive10OnPad)return Drive10Surface.Asphalt;
             if(own79&&floor!=null)return Drive10Surface.Asphalt;

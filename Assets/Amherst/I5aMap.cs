@@ -208,6 +208,10 @@ namespace Amherst
             if(pad30Active&&target==PinId&&!Pin31(pin.position))I5aDot(view.Project(pin.position),7,Gold);
             else if(!pad30Active&&selection==PinId&&!Pin31(previewPin.position))I5aDot(view.Project(previewPin.position),7,Gold);
             if(Upgrades20.On){
+                if(!coop16On)foreach(var bay in MechanicBay.All){
+                    var shop=view.Project(bay.At(0,-4));
+                    if(view.Inside(shop,8))I5aDot(shop,6,Gold,bay.shop+"  /  Mechanic");
+                }
                 var tuning=view.Project(Shops15Places.Tuning);
                 if(view.Inside(tuning,8))I5aDot(tuning,5,Gold,Tuning20Name);
             }

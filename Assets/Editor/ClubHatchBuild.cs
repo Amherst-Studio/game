@@ -194,6 +194,7 @@ namespace AmherstEditor
                 else if(Homecoming.ClubHatchSession)Homecoming.ClubHatchSession.ClubHatchRestart(build.parts,build.handling);
             }){name="drive"};
             var stop=new Button(EditorApplication.ExitPlaymode){text="End test drive"};
+            var locations=new PopupField<string>("Workshop",Homecoming.MechanicLocations(),0);
             var washes=new VisualElement();
             var races=new VisualElement();
             races.style.flexDirection=FlexDirection.Row;
@@ -266,6 +267,11 @@ namespace AmherstEditor
                 wash.style.flexGrow=1;
                 washes.Add(wash);
             }
+            root.Add(locations);
+            var service=new Button(()=>Homecoming.ClubHatchSession?.GarageVisitMechanic(locations.index)){
+                text="Mechanic",name="mechanic",tooltip="Restart outside the selected shop with test damage and $1,200 in the temporary wallet. Pull into the open bay."};
+            service.style.flexGrow=1;
+            washes.Add(service);
             root.Add(washes);
             var mechanical=new Foldout{text="Parts and setup",value=!ClubHatchDrive.Requested};
             root.Add(mechanical);
@@ -353,7 +359,7 @@ namespace AmherstEditor
                 bool fitted=ready&&session.GarageDriving(build.parts)&&session.ClubHatchApplied==fingerprint;
                 races.style.display=ready?DisplayStyle.Flex:DisplayStyle.None;
                 clearRoad.style.display=races.style.display;
-                washes.style.display=races.style.display;
+                locations.style.display=washes.style.display=races.style.display;
                 washes.SetEnabled(fitted&&session.ClubHatchAvailable);
                 clearRoad.SetEnabled(ready&&session.ClubRaceAvailable);
                 race.SetEnabled(fitted&&session.ClubRaceAvailable);
