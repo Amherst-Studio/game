@@ -156,17 +156,6 @@ namespace Amherst {
                     Line(centre-half,centre+half,.09f,chalk,.014f,true);
                 }
             }
-            void Inlet(float x,float s){
-                var p=new Vector2(x,s);
-                for(int i=-4;i<=4;i++){
-                    Vector2 c=p+Vector2.up*(i*.06f),r=Vector2.right*.36f;
-                    Line(c-r,c+r,.061f,i%2==0?iron:dark,.015f);
-                }
-                for(int i=-1;i<=1;i++){
-                    var c=p+Vector2.right*(i*.33f);
-                    Line(c-Vector2.up*.27f,c+Vector2.up*.27f,.023f,steel,.018f);
-                }
-            }
             internal void ServiceMarks(Vector2Int key){
                 if(key.x==-5&&key.y==10){
                     // Two separate drives. No new connection across the yards.
