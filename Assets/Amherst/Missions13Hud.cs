@@ -82,12 +82,11 @@ namespace Amherst
                 var a=missions13Actors[k];
                 if(a.here&&a.name==who&&(a.aboard||(a.at-player).sqrMagnitude<40*40))near=true;
             }
-#if AMHERST_TESTS
-            if(voices278!=null){voices278.TryGetValue(text,out int count);voices278[text]=count+1;}
-#endif
-            if(missions13SaidLeft>0)Silence278();
+            if(missions13SaidLeft>0)Face127Stop(missions13Said1);
             missions13Speaker=who;missions13Said1=text;
-            missions13SaidLeft=Named76(Caller76(who),text,Mathf.Max(seconds,A13.Engine.Reading(text)),Valley.CamPos,true);
+            missions13SaidLeft=Voice133Line(who,text,Mathf.Max(seconds,A13.Engine.Reading(text)));
+            voice133Duration=missions13SaidLeft;
+            face127MissionPending=!Valley.Headless&&!coop16ServerOn;
             string shown=who=="Candido Vega"&&Missions13PlayerIsCandido()?"Stunt Candido":who;
             missions13Heading1=near?shown:shown+"   /   on the phone";
         }
@@ -131,6 +130,7 @@ namespace Amherst
                 priorJob74=job;priorStep74=step;
             }
             missions13SaidLeft-=dt;missions13SignLeft-=dt;missions13FadeLeft-=dt;
+            if(face127MissionPending)Face127MissionLine();
             if(missions13DoneUp&&!Cine132Active){missions13CardLeft-=dt;if(missions13CardLeft<=0)missions13DoneUp=false;}
             CandidoLate(dt);
             if(Cine132Active)Cine132Pose(dt);
@@ -179,6 +179,13 @@ namespace Amherst
         }
 
         // ---------------------------------------------------------------- the screen
+        void Talk132Card(float x,float top,string name,string body,string accept,string decline){
+            Fill(x,top,600,254,Ink);Fill(x,top,600,3,Gold);
+            Text(name,x+22,top+10,556,28,17,Mint,bold);
+            Text(body,x+22,top+42,556,128,17,Milk,normal,TextAnchor.UpperLeft,true);
+            Text(Pad16.Text(accept),x+22,top+178,556,30,17,Gold,bold);
+            Text(Pad16.Text(decline),x+22,top+208,556,25,17,Milk,bold);
+        }
         partial void MissionsHud(){
             if(missions13==null)return;
             if(InTalk36){Cine132Hud();return;}

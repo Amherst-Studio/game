@@ -19,28 +19,41 @@ namespace Amherst
     {
         internal static int Opened;          // how often a real device was opened in this run
         internal const int Loop=1;           // seconds Unity's own ring holds
-        AudioClip clip;
-        string device;
-        int rate=16000,at;
-        bool asked;
+        // Echo and chat have separate cursors and never open a second device.
+        static AudioClip clip;
+        static string device;
+        static int rate=16000,users;
+        static bool asked;
+        internal static string Preferred;
+        int at;
+        bool attached;
+        float[] interleaved;
+
+        internal bool Skip(){
+            if(!attached||!clip)return false;
+            try{at=Microphone.GetPosition(device);return at>=0;}
+            catch(Exception){return false;}
+        }
 
         public int Rate=>rate;
 
         public bool Start(){
-            if(clip!=null)return true;
+            if(attached)return clip!=null;
             try{
+                if(clip!=null){at=Math.Max(0,Microphone.GetPosition(device));attached=true;users++;return true;}
                 if(!Application.HasUserAuthorization(UserAuthorization.Microphone)){
                     if(!asked){asked=true;Application.RequestUserAuthorization(UserAuthorization.Microphone);}
                     return false;
                 }
                 var all=Microphone.devices;
                 if(all==null||all.Length==0)return false;
-                device=all[0];
+                device=string.IsNullOrEmpty(Preferred)?all[0]:Preferred;
+                if(Array.IndexOf(all,device)<0)return false;
                 Microphone.GetDeviceCaps(device,out int low,out int high);
                 rate=high>0?Mathf.Clamp(16000,low,high):16000;
                 clip=Microphone.Start(device,true,Loop,rate);
                 if(clip==null)return false;
-                at=0;Opened++;
+                rate=clip.frequency;at=0;Opened++;attached=true;users++;
                 return true;
             }catch(Exception e){
                 Debug.LogWarning("AMHERST echo17: no microphone ("+e.GetType().Name+")");
@@ -50,20 +63,36 @@ namespace Amherst
         }
 
         public int Read(float[] into){
-            if(clip==null)return 0;
+            if(!attached||clip==null)return -1;
             try{
                 // An unplugged device does not throw: its position just stays at nought.
                 if(!Microphone.IsRecording(device)){Stop();return -1;}
                 int head=Microphone.GetPosition(device);
+                if(head<0){Stop();return -1;}
                 int ready=head-at;if(ready<0)ready+=clip.samples;
-                if(ready<into.Length||!clip.GetData(into,at))return 0;
+                if(ready<into.Length)return 0;
+                int channels=clip.channels;
+                if(channels==1){if(!clip.GetData(into,at))return 0;}
+                else{
+                    int count=channels*into.Length;
+                    if(interleaved==null||interleaved.Length!=count)interleaved=new float[count];
+                    if(!clip.GetData(interleaved,at))return 0;
+                    for(int i=0,k=0;i<into.Length;i++){
+                        float sum=0;
+                        for(int c=0;c<channels;c++)sum+=interleaved[k++];
+                        into[i]=sum/channels;
+                    }
+                }
                 at=(at+into.Length)%clip.samples;
                 return into.Length;
             }catch(Exception){Stop();return -1;}
         }
 
         public void Stop(){
-            if(clip==null)return;
+            if(!attached)return;
+            attached=false;
+            if(interleaved!=null)Array.Clear(interleaved,0,interleaved.Length);
+            if(--users>0||clip==null)return;
             try{
                 Microphone.End(device);
                 clip.SetData(new float[clip.samples*clip.channels],0);      // nothing left behind
