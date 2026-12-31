@@ -9,6 +9,7 @@ namespace Amherst
             q[8]=new ChessTown84();q[9]=new DoubleTown84();
         }
         internal void TownAir84(Homecoming g){
+            if(events16LiveOn&&Now84 is Lord124 lord){lord.Scare(g);return;}
             if(!events16LiveOn||events16Kind!=25||(events16Mark-g.Events16Player).sqrMagnitude>900)return;
             if(coop29Mirror>=0)g.Coop29Assist(coop29Mirror,5,255);
             else if(Now84 is SpecialTown84 s)s.Rescue(g);

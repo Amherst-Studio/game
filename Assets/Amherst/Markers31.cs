@@ -141,10 +141,11 @@ namespace Amherst
                     eventKind31=ev.Kind31Index;eventHome31=ev.Events16HomeNow;eventHeard31=false;pulse31=0;
                 }
                 for(int i=0;i<events31.Count;i++)
-                    Add31(Kind31.Event,events31[i],ev.Name31,i==0?ev.Description31:"Meet at the destination.","Varies",125,active:ev.Joined31);
+                    Add31(Kind31.Event,events31[i],ev.Name31,i==0?ev.Description31:"Secondary location. Follow the current task first.","Varies",125,active:ev.Joined31);
             }
             if(QuestOn84){
                 if(marks31.Count>0)eventRim31=0;
+                MatchQuest74();
                 return;
             }
             if(ev?.SlipTown84==true)Add31(Kind31.Job,Store30.Approach,"Special order",
@@ -350,6 +351,22 @@ namespace Amherst
         internal int Kind31Index=>events16Kind;
         internal bool Joined31=>events16Joined;
         internal string Name31=>(uint)events16Kind<names31.Length?names31[events16Kind]:Quest84Of(events16Kind)?.Title??"Encounter";
-        internal string Description31=>events16Joined&&!string.IsNullOrEmpty(events16GoalLine)?events16GoalLine:"See what is happening nearby.";
+        internal string Description31=>events16Joined&&!string.IsNullOrEmpty(events16GoalLine)?
+            events16GoalLine==Events16AnswerPrompt?"Choose a reply.":events16GoalLine:
+            Scene124OnFoot?"Approach on foot.":events16Kind switch{
+            Events16Stranded or Events16Student or Events16Taxi or Events20LostStudent=>"Bring a car and offer a ride.",
+            Events16Dog=>"Follow Biscuit and whistle up close.",
+            Events16Bag or Events20Turkey=>"Catch the thief on foot or slow down alongside.",
+            Events20Influencer=>"Bring a car for the jump.",
+            Events20Prophet=>"Bring $20 to bet or $10 to tip.",
+            20 or 21=>"Meet on foot. The leader places the bet.",
+            28=>"Bring $10 to play.",
+            30 or 31 or 34=>"The leader needs to stop a car here.",
+            35=>"Park your own car by the curb and walk over.",
+            36 or 38 or 39=>"Step out and walk up to the marker.",
+            37=>"Tail him and photograph him three times.",
+            Events16Crates=>"Walk up to each crate before traffic gets there.",
+            Events16Sprint=>"Bring $10 and race on foot.",
+            _=>"Approach the marker to hear the offer."};
     }
 }
