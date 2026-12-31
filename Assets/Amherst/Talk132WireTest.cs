@@ -26,11 +26,11 @@ namespace Amherst
             host.Message=(seat,r)=>{
                 Check(seat==1,"authenticated seat");
                 if(r.Byte()==54){
-                    Check(host.ReliableId<0&&r.Left==325,"unreliable voice");
+                    Check(host.ReliableId<0&&r.Left==326,"unreliable voice");
                     voices++;
                 }else game++;
             };
-            var voice=new byte[326];voice[0]=54;
+            var voice=new byte[327];voice[0]=54;
             host.Peers[1].packets=1;
             for(int i=0;i<30;i++)guest.Talk132Send(0,voice,voice.Length);
             guest.Send(0,new byte[]{5},1,false);guest.Flush();
@@ -94,8 +94,10 @@ namespace Amherst
                 Check(calls.Apply(b,Talk132Op.Accept,-1,lines[b].serial,1),"accept");
             }
             Join(1,2);Join(3,4);Join(2,4);
-            for(int i=1;i<5;i++)Check(lines[i].group==30,"merge four");
-            calls.Leave(3);Check(lines[4].group==22&&lines[3].group==0&&!lines[3].camera,"depart");
+            for(int i=1;i<5;i++)Check(lines[i].group==30&&lines[i].circle!=0&&lines[i].circle==lines[1].circle,"merge four");
+            byte four=lines[1].circle;
+            calls.Leave(3);Check(lines[3].circle==0&&lines[1].circle!=four&&lines[1].circle==lines[4].circle,"a new circle when one leaves");
+            Check(lines[4].group==22&&lines[3].group==0&&!lines[3].camera,"depart");
             calls.Apply(3,Talk132Op.Dial,2,0,2);
             calls.Apply(1,Talk132Op.Dial,3,0,2);
             Check(lines[1].result==Talk132Result.Busy,"busy");

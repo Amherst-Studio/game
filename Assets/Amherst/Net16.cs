@@ -378,7 +378,7 @@ namespace Amherst.Net16 {
             p.packets=Math.Min(300,p.packets+since*150);p.bytes=Math.Min(400000,p.bytes+since*200000);
             // Only one exact voice frame may use this allowance. Never admit a second action.
             p.talk132Packets=Math.Min(12,p.talk132Packets+since*(State==Net16State.Hosting?26:80));
-            int voiceSize=State==Net16State.Hosting?326:328;
+            int voiceSize=State==Net16State.Hosting?327:329;
             if(n==27+voiceSize&&inbox[24]==0&&(inbox[25]|inbox[26]<<8)==voiceSize&&inbox[27]==54&&inbox[19]<=1){
                 if(p.talk132Packets<1)return;
                 p.talk132Packets--;

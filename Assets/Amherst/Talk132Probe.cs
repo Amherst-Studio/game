@@ -13,6 +13,8 @@ namespace Amherst
         readonly float[] talk132Tone=new float[320];
         long talk132Bytes,talk132Ticks,talk132Alloc,talk132AtTicks,talk132AtAlloc;
         int talk132Lost,talk132Frames;
+        readonly int[] talk132Heard=new int[Net16.Net16Session.MaxPeers];
+        bool talk132ByButton;
 
         void Talk132BeginSample(){
             talk132AtAlloc=GC.GetAllocatedBytesForCurrentThread();
@@ -27,7 +29,7 @@ namespace Amherst
             if(!talk132Generating)return;
             if(now-talk132Next>.3)talk132Next=now;
             while(talk132Next<=now){
-                Talk132Feed(talk132Tone,true,now);
+                Talk132Feed(talk132Tone,!talk132ByButton||Talk132Wants,now);
                 talk132Next+=.02;
             }
         }
@@ -52,6 +54,15 @@ namespace Amherst
                 }
             }
             return false;
+        }
+
+        // Counts what arrives, not what is loud enough: an uninvited friend must not even get the data.
+        IEnumerator Talk132None(int seat,string label){
+            yield return Coop16Wait(.4f);
+            int before=talk132Heard[seat];
+            yield return Coop16Wait(2);
+            float meters=(player-coop16Guests[seat].map).magnitude;
+            Coop16Check(talk132Heard[seat]==before&&meters<40,label,$"{talk132Heard[seat]-before} packets at {meters:F1} m");
         }
 
         IEnumerator Talk132Run(){
@@ -131,15 +142,24 @@ namespace Amherst
                 Talk132Speaking(other)&&talk132Ears[other].source.spatialBlend==0,"one phone source across town");
             yield return Coop16Stage(10,25);
             if(!dedicated){
-                if(c)Talk132Command(Talk132Op.Dial,2);
+                if(c){
+                    yield return Talk132None(1,"a friend beside the caller hears nothing of the call");
+                    Talk132Command(Talk132Op.Dial,2);
+                }
                 if(b){
-                    yield return Talk132Expect(()=>talk132Incoming==0,"second caller");
+                    yield return Talk132Expect(()=>talk132Incoming==0,"second caller",12);
                     Talk132Command(Talk132Op.Accept);
                 }
-                yield return Talk132Expect(()=>talk132Call==7&&talk132Video==pair,"merge third player");
+                yield return Talk132Expect(()=>talk132Call==7&&talk132Video==pair,"merge third player",12);
+                if(c){
+                    int arrived=talk132Heard[1];
+                    yield return Talk132Expect(()=>talk132Heard[1]>arrived+20&&Talk132Speaking(1)&&
+                        talk132Ears[1].source.spatialBlend==0,"the added friend hears the call");
+                }
                 yield return Coop16Stage(11,25);
                 if(c)Talk132Command(Talk132Op.Leave);
                 yield return Talk132Expect(()=>talk132Call==(c?0:pair),"two stay when third hangs up");
+                if(c)yield return Talk132None(1,"after leaving, the friend beside the caller hears nothing");
             }
             yield return Coop16Stage(12,25);
             if(b){
@@ -154,6 +174,18 @@ namespace Amherst
             // Look before the others go on. The next step dials again.
             Coop16Check(!Talk132Busy&&talk132Video==0&&Coop16Me==id,"reconnect without stale call",$"call={talk132Call} in={talk132Incoming} out={talk132Outgoing} seat={Coop16Me}/{id}");
             yield return Coop16Stage(13,60);
+            // The call is over: the talk button decides again who is heard nearby.
+            if(a)talk132ByButton=true;
+            yield return Coop16Stage(14,25);
+            if(c)yield return Talk132None(1,"nothing is heard nearby without the talk button");
+            yield return Coop16Stage(15,25);
+            if(a){
+                castHeld.Add(UnityEngine.InputSystem.Key.CapsLock);
+                Coop16Check(Talk132Wants&&talk132Call==0&&talk132Circle==0,"talk button after a call");
+            }
+            if(c)yield return Talk132Expect(()=>Talk132Speaking(1)&&talk132Ears[1].source.spatialBlend==1,"the talk button reaches a friend nearby after a call");
+            yield return Coop16Stage(16,25);
+            if(a){castHeld.Remove(UnityEngine.InputSystem.Key.CapsLock);talk132ByButton=false;}
             start=Coop16Now;
             if(a)Talk132Command(Talk132Op.Dial,2);
             if(b)yield return Talk132Expect(()=>talk132Incoming==1,"new invitation after reconnect");
@@ -161,11 +193,11 @@ namespace Amherst
                 yield return Talk132Expect(()=>talk132Result==Talk132Result.Timeout&&!Talk132Busy,"unanswered timeout",32);
                 Coop16Check(Coop16Now-start>=24.95&&Coop16Now-start<30,"25 second ring",(Coop16Now-start).ToString("F2"));
             }
-            yield return Coop16Stage(14,45);
+            yield return Coop16Stage(17,45);
             talk132Generating=false;
             Coop16Check(!talk132Opened&&Echo17RealMic.Opened==0,"only generated tones");
             yield return Coop16Wait(1);
-            yield return Coop16Stage(15,25);
+            yield return Coop16Stage(18,25);
             // The report goes out twice a second. Stay until everybody has it.
             if(!coop16Client)yield return Coop16Wait(3);
             if(coop16ServerOn)Coop16ServerShutdown();

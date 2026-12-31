@@ -9,7 +9,7 @@ namespace Amherst
         const byte Talk132Voice=54,Talk132State=55;
         internal int talk132Call,talk132Video;
         Talk132Calls talk132Board;
-        int talk132Incoming=-1,talk132Outgoing=-1,talk132Ticket;
+        int talk132Incoming=-1,talk132Outgoing=-1,talk132Ticket,talk132Circle;
         bool talk132RingingVideo,talk132Mute,talk132Speaker;
         double talk132Started,talk132RingAt,talk132LeaveAt;
         Talk132Result talk132Result;
@@ -62,18 +62,18 @@ namespace Amherst
                 lines[i].result=Talk132Result.None;
                 int video=line.group&cameras;
                 if(i==Coop16Me){
-                    Talk132Set(line.group,video,line.from-1,line.to-1,line.video,line.serial,line.result);
+                    Talk132Set(line.group,video,line.from-1,line.to-1,line.video,line.serial,line.result,line.circle);
                     continue;
                 }
                 var w=Coop16Begin16(Talk132State);
                 w.Byte(line.group);w.Byte(video);w.Byte(line.from);w.Byte(line.to);
-                w.Bool(line.video);w.I32(line.serial);w.Byte((byte)line.result);
+                w.Bool(line.video);w.I32(line.serial);w.Byte((byte)line.result);w.Byte(line.circle);
                 coop16.Send(i,w.Data,w.Length,true);
             }
         }
 
         void Talk132HearState(int from,Net16Reader r){
-            if(coop16.ReliableId<0||r.Left!=(coop16Client?10:7)){r.Ok=false;return;}
+            if(coop16.ReliableId<0||r.Left!=(coop16Client?11:7)){r.Ok=false;return;}
             if(!coop16Client){
                 int op=r.Byte(),target=r.Byte()-1,generation=r.Byte(),ticket=r.I32();
                 if(op>(int)Talk132Op.Cancel||target>=Net16Session.MaxPeers){r.Ok=false;return;}
@@ -81,14 +81,19 @@ namespace Amherst
                 return;
             }
             int group=r.Byte(),video=r.Byte(),caller=r.Byte()-1,to=r.Byte()-1;
-            bool camera=r.Bool();int serial=r.I32(),result=r.Byte();
-            if(!r.Ok||from!=0||group>31||(video&~group)!=0||
+            bool camera=r.Bool();int serial=r.I32(),result=r.Byte(),circle=r.Byte();
+            if(!r.Ok||from!=0||group>31||(video&~group)!=0||(circle==0)!=(group==0)||
                 group!=0&&((group&(1<<Coop16Me))==0||Count(group)<2||Count(group)>4)||
                 caller>=5||to>=5||caller>=0&&to>=0||result>(int)Talk132Result.Left){r.Ok=false;return;}
-            Talk132Set(group,video,caller,to,camera,serial,(Talk132Result)result);
+            Talk132Set(group,video,caller,to,camera,serial,(Talk132Result)result,circle);
         }
 
-        void Talk132Set(int group,int video,int caller,int to,bool camera,int ticket,Talk132Result result){
+        void Talk132Set(int group,int video,int caller,int to,bool camera,int ticket,Talk132Result result,int circle){
+            if(circle!=talk132Circle){
+                // Nothing recorded or received for the old circle may play in the new one.
+                for(int i=0;i<talk132Ears.Length;i++)if(((talk132Call^group)&(1<<i))!=0)Talk132Silence(i);
+                talk132Circle=circle;talk132Half=talk132Hold=0;talk132Skip=true;
+            }
             bool joined=group!=0&&talk132Call==0,calling=to>=0&&talk132Outgoing<0;
             bool ended=group==0&&to<0&&(talk132Call!=0||talk132Outgoing>=0);
             if(joined)talk132Started=Coop16Now;

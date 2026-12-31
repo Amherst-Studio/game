@@ -96,7 +96,7 @@ namespace Amherst
             i2Root.Q<Label>("help74").text=MenuHint74();
             talk132SoundButton.text=mute?"Game sound   /   Off":"Game sound   /   On";
             talk132ModeButton.text=talk132Modes[talk132Mode];
-            talk132ModeHint.text=Pad16.Text("Hold {Talk132} or {PadTalk132} + {PadTalk132Hold} to talk to people nearby. Calls stay open.");
+            talk132ModeHint.text=Pad16.Text("Hold {Talk132} or {PadTalk132} + {PadTalk132Hold} to talk to people nearby. A call stays open, and only the people on it hear you.");
             talk132GainButton.text="Voice volume   /   "+(talk132Volume*10)+"%";
             talk132DeviceName.text=talk132Device.Length==0?"Default microphone":talk132Device;
             i2Root.Q<Button>("gore80").text=talk132MicMuted?"Unmute my mic":"Mute my mic";
