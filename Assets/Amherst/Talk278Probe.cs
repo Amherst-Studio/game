@@ -147,6 +147,24 @@ namespace Amherst
             }
         }
 
+        // Names the condition that turned a standing place down.
+        void TalkWhy278(int k,CastRig rig,Vector3 here){
+            var face=EyesTalk32(rig);
+            var toward=walker.position-here;toward.y=0;
+            float span=toward.magnitude;toward/=Mathf.Max(.01f,span);
+            var hero=activePerson?.head!=null?activePerson.head.position+Vector3.up*.075f:walker.position+Vector3.up*(1.62f*PlayerSize);
+            string say="";
+            for(int i=-1;i<=1;i+=2){
+                var side=Vector3.Cross(Vector3.up,toward)*i;
+                var wide=ShoulderView36(face,hero,side);
+                var close=here+toward*Mathf.Min(span*.65f,1.35f)+side*.82f+Vector3.up*1.54f;
+                var portrait=new ViewTalk32(close,Quaternion.LookRotation(face-close)*Quaternion.Euler(5,0,0),32);
+                say+=$" [wide heads={Heads160Clear(wide,face)} face={ClearTalk32(face,wide.eye)} hero={ClearTalk32(hero,wide.eye)} lens={ClearTalk32(lens.transform.position,wide.eye)}"+
+                    $" close heads={Heads160Clear(portrait,face)} face={ClearTalk32(face,close)} lens={ClearTalk32(lens.transform.position,close)}]";
+            }
+            Debug.Log($"PROBE talk278 spot {k} span={span:F2} player={player:F1} lens={lens.transform.position:F1} heads={Heads160Clear(new ViewTalk32(lens),face)}{say}");
+        }
+
         IEnumerator Talk278Probe(){
             talkFailures278=1; // A stopped coroutine must fail the run.
             Require(missions13!=null,"talk278 needs the mission book");
@@ -192,7 +210,7 @@ namespace Amherst
                 for(int k=0;k<12&&!placed;k++){
                     var ahead=WorldData.Direction(k*Mathf.PI/6);
                     var stand=giver.at-ahead*2.35f;
-                    if(!Missions13Free(stand))continue;
+                    if(!Missions13Free(stand)){Debug.Log($"PROBE talk278 spot {k} not free");continue;}
                     Place(stand,WorldData.Heading(ahead));
                     ParkAside(stand-ahead*14,ahead);
                     walking=true;SetView33(0);Pose(1);
@@ -200,6 +218,7 @@ namespace Amherst
                     yield return Settle(20);
                     placed=IntroShotPlace(giver.body.rig,giver.body.root.transform.position)&&
                         Heads160Clear(new ViewTalk32(lens),EyesTalk32(giver.body.rig));
+                    if(!placed)TalkWhy278(k,giver.body.rig,giver.body.root.transform.position);
                 }
                 Require(placed,"talk278 could not find an open shoulder");
                 var center=player;

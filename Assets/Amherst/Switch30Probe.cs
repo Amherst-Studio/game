@@ -740,6 +740,10 @@ namespace Amherst {
                 step=Mathf.Max(0,step-Time.unscaledDeltaTime*Switch30Up/Switch30DownTime);
                 peakHeight=Mathf.Max(peakHeight,lens.transform.position.y-target143.y);
                 frames++;
+                if(frames%20==1){
+                    var seen=lens.transform.position;
+                    Debug.Log(FormattableString.Invariant($"AMHERST water143 trace {label} frame={frames} held={shotCamera} eyeUp={seen.y-target143.y:F1} eyeAway={(Move10Map(seen)-player).magnitude:F1} playerUp={(walking?m10Y:0)-target143.y:F1} boomUp={boomEye278.y-target143.y:F1} cold={town.Water143Cold} live={town.Water143Live(player)}"));
+                }
                 if(!town.Water143Current)missing++;
                 else{
                     worst=Math.Max(worst,town.Water143Ms);

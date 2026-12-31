@@ -21,7 +21,11 @@ namespace Amherst
 
         void Mouse132Sync(bool release=false){
             if(coop16ServerOn||Valley.Headless)return;
-            if((testing||Valley.Testing)&&!Valley.Has("-gfxScreen")&&!Answers278)return;
+            if((testing||Valley.Testing)&&!Valley.Has("-gfxScreen")&&!Answers278){
+                // Nothing below runs then, so a block from the last card would stay for good.
+                mouse132Blocked=false;
+                return;
+            }
             bool free=release||!Application.isFocused||Mouse132Pointer||Actions.Tap(Cmd.Pause);
             bool capture=!free&&!Pad16.UsingPad;
             var mode=capture?CursorLockMode.Locked:CursorLockMode.None;
