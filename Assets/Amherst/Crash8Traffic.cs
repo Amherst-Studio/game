@@ -106,7 +106,7 @@ namespace Amherst
         }
         // A lane car becomes a loose body.
         bool Crash8Wake(Neighbor c){
-            if(coop16Client&&!c.ride14){Coop29Push(c);return false;}
+            if(coop16Client&&!c.ride14)return false;
             if(c.crash8!=0)return true;
             var turn=data.spans.Rotation(c.lane,Heading(c.Facing),c.deck);
             var s=Crash8Spawn(c.type,data.spans.Position(c.lane,c.deck,0),turn,turn*Vector3.forward*c.speed);
@@ -156,6 +156,8 @@ namespace Amherst
             if(solidLive)for(int i=0;i<SolidCount;i++){
                 var s=solids[i];var c=s.car;
                 if(c==null||!s.near||c.uid!=s.uid||c.deck!=floor||c.crash8!=0)continue;
+                // A mirror keeps its box until the guest actually hits it.
+                if(coop16Client&&!c.ride14)continue;
                 if((c.lane-shellMap).sqrMagnitude>8*8)continue;
                 float gap=BoxGap(shellMap,shellForward,shellLength,shellWidth,c.lane,c.forward,BodyLength(c),BodyWidth(c),out var normal);
                 float closing=Vector2.Dot(mine-c.forward*c.speed,normal);

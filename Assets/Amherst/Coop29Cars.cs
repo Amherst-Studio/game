@@ -134,29 +134,55 @@ namespace Amherst
         }
         readonly double[] coop29Bumped=new double[PoolCars];
         readonly Coop29Rate[] coop29BumpRates=new Coop29Rate[Net16Session.MaxPeers];
-        void Coop29Push(Neighbor c){
-            if(!chassis||!motoring||c.ride14)return;
+        const float BumpShare440=.56f;
+        void Coop29Push(Neighbor c,float closing,float into){
+            // PhysX has already slowed the chassis by the time it reports contact.
+            var v=Vector3.ClampMagnitude(crash8PreVelocity,30)*BumpShare440;
             int i=(c.uid&65535)%PoolCars;
-            if(Coop16Now<coop29Bumped[i])return;
-            var v=Vector3.ClampMagnitude(chassis.linearVelocity,30)*.56f;
-            if(v.sqrMagnitude<.25f)return;
-            coop29Bumped[i]=Coop16Now+.21;
+            string refused=!motoring||c.ride14?"not driving":into<=0?"moving away":
+                Coop16Now<coop29Bumped[i]?"repeat":v.sqrMagnitude<.25f?"slow":null;
+#if AMHERST_TESTS
+            if(checkingPair440)Contact440(c,closing,into,refused);
+#endif
+            if(refused!=null)return;
             var hit=new Coop29Bump{uid=c.uid&65535,stamp=Coop16Stamp,x=v.x,z=v.z,whereX=128,whereZ=128};
-            var w=Coop16Begin16(C29Bump);hit.Write(w);Coop16Send(w,false);
+            var w=Coop16Begin16(C29Bump);hit.Write(w);
+            bool sent=coop16On&&w.Ok&&coop16.Send(0,w.Data,w.Length,true);
+            if(sent)coop29Bumped[i]=Coop16Now+.21;
+#if AMHERST_TESTS
+            if(checkingPair440)Sent440(hit,sent);
+#endif
         }
         partial void Coop29HearBump(int from,in Coop29Bump bump){
             var g=coop16Guests[from];
-            if(!g.heard||(g.flags&(F16Walking|F16Riding))!=0||!coop29BumpRates[from].Take(Coop16Now))return;
-            foreach(var c in traffic){
-                if((c.uid&65535)!=bump.uid||c.ride14||(c.lane-g.map).sqrMagnitude>144||c.crash8!=0)continue;
-                var v=Vector3.ClampMagnitude(new Vector3(bump.x,0,bump.z),Mathf.Min(18,Mathf.Abs(g.speed)*.7f+2));
-                if(v.sqrMagnitude<.15f||!Crash8Wake(c))return;
-                Rage27Hit(c,Mathf.Abs(g.speed)-c.speed*Vector2.Dot(c.Facing,Direction(g.heading)),Mathf.Abs(g.speed),from);
-                PatrolImpact76(from,false);
-                var rb=crash8Cars[c.crash8-1].body;
-                rb.AddForceAtPosition(v,rb.ClosestPointOnBounds(data.World(g.map,.6f)),ForceMode.VelocityChange);
-                return;
+            // Both stamps are on the guest's 31-bit clock. Either packet can arrive first.
+            int delta=unchecked((bump.stamp-g.stamp)<<1)>>1;
+            double now=Coop16Now;
+            string refused=!g.here||!g.heard?"missing pose":(g.flags&(F16Walking|F16Riding|F16Down))!=0?"not driving":
+                now-g.last>Coop29RewindSeconds||Math.Abs(delta)>Coop29RewindSeconds*1000?"stale pose":
+                !coop29BumpRates[from].Take(now)?"rate":null;
+            Neighbor c=null;
+            if(refused==null){
+                foreach(var car in traffic)if((car.uid&65535)==bump.uid){c=car;break;}
+                refused=c==null?"unknown car":c.ride14?"ride":(c.lane-g.map).sqrMagnitude>144?"distance":
+                    c.crash8!=0?"already loose":null;
             }
+            var v=Vector3.ClampMagnitude(new Vector3(bump.x,0,bump.z),Mathf.Min(18,Mathf.Abs(g.speed)*.7f+2));
+            if(refused==null)refused=v.sqrMagnitude<.15f?"slow":!Crash8Wake(c)?"no loose body":null;
+#if AMHERST_TESTS
+            if(checkingPair440)Received440(bump,g,c,delta,refused);
+#endif
+            if(refused!=null)return;
+            // The latest pose can show the driver stopped against the bumper.
+            BoxGap(g.map,Direction(g.heading),Rage27GuestLength,Rage27GuestWidth,
+                c.lane,c.Facing,BodyLength(c),BodyWidth(c),out var normal);
+            float into=Vector2.Dot(SolidMap(v),normal)/BumpShare440;
+            float closing=into-c.speed*Vector2.Dot(c.Facing,normal);
+            Rage27Hit(c,closing,into,from);
+            if(closing>1&&into>0)Strike(c,closing);
+            PatrolImpact76(from,false);
+            var rb=crash8Cars[c.crash8-1].body;
+            rb.AddForceAtPosition(v,rb.ClosestPointOnBounds(data.World(g.map,.6f)),ForceMode.VelocityChange);
         }
 
         // A player target uses a negative seat code so every 16-bit traffic ID is available.

@@ -36,8 +36,19 @@ namespace Amherst
         Neighbor Approach440(Streets.Approach b,int to,int step,int exit,int way,float back,float velocity){
             var road=data.roads[b.road];var node=road.points[to];
             var f=(node-road.points[to-step]).normalized;
-            var start=node-f*(Vector2.Dot(node-b.point,f)+back);
-            var c=Life21TestCar(road,to,step,start,velocity,1);
+            // The stripe on South Pleasant is upstream of the last segment.
+            float left=Vector2.Dot(node-b.point,f)+back;
+            int next=to;
+            while(true){
+                if((uint)(next-step)>=road.points.Length)return null;
+                var segment=road.points[next]-road.points[next-step];
+                if(left<=segment.magnitude)break;
+                left-=segment.magnitude;
+                next-=step;
+            }
+            var start=road.points[next]+(road.points[next-step]-road.points[next]).normalized*left;
+            var c=Life21TestCar(road,next,step,start,velocity,1);
+            if(c==null)return null;
             c.type=Cars18.Sedan;c.manners22.cap=c.manners22.contour=float.PositiveInfinity;
             PlanWay(c);
             if(c.planAt!=to||c.planNode<0)return null;

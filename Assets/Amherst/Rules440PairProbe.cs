@@ -170,22 +170,82 @@ namespace Amherst
                 runner=Approach440(bar,10,1,2541,1,7,8);
                 Require(runner!=null,"rules440Pair runner");
                 Require(Pick440(runner,bar,true),"rules440Pair no breaker");
-                Phase440(bar,18);
+                Phase440(bar,18.05f);
             }
             yield return Picture440(12,runner,null,true);
             runner=LocalCar440(firstUid440);
             bool approach=runner!=null&&GapPair440(runner,bar)>0;
             yield return Coop16Until(()=>bar.Aspect(town.RoadTime)==0,3);
             Coop16Check(coop16Waited,"rules440Pair breaker approaches red");
+            if(!coop16Client){
+                // A fresh red never gives the driver permission to hit a pedestrian.
+                RedTrace440("setup",runner,bar);
+                yield return Coop16Until(()=>RedClear440(runner)&&!Crossing440(bar,runner),4);
+                Coop16Check(coop16Waited,"rules440Pair clear crossing");
+            }
             yield return Coop16Stage(14,6);
-            if(!coop16Client){Phase440(bar,18.05f);frozenTraffic=false;}
-            yield return Coop16Until(()=>LocalCar440(firstUid440) is Neighbor c&&GapPair440(c,bar)<0,4);
+            if(!coop16Client){
+                Phase440(bar,18.05f);
+                Coop16Check(Break440(runner,bar)&&runner.speed==8&&RedClear440(runner)&&!Crossing440(bar,runner),
+                    "rules440Pair moving breaker has a clear road");
+                frozenTraffic=false;
+            }
+            RedTrace440("release",runner,bar);
+            bool first=true,blocked=false;
+            yield return Coop16Until(()=>{
+                var c=LocalCar440(firstUid440);
+                if(c==null)return false;
+                if(GapPair440(c,bar)<0)return true;
+                if(!coop16Client&&c.driver.waiting!=null){
+                    if(first)RedTrace440("first step",c,bar);
+                    first=false;
+                    if(!blocked&&(!c.driver.run440||c.speed<=1)){
+                        RedTrace440("blocked",c,bar);
+                        blocked=true;
+                    }
+                }
+                return false;
+            },4);
             runner=LocalCar440(firstUid440);
             float age=bar.RedAge440(town.RoadTime);
-            Coop16Check(approach&&coop16Waited&&runner.speed>1&&bar.Aspect(town.RoadTime)==0&&age>=0&&age<1.65f,
+            RedTrace440("result",runner,bar);
+            Coop16Check(approach&&coop16Waited&&runner.speed>1&&(coop16Client||runner.violation440==bar)&&
+                bar.Aspect(town.RoadTime)==0&&age>=0&&age<1.65f,
                 "rules440Pair ran fresh red",$"id={firstUid440} red={age:F2}s");
             boost440=false;
             yield return Picture440(15,runner,null,false);
+        }
+
+        void RedTrace440(string step,Neighbor c,Streets.Approach bar){
+            if(c==null){Debug.Log($"AMHERST rules440Pair {step} missing driver={firstUid440}");return;}
+            string decision=coop16Client?"mirror":$"selected={Break440(c,bar)} clear={RedClear440(c)} walker={Crossing440(bar,c)} "+
+                $"node={c.planNode} exit={c.exitBlock99} bar={c.driver.waiting==bar} run={c.driver.run440} held={c.driver.held440} wait={c.waitReason62}";
+            Debug.Log($"AMHERST rules440Pair {step} driver={c.uid} speed={c.speed:F2} gap={GapPair440(c,bar):F2} red={bar.RedAge440(town.RoadTime):F2} {decision}");
+        }
+
+        bool contact440,sent440,received440;
+        string lastRefusal440;
+        void Contact440(Neighbor c,float closing,float into,string refused){
+            if(c.uid!=firstUid440||contact440)return;
+            contact440=true;
+            Debug.Log($"AMHERST rules440Pair guest contact driver={c.uid} seat={Coop16Me} closing={closing:F2} into={into:F2} refused={refused??"none"}");
+        }
+        void Sent440(in Coop29Bump bump,bool sent){
+            if(bump.uid!=firstUid440)return;
+            sent440|=sent;
+            Debug.Log($"AMHERST rules440Pair C29Bump sent={sent} driver={bump.uid} stamp={bump.stamp} push=({bump.x:F2},{bump.z:F2})");
+        }
+        void Received440(in Coop29Bump bump,Coop16Guest g,Neighbor c,int delta,string refused){
+            if(bump.uid!=firstUid440)return;
+            received440|=refused==null&&g==coop16Guests[1];
+            Debug.Log($"AMHERST rules440Pair C29Bump received driver={bump.uid} seat={g.coop29Id} stamp={bump.stamp} deltaMs={delta} "+
+                $"flags={g.flags} speed={g.speed:F2} distance={(c==null?-1:Vector2.Distance(c.lane,g.map)):F2} refused={refused??"none"}");
+        }
+        void Refused440(Neighbor c,Coop16Guest g,string reason,float closing,float into){
+            if((c.uid&65535)!=firstUid440||reason==lastRefusal440)return;
+            lastRefusal440=reason;
+            Debug.Log($"AMHERST rules440Pair reaction refused={reason} driver={c.uid} seat={g.coop29Id} closing={closing:F2} into={into:F2} "+
+                $"flags={g.flags} stars={g.stars} loan={g.loan} race={g.race} scene={SceneBusy440} life={c.life21}");
         }
 
         bool Bumped440(Response440 response){
@@ -219,6 +279,7 @@ namespace Amherst
             victim=LocalCar440(firstUid440);
             Require(victim!=null,"rules440Pair missing victim");
             Vector2 origin=victim.lane;
+            contact440=sent440=received440=false;lastRefusal440=null;
             if(coop16Client){
                 SolidShell();
                 ProbeMove(origin-f*((shellLength+BodyLength(victim))*.5f+shellShift+2.5f),Heading(f));
@@ -229,9 +290,19 @@ namespace Amherst
             if(coop16Client){
                 crash8Scripted=false;speed=4.8f;Engage();
             }
-            yield return Coop16Until(()=>Bumped440(response),5);
+            var pedal=Actions.Legacy(Cmd.Forward);
+            yield return Coop16Until(()=>{
+                // Maintain the approach speed until contact, then lift off.
+                if(coop16Client){
+                    if(!contact440&&speed<4.8f)castHeld.Add(pedal);
+                    else castHeld.Remove(pedal);
+                }
+                return (coop16Client?sent440:received440)&&Bumped440(response);
+            },5);
             bool reacted=coop16Waited;
             if(coop16Client){
+                castHeld.Remove(pedal);
+                Debug.Log($"AMHERST rules440Pair contact={contact440} sent={sent440} horn={Horn440(firstUid440)} speed={speed:F2} distance={Vector2.Distance(player,origin):F2}");
                 ProbeMove(origin-f*9,Heading(f));Pose(1);crash8Scripted=true;
             }
             Coop16Check(reacted,"rules440Pair guest bump "+response,"driver="+firstUid440);

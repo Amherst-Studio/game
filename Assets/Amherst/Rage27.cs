@@ -107,7 +107,15 @@ namespace Amherst
         // Crash8 converts a lane car to a loose body several steps BEFORE a possible
         // impact. Wait for contact with that body so a last-second miss never counts.
         void Rage27ContactBody(Rigidbody body,float closing,float into){
-            if(body==null||coop16Client)return;
+            if(body==null)return;
+            if(coop16Client){
+                foreach(var box in solids){
+                    if(box==null||box.body!=body||box.car==null||box.car.uid!=box.uid)continue;
+                    Coop29Push(box.car,closing,into);
+                    break;
+                }
+                return;
+            }
             if(rage27Car!=null){
                 foreach(var box in solids)if(box!=null&&box.body==body&&box.car==rage27Car)rage27Nudged=true;
                 return;
@@ -121,15 +129,26 @@ namespace Amherst
         }
         // Remember each car once, including in a pile-up. Never roll again on a later tick.
         void Rage27Hit(Neighbor c,float closing,float into,int peer=0){
-            if(closing<Rage27Impact||into<=0)return;
             var guest=peer>0?coop16Guests[peer]:null;
-            if((guest==null&&(walking||cruise))||rage27Car!=null||Valley.Time<rage27Ready||
-                Rage27Busy(guest)||!Rage27Eligible(c)||DriverOut23(c)||c.life21!=0||rage27Count==rage27Hits.Length)return;
-            for(int i=0;i<rage27Count;i++)if(rage27Hits[i].uid==c.uid)return;
+            string refused=closing<Rage27Impact?"closing speed":into<=0?"moving away":
+                guest==null&&(walking||cruise)?"not driving":rage27Car!=null?"pursuit active":
+                Valley.Time<rage27Ready?"cooldown":Rage27Busy(guest)?"busy":!Rage27Eligible(c)?"ineligible":
+                DriverOut23(c)?"empty":c.life21!=0?"reserved":rage27Count==rage27Hits.Length?"full":null;
+            for(int i=0;refused==null&&i<rage27Count;i++)if(rage27Hits[i].uid==c.uid)refused="duplicate";
+            if(refused!=null){
+#if AMHERST_TESTS
+                if(checkingPair440&&guest!=null)Refused440(c,guest,refused,closing,into);
+#endif
+                return;
+            }
             int number=++rage27Serial;
             if(c.driver.waiting!=null)number=Key440(c.driver.waiting)^44039;
             rage27Hits[rage27Count++]=new Rage27Crash{car=c,uid=c.uid,guest=guest,
                 response440=Reaction440(c,number,true)};
+#if AMHERST_TESTS
+            if(checkingPair440&&guest!=null)
+                Debug.Log($"AMHERST rules440Pair response={rage27Hits[rage27Count-1].response440} driver={c.uid} seat={peer} closing={closing:F2} into={into:F2}");
+#endif
         }
         void Rage27Watch(float dt){
             for(int i=rage27Count-1;i>=0;i--){

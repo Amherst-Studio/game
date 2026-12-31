@@ -171,7 +171,7 @@ namespace Amherst
                 if(gap<solidClosest)solidClosest=gap;
                 if(gap>.09f)continue;
                 float closing=Vector2.Dot(mine-c.forward*c.speed,normal);
-                if(c.touchFor<=0&&(closing>.35f||Vector2.Dot(mine,normal)>.35f)){
+                if((!coop16Client||c.ride14)&&c.touchFor<=0&&(closing>.35f||Vector2.Dot(mine,normal)>.35f)){
                     Rage27Hit(c,closing,Vector2.Dot(mine,normal));
                     Strike(c,Mathf.Max(closing,Vector2.Dot(mine,normal)));
                 }
