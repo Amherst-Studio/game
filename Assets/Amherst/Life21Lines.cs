@@ -59,7 +59,7 @@ namespace Amherst
             if(cue76!=null&&(f.wear&Child22)==0){
                 var take76=Voice76.Pick76(cue76,Cast76(f));
                 if(take76!=null){
-                    if(coop16On)return Coop29Speak(1,f.id,f.map,take76.text,take76.clip.length);
+                    if(coop16On)return Coop29Speak(1,f.id,f.map,take76.text,take76.clip.length,Face315Partner:f.life21 is 1 or 2 or 3);
                     if(host.Life21Speak(slot,f.id,take76.text,take76.clip.length)){
                         Speak76(slot,take76);return true;
                     }
@@ -73,7 +73,7 @@ namespace Amherst
                 bool repeated=false;
                 foreach(string recent in life21Recent)if(recent==line){repeated=true;break;}
                 if(repeated)continue;
-                bool said=coop16On?Coop29Speak(1,f.id,f.map,line,3):host.Life21Speak(slot,f.id,line);
+                bool said=coop16On?Coop29Speak(1,f.id,f.map,line,3,Face315Partner:f.life21 is 1 or 2 or 3):host.Life21Speak(slot,f.id,line);
                 if(said){
                     life21Recent[life21Next]=line;
                     life21Next=(life21Next+1)%life21Recent.Length;

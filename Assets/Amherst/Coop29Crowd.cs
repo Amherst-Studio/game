@@ -100,9 +100,7 @@ namespace Amherst
             for(int i=0;i<coop29Held.Length;i++){
                 var h=coop29Held[i];
                 if(h.until<=0||h.slot!=slot||h.id!=f.id)continue;
-                var at=i==Coop16Me?player:coop16Guests[i].map;
                 f.vel=default;f.pace=0;f.clock+=dt;
-                f.heading=FolkTurn(f.heading,Heading(at-f.map),4*dt);
                 return true;
             }
             return false;

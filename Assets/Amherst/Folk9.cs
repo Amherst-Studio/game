@@ -205,6 +205,7 @@ namespace Amherst
         bool Folk9Near(Folk f,Vector3 at,float dt){
             int slot=f.near;
             var rig=folkPool[slot];
+            rig.Face315Folk=f;
             var s=folk9States[slot];
             // Keep the finished pose, including the grip applied after the body pass.
             if(s.user==f.id&&s.frame48>=0&&(dt<=0||s.frame48==Time.frameCount)){
@@ -242,18 +243,13 @@ namespace Amherst
                 float to=Angle(f.heading,Heading(you))*Mathf.Rad2Deg;
                 if(Mathf.Abs(to)<70){yaw=to*.7f;weight=1;}
             }
-            float talk=0;
-            if(memory22!=null)try{TalkLook22(f,ref yaw,ref talk,dt);}catch(System.Exception e){TalkFault22(e);}
-            if(talk>0)weight=1;
             if(Life21On){Life21Head(f,ref yaw,ref weight,dt);f.life21Yaw=weight>0?yaw:0;}
-            // Keep both attention records intact. An idle street scan can mask a conversation.
-            bool street=Life21On&&(f.life21LookFor>0&&f.life21Attention.wait<=0||f.life21Attention.shake>0);
-            bool focus=talk>0||street;
+            bool focus=Life21On&&(f.life21LookFor>0&&f.life21Attention.wait<=0||f.life21Attention.shake>0);
             var s=rig.steps48;
             bool ordinary=f.life21==0&&f.life21Motion.id==0&&f.faction28==0&&!f.pinned&&f.park100==null&&
                 (f.wear&Child22)==0&&f.flee<=0&&f.bump<=0&&f.flinch<=0&&s.seat48==0;
             if(ordinary&&(focus||s.eyes125Focus>0)){
-                float target=street||talk==0?(weight>0?yaw:0):f.glanceYaw22;
+                float target=weight>0?yaw:0;
                 Eyes125Pose(rig,target,focus,dt);
                 // Whoever stops listening turns away from where the head is now.
                 s.anim124Yaw=s.eyes125Head;s.anim124YawRate=0;

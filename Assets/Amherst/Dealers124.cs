@@ -292,8 +292,7 @@ namespace Amherst
                 float d=(player-shop.Desk).sqrMagnitude;
                 bool serve=DealerOpen78&&d<60*60;
                 if(lot.clerk.body.gameObject.activeSelf!=serve)lot.clerk.body.gameObject.SetActive(serve);
-                if(serve)RaceSteps59(lot.clerk,data.World(shop.Desk,.015f),d<16?Heading(player-shop.Desk):
-                    lot.dealer127Serve!=default?Heading(lot.dealer127Serve):shop.yaw,
+                if(serve)RaceSteps59(lot.clerk,data.World(shop.Desk,.015f),lot.dealer127Serve!=default?Heading(lot.dealer127Serve):shop.yaw,
                     Valley.Time,Time.deltaTime,lot.clips[d<16?"gestic_talk_relaxed_01":"idle_neutral_01"],0);
             }
         }
