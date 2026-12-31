@@ -648,6 +648,8 @@ namespace Amherst
             for(int a=0;a<move10Areas.Length;a++){
                 yield return Move10Visit(move10Areas[a]);
                 var at=move10Areas[a];int seed=a*1000;
+                // The random spots lie outside the 62 m that play keeps ready around the player.
+                Solid8Ensure(at,95);
                 for(int m=0;m<40;m++){
                     Vector2 p=at;
                     for(int i=0;i<60;i++){
