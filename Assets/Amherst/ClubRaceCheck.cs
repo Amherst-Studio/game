@@ -306,8 +306,13 @@ namespace Amherst
                 var aim=WorldData.Direction(bearing);
                 if(RoadNear(start,out var road)&&road.distance<5)
                     start=road.point+new Vector2(-aim.y,aim.x)*(Application.isBatchMode?clubLine:1.5f);
+                // Place can return a borrowed car. Refit the exact Inspector build
+                // after streaming, without changing the fleet benchmark's selection.
+                bool borrowed=!fleetMeasuring&&garageParts!=null&&garageParts.Slot<0;
+                if(borrowed)GarageReturnCar();
                 Place(start,bearing);
-                FleetChooseAtGrid(start,bearing);
+                if(borrowed)GarageFitAtStart();
+                else FleetChooseAtGrid(start,bearing);
                 ClubFreshStart();
                 Engage();
                 yield return new WaitForSeconds(Application.isBatchMode?clubGridWait:1);
