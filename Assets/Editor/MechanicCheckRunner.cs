@@ -14,11 +14,19 @@ namespace AmherstEditor
         static Keyboard keyboard;
         static InputSettings previous;
         static double limit;
-        static int step,hits,order;
+        static int step,hits,order,site,end,failed,passed;
+        static bool lifted,lowered,entered,exited;
+        static float previousDoor;
+        static int filmSite=-1,filmFrame,lastFrame=-1;
+        static int Argument(string name,int fallback){
+            var args=Environment.GetCommandLineArgs();
+            int k=Array.IndexOf(args,name);
+            return k<0?fallback:int.Parse(args[k+1]);
+        }
         static int began;
         static MechanicCheckRunner(){if(SessionState.GetBool(Session,false))Watch();}
         static void Watch(){
-            limit=EditorApplication.timeSinceStartup+380;
+            limit=EditorApplication.timeSinceStartup+1800;
             EditorApplication.update-=Tick;EditorApplication.update+=Tick;
         }
         public static void Run(){
@@ -35,6 +43,9 @@ namespace AmherstEditor
                 if(!g||!g.ClubHatchReady||g.ClubHatchBusy)return;
                 float age=(Time.frameCount-began)*Time.captureDeltaTime;
                 if(keyboard==null){
+                    site=Argument("-firstBay",0);
+                    filmSite=Argument("-filmBay",-1);
+                    end=Argument("-lastBay",Homecoming.MechanicLocations().Count-1);
                     Time.captureDeltaTime=.05f;
                     previous=InputSystem.settings;
                     var settings=UnityEngine.Object.Instantiate(previous);
@@ -44,16 +55,45 @@ namespace AmherstEditor
                     keyboard=InputSystem.AddDevice<Keyboard>();
                 }
                 void Next(int value){began=Time.frameCount;step=value;}
+                if(site==filmSite&&Time.frameCount!=lastFrame&&
+                    (step==2&&age>=1.4f||step>=3&&step<=5||step==16||step==19)){
+                    lastFrame=Time.frameCount;
+                    g.MechanicPicture("frame-"+(filmFrame++).ToString("D4"));
+                }
+                if(step>1){
+                    float door=g.DoorTravel;
+                    if(door>0&&door<1){
+                        if(door>previousDoor){
+                            if(!lifted&&door>=.4f){lifted=true;g.MechanicPicture("lifting");}
+                        }else if(door<previousDoor&&!lowered&&door<=.6f){
+                            lowered=true;g.MechanicPicture("lowering");
+                        }
+                    }
+                    if(Mathf.Abs(g.ToDoor)<2.2f){
+                        if(!g.DoorClear)throw new Exception("Door obstructed crossing "+g.MechanicStatus);
+                        if(step==3||step==4)entered=true;
+                        if(step==16)exited=true;
+                    }
+                    previousDoor=door;
+                }
                 if(age>9&&step>1)throw new TimeoutException("Mechanic step "+step+" "+g.MechanicStatus);
                 switch(step){
                     case 0:
-                        Press(Key.Space);g.MechanicTestSave();g.GarageVisitMechanic();Next(1);break;
+                        if(site>end){
+                            Debug.Log($"MECHANIC SUMMARY passed={passed} failed={failed}");
+                            Finish(failed==0&&passed>0?0:2);return;
+                        }
+                        Debug.Log("MECHANIC RUN "+site+" "+Homecoming.MechanicLocations()[site]);
+                        lifted=lowered=entered=exited=false;
+                        previousDoor=order=0;
+                        Press(Key.Space);g.MechanicTestSave();g.GarageVisitMechanic(site);Next(1);break;
                     case 1:
                         g.MechanicPictureStart();Next(2);break;
                     case 2:
                         if(age<2)break;
                         Debug.Log("MECHANIC approach "+g.MechanicStatus);
                         g.MechanicPicture("approach");hits=g.MechanicHits;
+                        if(g.DoorTravel!=0||g.DoorClear)throw new Exception("Expected closed shutter "+g.MechanicStatus);
                         Press(Key.W);Next(3);break;
                     case 3:
                         if(g.MechanicRemaining>g.WashSpeed*g.WashSpeed/23+.32f){
@@ -68,7 +108,7 @@ namespace AmherstEditor
                         if(age<1.4f)break;
                         Debug.Log("MECHANIC stop "+g.MechanicStatus);
                         g.MechanicPicture("stop");
-                        if(!g.MechanicAtStop||g.MechanicHits!=hits)throw new Exception("Bad stop "+g.MechanicStatus);
+                        if(!lifted||!entered||!g.MechanicAtStop||g.MechanicHits!=hits)throw new Exception("Bad stop "+g.MechanicStatus);
                         Press(Key.E,Key.Space);Next(6);break;
                     case 6:
                         if(age<.24f)break;
@@ -101,7 +141,7 @@ namespace AmherstEditor
                         if(age<.15f)break;
                         if(order<g.MechanicOrders){g.MechanicOrder(order,true);Next(18);break;}
                         g.MechanicPictureEnd();
-                        g.MechanicPress("leaveBay");Next(15);break;
+                        g.MechanicPress("leaveBay");g.MechanicPictureStart();Next(15);break;
                     case 18:
                         if(age<.15f)break;
                         g.MechanicOrder(order++,false);Next(17);break;
@@ -110,14 +150,23 @@ namespace AmherstEditor
                         if(g.MechanicWindow)throw new Exception("Cannot dismiss");
                         Press(Key.S);Next(16);break;
                     case 16:
-                        if(g.MechanicRemaining<9)break;
+                        if(g.ToDoor> -g.ExitDistance-.05f)break;
+                        Press(Key.Space);Next(19);break;
+                    case 19:
+                        if(age<2)break;
+                        if(!exited||!lowered)throw new Exception("Missing exit or close "+g.MechanicStatus);
                         if(g.MechanicHits!=hits)throw new Exception("Exit collision "+g.MechanicStatus);
-                        g.MechanicCheck("exit");Finish(0);break;
+                        g.MechanicCheck("exit");g.MechanicPicture("closed");g.MechanicPictureEnd();passed++;site++;Next(0);break;
                 }
             }catch(Exception e){
                 Debug.LogException(e);
                 Homecoming.ClubHatchSession?.MechanicPictureEnd();
-                Finish(2);
+                var game=Homecoming.ClubHatchSession;
+                if(step<=1||game==null||EditorApplication.timeSinceStartup>limit){Finish(2);return;}
+                Debug.LogError("MECHANIC FAILED "+site+" step="+step+" "+game.MechanicStatus);
+                failed++;
+                if(game.MechanicWindow)game.MechanicPress("leaveBay");
+                Press(Key.Space);site++;step=0;
             }
         }
         static void Finish(int code){

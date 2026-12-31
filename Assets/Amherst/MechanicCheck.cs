@@ -9,19 +9,21 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         // Use the same temporary ProgressFile as the vehicle Inspector. Never seed live saves.
-        public void GarageVisitMechanic(){
+        public static System.Collections.Generic.List<string> MechanicLocations()=>
+            new(Array.ConvertAll(MechanicBay.All,b=>b.shop));
+        public void GarageVisitMechanic(int index=0){
             if(ClubHatchSession!=this||!ClubHatchAvailable||MechanicOpen)return;
-            StartCoroutine(MechanicApproach());
+            StartCoroutine(MechanicApproach(MechanicBay.All[index]));
         }
-        IEnumerator MechanicApproach(){
+        IEnumerator MechanicApproach(MechanicBay target){
             ClubHatchBusy=true;
             try{
-                var start=MechanicBay.At(0,-8.7f);
+                var start=target.At(0,-target.approach);
                 ParkPhysics();
-                yield return PreparePlace31(start,"Reliance Auto");
+                yield return PreparePlace31(start,target.shop);
                 GarageReturnCar();
                 if(garageParts.Slot>=0)GarageFitAtStart();
-                Place(start,WorldData.Heading(MechanicBay.In));
+                Place(start,WorldData.Heading(target.In));
                 if(garageParts.Slot<0)GarageFitAtStart();
                 ClubFreshStart();P1Resume();Engage();
                 StreetWallet.RestoreCash(1200);
@@ -31,11 +33,16 @@ namespace Amherst
             }finally{ClubHatchBusy=false;}
         }
 
-        public float MechanicRemaining=>MechanicStop-MechanicBay.Local(player).y;
-        public string MechanicStatus=>$"car={tune18Key} local={MechanicBay.Local(player)} speed={WashSpeed:F2} cash={StreetCash} traffic={traffic.Count} hits={crash8Impacts} staff={mechanic!=null} eligible={MechanicEligible} input={GameOwnsInput} page={page} open={MechanicOpen} window={window16}";
+        public string MechanicSite=>bay?.id;
+        public float DoorTravel=>serviceDoor?.travel??-1f;
+        public bool DoorClear=>serviceDoor?.Clear==true;
+        public float ToDoor=>bay.Local(player).y;
+        public float ExitDistance=>bay.approach;
+        public float MechanicRemaining=>MechanicStop-bay.Local(player).y;
+        public string MechanicStatus=>$"shop={MechanicSite} door={DoorTravel:F2} car={tune18Key} local={bay.Local(player)} speed={WashSpeed:F2} cash={StreetCash} traffic={traffic.Count} hits={crash8Impacts} staff={mechanic!=null} eligible={MechanicEligible} input={GameOwnsInput} page={page} open={MechanicOpen} window={window16}";
         public int MechanicHits=>crash8Impacts;
         public bool MechanicWindow=>MechanicOpen;
-        public bool MechanicAtStop=>MechanicParked(MechanicBay.Local(player));
+        public bool MechanicAtStop=>DoorClear&&DoorTravel==1&&MechanicParked(bay.Local(player));
         public void MechanicPress(string name){
             var button=mechanicMenu.Root.Q<Button>(name);
             if(button==null||!button.enabledInHierarchy||button.resolvedStyle.display==DisplayStyle.None)
@@ -122,7 +129,7 @@ namespace Amherst
                 Check(book.cars.Exists(c=>c.own==GarageSlot78&&c.engine==1)&&saved.GetInt(Street13CashKey,-1)==StreetCash);
                 break;
             case "exit":
-                Check(!MechanicOpen&&MechanicRemaining>8&&Upgrades20Current.engine==1&&GameOwnsInput);break;
+                Check(!MechanicOpen&&ToDoor< -4&&DoorTravel==0&&!DoorClear&&Upgrades20Current.engine==1&&GameOwnsInput);break;
             }
             Debug.Log("MECHANIC PASS "+action+" "+MechanicStatus);
         }
@@ -157,11 +164,14 @@ namespace Amherst
                 }
                 shot.SetPixels32(bottom);shot.Apply();Destroy(overlay);
             }
-            File.WriteAllBytes(Path.Combine(Environment.GetEnvironmentVariable("AMHERST_OUTPUT"),name+".png"),shot.EncodeToPNG());
+            File.WriteAllBytes(Path.Combine(Environment.GetEnvironmentVariable("AMHERST_OUTPUT"),MechanicSite+"-"+name+".png"),shot.EncodeToPNG());
             Destroy(shot);
         }
         public void MechanicPictureEnd(){
-            if(!mechanicPanelTarget)return;
+            if(!mechanicPanelTarget){
+                if(auditTarget){lens.targetTexture=null;Destroy(auditTarget);auditTarget=null;}
+                return;
+            }
             var panel=Resources.Load<PanelSettings>("AmherstPanel");
             panel.targetTexture=mechanicPreviousTarget;panel.clearColor=mechanicClear;panel.colorClearValue=mechanicClearValue;
             Destroy(mechanicPanelTarget);

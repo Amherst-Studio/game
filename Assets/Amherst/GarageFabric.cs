@@ -11,7 +11,11 @@ namespace Amherst
         // driveways. Stamp both half-metre maps, including the survey gutter.
         static void WashApron(WorldData.Tile tile){
             var origin=WorldData.Origin(tile.cell);
-            Pad(MechanicBay.At(0,4.8f),MechanicBay.Right,4.31f,6.2f);
+            foreach(var bay in MechanicBay.All){
+                bay.AddAnnex(tile);
+                float front=bay.approach+1,back=bay.depth+.5f;
+                Pad(bay.At(0,(back-front)*.5f),bay.Right,4.31f,(back+front)*.5f);
+            }
             Pad(new Vector2(-1660.97f,2645.77f),new Vector2(.8431f,-.5378f),6.65f,14.3f);
             Pad(new Vector2(-4126,-2137),Vector2.right,12,11);
             Pad(new Vector2(-5745,2959),Vector2.right,15,13);
@@ -40,6 +44,11 @@ namespace Amherst
         }
 
         internal bool InServiceYard(Vector2 p){
+            foreach(var bay in MechanicBay.All){
+                if((bay.Door-p).sqrMagnitude>18*18)continue;
+                var q=bay.Local(p);
+                if(Mathf.Abs(q.x)<5.5f&&q.y> -bay.approach-2&&q.y<bay.depth+2)return true;
+            }
             var sites=fabric?.garages;
             if(sites==null||!sites.touch.TryGetValue(WorldData.Cell(p),out var list))return false;
             foreach(int index in list)
@@ -102,7 +111,7 @@ namespace Amherst
     {
         FabricReader garageReader;
 
-        // Only seven cells need a second page. Merge before wall grouping and
+        // Only garage cells need a second page. Merge before wall grouping and
         // mesh upload. Keep the main page's props, lighting and streaming budget.
         void AddGaragePage(FabricBuilt built,Vector2Int key,bool near){
             var layer=set.garages;
