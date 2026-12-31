@@ -468,6 +468,7 @@ namespace Amherst
                         if(n==0)throw new EndOfStreamException("Truncated tile page");
                         pos+=n;
                     }
+                    BackLane.MatchCourtPaving(tile);
                     if(flight41){
                         lake27?.Fill(tile,this,reuse,groundPage);
                         return tile;
