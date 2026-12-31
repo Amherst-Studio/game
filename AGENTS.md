@@ -63,6 +63,14 @@ Run this way, `agy` and `grok` refuse shell commands that you have not allowed i
 - **No camera shake,** and crash damage stays mild.
 - **Raw files from Fab or the Unity Asset Store never go into Git.** This repository is public.
 
+### Driving changes
+
+- Keep one shared controller. Register each body in `*WheelDrive.cs` and include it in `FleetRaceCheck`. Differentiate cars with parts, mass, gearing, tyres, suspension and profile settings. Avoid model-specific control loops.
+- Read Unity 6000.7 [WheelCollider](https://docs.unity3d.com/6000.7/Documentation/ScriptReference/WheelCollider.html), [wheel friction](https://docs.unity3d.com/6000.7/Documentation/Manual/wheel-colliders-friction.html) and [Rigidbody velocity](https://docs.unity3d.com/6000.7/Documentation/ScriptReference/Rigidbody-linearVelocity.html). Set steer angle and motor/brake torque in the existing fixed step. Let Unity calculate tyre forces, suspension and contacts. Use each wheel's ground hit and set both slip curves from absolute values in `NativeTyreSurface.Apply`. Preserve wetness, mixed surfaces, damaged wheels and rally soil. Never stack a second traction solver, zero native friction or steer by writing velocity or pose.
+- Keep yaw and stability assistance bounded, visible in the profile and off at Simulation defaults. No hidden catch-up, path steering, automatic corner speed, stronger grip or extra damping to pass a test. The automated driver belongs in Editor checks only. Explain any new force with the specific Unity limitation and get owner agreement first.
+- For handling changes, compare before and after with the same cars, builds, inputs and traffic. Include high-speed turn-in, lift-off, handbrake recovery, braking and split-grip checks. Report yaw, slip and corrections for Arcade and Simulation. Run `AmherstEditor.FleetRaceCheckRunner.Run` in a batch Editor with the restored town. Keep the same attempt count on both Night lantern run and Pleasant Street sprint. Report finishes, DNFs, impacts, median and best completed averages. Use `-fleetRoutes 0` for the isolated 440 m and 670 m asphalt runs and the Club Hatch turn check. These controls never count as race finishes. A 60 mph average is a diagnostic for the race build. Preserve meaningful differences between vehicles.
+- Run `python3 scripts/check-rules.py "$(git write-tree)"` on staged changes and `python3 scripts/test-driving-rules.py "$(git write-tree)"` for lint changes. The checks flag suspect source patterns. Review changes inside existing force calls and slider values by hand and verify handling in Play Mode.
+
 ## File lanes
 
 Read top to bottom: **the first entry that matches a file owns it.** In a pattern `*` also matches `/`. A `.meta` file always goes with its asset.

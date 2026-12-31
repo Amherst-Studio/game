@@ -9,6 +9,8 @@ namespace Amherst
 {
     public sealed partial class Neighborhood
     {
+        internal float ReachPeak=>reach?.peak??0;
+        internal float ReachFoam=>reach?.foam??0;
         internal float Wave107(Vector2 p)=>waterField.Sample(p);
         internal bool Shallow107(out Vector2 p){
             p=default;
@@ -179,7 +181,10 @@ namespace Amherst
         // Self-tests that bring their own driver. The standard test must not move the player while one of them plays.
         // One a line, in alphabetical order, so that two branches can each add one.
         static readonly string[] ownTests={
+            "-dents177Probe",
+            "-dents217First",
             "-gore80Probe",
+            "-weight134Probe",
             "-ground96Probe",
             "-day155Probe",
             "-night148Probe",
@@ -204,7 +209,7 @@ namespace Amherst
             "-gloss151Probe",
             "-first31Probe",
             "-manners22Probe",
-            "-coop16Probe","-friends85Probe",
+            "-coop16Probe","-weight134Pair","-friends85Probe",
             "-coop29Base","-shotsCoop","-lawCoop","-seenCoop","-sceneCoop",
             "-echo17Probe",
             "-coop28All",
@@ -389,6 +394,11 @@ namespace Amherst
                 if(!tried107&&town.Shallow107(out var step107)){
                     tried107=true;
                     wave107=GuestWade107(step107);
+                    town.ReachStrike(step107,along,1);
+                    for(int j=0;j<18;j++)yield return null;
+                    bool reactive=town.ReachPeak>.0001f&&town.ReachPeak<.25f&&town.ReachFoam>0;
+                    Debug.Log($"PROBE {(reactive?"PASS":"FAIL")} ReachFlow elevation={town.ReachPeak:F5} foam={town.ReachFoam:F4}");
+                    if(!reactive)riverFailures100++;
                 }
                 // Reverse toward dry land. Lift the low edge above water from midstream.
                 var away=Vector3.ProjectOnPlane(eye-aim,Vector3.up).normalized;
@@ -538,7 +548,12 @@ namespace Amherst
             if(Valley.Has("-bike29Probe")){yield return Bike29Probe();yield break;}
             if(Valley.Has("-umass23Probe")){Directory.CreateDirectory(TestFolder);yield return ShotGuard(Umass23Probe());Application.Quit();yield break;}
             if(Valley.Has("-dealer78Probe")){Directory.CreateDirectory(TestFolder);yield return ShotGuard(DealerProbe78());Application.Quit(failed78==0?0:3);yield break;}
+            if(Valley.Has("-dents177Probe")||Valley.Has("-dents217First")){yield return ShotGuard(Dent177Probe());Application.Quit(dent177Passed?0:3);yield break;}
             if(Valley.Has("-gore80Probe")){yield return ShotGuard(GoreProbe80());Application.Quit();yield break;}
+            if(Valley.Has("-weight134Probe")){
+                yield return ShotGuard(Move10Probe());
+                Application.Quit(Weight134Finished&&move10Fails==0?0:3);yield break;
+            }
             foreach(var own in ownTests)if(Valley.Has(own)){Directory.CreateDirectory(TestFolder);yield break;}
             Directory.CreateDirectory(TestFolder);
             if(Valley.Has("-pace17Probe")){yield return ShotGuard(Pace17Probe());yield break;}
@@ -560,6 +575,7 @@ namespace Amherst
             if(Valley.Has("-cars20Probe")){yield return ShotGuard(Cars20Probe());Application.Quit();yield break;}
             if(Valley.Has("-course18Probe")){yield return ShotGuard(Course18Probe());Application.Quit();yield break;}
             if(Valley.Has("-crashFirst")){yield return ShotGuard(Crash16First());Application.Quit();yield break;}
+            if(Valley.Has("-dents184Pictures")){yield return ShotGuard(Dent184Pictures());Application.Quit(dent184PicturesDone?0:3);yield break;}
             if(Valley.Has("-crashProbe")){yield return ShotGuard(Crash8Probe());Application.Quit();yield break;}
             if(Valley.Has("-lots10Probe")){yield return ShotGuard(Lots10Probe());Application.Quit();yield break;}
             if(Valley.Has("-moveProbe")){yield return ShotGuard(Move10Probe());Application.Quit();yield break;}

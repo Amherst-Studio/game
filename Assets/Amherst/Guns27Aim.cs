@@ -39,6 +39,9 @@ namespace Amherst
         }
         // Keys and buttons as bound. A test that does not ask for them gets none.
         bool Guns27Input(Cmd key,Cmd pad,bool tap){
+#if AMHERST_TESTS
+            if(Weight134Sight&&key==Cmd.Aim&&!tap)return true;
+#endif
             if(!GameOwnsInput||testing&&!guns27Raw)return false;
             return tap?Actions.Tap(key)||Actions.Tap(pad):Actions.Held(key)||Actions.Held(pad);
         }
@@ -276,6 +279,7 @@ namespace Amherst
         // ------------------------------------------------------------ the camera
         // After the walking camera has settled (Homecoming.Pose): over the right shoulder, level and still.
         void Guns27Camera(float dt,bool eyes){
+            Weight134Eyes(dt,eyes);
             guns27AimW=Mathf.MoveTowards(guns27AimW,guns27Aiming?1:0,Mathf.Max(0,dt)*Guns27AimBlend);
             // Sight from the stock pocket so the butt stays clear of the chest.
             if(eyes&&onFootView&&arms29Held>0&&walking){

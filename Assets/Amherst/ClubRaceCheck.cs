@@ -161,12 +161,14 @@ namespace Amherst
         internal void ClubCheckInput(){
             float gas=0,turn=0;
             if(clubPad){
+                if(fleetStraight)gas=1;
                 if(clubTurnSteps>0){turn=1;clubTurnSteps--;}
             }else if(clubRace&&clubRace.ClubRacing){
                 if(!clubRace.ClubWaiting){
                     float v=chassis.linearVelocity.magnitude;
                     clubRace.ClubPilot(this,player,heading,speed,out gas,out turn);
                     clubMeters+=v*Step;
+                    FleetRaceSample(v,gas,turn);
                     if(drive10Wheels[0].surface==Drive10Surface.Asphalt)clubPaved+=v*Step;
                     if(gas<0)clubBraking+=Step;
                     clubTop=Mathf.Max(v,clubTop);
@@ -305,6 +307,7 @@ namespace Amherst
                 if(RoadNear(start,out var road)&&road.distance<5)
                     start=road.point+new Vector2(-aim.y,aim.x)*(Application.isBatchMode?clubLine:1.5f);
                 Place(start,bearing);
+                FleetChooseAtGrid(start,bearing);
                 ClubFreshStart();
                 Engage();
                 yield return new WaitForSeconds(Application.isBatchMode?clubGridWait:1);
@@ -350,6 +353,7 @@ namespace Amherst
             bool finish=!host.ClubRacing&&host.ClubGate>=gates&&host.ClubClock>0;
             float elapsed=Time.fixedTime-begin;
             float mph=clubMeters*2.236936f/Mathf.Max(.01f,host.ClubClock);
+            FleetRaceRead(host,gates,finish,mph,Side15Impacts-hits);
             Debug.Log($"CLUBRACE {(finish?"FINISH":"DNF")} {host.ClubName(id)} place {host.ClubPlace} gates {host.ClubGate}/{gates} {clubMeters:F1}m {host.ClubClock:F2}s ({elapsed:F2}s incl countdown) mean {mph:F2} mph peak {clubTop*2.236936f:F1} paved {100*clubPaved/Mathf.Max(1,clubMeters):F1}% braking {clubBraking:F1}s impacts {Side15Impacts-hits} end {player} {crash8Last?.name}");
             if(finish)clubResult=mph;
             else {

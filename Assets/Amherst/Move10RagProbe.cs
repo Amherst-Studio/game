@@ -173,6 +173,22 @@ namespace Amherst
                     Move10Line(m10Knocks==knocks&&c.speed<.3f&&gap>1,Move10F($"seen 24 m ahead at {began:F1} m/s: car stopped {gap:F1} m short, speed {c.speed:F1}"));
                 }else Move10Line(false,"no car to test braking with");
             }
+            Valley.TrafficCap=0;
+            yield return Move10Visit(lane);
+            FolkClear();
+            int original=traveler;
+            for(int i=0;i<travelers.Length;i++){
+                if(i==original)continue;
+                Move10Line(travelers[i].steps48.move221Rise!=null,$"traveler {i} transfer ready before switch");
+                ChooseTraveler(i);
+                Move10Put(lane,Heading(way));
+                yield return Move10Frames(20);
+                street13Health=Street13MaxHealth;
+                if(Move10Knock(Vector3.down,default,default,"fall"))
+                    yield return Move10Follow($"traveler {i}",false,false);
+                else Move10Line(false,$"traveler {i} could not go limp");
+            }
+            ChooseTraveler(original);
             Valley.TrafficCap=old;
             Move10Line(m10Forced==0,$"limp {m10Knocks} times, got up {m10Recovered}, shoves {m10Shoves}, staggers {m10Staggers}, spot moved {m10Moved}, held off walls {m10Fenced}, forced {m10Forced}");
         }

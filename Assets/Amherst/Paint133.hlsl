@@ -21,11 +21,65 @@ OutCoatMask = 0;
 OutCoatSmoothness = .92;
 OutEmission = (lamp ? float3(1,1,1) : bulb) * EmissionColor.rgb;
 float3 normal = n;
+// Derivatives stay outside the branches: neighboring pixels may take different ones.
+float3 step201 = fwidth(p), turn201 = fwidth(n);
 // The moon uses the same directional light at a fraction of the sun's intensity.
 float day152 = saturate((_MainLightPosition.y - .15) * 2) * saturate(_MainLightColor.g - .2) * (1 - wet);
 
 if (painted)
 {
+    // A two-component stock UV can arrive with an implicit w of one.
+    UNITY_BRANCH if (personal && (Coords.z > 0 || (Coords.w > 0 && Coords.w < .9999)))
+    {
+        float fade201 = smoothstep(.625,1.0,detail);
+        UNITY_BRANCH if (fade201 > 0)
+        {
+            float3 face201 = abs(n);
+            bool top201 = face201.y > max(face201.x,face201.z);
+            bool end201 = !top201 && face201.z > face201.x;
+            float along201 = end201 ? p.x : p.z;
+            float across201 = top201 ? p.x : p.y;
+            float pixel201 = max(.0001,top201 ? step201.x : step201.y);
+            // A slow drift keeps adjacent cuts together as they cross a panel.
+            float lane201 = (across201 + .003*sin(11*along201 + 3*across201) + .018*along201)*125;
+            float row201 = floor(lane201);
+            float4 rand201 = frac((row201+413)*float4(.1031,.11369,.13787,.1099));
+            rand201 += dot(rand201,rand201.wzxy + 33.33);
+            rand201 = frac((rand201.xxyz+rand201.yzzw)*rand201.zywx);
+            float offset201 = abs(frac(lane201)-.25-.5*rand201.x)*.008;
+            float radius201 = .0005 + .001*rand201.y;
+            float aa201 = .5*pixel201;
+            float cut201 = saturate((radius201+aa201-offset201)/pixel201)
+                         - saturate((aa201-radius201-offset201)/pixel201);
+            // Bunches of cuts with bare paint between them, closer together at the contact.
+            float pack201 = frac(sin(floor(row201/7)*78.233)*43758.5453);
+            float keep201 = saturate((.6*(rand201.w+pack201)+.35*Coords.w-.915)*4);
+            float run201 = along201*(.8+2.2*rand201.z)+rand201.x;
+            float taper201 = 1-smoothstep(.08,.46,abs(frac(run201)-.5));
+            // Interpolate noise in meters so the edge never traces a mesh triangle.
+            float2 q201 = float2(along201,across201)*float2(24,57);
+            float2 cell201 = floor(q201);
+            float2 u201 = smoothstep(0,1,frac(q201));
+            float4 hash201 = frac(dot(cell201,float2(.1031,.13787))+float4(0,.1031,.13787,.24097));
+            hash201 = frac(hash201*(hash201+31.7)*19.19);
+            float2 rows201 = lerp(hash201.xz,hash201.yw,u201.x);
+            float noise201 = lerp(rows201.x,rows201.y,u201.y);
+            float rub201 = smoothstep(.045,.58,Coords.w + (noise201-.5)*.32) * saturate(Coords.w*10);
+            float depth201 = taper201*(.35+.65*rand201.y)*rub201;
+            // Most cuts only haze the clear coat. The deep ones reach the primer.
+            float gouge201 = cut201*keep201*smoothstep(.09,.46,depth201)*lerp(.3,1,smoothstep(.4,.75,depth201));
+            float bare201 = smoothstep(.78,.95,Coords.w)*smoothstep(.55,.85,depth201);
+            // Normal change per meter isolates tight bends from the flat center.
+            float curve201 = length(turn201)/max(.0001,length(step201));
+            float fold201 = smoothstep(3,10,curve201)*smoothstep(.18,.76,Coords.z);
+            float chip201 = fold201*smoothstep(.68,.94,noise201)*smoothstep(.52,.86,grain.a);
+            float exposed201 = max(gouge201,chip201)*fade201;
+            float3 primer201 = float3(.26,.27,.28)*(.8+.35*noise201);
+            color = lerp(color,lerp(primer201,float3(.52,.55,.57),bare201),exposed201);
+            OutMetallic = lerp(OutMetallic,bare201,exposed201);
+            OutSmoothness *= 1 - fade201*(.24*rub201+.34*max(gouge201,chip201));
+        }
+    }
     float faded = saturate((.12 - seed) * 17);
     float panel = repair && seed > .87 ? saturate((484-d2)/228) : 0;
     float luma = dot(color,float3(.22,.69,.09));

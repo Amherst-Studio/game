@@ -22,3 +22,4 @@ jobs:
             scripts
             Assets/Amherst
       - run: python3 scripts/check-rules.py
+      - run: python3 scripts/test-driving-rules.py

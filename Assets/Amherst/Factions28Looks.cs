@@ -34,7 +34,7 @@ namespace Amherst
                 factions28Work=new Mesh[people.Length];
                 var cuts=new SkinnedMeshRenderer[4];
                 for(int c=0;c<cuts.Length;c++)
-                    cuts[c]=Array.Find(Police28Prefab(c).GetComponentsInChildren<SkinnedMeshRenderer>(true),
+                    cuts[c]=Array.Find(Resources.Load<GameObject>("People20/Officer"+c).GetComponentsInChildren<SkinnedMeshRenderer>(true),
                         s=>s.name.EndsWith("_near_uniform",StringComparison.Ordinal));
                 Array.Fill(factions28OutfitRig,-1);
                 for(int m=0;m<12;m++){

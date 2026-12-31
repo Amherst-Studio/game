@@ -1,4 +1,5 @@
 using System;
+using Unity.Collections;
 using UnityEngine;
 using Amherst.Net16;
 
@@ -104,27 +105,40 @@ namespace Amherst
                 }
                 r.sharedMaterial=g.coop29Wheel;
             }
+            Dent217Guest(g,model,coupeNow,look.dents);
+        }
+        void Dent217Guest(Coop16Guest g,Transform model,bool coupeNow,uint dents){
             // Replace local damage copies before applying the four remote zone depths.
             var shape=crash8Bodies[coupeNow?1:0];
-            if(shape==null&&look.dents!=0){Crash8Prepare(coupeNow?1:0);shape=crash8Bodies[coupeNow?1:0];}
+            if(shape==null&&dents!=0){Crash8Prepare(coupeNow?1:0);shape=crash8Bodies[coupeNow?1:0];}
             if(shape==null)return;
             foreach(var filter in model.GetComponentsInChildren<MeshFilter>(true)){
                 foreach(var part in shape.parts){
                     if(filter.sharedMesh!=part.stock&&filter.sharedMesh!=part.copy)continue;
                     filter.sharedMesh=part.stock;
-                    if(look.dents==0)break;
+                    if(dents==0)break;
                     var clone=Instantiate(part.copy);g.coop29Meshes.Add(clone);
                     var points=(Vector3[])part.rest.Clone();
                     var m=model.worldToLocalMatrix*filter.transform.localToWorldMatrix;var inverse=m.inverse;
                     for(int i=0;i<points.Length;i++){
                         var p=m.MultiplyPoint3x4(points[i]);
                         int zone=Mathf.Abs(p.z)>1.35f?(p.z>0?0:1):p.x<0?2:3;
-                        float depth=((look.dents>>(zone*8))&255)*(.23f/255);
+                        float depth=((dents>>(zone*8))&255)*(.23f/255);
                         if(zone<2)p.z-=Mathf.Sign(p.z)*depth*Mathf.InverseLerp(1.35f,2.2f,Mathf.Abs(p.z));
                         else p.x-=Mathf.Sign(p.x)*depth*.45f*Mathf.InverseLerp(.6f,1,Mathf.Abs(p.x));
                         points[i]=inverse.MultiplyPoint3x4(p);
                     }
-                    clone.vertices=points;clone.RecalculateBounds();filter.sharedMesh=clone;break;
+                    clone.SetVertexBufferData(points,0,0,points.Length,0);
+                    clone.SetVertexBufferData(part.flat,0,0,points.Length,1);
+                    if(part.paint){
+                        // Zone depths carry no scrapes. Repair can leave both local buffers marked.
+                        using var storage=new NativeArray<Vector4>(points.Length,Allocator.Temp,NativeArrayOptions.UninitializedMemory);
+                        var clean=storage;
+                        var shown=part.dent201Shown;
+                        for(int i=0;i<clean.Length;i++)clean[i]=new Vector4(shown[i].x,shown[i].y,0,0);
+                        clone.SetVertexBufferData(clean,0,0,points.Length,3);
+                    }
+                    clone.RecalculateBounds();filter.sharedMesh=clone;break;
                 }
             }
         }

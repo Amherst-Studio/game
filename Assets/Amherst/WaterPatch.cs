@@ -153,12 +153,12 @@ namespace Amherst
             waveTangents140.Clear();waveTangents140.AddRange(baseTangents140);
         }
         // Sample the same slope across seams. At rest retain the source shading.
-        internal void Waves140(WaterField field){
+        internal void Waves140(WaterField field,LiveReach.Snapshot reach=null){
             const float d=WaterField.Dx;
             var dx=new Vector2(d,0);var dy=new Vector2(0,d);
             foreach(int i in active){
                 var p=rest[i];var q=Map(p);
-                p.y+=field.Sample(q);
+                p.y+=field.Sample(q)+(reach?.Sample(q)??0);
                 frame[i]=p;
                 float x=(field.Sample(q+dx)-field.Sample(q-dx))/(2*d);
                 float z=(field.Sample(q-dy)-field.Sample(q+dy))/(2*d);

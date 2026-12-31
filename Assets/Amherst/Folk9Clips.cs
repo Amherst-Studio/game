@@ -129,12 +129,15 @@ namespace Amherst
         float time=1,length=1;
         bool any;
         public bool Blending48=>olds>0&&time<length;
+#if AMHERST_TESTS
+        internal float Step131Weight=>Blending48?Mathf.SmoothStep(0,1,time/length):1;
+#endif
         public void Reset(){any=false;olds=showns=0;time=length=1;}
         // key: what the body is doing. A new one fades in over 'seconds'.
         public void Blend(Folk9Pose pose,int key,float seconds,float dt){
             if(any&&key!=this.key){
                 olds=0;
-                for(int i=0;i<showns;i++)if(shown[i].weight>.02f)old[olds++]=shown[i];
+                for(int i=0;i<showns;i++)if(shown[i].weight>.001f)old[olds++]=shown[i];
                 time=0;length=Mathf.Max(.01f,seconds);
             }
             this.key=key;any=true;
@@ -168,6 +171,14 @@ namespace Amherst
             showns=pose.count;
             System.Array.Copy(next,shown,showns);
         }
+        // Contact follows the visible clip through a reversal, including interrupted fades.
+        internal byte Anim124Contact(Folk9Pose pose,byte down){
+            if(!Blending48||pose.count==0)return down;
+            int lead=0;
+            for(int i=1;i<pose.count;i++)if(pose.layers[i].weight>pose.layers[lead].weight)lead=i;
+            ref var layer=ref pose.layers[lead];
+            return layer.clip.Contact(layer.phase);
+        }
         readonly Old[] next=new Old[20];
     }
     // Stroll to sprint for one person: Unity's one-dimensional blend tree, played by the distance
@@ -179,6 +190,11 @@ namespace Amherst
         public float phase,move;   // strides taken (0..60), idle-to-moving weight
         public float speed;        // smoothed, picks the clips
         public byte contact;
+        Folk9Clip anim128Lead;
+        internal void Anim128Phase(float feet){
+            phase=feet;
+            contact=anim128Lead.Contact(anim128Lead.Phase(feet));
+        }
         float[] mix;               // weight of each of the set's Gaits
         bool refill48;
         public void Prepare48(Folk9Library.Set set){
@@ -231,8 +247,9 @@ namespace Amherst
             cycle=own!=null?own.cycle:cycle/sum;
             cycle=Mathf.Max(.3f,cycle*size);
             if(metres>0)phase=Mathf.Repeat(phase+metres/cycle,60);
-            var clip=own??gaits[lead];
-            contact=move<.35f&&actual<.3f?(byte)3:clip.Contact(clip.Phase(phase));
+            anim128Lead=own??gaits[lead];
+            if(move<.35f&&actual<.3f)contact=3;
+            else Anim128Phase(phase);
             return cycle;
         }
         public void Add(Folk9Library.Set set,Folk9Clip own,Folk9Pose pose,float weight){
@@ -255,9 +272,24 @@ namespace Amherst
         public Folk9Foot left,right;
         public float sink,sinkSpeed;
         public Vector3 was;
-        float floor,floorSpeed;
+        float floor,floorSpeed,anim124Drop,anim124DropRate;
+        // Smooth in world space so a curb under the root cannot kick both hips up.
+        internal float Anim124Height(float height,float rise,float dt){
+            float goal=height+rise;
+            if(!stood||Mathf.Abs(floor-goal)>.48f){floor=goal;floorSpeed=0;stood=true;}
+            if(dt>0)floor=Mathf.SmoothDamp(floor,goal,ref floorSpeed,.055f,4,dt);
+            return Mathf.Clamp(floor-height,-.24f,.22f);
+        }
+        internal float Anim124Drop(float target,float dt,float slack=.009f){
+            // Keep a little knee bend as the weight leaves the lower tread.
+            if(dt<=0)return anim124Drop;
+            anim124Drop=Mathf.SmoothDamp(anim124Drop,target,ref anim124DropRate,.055f,2,dt);
+            // Recover from the height the hips actually reached.
+            return anim124Drop=Mathf.Max(anim124Drop,target-slack);
+        }
+        internal float anim125HipY;
         bool stood;
-        public void Clear(){left.Clear();right.Clear();sink=sinkSpeed=floorSpeed=0;stood=false;}
+        public void Clear(){left.Clear();right.Clear();sink=sinkSpeed=floorSpeed=anim124Drop=anim124DropRate=0;stood=false;}
         // The height the hips stand over: on the line from the shoe behind to the one ahead, a little before the hips, so that
         // a slope stays a slope. Never more than 3.5 cm under the shoe that stands lowest. aheadA, aheadB: metres before the hip.
         public float Floor(float height,in Folk9Step a,in Folk9Step b,float aheadA,float aheadB,float walking,float dt){
@@ -269,7 +301,7 @@ namespace Amherst
             // Someone who waits with one foot on the kerb stands on the lower one.
             want=height+Mathf.Lerp(Mathf.Min(a.ground,b.ground),want,walking);
             if(!stood){stood=true;floor=want;floorSpeed=0;}
-            floor=Mathf.SmoothDamp(floor,want,ref floorSpeed,.035f,.7f,Mathf.Max(dt,1e-4f));
+            if(dt>0)floor=Mathf.SmoothDamp(floor,want,ref floorSpeed,.035f,.7f,dt);
             return floor=Mathf.Clamp(floor,height-.25f,height+.25f);
         }
     }
@@ -278,8 +310,83 @@ namespace Amherst
     internal struct Folk9Foot
     {
         Vector3 anchor,offset,from,ankleWas,toeWas;   // the last two: where both were put last time
-        float held;                  // the way it pointed when it landed
+        float anim128Yaw,anim128Twist,anim128Lip;
+        internal Vector3 Step131Ankle=>ankleWas;
+        internal Vector3 Weight134Toe=>toeWas;
+        internal void Weight134Contact(in Weight134Shoe shoe,float y){
+            // Keep the contact read by steps, sound and the slip meter identical to the visible shoe.
+            locked=shoe.Planted&&!shoe.Slipping;
+            heel=!shoe.Toe;
+            air=locked?0:1;
+            step=shoe.Planted?0:Mathf.Clamp(shoe.Swing,.001f,.999f);
+            lift=shoe.Arc;
+            anim124Height=y;
+            anim124Placed=true;
+            anim128Loaded=false;
+            anim124Rate=turn=0;
+            offset=default;
+        }
+        internal Quaternion Step131Rotation {get;set;}
+        internal Quaternion Foot124Turn(Quaternion target,float dt,float degrees=690){
+            // A pivot can unwind in the same direction as the incoming stride.
+            if(anim124Placed&&dt>0)target=Quaternion.RotateTowards(Step131Rotation,target,degrees*dt);
+            return target;
+        }
+        internal float Anim128Lip(float lip,float dt){
+            // Load the next tread while the toe is still approaching it.
+            return anim128Lip=lip>.045f&&lip<=.22f?Mathf.Min(lip,anim128Lip+4*dt):0;
+        }
         bool pointed;
+        float anim124Slope,anim124Height,anim124Rate;
+        bool anim124Placed,anim124Pivot,anim124Settling;
+        bool anim128Loaded;
+        Vector3 anim124From;
+        internal void Anim124Pivot(){
+            step=.001f;anim124Pivot=true;locked=false;
+            anim124From=ankleWas;anim128Twist=turn;
+        }
+        internal float Anim124Slope(float grade,float dt){
+            anim124Slope=Mathf.MoveTowards(anim124Slope,grade,dt*.85f);
+            return anim124Slope;
+        }
+        float anim124HeelFloor,anim124ToeFloor;
+        internal void Anim124Surface(ref float heelY,ref float toeY){
+            // Keep both ends on their own tread through a heel roll.
+            if(!anim124WasDown||!Planted||Mathf.Abs(heelY-anim124HeelFloor)>.26f){
+                anim124HeelFloor=heelY;anim124ToeFloor=toeY;
+            }
+            anim124WasDown=Planted;
+            heelY=anim124HeelFloor;toeY=anim124ToeFloor;
+        }
+        internal void Anim124Solved(Vector3 ankle,Vector3 toe){
+            // Hand the real contact to the other end after the ankle tilts.
+            ankleWas=ankle;toeWas=toe;
+        }
+        internal float Anim124Height(float goal,float dt){
+            if(dt<=0&&anim124Placed)return anim124Height;
+            float delta=goal-anim124Height;
+            anim128Loaded=anim124Placed&&Planted&&Mathf.Abs(delta)<.45f;
+            // A braking foot needs the same landing speed as one coming off a tread.
+            const float fall=3.2f;
+            if(!anim124Placed||Mathf.Abs(delta)>.45f||delta>=(anim124Settling?0:-fall*dt)&&delta<=5.5f*dt){
+                anim124Height=goal;anim124Rate=0;anim124Placed=true;anim124Settling=false;
+                return goal;
+            }
+            // Let a rising shoe clear the lip. Rate-limit the drop past the far edge.
+            float smooth=Mathf.SmoothDamp(anim124Height,goal,ref anim124Rate,.035f,6,dt);
+            float floor=Mathf.Min(goal-.012f,anim124Height+5.5f*dt);
+            anim124Height=Mathf.Max(anim124Height-fall*dt,Mathf.Max(floor,smooth));
+            anim124Settling=Mathf.Abs(goal-anim124Height)>.004f;
+            return anim124Height;
+        }
+        internal float Anim125Reach(float rise,float dt){
+            // On a high step the pelvis rises as the lead shoe settles. Limit their separation.
+            if(anim128Loaded&&rise>0&&rise<.45f&&dt>0){
+                float low=ankleWas.y+Mathf.Min(0,rise-4*dt);
+                anim124Height=Mathf.Max(anim124Height,low);
+            }
+            return anim124Height;
+        }
         public float turn;           // degrees round the ankle that keep it pointing there
         bool locked,heel;
         float step;       // 0 when not stepping
@@ -290,53 +397,67 @@ namespace Amherst
         public bool Stepping=>step>0;
         public bool OnToe=>Planted&&!heel;
         // 1 on the ground, 0 in the air, and in between while it is set down or picked up.
-        public float Grip=>step>0?0:1-Mathf.SmoothStep(0,1,air);
+        public float Grip=>1-Mathf.SmoothStep(0,1,step>0?Mathf.Min(step,1-step)*4:air);
         // How far down to put a shoe that the clip carries 'clear' above the ground: the soles of the people who
         // made the clips were other ones. Without a step in it, a shoe never drops or jumps.
         public static float Settle(float clear,float grip)=>clear*grip*(1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.035f,.09f,clear)));
         // The hips come down with the shoe that is put down, all but what stretches the leg a little.
         // Left up where the clip has them, the standing leg ran out of length: a stiff knee through half of every step.
-        public static float Sink(float now,ref float speed,float settle,float dt)=>Mathf.SmoothDamp(now,Mathf.Max(0,settle-.014f),ref speed,.07f,1,Mathf.Max(dt,1e-4f));
+        public static float Sink(float now,ref float speed,float settle,float dt)=>dt<=0?now:Mathf.SmoothDamp(now,Mathf.Max(0,settle-.014f),ref speed,.07f,1,dt);
         // The height of the ground under this shoe. One that stands keeps the ground it came down on: at a kerb the spot under
         // the ankle changes sides while the heel rolls up, and the hips fell 11 cm for three frames.
         public float Ground(float surface,float dt){
-            if(!grounded){grounded=true;ground=under=surface;}
-            if(!Planted)under=surface;
-            return ground=Mathf.MoveTowards(ground,under,dt*1.5f);
+            if(!grounded||Mathf.Abs(surface-ground)>.5f){grounded=true;ground=under=surface;}
+            if(!Planted||!anim124WasDown||Mathf.Abs(under-surface)>.26f)under=surface;
+            anim124WasDown=Planted;
+            return ground=Mathf.MoveTowards(ground,under,dt*2.5f);
         }
         float ground,under;
-        bool grounded;
-        public void Clear(){locked=grounded=false;step=air=tiptoe=0;offset=default;lift=0;turn=0;pointed=false;}
+        bool grounded,anim124WasDown;
+        public void Clear(){locked=grounded=anim124WasDown=false;step=air=tiptoe=0;offset=default;lift=0;turn=0;pointed=false;
+            anim124Placed=anim124Pivot=false;anim124Slope=anim128Lip=0;}
         // The clip twists a planted shoe round its ankle, which sweeps the toe over the ground: hold it still.
         // Call before Solve, and give Solve the turned toe.
-        public Vector3 Turn(Vector3 ankle,Vector3 toe,float clear,bool down,float dt){
+        public Vector3 Turn(Vector3 ankle,Vector3 toe,Quaternion shoe,float clear,bool down,float dt){
             Vector3 line=toe-ankle;
-            float way=Mathf.Atan2(line.x,line.z)*Mathf.Rad2Deg;
+            if(dt<=0)return ankle+Quaternion.AngleAxis(turn,Vector3.up)*line;
+            // Twist about up stays defined when the toe points straight down.
+            float way=2*Mathf.Atan2(shoe.y,shoe.w)*Mathf.Rad2Deg;
+            // Follow the short arc each frame, even when a pivot crosses 180 degrees.
+            float delta=Mathf.DeltaAngle(way,anim128Yaw);
+            anim128Yaw=way;
             if(down&&step<=0){
-                if(!pointed){pointed=true;held=way+turn;}
-                turn=Mathf.Clamp(Mathf.DeltaAngle(way,held),-20,20);held=way+turn;
+                if(pointed)turn=Mathf.Clamp(turn+delta,-72,72);
+                pointed=true;
             }else{
                 pointed=false;
-                if(clear+lift>.02f)turn=Mathf.MoveTowards(turn,0,200*dt);
+                if(step>0){
+                    // Lift the sole before the shoe turns.
+                    float swing=Mathf.InverseLerp(.1f,1,step);
+                    float release=Mathf.Lerp(swing,Mathf.SmoothStep(0,1,swing),.8f);
+                    anim128Twist=Mathf.Clamp(anim128Twist+delta,-72,72);
+                    turn=anim128Twist*(1-release);
+                }else if(clear+lift>.02f){
+                    float unwind=Mathf.Min(400,20+12*Mathf.Abs(turn));
+                    turn=Mathf.MoveTowards(turn,0,unwind*dt);
+                }
             }
             return ankle+Quaternion.AngleAxis(turn,Vector3.up)*line;
         }
         // ankle and toe: where the animation puts them (world), clearance above
         // ground of each; ahead: metres the shoe is in front of the hip. Returns the flat correction to add to the leg target.
         public Vector3 Solve(Vector3 ankle,Vector3 toe,float heelClear,float toeClear,float ahead,bool down,float limit,bool mayStep,float dt){
-            var move=Hold(ankle,toe,heelClear,toeClear,ahead,down,limit,mayStep,dt);
-            ankleWas=ankle+move;toeWas=toe+move;
-            return move;
-        }
-        Vector3 Hold(Vector3 ankle,Vector3 toe,float heelClear,float toeClear,float ahead,bool down,float limit,bool mayStep,float dt){
             lift=0;
             if(step>0){
-                step+=dt/.24f;
-                if(step>=1){step=0;offset=default;locked=false;}
+                step+=dt/(anim124Pivot?.19f:.24f);
+                if(step>=1){step=0;offset=default;locked=anim124Pivot=false;}
                 else{
                     // Up first, across, then down: no scuffing.
                     float s=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.2f,.8f,step));
-                    air=0;offset=from*(1-s);lift=Mathf.Sin(Mathf.PI*step)*.075f;
+                    air=0;
+                    offset=(anim124Pivot?anim124From-ankle:from)*(1-s);offset.y=0;
+                    float arc=Mathf.Sin(Mathf.PI*step);
+                    lift=arc*arc*(anim124Pivot?.069f:.075f);
                     return offset;
                 }
             }
@@ -349,7 +470,7 @@ namespace Amherst
             lift=.03f*Mathf.SmoothStep(0,1,air)*(1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.13f,.32f,ahead)));
             if(!down){
                 locked=false;
-                float free=Mathf.InverseLerp(.004f,.03f,ground+lift);
+                float free=Mathf.InverseLerp(.004f,.03f,ground+lift)*(1-Grip);
                 offset=Vector3.MoveTowards(offset,Vector3.zero,dt*(.6f+offset.magnitude*9)*free);
                 return offset;
             }
@@ -364,7 +485,10 @@ namespace Amherst
             if(offset.sqrMagnitude>limit*limit){
                 // Far behind means the body has run off: step even if the other shoe is up.
                 // Otherwise it waits for the other one where it is: pulled along at the limit it slid.
-                if(mayStep||offset.sqrMagnitude>limit*limit*2.6f){step=.001f;from=Vector3.ClampMagnitude(offset,.45f);offset=from;locked=false;}
+                if(mayStep||offset.sqrMagnitude>limit*limit*2.6f){
+                    step=.001f;anim128Twist=turn;
+                    from=Vector3.ClampMagnitude(offset,.45f);offset=from;locked=false;
+                }
             }
             return offset;
         }

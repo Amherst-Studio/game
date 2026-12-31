@@ -240,16 +240,16 @@ namespace Amherst
             Valley.Ground.Concrete=>T.Ground.Concrete,Valley.Ground.Grass=>T.Ground.Grass,Valley.Ground.Dirt=>T.Ground.Dirt,Valley.Ground.Sand=>T.Ground.Dirt,
             Valley.Ground.Wood=>T.Ground.Wood,Valley.Ground.Forest=>T.Ground.Leaves,_=>T.Ground.Asphalt};
 
-        public void Footfall(int side,Valley.Ground g,float pace,bool trees){
-            StepOn(g,pace>.5f?T.Gait.Run:T.Gait.Walk,side,pace,trees);
+        public void Footfall(int side,Valley.Ground g,float pace,bool trees,float gain){
+            StepOn(g,pace>.5f?T.Gait.Run:T.Gait.Walk,side,pace,trees,gain);
         }
         public void Jump(Valley.Ground g,bool trees){StepOn(g,T.Gait.Jump,1,1,trees);}
         public void Land(Valley.Ground g,bool trees){StepOn(g,T.Gait.Land,-1,1,trees);}
-        void StepOn(Valley.Ground g,T.Gait gait,int side,float pace,bool trees){
+        void StepOn(Valley.Ground g,T.Gait gait,int side,float pace,bool trees,float gain=1){
             if(!Live)return;
             string s=g switch{Valley.Ground.Concrete=>"concrete",Valley.Ground.Wood=>"wood",Valley.Ground.Dirt=>"gravel",Valley.Ground.Forest=>"leaves_dry",
                 Valley.Ground.Grass=>trees?"leaves_dry":"grass",Valley.Ground.Sand=>"grass",Valley.Ground.Water=>null,_=>"asphalt"};
-            if(s!=null)d.Step(s,gait,side,Valley.PlayerMap.x,Valley.PlayerMap.y,true,.85f+.3f*Mathf.Clamp01(pace));
+            if(s!=null)d.Step(s,gait,side,Valley.PlayerMap.x,Valley.PlayerMap.y,true,gain*(.85f+.3f*Mathf.Clamp01(pace)));
         }
         public void At(string sound,Vector2 map,float gain,bool scene=false){
             if(Live)d.Once(d.bank.Id(sound),map.x,map.y,.6f,gain,scene:scene);

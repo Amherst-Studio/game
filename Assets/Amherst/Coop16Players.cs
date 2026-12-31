@@ -113,6 +113,7 @@ namespace Amherst
             }
         }
         sealed class Coop16Guest {
+            internal readonly Weight134Peer Weight134Track=new();
             internal CastRig double85;
             internal Vector2 echoAt85;
             internal float echoYaw85,echoStep85,echoSpeed85;
@@ -301,6 +302,7 @@ namespace Amherst
             }else if((flags&F16Other)!=0&&(street13Other?bus30Taken:MissionBus56))p.pose.pose=Bus30DriverPose;
             // Stride is unused behind the wheel. Mark a temporary rally body separately from its reserved grant.
             if((flags&F16Other)!=0)p.stride=InLoan21?rallyLoanId31:0;
+            if(foot&&!riding&&!phone)Weight134Send(ref p);
             if(phone)p.pose.phase=driverId14>=0?driverId14:(traveler+1)%CandidoRoster;
             // Seat bits and steering are unused on foot. Keep the empty car separate from the walker.
             if(foot&&!riding){
@@ -432,6 +434,8 @@ namespace Amherst
             g.pace=paceNow;g.run=runNow;g.stride=strideNow;g.parkedMap=parkAt;g.parkedHeading=parkYaw;g.lean=lean;g.race=race;g.gate=gate;
             g.last=Coop16Now;g.track.Add(stamp,Coop16Now,at,yaw,id,weapon,(p.ride&64)!=0?-1:0);
             Hear85(g,in p);
+            g.Weight134Track.Read(stamp,person,speedNow,p.stride,p.pose,
+                (flags&(F16Walking|F16Down|F16Riding|F16Triumph|F16Other|F16Indoors))==F16Walking);
             g.pose=p.pose;g.ride=p.ride;Coop29Protection(id,(flags&F16Down)!=0);Coop29HearPose(id,p.pose);
             // The host passes it on to the other guests as it came, under the right number.
             if(!coop16Client&&Coop16MayPassOn(id,Coop29Channel.Movement)){
@@ -737,8 +741,12 @@ namespace Amherst
             bool water=wet&&level-g.at.y>Swim30Deep(g.swim30);
             if(water){rig.steps48.Clear48();rig.idle.Apply(g.idle/rig.idle.duration);}
             else if(g.pose.pose==16)rig.steps48.Clear48();
-            else FolkSteps48(rig,g.idle,dt,Mathf.Abs(g.speed),stride:g.stride,
-                grounded:!(g.pose.pose is 11 or 12 or 13 or 27 or Coop29PronePose),action:g.pose.pose,fraction:g.pose.phase/255f,guest:true);
+            else{
+                rig.steps48.Weight134Copy=g.Weight134Track.Show(this,g,rig,dt);
+                FolkSteps48(rig,g.idle,dt,Mathf.Abs(g.speed),stride:g.stride,
+                    grounded:!(g.pose.pose is 11 or 12 or 13 or 27 or Coop29PronePose),action:g.pose.pose,fraction:g.pose.phase/255f,guest:true);
+                rig.steps48.Weight134Copy=null;
+            }
             Swim30PeerPose(g.swim30??=new Swim30Peer(),rig,point,g.at,facing,wet?level:g.at.y,dt);
         }
         // ------------------------------------------------------------ riding along
