@@ -147,6 +147,16 @@ namespace Amherst
                 if(bend.sqrMagnitude<.0009f)bend=continuous&&hand.pole!=default?hand.pole:fallback;
                 if(continuous&&hand.pole!=default)bend=Vector3.RotateTowards(hand.pole,bend.normalized,dt*12,1);
                 hand.pole=bend.normalized;
+                if(w<.999f){
+                    // Approach extension gradually while reaching. A closed grip needs the exact mark.
+                    var line=goal-arm.upper.position;
+                    float length=Vector3.Distance(arm.upper.position,arm.lower.position)+Vector3.Distance(arm.lower.position,arm.wrist.position);
+                    float give=.065f*length*(1-Move10Ease(.68f,1,w));
+                    float start=length-give;
+                    float distance=line.magnitude;
+                    if(give>.00001f&&distance>start)
+                        goal=arm.upper.position+line*((start+give*(1-Mathf.Exp((start-distance)/give)))/distance);
+                }
                 Move277Press(arm,goal,flat,forward,w,hand.pole);
                 hand.flex=Elbow374(arm);
             }else{
@@ -241,8 +251,6 @@ namespace Amherst
                 if(right>0)r=Move277Wrist(rig.right,rPoint,forward,out rFlat);
                 var error=((l-rig.left.wrist.position)*left+(r-rig.right.wrist.position)*right)/(left+right);
                 body.position+=error*(Mathf.Max(left,right)*(1-shoe));
-                if(left>0)Move10Draw(rig,rig.left,l,left,.08f);
-                if(right>0)Move10Draw(rig,rig.right,r,right,.08f);
             }
             // Transfer weight to the shelf before solving the last overlapping hand.
             if(shoe>0){
@@ -255,6 +263,9 @@ namespace Amherst
                 if(climb)correction+=forward*Mathf.Max(0,Mathf.Min(.12f,depth*.5f)-Vector3.Dot(leg.ankle.position-edge,forward));
                 body.position+=correction*(shoe*(1-Move10Ease(.92f,1,t)));
             }
+            // The shelf can move the shoulder past full reach while the palm is still loaded.
+            if(left>0)Move10Draw(rig,rig.left,l,left,.08f);
+            if(right>0)Move10Draw(rig,rig.right,r,right,.08f);
             if(dt>=0){
                 // Pin wall braces at their own height rather than dropping them to the ground below.
                 byte wall=climb&&frame<clip.shelf?clip.Contact(phase):(byte)0;

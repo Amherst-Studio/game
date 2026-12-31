@@ -196,7 +196,13 @@ namespace Amherst
                     ref var o=ref old[i];
                     // Keep outgoing strides in step with the two new speed samples.
                     if(stride>=0&&o.clip.Loops&&o.clip.cycle>0)o.phase=o.clip.Phase(stride);
-                    else o.phase+=o.rate*dt*(1-time/length);
+                    else if(pose.player&&o.clip.turn!=null&&o.clip.turn.Length>1&&o.rate>0&&o.phase<1){
+                        // The last few degrees can consume the whole pivot tail in two frames.
+                        float tail=1-o.phase;
+                        float decay=Mathf.Exp(-o.rate*dt/tail);
+                        o.phase+=tail*(1-decay);
+                        o.rate*=decay;
+                    }else o.phase+=o.rate*dt*(1-time/length);
                     o.phase=o.clip.Loops?Mathf.Repeat(o.phase,1):Mathf.Clamp(o.phase,0,.999f);
                     pose.Add(o.clip,o.phase,(1-k)*o.weight/sum);
                 }
@@ -238,6 +244,7 @@ namespace Amherst
         public float phase,move;   // strides taken (0..60), idle-to-moving weight
         public float speed;        // smoothed, picks the clips
         public byte contact;
+        internal float stairRun450,stairRise450;
         Folk9Clip anim128Lead;
         internal void Anim128Phase(float feet){
             phase=feet;
@@ -251,6 +258,7 @@ namespace Amherst
         }
         public void Reset48(float initial,float stride){
             move=initial>.1f?1:0;speed=initial;phase=stride;contact=3;refill48=true;
+            stairRun450=stairRise450=0;
         }
         // Where a speed lies among the clips: 'high' of the way from clip 'low' to the next.
         static void Place(Folk9Clip[] gaits,float speed,out int low,out float high){
@@ -270,6 +278,25 @@ namespace Amherst
         // One moment of a steady walk or run.
         public static void Steady(Folk9Library.Set set,Folk9Pose pose,float speed,float strides,float weight){
             Place(set.Gaits,speed,out int low,out float high);
+            if(pose.player){
+                // Round the change of slope at jog and run without delaying the stride.
+                var clips=set.Gaits;
+                int mid=high>.5f?low+1:low;
+                if(mid>0&&mid<clips.Length-1){
+                    float center=clips[mid].Speed;
+                    float slower=center-clips[mid-1].Speed,faster=clips[mid+1].Speed-center;
+                    float width=Mathf.Min(.45f,.5f*Mathf.Min(slower,faster));
+                    float d=speed-center;
+                    if(Mathf.Abs(d)<width){
+                        float before=(width-d)*(width-d)/(4*width*slower);
+                        float after=(width+d)*(width+d)/(4*width*faster);
+                        pose.Stride(clips[mid-1],strides,weight*before);
+                        pose.Stride(clips[mid],strides,weight*(1-before-after));
+                        pose.Stride(clips[mid+1],strides,weight*after);
+                        return;
+                    }
+                }
+            }
             pose.Stride(set.Gaits[low],strides,weight*(1-high));pose.Stride(set.Gaits[low+1],strides,weight*high);
         }
         // metres: distance covered this frame; size: body hip ratio times scale; own: a clip of their own, for the hurt.
@@ -360,7 +387,11 @@ namespace Amherst
         float anim128Yaw,anim128Twist,anim128Lip;
         float swing308,level308,settle335,turnFade335;
         internal float rawFlex321,flex321,change347;
-        internal float error443,rate443,stride443,shelfFlex443,entryRate443;
+        internal float error443,rate443,shelfFlex443,entryRate443;
+        internal bool flight450;
+        internal Vector3 lift450,tread450;
+        internal Quaternion takeoff450,landing450;
+        internal float progress450,roll450,pitch450;
         internal bool brace443;
         internal bool sampled321;
         internal Vector3 pole321;
@@ -373,18 +404,25 @@ namespace Amherst
         internal float Level308=>level308;
         internal float Settle335=>settle335;
         internal Vector3 Ankle364=>ankleWas;
+        internal Quaternion Facing450=>facing308;
         internal float Raw370=>raw328.y;
         internal Vector3 Carry443(Vector3 hips,bool stage)=>swing308>0?
             SwingOffset443(hips,Mathf.SmoothStep(0,1,swing308),stage):hips;
         // Transfer to the last solved tip, never to the incoming clip's raw tip.
-        internal Vector3 Hold(Vector3 ankle,Vector3 toe,bool onToe,float level,float sole,Vector3 hips,float dt,bool stage,ref Quaternion rotation){
+        internal Vector3 Hold(Vector3 ankle,Vector3 toe,bool onToe,float level,float sole,Vector3 hips,float dt,bool stage,Quaternion sample,ref Quaternion rotation){
             var point=onToe?toe:ankle;
-            rawNow328=ankle;rawTurnNow328=rotation;
+            rawNow328=ankle;rawTurnNow328=sample;
             if(!locked){
                 Vector3 carry=Carry443(hips,stage);
+                if(flight450){
+                    carry=tread450-ankle;
+                    carry.y=level-sole;
+                    flight450=false;
+                    swing308=0;
+                }
                 turnFade335=swing308;
                 anchor=point+carry;level308=level;settle335=sole+carry.y-level;swing308=0;
-                ankleWas=ankle+carry;raw328=ankle;rawTurn328=rotation;
+                ankleWas=ankle+carry;raw328=ankle;rawTurn328=sample;
             }else{
                 if(heel==onToe)anchor=onToe?toeWas:ankleWas;
                 float gap=sole+hips.y-level308;
@@ -413,7 +451,6 @@ namespace Amherst
             if(locked){
                 locked=false;
                 swing308=1;
-                stride443=1;
                 // Keep the swing relative to the hips as the other shoe takes the weight.
                 slip328=ankleWas-raw328-(stage?Vector3.zero:hips);
                 turn328=facing308*Quaternion.Inverse(rawTurn328);
@@ -462,7 +499,8 @@ namespace Amherst
         float ground,under;
         bool grounded,anim124WasDown;
         public void Clear(){locked=grounded=anim124WasDown=missed308=sampled321=false;pole321=default;swing308=settle335=turnFade335=step=air=tiptoe=0;offset=default;lift=0;turn=0;pointed=false;
-            error443=rate443=stride443=shelfFlex443=entryRate443=0;
+            error443=rate443=shelfFlex443=entryRate443=0;
+            flight450=false;roll450=pitch450=0;
             brace443=false;
         }
         // The clip twists a planted shoe round its ankle, which sweeps the toe over the ground: hold it still.
