@@ -49,7 +49,7 @@ namespace Amherst
 
             internal void Reset(){source=null;move132Load=default;}
             float Step131Advance(float time)=>entryInterval>0?.045f*(1-Mathf.Exp(-time/.045f))/entryInterval:0;
-            internal byte Apply(Folk9Body body,int key,float seconds,float dt,byte contact=0,bool step131Settle=false){
+            internal byte Apply(Folk9Body body,int key,float seconds,float dt,byte contact=0,bool step131Settle=false,Anim128Motion displayed277=null){
                 var joints=body.joints;
                 // A clip may already have replaced the bones. Keep both velocity samples intact.
                 if(dt<=0&&source==body){
@@ -61,6 +61,9 @@ namespace Amherst
                 bool cut=source!=body||dt>.25f;
                 bool change=!cut&&last!=key;
                 bool ground=key>=100;
+                // Seed only a new blend. Feeding solved legs back every tick would compound IK.
+                bool inherit277=change&&displayed277?.source!=null&&displayed277.source.rig==body.rig&&
+                    displayed277.source.joints.Length==joints.Length;
                 step131Entry=false;
                 if(cut){
                     duration=0;
@@ -91,6 +94,11 @@ namespace Amherst
                     var raw=now;
                     if(blend){
                         if(change){
+                            if(inherit277&&displayed277.source.joints[i]==joint){
+                                ref var visible=ref displayed277.history[i];
+                                h.previous=visible.previous;h.shown=visible.shown;
+                                h.previous277=visible.previous277;h.shown277=visible.shown277;
+                            }
                             h.entry=h.shown;
                             h.entry277=h.shown277;
                             h.step277=h.shown277-h.previous277;
@@ -105,7 +113,7 @@ namespace Amherst
                     if(blend||h.catching277){
                         float angle=Quaternion.Angle(h.shown,now);
                         // Carry the sampled swing speed. Limit only extra rotation from the fade.
-                        float natural=Quaternion.Angle(h.raw277,raw);
+                        float natural=change?0:Quaternion.Angle(h.raw277,raw);
                         float limit=natural+330*dt;
                         h.catching277=angle>limit;
                         if(h.catching277)now=Quaternion.SlerpUnclamped(h.shown,now,limit/angle);
@@ -263,7 +271,8 @@ namespace Amherst
             float w=1-Mathf.Exp(-Mathf.Max(0,dt)*13);
             load.left=Mathf.Lerp(load.left,l,w);load.right=Mathf.Lerp(load.right,r,w);
         }
-        void Move10Ease(Folk9Body body,int key,float seconds,float dt)=>anim128Player.Apply(body,key,seconds,dt);
+        void Move10Ease(Folk9Body body,int key,float seconds,float dt)=>
+            anim128Player.Apply(body,key,seconds,dt,displayed277:m10State==M10.Air?activePerson?.idle133?.Move277Visible:null);
         // A move cut short (R, a map jump) must not leave the body turned.
         void Move10Upright(){
             if(activePerson!=null&&m10RestKnown[traveler])activePerson.body.localRotation=m10RestTurn[traveler];

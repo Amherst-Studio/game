@@ -93,9 +93,9 @@ namespace Amherst
         }
         void Move10Put(Vector2 p,float bearing){
             player=p;heading=bodyAngle=yaw=bearing;gaze=0;
+            floor=data.spans.Enter(p,Direction(bearing));
             // Each independent lane starts with the same rested participant.
-            Move277Reserves[traveler]=default;
-            Move10Begin();
+            Move10Begin(respawn:true);
             m10InDir=default;m10InRun=m10InJog=m10InJump=m10InDrop=false;
         }
         // A straight run with nothing in it.
@@ -383,7 +383,7 @@ namespace Amherst
             ok[0]=started&&m10State==M10.Ground&&m10Resets==resets&&!Move10House(player,0)
                 &&(player-spot.centre).magnitude<.6f&&Move10Legal(player,m10Y);
             if(!ok[0]){
-                string reason=m10Refusals>refusals?m10Why:"none";
+                string reason=m10Refusals>refusals||m10Jumps>jumps?m10Why:"none";
                 Debug.Log(Move10F($"AMHERST move10 climb detail started={started} jump={m10Jumps>jumps} refusal={reason} state={m10State} resets={m10Resets-resets} targetError={(player-spot.centre).magnitude:F3} house={Move10House(player,0)} legal={Move10Legal(player,m10Y)}"));
             }
         }
@@ -425,10 +425,11 @@ namespace Amherst
                 Move10Gather(back,6);
                 if(town.Blocked(back,.3f)||Move10Run(back,s.dir,3.4f)<3.2f)continue;
                 Move10Put(back,Heading(s.dir));yield return Move10Frames(4);
-                autoTried++;int v=m10Vaults+m10Mantles;
+                m10Why="no collision";autoTried++;int v=m10Vaults+m10Mantles;
                 m10InDir=s.dir;m10InRun=true;
                 for(int i=0;i<60&&m10Vaults+m10Mantles==v;i++)yield return null;
                 if(m10Vaults+m10Mantles>v)autos++;
+                else Debug.Log(Move10F($"AMHERST auto climb miss {s.source} at {s.start} reason={m10Why} speed={m10Speed:F2} remaining={Vector2.Dot(s.start-player,s.dir):F2}"));
                 m10InDir=default;m10InRun=false;
                 yield return Move10Frames(60);
             }

@@ -461,12 +461,13 @@ namespace Amherst
                 if(lean!=0)rig.spine.rotation=Quaternion.AngleAxis(lean,root.right)*rig.spine.rotation;
                 if(nearFeet277){
                     var step277=s.edge48!=null?(move?Step20.Start:Step20.Stop):move?Step20.Move:Step20.Rest;
+                    int previous277=s.motion277.key;
                     s.motion277.Ground(this,rig,root,ref s.gait,step277,speed,dt,clock,follow?s.Move277Copy.low:0,
                         !speech59&&action==0&&limp==null,fresh?0:rise277,delta,speed>2.4f||follow&&s.Move277Copy.fast);
                     s.body??=new Folk9Body(folk9Library,rig.person.female?1:0,root,rig.named);
                     s.anim128Guest??=new Anim128Motion();
-                    bool step131Settle=move?s.edge48!=null:s.edge48==null;
-                    s.gait.contact=s.anim128Guest.Apply(s.body,100+s.key48+s.motion277.key,fade59,dt,s.gait.contact,step131Settle);
+                    bool step131Settle=previous277!=s.motion277.key||(move?s.edge48!=null:s.edge48==null);
+                    s.gait.contact=s.anim128Guest.Apply(s.body,100+s.key48+s.motion277.key,fade59,dt,s.gait.contact,step131Settle,rig.idle133?.Move277Visible);
                     Fix132WristStep(rig,"Anim128Motion");
                 }
                 if(guest)PlantFeet(rig,dt,true);

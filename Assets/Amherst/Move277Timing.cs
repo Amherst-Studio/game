@@ -46,7 +46,7 @@ namespace Amherst
             var section=town.Move277Section switch{
                 1=>"lot/campus",2=>"barriers",3=>"tile/bridge",4=>"footprints",_=>"none"
             };
-            UnityEngine.Debug.Log(Move10F($"anim277 slow step motor={Move10Ms(Move277MotorCost):F4}ms longest block section={section} {Move10Ms(town.Move277Sections):F4}ms"));
+            UnityEngine.Debug.Log(Move10F($"anim277 slow step index={m10CostCount} part={door149Current.part} cost={Move10Ms(door149Current.ticks):F4}ms motor={Move10Ms(Move277MotorCost):F4}ms longest block section={section} {Move10Ms(town.Move277Sections):F4}ms"));
         }
     }
 #endif

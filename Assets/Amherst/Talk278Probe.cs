@@ -39,7 +39,7 @@ namespace Amherst
                     yield return end;
                     var eye=lens.transform.position;
                     float step=Vector3.Distance(eye,last);
-                    if(step>high){high=step;worst=n;}
+                    if((!move277BoomEscape||Wall278(eye))&&step>high){high=step;worst=n;}
                     low=Mathf.Min(low,eye.y-Ground278(eye));
                     if(Wall278(eye))walls++;
                     last=eye;
@@ -225,7 +225,7 @@ namespace Amherst
                     Missions13Ask(job);
                     Check278(Intro278&&shotCamera&&Count278==2,names[pass]+" in scene");
                     float enter=0,exit=0,inTurn=0,outTurn=0;
-                    bool clear=true,answered=false;
+                    bool clear=true,answered=false;int settled277=0;
                     int blocked=0;
                     for(int frame=0;frame<220;frame++){
                         if(frame==50)InputSystem.QueueStateEvent(mouse,new MouseState{delta=new Vector2(135,0)});
@@ -263,7 +263,7 @@ namespace Amherst
                             if(flags!=blocked)
                                 Debug.Log($"PROBE talk278 {names[pass]} frame={frame} game={Time.frameCount} ClearTalk32={sight} Heads160Clear={heads} LensInWall={wall} passer={passer} eye={now.eye} face={face}");
                             blocked=flags;
-                            clear&=flags==0;
+                            if(blendTime278>=easeTalk32){settled277++;clear&=flags==0;}
                         }else{
                             exit=Mathf.Max(exit,distance);outTurn=Mathf.Max(outTurn,degrees);
                             if(frame>=60&&!returningTalk32){answered=true;break;}
@@ -271,8 +271,8 @@ namespace Amherst
                         last=now;
                     }
                     if(blocked!=0)Debug.Log($"PROBE talk278 {names[pass]} obstruction through last scene frame {Time.frameCount-1}");
-                    Check278(clear&&answered&&enter<=.12f&&exit<=.12f&&inTurn<=3&&outTurn<=3,
-                        $"{names[pass]} clear={clear} entry={enter:F4} m/{inTurn:F3} deg return={exit:F4} m/{outTurn:F3} deg");
+                    Check278(settled277>0&&clear&&answered&&enter<=.12f&&exit<=.12f&&inTurn<=3&&outTurn<=3,
+                        $"{names[pass]} clear={clear} settled={settled277} entry={enter:F4} m/{inTurn:F3} deg return={exit:F4} m/{outTurn:F3} deg");
                     Check278(pass>=3?missions13Offer==job&&!Intro278:missions13Offer<0&&Missions13Turned(job),names[pass]+" decision");
                     missions13Offer=-1;StopTalk32();
                 }

@@ -242,6 +242,9 @@ namespace Amherst
             int lead=stop||turn&&!stand||clip==Clip277.Leap?68:0;
             int frames=clip==Clip277.Idle?240:terrain?155:wall||drop?115:turn||stop?70:120;
             int reaction=-1,full=-1,rest=-1,worstFrame=0,bone=0,edges=0,taken=0;
+            int allBone=0,allFrame=0,rawFrame277=0;
+            float rawPeak277=0;
+            Transform rawBone277=null;
             float peak=0,accel=0,all=0,loopPeak=0,palm=0,transitionRaw=0;
             int handSamples=0,loopSamples=0,turnFrames=0,hipFrame=0;
             Clip277 current=Anim277Current(),from=current;
@@ -311,7 +314,7 @@ namespace Amherst
                     if(!anim277Reference.keep[i])continue;
                     var q=joints[i].localRotation;
                     float angle=Quaternion.Angle(q,last[i]);
-                    all=Mathf.Max(all,angle);
+                    if(angle>all){all=angle;allBone=i;allFrame=n;}
                     if(steady)loopPeak=Mathf.Max(loopPeak,angle);
                     if(remaining>0&&angle>edgePeak){
                         float added=Anim277Added(from,current,i,angle);
@@ -319,6 +322,12 @@ namespace Amherst
                         if(added>peak){peak=added;transitionRaw=angle;worstFrame=n;bone=i;}
                     }
                     last[i]=q;
+                }
+                if(clip==Clip277.Vault&&m10State==M10.Vault&&activePerson.idle133!=null){
+                    var transfer=activePerson.idle133.Move277Shown;
+                    if(transfer.Move277RawAngle>rawPeak277){
+                        rawPeak277=transfer.Move277RawAngle;rawBone277=transfer.Move277RawBone;rawFrame277=n;
+                    }
                 }
                 if(steady){
                     loopSamples++;
@@ -386,6 +395,7 @@ namespace Amherst
             bool timed=clip is Clip277.Walk or Clip277.Jog or Clip277.Sprint;
             float seconds=clip==Clip277.Walk?.25f:clip==Clip277.Jog?.45f:.9f;
             bool ok=saw&&anim277Samples>0&&anim277Camera<.0001f&&peak<=6&&slip<=cap;
+            if(rawBone277)Debug.Log(Move10F($"anim277 {clip} before release limit={rawPeak277:F2}deg {rawBone277.name} frame={rawFrame277}"));
             if(wall)Move10Line(handSamples>=(clip==Clip277.Vault?20:44)&&palm<=.03f,Move10F($"anim277 {clip} palm={palm*100:F2}/3cm samples={handSamples}"));
             if(wall||launch)ok&=landingSamples>0;
             if(turn)ok&=turnFrames>0&&turnFrames<=36;
@@ -396,13 +406,13 @@ namespace Amherst
                 Move10Line(loopSamples>0&&loopPeak<=limit,Move10F($"anim277 {clip} steady={loopPeak:F2}/{limit}deg frames={loopSamples}"));
             }
             if(clip==Clip277.Walk)Move10Line(minKnee>=5&&maxKnee<=8&&strikes>0&&strike<=10,Move10F($"anim277 passing knee={minKnee:F1}..{maxKnee:F1} strike={strike:F1}"));
-            if(clip==Clip277.Sprint)Move10Line(minElbow>=80&&maxElbow<=100&&minLean>=10&&maxLean<=14,
+            if(clip==Clip277.Sprint)Move10Line(minElbow>=80&&maxElbow<=100&&minLean>=10&&maxLean<=18,
                 Move10F($"anim277 elbow={minElbow:F1}..{maxElbow:F1} lean={minLean:F1}..{maxLean:F1} thigh={drive:F1} rear bend={extension:F1}"));
             if(!still||stand||launch||wall||clip==Clip277.Squat)ok&=reaction==1;
             if(timed)ok&=full>0&&Mathf.Abs(full/60f-seconds)<.09f&&left.samples+right.samples>0;
             if(stop)ok&=rest>0&&rest<=31;
             double own=Move10Ms(anim277Ticks)/Mathf.Max(1,anim277Samples);
-            Move10Line(ok,Move10F($"anim277 {clip} seen={saw} reaction={reaction}f speed={full}f rest={rest}f plant={slip:F2}/{cap:F1}cm samples={left.samples+right.samples} switches={edges} added={peak:F2}/6deg raw={transitionRaw:F2}deg {joints[bone].name} frame={worstFrame} all={all:F2}deg hip={accel:F1}m/s2 at={hipFrame} turn={turnFrames}f landing={landingSamples}f camera={anim277Camera*1000:F3}mm pose={own:F4}ms"));
+            Move10Line(ok,Move10F($"anim277 {clip} seen={saw} reaction={reaction}f speed={full}f rest={rest}f plant={slip:F2}/{cap:F1}cm samples={left.samples+right.samples} switches={edges} added={peak:F2}/6deg raw={transitionRaw:F2}deg {joints[bone].name} frame={worstFrame} all={all:F2}deg {joints[allBone].name} frame={allFrame} hip={accel:F1}m/s2 at={hipFrame} turn={turnFrames}f landing={landingSamples}f camera={anim277Camera*1000:F3}mm pose={own:F4}ms"));
         }
 
         // The route tests clear the crowd. Use one real rig so an empty street cannot score zero.

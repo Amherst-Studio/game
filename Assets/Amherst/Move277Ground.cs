@@ -39,12 +39,17 @@ namespace Amherst
         float Move277CandidateY;
         int Move277Escape;
 
-        // A safe return spot can wait. Check one eighth-meter segment per frame.
+        // Keep the same search cadence across render rates.
         void Move277Safe(float dt){
-            m10SafeWait+=dt;
+            m10SafeWait+=Mathf.Max(0,dt)*60;
+            while(m10SafeWait>=(Move277Escape==0?18:1)){
+                m10SafeWait-=Move277Escape==0?18:1;
+                Move277SafeSegment();
+            }
+        }
+
+        void Move277SafeSegment(){
             if(Move277Escape==0){
-                if(m10SafeWait<=.3f)return;
-                m10SafeWait=0;
                 if(Mathf.Abs(m10Y-Move10Base(player))>=.12f||Move10Blocked(player,M10Radius)||
                     Move10House(player,.2f)||Swim21Immersion()>=.05f)return;
                 Move277Candidate=Move277Checked=player;

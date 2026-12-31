@@ -20,7 +20,7 @@ namespace Amherst {
         // Mono compiles callees separately. Keep the first foot solve off the exit frame.
         void Perf132Feet(){
             Move10Compile56((Action<Folk9Library.Set,Folk9Pose,float>)Move10OverStride);
-            Move10Compile56((Func<Folk9Body,int,float,float,byte,bool,byte>)anim128Player.Apply);
+            Move10Compile56((Func<Folk9Body,int,float,float,byte,bool,Anim128Motion,byte>)anim128Player.Apply);
             Move10Compile56((Func<CastRig,Transform,Quaternion>)anim128Player.Step131Stance);
             Move10Compile56((Perf132Goal)anim128Player.Step131Goal);
             Move10Compile56((Perf132Turn)anim128Player.Step131Rotation);

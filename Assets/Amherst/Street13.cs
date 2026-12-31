@@ -461,6 +461,7 @@ namespace Amherst
                     StreetPay(-lost,"clinic");
                     if(m10Doll!=null)Restore80(m10Doll);
                     Street13Wake(Street13Nearest(street13Clinics));
+                    Move277Reset(respawn:true);
                     street13Health=Street13MaxHealth;
                 }else{
                     StreetPay(-Heat21Fine(Street13ArrestPerStar*Mathf.Max(1,street13Stars)),"fine");

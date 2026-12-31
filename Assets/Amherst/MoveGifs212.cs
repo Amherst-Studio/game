@@ -79,7 +79,8 @@ namespace Amherst
             for(slot=0;slot<12;slot++){
                 var f=FolkMake(slot,at,Heading(-way));
                 if((f.wear&Child22)==0&&Move277Near(f)&&f.act==Doing.None){
-                    f.state=FolkState.Standing;
+                    // An unpaired pedestrian leaves immediately without a waiting visit.
+                    f.state=FolkState.Standing;f.visit71=-1;f.want=f.heading;
                     f.think=f.clock=8;f.pace=0;f.vel=default;
                     return f;
                 }
@@ -182,6 +183,7 @@ namespace Amherst
                 bool action=sprint?walked&&jogged&&full:turn?full&&reversed&&Vector2.Dot(m10Vel,reverse)>M10JogSpeed:
                     stop?full&&m10Vel.magnitude<.05f:bump?caught&&reacted&&recovered&&adult.alive&&adult.rag==null:
                     cleared&&m10Vaults==vaults+1&&m10State==M10.Ground&&Vector2.Dot(player-m10Block.c,way)>0;
+                if(bump&&!action)result.failure??=$"bump caught={caught} reacted={reacted} recoil={recovered} alive={adult.alive} down={adult.rag!=null}";
                 if(!action||resets!=m10Resets||traveler!=0)result.failure??=$"{name} action incomplete";
                 m10InDir=default;m10InRun=m10InJog=false;
                 yield return take.Save(path,count);

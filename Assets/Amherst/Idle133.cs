@@ -22,7 +22,8 @@ namespace Amherst
         // so a new reach starts at the wrist the player saw, even halfway through a swap.
         sealed class Idle133Motion {
             readonly Anim128Motion motion=new();
-            readonly Move277Transfer Move277Shown;
+            internal Anim128Motion Move277Visible=>frame==Time.frameCount-1?motion:null;
+            internal readonly Move277Transfer Move277Shown;
             bool Move277Direct,Move277Exit;
             readonly Homecoming Move277Game;
             Vector2 Move277MapAt;
@@ -72,8 +73,9 @@ namespace Amherst
                 // Record the solved vault for landing. A toe speed limit would pull the palm off the wall.
                 bool tree=action==Idle133Action.Chop&&Axe146TreeFrame==Time.frameCount;
                 bool reach=action is Idle133Action.Door or Idle133Action.Pickup;
-                bool cut=frame!=Time.frameCount-1||dt>.25f||(at-rootAt).sqrMagnitude>16||
-                    sampleOnly&&rig==Move277Game.activePerson&&Move277Game.Vault144Plant;
+                bool wall=sampleOnly&&rig==Move277Game.activePerson&&
+                    Move277Game.m10State is M10.Vault or M10.Mantle;
+                bool cut=frame!=Time.frameCount-1||dt>.25f||(at-rootAt).sqrMagnitude>16||wall;
                 // Leaving a direct sample can keep the Free action key, including the last swimming stroke.
                 bool returning=!sampleOnly&&Move277Direct;
                 bool placed=sampleOnly||Move277Direct;
@@ -144,7 +146,10 @@ namespace Amherst
                     Plant(rig.right,entryRight,0,1);
                 }
                 bool bounded=placed||blend||action!=Idle133Action.Free;
-                bool full=placed||(whole||Move277Exit)&&blend||Move277Whole(action);
+                // The motor already blended the landing and pinned the feet in world space.
+                bool ground=action==Idle133Action.Free&&Move277Game.Move10Active&&
+                    (Move277Game.m10State==M10.Ground||Move277Game.Move10Running)&&!whole;
+                bool full=!ground&&(placed||(whole||Move277Exit)&&blend||Move277Whole(action));
                 var delta=Move277Game.player-Move277MapAt;
                 Move277MapAt=Move277Game.player;
                 // A step off a ledge can run straight on. A change of reference pose is not a step.
@@ -152,7 +157,12 @@ namespace Amherst
                     delta.sqrMagnitude<=dt*dt*81;
                 var stride=forward?new Vector3(delta.x,0,-delta.y):default;
                 // Bound wrist travel on approach, then leave the solved contact alone.
-                bool limited=Move277Shown.Apply(cut||tree||reach&&Door149Contact,bounded,full,mount,dt,stride);
+                bool vault=wall&&Move277Game.Vault144Plant;
+                float phase=vault?Move277Game.m10Time/Move277Game.m10Length:0;
+                bool loaded=vault&&phase>=.22f&&phase<=.60f;
+                bool settle=ground&&rig==Move277Game.activePerson&&Move277Game.step20==Step20.Rest;
+                bool limited=Move277Shown.Apply(cut||tree||reach&&Door149Contact,bounded,full,mount,dt,stride,
+                    ground,vault,loaded,settle);
                 if(blend||limited)motion.Idle133Record();
                 rootAt=at;rootTurn=turn;last=action;
                 left=rig.left.ankle.position;right=rig.right.ankle.position;

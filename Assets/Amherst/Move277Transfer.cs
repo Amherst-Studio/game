@@ -13,7 +13,7 @@ namespace Amherst
                 internal Transform bone;
                 internal Vector3 old,goal;
                 internal Quaternion from,to;
-                internal bool lower,distal;
+                internal bool lower,distal,vaultArm277;
             }
 
             readonly Joint[] joints;
@@ -44,6 +44,7 @@ namespace Amherst
                 Add(rig,bone.parent);
                 joints[count++]=new Joint{
                     bone=bone,lower=!bone.IsChildOf(rig.spine),
+                    vaultArm277=rig.right.wrist.IsChildOf(bone),
                     distal=bone!=rig.left.wrist&&bone!=rig.right.wrist&&
                         (bone.IsChildOf(rig.left.wrist)||bone.IsChildOf(rig.right.wrist))
                 };
@@ -55,12 +56,16 @@ namespace Amherst
                 return Mathf.Sqrt(distance);
             }
 
+#if AMHERST_TESTS
+            internal Transform Move277RawBone {get;private set;}
+            internal float Move277RawAngle {get;private set;}
+#endif
             internal bool Returning=>pending&&moveRoot;
 
-            internal bool Apply(bool cut,bool active,bool whole,bool attached,float dt,Vector3 stride=default){
+            internal bool Apply(bool cut,bool active,bool whole,bool attached,float dt,Vector3 stride=default,bool ground=false,bool vault277=false,bool loaded277=false,bool settle277=false){
                 // Never restrain a moving vehicle or the player's normal stride.
                 bool sweep=!cut&&(active||pending);
-                bool full=whole||pending&&moveRoot;
+                bool full=whole||!ground&&pending&&moveRoot;
                 bool changed=false;
                 var at=root.position;
                 var turn=root.rotation;
@@ -110,7 +115,27 @@ namespace Amherst
                         changed=true;
                     }
                 }
-                pending=changed;
+                // Follow the displayed limb through release without pulling on a loaded palm.
+#if AMHERST_TESTS
+                Move277RawAngle=0;
+#endif
+                if(vault277||!cut&&ground&&settle277){
+                    for(int i=0;i<count;i++){
+                        ref var j=ref joints[i];
+                        if(!vault277&&(j.lower||j.distal))continue;
+                        var goal=j.bone.localRotation;
+                        float angle=Quaternion.Angle(j.from,goal);
+#if AMHERST_TESTS
+                        if(angle>Move277RawAngle){Move277RawAngle=angle;Move277RawBone=j.bone;}
+#endif
+                        if(loaded277&&j.vaultArm277)continue;
+                        float degrees=vault277?1440:330;
+                        if(angle<=degrees*dt)continue;
+                        j.bone.localRotation=Quaternion.RotateTowards(j.from,goal,degrees*dt);
+                        changed=true;
+                    }
+                }
+                pending=changed&&!vault277;
                 moveRoot=full&&changed;
                 root.GetPositionAndRotation(out origin,out facing);
                 carrier=root.parent;

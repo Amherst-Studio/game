@@ -41,6 +41,11 @@ namespace Amherst
             var r=Move277Wrist(rig.right,Move277ClimbPoint(rig,edge,forward,1),forward,out var right);
             Move10Draw(rig,rig.left,l,w,float.PositiveInfinity);
             Move10Draw(rig,rig.right,r,w,float.PositiveInfinity);
+            // Recheck both reaches after the second shoulder moved the torso.
+            if(w>=.999f){
+                Move10Draw(rig,rig.left,l,1,float.PositiveInfinity);
+                Move10Draw(rig,rig.right,r,1,float.PositiveInfinity);
+            }
             Move277Press(rig.left,l,left,forward,w);
             Move277Press(rig.right,r,right,forward,w);
         }
