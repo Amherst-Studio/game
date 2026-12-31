@@ -1320,7 +1320,7 @@ namespace Amherst
         internal static bool Events16Offers=>events16Live!=null&&events16Live.events16LiveOn&&(events16Live.events16Near.Length>0||events16Live.Events16Asking);
         internal bool Events16Asking=>events16LiveOn&&(events16Kind==Events16Visitor&&events16Phase==2||Events20IsAsking());
         internal bool Local278=>coop29Mirror<0;
-        internal int Speaker278=>Mathf.Max(0,Face127Role());
+        internal int Speaker278=>Mathf.Max(0,Face127Role(out _));
         internal string Question278=>Events16Asking&&events16AskQ.Length>0&&
             events16Game!=null?events16AskQ:null;
         internal string Option278(int row)=>row==0?events16Ask0:row==1?events16Ask1:events16Ask2;
