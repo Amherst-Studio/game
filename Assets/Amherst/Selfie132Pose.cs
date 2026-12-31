@@ -144,7 +144,7 @@ namespace Amherst
             float drop=Mathf.Min(mounted?.105f:.19f,distance*.16f);
             var direction=Vector3.Lerp(eyes,focus,Mathf.Clamp01(distance)) - up*drop - selfie132Eye;
             selfie132Camera.transform.SetPositionAndRotation(selfie132Eye,Quaternion.LookRotation(direction,up));
-            selfie132Camera.fieldOfView=mounted?82:Mathf.Lerp(80,60,Mathf.InverseLerp(.3f,1,distance));
+            selfie132Camera.fieldOfView=mounted?Neighborhood.Selfie141Widest:Mathf.Lerp(80,60,Mathf.InverseLerp(.3f,1,distance));
             return true;
         }
     }

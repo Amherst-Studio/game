@@ -198,9 +198,12 @@ namespace Amherst
             selfie141Consumed=false;
         }
         // Spread block and grove scanning over frames before the next picture is due.
-        internal void Selfie141Prepare(Camera cam){
+        // The view widens when a wall draws the phone in, so always prepare for the widest one. Drawing tests the real one.
+        internal const float Selfie141Widest=82;
+        internal void Selfie141Prepare(Camera cam,float angle=Selfie141Widest){
             if(selfie141Consumed){
-                GeometryUtility.CalculateFrustumPlanes(cam,selfie141Planes);
+                GeometryUtility.CalculateFrustumPlanes(
+                    Matrix4x4.Perspective(angle,cam.aspect,cam.nearClipPlane,cam.farClipPlane)*cam.worldToCameraMatrix,selfie141Planes);
                 Selfie141Reset(cam.transform.position,cam.transform.forward,selfie141Planes,18f);
             }else if(selfie141Cursor>=Selfie141Ring.Length)return;
             Selfie141Scan(5,140f,232f);
@@ -209,6 +212,9 @@ namespace Amherst
             selfie141Cursor=selfie141Mask=selfie141CarCount=selfie141TreeCount=0;
             selfie141Consumed=true;
         }
+        // 3 degrees are 12 m at the last trees: with the 6 m step they fit the 18 m margin.
+        bool Selfie141Stale(Vector3 eye,Vector3 forward)=>selfie141Cursor==0||(eye-selfie141Origin).sqrMagnitude>6*6||
+            Vector3.Dot(forward,selfie141Forward)<.9985f;
         void Selfie141Scan(int steps,float carRange,float treeRange){
             float carLimit=carRange*carRange,treeLimit=treeRange*treeRange;
             int end=Math.Min(selfie141Cursor+steps,Selfie141Ring.Length);
@@ -255,9 +261,7 @@ namespace Amherst
                 if(!c.own)
                     fleet.Selfie141Car(street,planes,c.type,c.paint,c.pose,c.parked?0:c.braking?2:1,true);
             }
-            bool stale=selfie141Cursor==0||(street.eye-selfie141Origin).sqrMagnitude>6*6||
-                Vector3.Dot(street.forward,selfie141Forward)<.9985f; // 3 degrees are 12 m at the last trees: with the 6 m step they fit the 18 m margin
-            if(stale){
+            if(Selfie141Stale(street.eye,street.forward)){
                 Selfie141Reset(street.eye,street.forward,street.planes,0);
                 Selfie141Scan(Selfie141Ring.Length,125f,215f);
             }else if(selfie141Cursor<Selfie141Ring.Length){
