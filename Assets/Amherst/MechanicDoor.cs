@@ -120,9 +120,9 @@ namespace Amherst
                 shell.gameObject.AddComponent<MeshRenderer>().sharedMaterial=finish;
             }
             internal void Dispose(){
-                Object.Destroy(panel);
+                if(panel)Object.Destroy(panel);
                 if(annex)Object.Destroy(annex);
-                Object.Destroy(root.gameObject);
+                if(root)Object.Destroy(root.gameObject);
             }
         }
         MechanicDoor serviceDoor;
