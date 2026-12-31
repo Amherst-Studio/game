@@ -50,10 +50,10 @@ namespace Amherst
                 if(dealer128Selling)Dealer128Sell(true);
                 else Deal78(buying85,slot);
             }
-            else Tell("The lot is full. Try again in a moment.",3);
+            else Tell(slot==Dealer128Refused?"The sale was refused. Pick the car again.":"The lot is full. Try again in a moment.",3);
         }
         // Choice nine has no delivery. A standalone sale still needs the host's approval.
-        const int Dealer128Sale=9;
+        const int Dealer128Sale=9,Dealer128Refused=1;
         bool Dealer128Ask(bool buy,bool sell){
             if(coop29Pending[Coop29Bay85].open)return false;
             requested85=Coop16Now;model85=choice78;finish85=finish78;buying85=buy;dealer128Selling=sell;waiting85=true;
@@ -61,7 +61,7 @@ namespace Amherst
             bool release=coop16Client&&(buy||sell)&&trade124>0;
             if(release)
                 Dealer128Send(Slot124(ModelAt78(trade124)),Dealer128Release,unchecked((byte)(coop29Seq[Coop29Bay85]+1)));
-            if(Coop29Ask(Coop29Bay85,dealer124*10+(sell?Dealer128Sale:choice78),finish78,player,buy?1:0,BayReply85))return true;
+            if(Coop29Ask(Coop29Bay85,dealer124*10+(sell?Dealer128Sale:choice78),finish78,player,buy?1:0,BayReply85,sell?0:Id124(choice78)))return true;
             // A rate-limited request must never lend its trade to the next purchase.
             if(release)unchecked{coop29Seq[Coop29Bay85]++;}
             waiting85=false;
@@ -99,7 +99,9 @@ namespace Amherst
                         !sell&&(uint)(kind%10)>=shop.count+(dealer==0?3:0)||request.sub==Coop29Stock85&&(uint)kind>=3||
                         (uint)index>=6||!mine&&(peer.flags&(F16Walking|F16Down|F16Riding))!=F16Walking)return;
                     if(request.sub==Coop29Bay85){
-                        if(!mine&&!Dealer128Approve(peer,dealer,kind%10,index,request.seq,request.value==1,sell))return;
+                        if(!mine&&!Dealer128Approve(peer,dealer,kind%10,request.cars128Id,index,request.seq,request.value==1,sell)){
+                            value=Dealer128Refused;return;
+                        }
                         if(sell){yes=true;return;}
                         int slot=FreeBay85(seat,dealer);
                         if(slot<0){peer.dealer128Grant=default;return;}

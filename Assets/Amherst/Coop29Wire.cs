@@ -437,6 +437,7 @@ namespace Amherst
                 else{w.Byte(kind);w.U16(index);w.Fixed32(Coop29Coord(x),100);w.Fixed32(Coop29Coord(y),100);}
                 w.I32(value);
                 if(!answer&&sub==Coop29LeaveCar&&kind==3&&cars128Id!=0)w.I32(cars128Id);
+                if(!answer&&sub==Coop29Bay85)w.Byte(cars128Id);      // the model the buyer sees
             }
             public bool Read(Net16Reader r){
                 this=default;int op=r.Byte();answer=op==1;seat=r.Byte();sub=r.Byte();seq=r.Byte();serial=r.Byte();
@@ -444,6 +445,7 @@ namespace Amherst
                 else{kind=r.Byte();index=r.U16();x=Coop29Coord(r);y=Coop29Coord(r);}
                 value=r.I32();
                 if(!answer&&sub==Coop29LeaveCar&&kind==3&&r.Left==4)cars128Id=r.I32();
+                if(!answer&&sub==Coop29Bay85)cars128Id=r.Byte();
                 if(answer&&yes){
                     if(sub==Coop29Sleep85&&value!=0||sub==Coop29Bay85&&(uint)value>=3||sub==Coop29Skip85&&(uint)value>=256||sub>=Coop29Stock85&&sub<Coop29Skip85&&value!=0)return r.Ok=false;
                     if(sub==Coop29TakeCar&&(!Coop29Fleet(value&65535)||(uint)value>>16>=Coop29Item.BuildCount)||sub==Coop29Pickup&&(uint)value>65535)return r.Ok=false;

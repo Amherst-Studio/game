@@ -107,6 +107,7 @@ namespace Amherst
             bool host=Valley.Has("-coop16Host");
             if(Valley.Has("-pull94Probe")){yield return Pair94(host);yield break;}
             if(Valley.Has("-mailPairProbe")){yield return MailPair22(host);yield break;}
+            if(Valley.Has("-deal128Pair")){yield return Deal128Pair(host);yield break;}
             if(Valley.Has("-odd84Probe")){yield return PairOdd84(host);yield break;}
             if(Valley.Has("-wreck31Probe")){yield return Wreck31Pair(host);yield break;}
             StartCoroutine(coop16Duo>0?Coop16ProbeDuo():host?Coop16ProbeHost():Coop16ProbeGuest());
