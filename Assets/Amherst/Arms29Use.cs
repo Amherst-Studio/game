@@ -156,6 +156,7 @@ namespace Amherst
         }
         // Held while aiming. From the hip the mouse fires on a click, so that a drag still turns the view.
         bool Guns27Trigger(){
+            if(AnswerPress278){guns27Clicking=false;return false;}
             if(guns27Aiming)return Guns27Input(Cmd.Fire,Cmd.PadFire,false);
             if(!GameOwnsInput||testing&&!guns27Raw)return false;
             if(Actions.Held(Cmd.PadFire))return true;

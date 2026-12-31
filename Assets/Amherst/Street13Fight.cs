@@ -119,7 +119,7 @@ namespace Amherst
         bool WheelAllowed70=>page==0&&!typing&&i5aEditing==null&&!window16&&!coop16Menu&&!up14&&!cleanFrame
             &&!openingOn&&!Switch30Mask&&!Actions.Blocked&&!Pad16.OverMenu&&!(Pad16.On&&Pad16.Host.pad16Wheel);
         bool Street13PunchPressed(){
-            if(!GameOwnsInput||Hoops21Host.Hoops21Owns){street13Pressed=false;return false;}
+            if(AnswerPress278||!GameOwnsInput||Hoops21Host.Hoops21Owns){street13Pressed=false;return false;}
             if(testing)return castTaps.Contains(Key.Z);
             if(Pad16.Punch||Actions.Tap(Cmd.Punch)&&!Valley.Testing)return true;
             return Street13Clicked(ref street13Pressed,ref street13PressAt,ref street13PressPoint);

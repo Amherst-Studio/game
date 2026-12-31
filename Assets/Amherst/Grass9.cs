@@ -38,6 +38,7 @@ namespace Amherst {
             if(c.b>c.r*1.65f||RiverOpening(p)||Data.lakes.Nearby(cell)&&Data.lakes.Distance(p)>-.6f||Data.lake27!=null&&Data.lake27.Bare(p))return false;
             if(YardPaved(tile,p,local,margin,road)||YardHouse(p,margin+.02f))return false;
             if(host!=null&&host.Shelter28Covers(p,margin+.45f))return false;     // no grass or ferns up through its floor
+            if(Homecoming.DealerLot330(p,margin)==2)return false;               // nothing grows under display cars, bays or counter
             foreach(var t in nearTrunks)if((t.p-p).sqrMagnitude<t.girth*t.girth)return false;
             // Never within a road's width, whatever the page paints there.
             if(road){var near=Data.Nearest(tile,p);if(near.distance<near.width+Mathf.Max(margin,.14f)+.08f)return false;}
@@ -52,6 +53,8 @@ namespace Amherst {
         float Verge17(WorldData.Tile tile,Vector2 p){var near=Data.Nearest(tile,p);return near.distance-near.width;}
         // Which of the four looks belongs at a point.
         int Grass9Kind(WorldData.Tile tile,Vector2 p,bool road,bool homely,bool open){
+            // Keep dealer lots mown even where the land cover reads meadow, woods or scrub.
+            if(Homecoming.DealerLot330(p)!=0)return Grass9Mown;
             Color32 c=tile.At(p);
             if(c.a==9||c.a==10||c.a==13)return homely?Grass9Mown:Grass9Woods;
             if(c.a==12||c.a==14)return Grass9Verge;

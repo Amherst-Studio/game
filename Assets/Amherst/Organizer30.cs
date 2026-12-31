@@ -60,26 +60,38 @@ namespace Amherst
                     Choice=!g.walking&&Rally21.Is(g.Body21)?0:Rally21.Vetta-Rally21.Pippin+1;
                     Timed=false;StagePick=-1;SaidLeft=0;Now=State.Card;CardStamp++;
                     Entry();
+                    g.marked278=g.stick278=0;
+                    var p=people[Marge30];
+                    if(p?.rig!=null)g.Open278(Desk278,p.rig,p.root.position);
                 }
                 return true;
             }
 
+            internal string Option278(int row)=>row switch {
+                0=>StagePick>=0?"Mode    Stage":Timed?"Mode    Timed laps":"Mode    Live race",
+                1=>StagePick>=0?Rally21.Stages[StagePick].name:Choice==0?"Your own car":Rally21.Cars[Choice-1].name,
+                2=>StagePick>=0?"Get directions":"Start",
+                _=>"Not now"
+            };
+
             void Organizer30Card(){
-                if(!Near30()||arrivedWalking!=g.walking||!Organizer30Allowed()||g.Card21(Cmd.LeaveRace)){
+                int choice278=g.Pick278(4);
+                if(!Near30()||arrivedWalking!=g.walking||!Organizer30Allowed()||g.Card21(Cmd.LeaveRace)||choice278==3){
                     Now=State.Idle;return;
                 }
-                if(g.Card21(Cmd.SignalRight)){
+                if(choice278==0||g.Card21(Cmd.SignalRight)){
                     if(StagePick>=0)StagePick=-1;
                     else if(Timed){Timed=false;StagePick=0;}
                     else Timed=true;
                     CardStamp++;
                 }
-                if(g.Card21(Cmd.SignalLeft)){
+                if(choice278==1||g.Card21(Cmd.SignalLeft)){
                     if(StagePick>=0)StagePick=(StagePick+1)%Rally21.Stages.Length;
                     else {Choice=(Choice+1)%4;if(Choice==0&&g.walking)Choice=1;}
                     CardStamp++;
                 }
-                if(!g.Card21(Cmd.Interact))return;
+                if(choice278!=2&&!g.Card21(Cmd.Interact))return;
+                if(g.introShotIndex==Desk278)g.IntroShotEnd();
                 if(StagePick<0){Act(1);return;}
                 var stage=Rally21.Stages[StagePick];
                 g.previewPin=g.pin=g.data.Pin(stage.Point(stage.start),stage.name);
@@ -175,17 +187,6 @@ namespace Amherst
                 string talk=Pad16.UsingPad?(g.walking?Pad16.Text("{Talk}"):Pad16.Text("{Horn}")):Pad16.Text("{Interact}");
                 said.text=talk+"   Talk to the race organizer";
             }
-            string Organizer30Keys(){
-                string option=e.StagePick>=0?"stage":"car",accept=e.StagePick>=0?"guide":"start";
-                if(Pad16.UsingPad){
-                    string mode=g.walking?Pad16.Text("{Sprint}"):Pad16.Text("{IndicateRight}");
-                    string use=g.walking?Pad16.Text("{Talk}"):Pad16.Text("{Horn}");
-                    return Pad16.Text("{IndicateLeft}")+" "+option+"   "+mode+" mode   "+use+" "+accept+
-                        "   "+Pad16.Text(g.walking?"{Cancel}":"{View}")+" close";
-                }
-                return Pad16.Text("{SignalLeft}")+" "+option+"     "+Pad16.Text("{SignalRight}")+
-                    " mode     "+Pad16.Text("{Interact}")+" "+accept+"     "+Pad16.Text("{LeaveRace}")+" close";
-            }
         }
 
 #if AMHERST_TESTS
@@ -231,7 +232,7 @@ namespace Amherst
             IEnumerator StartRun(bool timed,bool controller){
                 var previous=e.race;
                 yield return Press(Cmd.Interact,controller);
-                Check(e.Hud.CardOnScreen&&Organizer30Open,"card");
+                Check(Organizer30Open&&Count278==4,"organizer choices");
                 if(timed)yield return Press(Cmd.SignalRight,controller);
                 if(walking)yield return Press(Cmd.SignalLeft,controller);
                 else for(int i=0;i<4&&e.Choice!=0;i++)yield return Press(Cmd.SignalLeft,controller);

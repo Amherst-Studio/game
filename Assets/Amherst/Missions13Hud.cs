@@ -24,7 +24,7 @@ namespace Amherst
         int missions13DistanceWas=-1,missions13SecondsWas=-1,missions13CountWas=-1;
         bool missions13Aiming;
         // Offer and cards.
-        string missions13OfferBody="",missions13OfferWho="",missions13Yes="",missions13No="";
+        string missions13OfferWho="",missions13Yes="",missions13No="";
         string missions13CardTitle="",missions13CardTime="",missions13CardMoney="",missions13Unlocks="",missions13Why="";
         int missions13CardStars;
         bool missions13DoneUp;
@@ -69,6 +69,10 @@ namespace Amherst
 
         // ---------------------------------------------------------------- what happens
         void Missions13Said(string who,string text,float seconds){
+            if(coop16ServerOn||Valley.Headless)return;
+            if(missions13SaidLeft>0&&missions13Speaker==who&&missions13Said1==text)return;
+            if(missions13.Now!=null&&Heard278(missions13.Now.Index)&&
+                text==missions13.Now.Texts[missions13.Now.Message])return;
             bool near=who=="The machine";                  // a voice without a body, and never on the phone
 #if AMHERST_TESTS
             // Host and guest each write what their own screen got, so a two-game run shows the finished words.
@@ -78,7 +82,12 @@ namespace Amherst
                 var a=missions13Actors[k];
                 if(a.here&&a.name==who&&(a.aboard||(a.at-player).sqrMagnitude<40*40))near=true;
             }
-            missions13Speaker=who;missions13Said1=text;missions13SaidLeft=Named76(Caller76(who),text,seconds,Valley.CamPos,true);
+#if AMHERST_TESTS
+            if(voices278!=null){voices278.TryGetValue(text,out int count);voices278[text]=count+1;}
+#endif
+            if(missions13SaidLeft>0)Silence278();
+            missions13Speaker=who;missions13Said1=text;
+            missions13SaidLeft=Named76(Caller76(who),text,Mathf.Max(seconds,A13.Engine.Reading(text)),Valley.CamPos,true);
             string shown=who=="Candido Vega"&&Missions13PlayerIsCandido()?"Stunt Candido":who;
             missions13Heading1=near?shown:shown+"   /   on the phone";
         }
@@ -86,16 +95,12 @@ namespace Amherst
         bool Missions13OnJob=>missions13!=null&&missions13.State!=A13.State.Idle;
         void Missions13Sign(string text){missions13SignText=text;missions13SignLeft=2.5f;}
         void Missions13Fade(){missions13FadeLeft=1.2f;}
-        void Missions13OfferText(string body,string who,string yes,string no){
-            Named76(Caller76(who),body,0,Valley.CamPos,true);
-            missions13OfferBody=body;missions13OfferWho=who;missions13Yes=Pad16Hints.Either("{Answer1} ","{Wheel} + {Look}: Answer 1      ")+yes;missions13No=Pad16Hints.Either("{Answer2} ","{Wheel} + {Look}: Answer 2      ")+no;
-        }
         void Missions13GoalChanged(){
             missions13CountWas=-1;
             missions13Kicker=missions13.Now!=null?missions13.Now.Texts[missions13.Now.Title].ToUpperInvariant():"";
         }
         void Missions13ClearCard(){missions13DoneUp=false;missions13CardLines.Clear();missions13Unlocks="";missions13CardMoney="";missions13Why="";}
-        void Missions13FailCard(string why){missions13DoneUp=false;missions13Why=why;}
+        void Missions13FailCard(string why){Silence278();marked278=stick278=0;missions13DoneUp=false;missions13Why=why;}
         void Missions13CardStar(string text){if(!missions13DoneUp)missions13CardLines.Add(text);}
         void Missions13DoneCard(string title,int stars,float seconds){
             missions13DoneUp=true;missions13CardLeft=14;missions13CardTitle=title;missions13CardStars=stars;
@@ -126,8 +131,9 @@ namespace Amherst
                 priorJob74=job;priorStep74=step;
             }
             missions13SaidLeft-=dt;missions13SignLeft-=dt;missions13FadeLeft-=dt;
-            if(missions13DoneUp){missions13CardLeft-=dt;if(missions13CardLeft<=0)missions13DoneUp=false;}
+            if(missions13DoneUp&&!Cine132Active){missions13CardLeft-=dt;if(missions13CardLeft<=0)missions13DoneUp=false;}
             CandidoLate(dt);
+            if(Cine132Active)Cine132Pose(dt);
             if(page!=0||cleanFrame)return;
 
             // The one place to make for.
@@ -182,6 +188,7 @@ namespace Amherst
         }
         partial void MissionsHud(){
             if(missions13==null)return;
+            if(InTalk36){Cine132Hud();return;}
             var e=missions13;
             Missions13SignHud();
             if(!QuestOn84&&!Missions13OnJob&&missions13Offer<0&&!missions13DoneUp&&!RaceBusy23)CandidoHud();
@@ -229,28 +236,16 @@ namespace Amherst
                 Fill(left,top,wide,32,missions13Shade);Fill(left,top,3,32,Gold);
                 Center(missions13SignText,left,top,wide,32,15,Gold,bold);
             }
-            if(InTalk36){
-                var caption=Hud.Layer("caption36");
-                caption.Word(introShotHeading,W*.5f-400,H-128,800,26,16,Mint,"heavy",TextAnchor.MiddleCenter);
-                caption.Word(missions13Said1,W*.5f-400,H-100,800,88,24,Milk,"heavy",TextAnchor.UpperCenter,true);
-            }else if(missions13SaidLeft>0&&missions13Offer<0){
-                Fill(W*.5f-290,low-150,580,92,missions13Shade);
-                Text(missions13Heading1,W*.5f-274,low-146,548,22,13,Mint,bold);
-                Text(missions13Said1,W*.5f-274,low-124,548,62,17,Milk,normal,TextAnchor.UpperLeft,true);
+            var street278=StreetCount278>0?Events16Host.Live:null;
+            if(missions13SaidLeft>0||street278?.Words278!=null){
+                float base278=Answers278?Top278(Count278)-40:low-56;
+                Fill(W*.5f-290,base278-110,580,110,missions13Shade);
+                Text(street278?.Who278??missions13Heading1,W*.5f-274,base278-106,548,22,13,Mint,bold);
+                Text(street278?.Words278??missions13Said1,W*.5f-274,base278-84,548,82,17,Milk,normal,TextAnchor.UpperLeft,true);
             }
-            var question=e.Question;
-            if(e.State==A13.State.Running&&question!=null){
-                int n=question.Options.Length;
-                float top=low-154-n*34;
-                for(int i=0;i<n;i++){
-                    Fill(W*.5f-290,top+i*34,580,31,missions13Shade);
-                    float inset=Pad16.UsingPad?76:32;
-                    Text(Pad16.Text(missions13Numbers[i&3]),W*.5f-276,top+i*34,inset,31,17,Gold,bold);
-                    Text(e.Option(i),W*.5f-276+inset,top+i*34,556-inset,31,16,Milk,bold);
-                }
-            }
+            if(Answers278)Choices278(Hud.Layer("caption36"));
             int talk=missions13Near>=0?missions13Near:-1;
-            if(!QuestOn84&&e.State!=A13.State.Stopped&&missions13Offer<0&&question==null&&missions13SaidLeft<=0){
+            if(!QuestOn84&&!Answers278&&missions13SaidLeft<=0){
                 string prompt=null;
                 if(talk>=0){
                     if(missions13PromptFor!=talk){
@@ -261,21 +256,12 @@ namespace Amherst
                 }else if(Missions13Listener()>=0)prompt="{Use} Talk";
                 if(prompt!=null){Fill(W*.5f-170,H-104,340,34,missions13Shade);Center(Pad16.Text(prompt),W*.5f-170,H-104,340,34,16,Gold,bold);}
             }
-            if(missions13Offer>=0&&e.State==A13.State.Idle){
-                Task46();
-                float x=W*.5f-300,top=low-312;
-                Talk132Card(x,top,missions13OfferWho,missions13OfferBody,missions13Yes,missions13No);
-                if(missions13Book.Activities[missions13Offer].OfferPlace<0)
-                    Text("Later? Find this call in Messages or Jobs.",x+22,top+231,556,21,14,Mint,normal);
-            }
             if(e.State==A13.State.Stopped){
                 Task46();
-                float x=W*.5f-280,top=200;
-                Fill(x,top,560,230,Ink);Fill(x,top,560,3,Gold);
-                Center(e.Resumed?"Go on where you were?":"That did not work",x,top+14,560,48,32,Gold,bold);
-                Text(e.Resumed?e.GoalText:missions13Why,x+28,top+72,504,76,18,Milk,normal,TextAnchor.MiddleCenter,true);
-                Fill(x+12,top+166,264,44,Gold);Center(Pad16.Text(Pad16Hints.Either("{Answer1} Again","{Wheel} + {Look}: Answer 1    Again")),x+12,top+166,264,44,16,Ink,bold);
-                Fill(x+284,top+166,264,44,new Color(.16f,.232f,.26f));Center(Pad16.Text(Pad16Hints.Either("{Answer2} Leave it","{Wheel} + {Look}: Answer 2    Leave it")),x+284,top+166,264,44,16,Milk,bold);
+                float x=W*.5f-290,top=Top278(2)-154;
+                Fill(x,top,580,150,Ink);Fill(x,top,580,3,Gold);
+                Center(e.Resumed?"Go on where you were?":"That did not work",x,top+12,580,48,30,Gold,bold);
+                Text(e.Resumed?e.GoalText:missions13Why,x+28,top+62,524,76,18,Milk,normal,TextAnchor.MiddleCenter,true);
             }
             if(missions13DoneUp&&e.State==A13.State.Idle&&missions13Offer<0){
                 Task46();
@@ -294,10 +280,32 @@ namespace Amherst
             }
             if(missions13FadeLeft>0)I4Black(Mathf.Clamp01(missions13FadeLeft));
         }
-        static readonly string[] missions13Numbers={
-            Pad16Hints.Either("{Answer1}","{Wheel} + {Look} 1"),Pad16Hints.Either("{Answer2}","{Wheel} + {Look} 2"),
-            Pad16Hints.Either("{Answer3}","{Wheel} + {Look} 3"),Pad16Hints.Either("{Answer4}","{Wheel} + {Look} 4")
-        };
+        static readonly string[] numbers278={"{Answer1}","{Answer2}","{Answer3}","{Answer4}"};
+        void Choices278(ScreenLayer panel){
+            int count=Count278;
+            if(count==0)return;
+            float x=Hud.W*.5f-290,y=Top278(count);
+            bool stopped=missions13.State==A13.State.Stopped;
+            string title=StreetCount278>0?Events16Host.Live.Question278:candidoAsk278?"Candido Vega":Organizer30Open?"Marge":missions13Offer>=0?missions13OfferWho:"";
+            if(!stopped){
+                panel.Block(x,y-32,580,32,0,Ink);
+                panel.Word(title,x+14,y-32,414,32,15,Mint,"heavy",TextAnchor.MiddleLeft,true);
+                panel.Word(Pad16.Text(Pad16Hints.Either("{Select}   Choose","{Accept}   Choose")),
+                    x+430,y-32,134,32,15,Milk,"heavy",TextAnchor.MiddleRight);
+            }
+            if(StreetCount278>0)Events16Host.Live.Countdown278(panel,y);
+            for(int i=0;i<count;i++){
+                var row=AnswerRect278(count,i);
+                bool marked=i==marked278;
+                string text=stopped?(i==0?"Again":"Leave it"):missions13.Question!=null?missions13.Option(i):
+                    candidoAsk278?(i==0?"Help with the carts":"Not now"):Organizer30Open?live23.Option278(i):
+                    missions13Offer>=0?(i==0?missions13Yes:missions13No):Events16Host.Live.Option278(i);
+                panel.Block(row.x,row.y,row.width,row.height,0,marked?Gold:missions13Shade);
+                if(!Pad16.UsingPad)panel.Word(Pad16.Text(numbers278[i]),x+14,y,34,38,16,marked?Ink:Gold,"heavy");
+                panel.Word(text,x+48,y,518,38,17,marked?Ink:Milk,"heavy",TextAnchor.MiddleLeft,true);
+                y+=40;
+            }
+        }
         string bearing74;
         void Missions13Direction(float y){
             Fill(26,y,256,34,missions13Shade);

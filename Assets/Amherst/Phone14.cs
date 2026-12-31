@@ -165,7 +165,7 @@ namespace Amherst
             if(!live14)return;
             if(aboard14){gas=turn=0;handbrake=run=false;if(bus30Seat==null)SeatKeys14(dt);}
             if(talk132AnswerFrame==Time.frameCount||returnFrame74==Time.frameCount||Summon124Shortcut(dt))return;
-            if(I1Phone(Cmd.Phone)){if(up14)Lower14();else Raise14();return;}
+            if(!InTalk36&&I1Phone(Cmd.Phone)){if(up14)Lower14();else Raise14();return;}
             if(!up14)return;
             if(!CanHold14){up14=false;return;}
             if(I1Phone(Cmd.Pause)){if(Pad16.On&&Pad16.Host.PadTap(Cmd.Pause))Lower14();else Back14();return;}
