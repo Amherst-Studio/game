@@ -6,8 +6,8 @@ namespace Amherst {
     // East drive and service passage. MassGIS 2025 orthos and the September
     // 2025 library photo survey (plates 16, 24-26). The public road ends
     // at the sidewalk. Retain the original height grid and its collider.
-    internal static class BackLane {
-        internal static bool Tile(Vector2 origin)=>origin.y==1440&&(origin.x==-576||origin.x==-432);
+    internal static partial class BackLane {
+        internal static bool Tile(Vector2 origin)=>origin.x>=-576&&origin.x<=-288&&origin.y>=1296&&origin.y<=1728;
 
         // Append after decoding. Existing car IDs and all occupancy,
         // interaction, collision and streaming rules stay with Lots10.
@@ -32,11 +32,13 @@ namespace Amherst {
             Bay(-453.95f,1550.55f,-.603f,0,103);
             Bay(-453.25f,1485.7f,0,1,98);
             Bay(-433.8f,1486.45f,Mathf.PI,2,40);
+            foreach(var car in courtCars)Bay(car.x,car.s,car.yaw,car.paint,car.roll);
         }
 
         // Supply signed distances to GroundCut so paint and tyre surfaces
         // agree. Keep the existing asphalt overlap, walk and street curb.
         internal static void Pave(float x,float s,ref float road,ref float slab){
+            CourtSurface(x,s,ref road,ref slab);
             if(s<1482||s>1565||x< -466||x> -416)return;
             float Pad(float l,float t,float r,float b)=>Mathf.Min(
                 Mathf.Min(x-l,r-x),Mathf.Min(s-t,b-s));
@@ -69,6 +71,7 @@ namespace Amherst {
             Put(Kind.BinGrey,-451.6f,1526.85f);
             Put(Kind.Bollard,-426.45f,1514.97f);
             Put(Kind.Bollard,-424.65f,1514.97f);
+            foreach(var f in BackLane.courtFixtures)Put(f.kind,f.x,f.s);
         }
     }
 
@@ -100,7 +103,7 @@ namespace Amherst {
 
         // One mesh per resident tile. All hardware, plates and linework use
         // the existing point-sampled colour atlas and the town Lit material.
-        sealed class LaneMesh {
+        sealed partial class LaneMesh {
             readonly WorldData data;
             readonly List<Vector3> points=new List<Vector3>();
             readonly List<Vector2> uv=new List<Vector2>();
@@ -245,8 +248,13 @@ namespace Amherst {
             var key=block.tile.cell;
             if(!BackLane.Tile(WorldData.Origin(key))||Valley.Headless)return;
             var mesh=new LaneMesh(Data);
-            if(key.x==-4)mesh.Yard();else mesh.Court();
+            if(key.y==10){
+                if(key.x==-4)mesh.Yard();
+                if(key.x==-3)mesh.Court();
+            }
+            mesh.ServiceMarks(key);
             foreach(var item in laneItems)if(WorldData.Cell(item.p)==key)mesh.Item(item);
+            if(mesh.Empty)return;
             block.laneMesh=mesh.Build();
             Make(block.root.transform,"Back lane",block.laneMesh,walls);
         }

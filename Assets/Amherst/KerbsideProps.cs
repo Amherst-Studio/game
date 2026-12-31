@@ -458,6 +458,7 @@ namespace Amherst
             var h=half[(int)kind];
             var side=new Vector2(-forward.y,forward.x);
             float round=KerbsideKit.Info[(int)kind].radius;
+            if(BackLane.Access(p,round))return Reject(Why.Blocked);
             // Nine points over the ground footprint.
             for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
                 var s=p+side*(i*h.x)+forward*(j*h.y);
@@ -771,6 +772,8 @@ namespace Amherst
         }
         // Driveways and private walks from the apron field, the same test that keeps trees off them.
         internal bool KerbsideDriveway(Vector2 p){
+            // Curb parking checks both the vehicle envelope and the walk edge.
+            if(BackLane.Access(p,0))return true;
             var tile=Tile(p);
             var a=tile?.aprons;
             if(a==null)return false;
