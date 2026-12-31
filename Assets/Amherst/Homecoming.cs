@@ -215,6 +215,13 @@ namespace Amherst
             BuildGarage();
             yield return null;
             CreateTravelers((People20Library)people.asset);
+            // Prepare one rig per frame before the player can switch.
+            if(Move10On){
+                foreach(var rig in travelers){
+                    yield return null;
+                    Handoff236(rig);
+                }
+            }
             if(!coop16ServerOn&&U4Save.Get(AppearanceKey)!=null){
                 var style=JsonUtility.FromJson<Appearance>(U4Save.Get(AppearanceKey));
                 if(style!=null){

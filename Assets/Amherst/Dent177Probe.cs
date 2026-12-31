@@ -166,7 +166,11 @@ namespace Amherst
             bool visible=body.root.gameObject.activeInHierarchy&&screen.z>0&&screen.x>0&&screen.x<1&&screen.y>0&&screen.y<1;
             bool ok=visible&&body.dent187Hits==1&&body.dent187Depth>0;
             dent177Passed&=ok;
-            Debug.Log($"PROBE {(ok?"PASS":"FAIL")} dents217First {(touring?"coupe":"GT")} 12 m/s visible={visible} maxBeforeMs={before*1000:F3} maxAfterMs={after*1000:F3} warmupCollections={warmed.Count} missesBefore={misses} missesAfter={Dent217Misses()}");
+            long missesAfter=Dent217Misses();
+            string model=touring?"coupe":"GT";
+            Debug.Log($"PROBE {(ok?"PASS":"FAIL")} dents217First {model} functional check 12 m/s visible={visible} hits={body.dent187Hits} depth={body.dent187Depth}");
+            Debug.Log($"PROBE dents217First {model} first visible hit maxAfterMs={after*1000:F3} maxBeforeMs={before*1000:F3}");
+            Debug.Log($"PROBE dents217First {model} warmupMissesDelta={missesAfter-misses} warmupCollections={warmed.Count} missesBefore={misses} missesAfter={missesAfter}");
         }
         IEnumerator Dent177Probe(){
             if(Valley.Headless){Debug.LogError("PROBE FAIL dents177 needs graphics");yield break;}
