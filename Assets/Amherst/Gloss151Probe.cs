@@ -66,6 +66,8 @@ namespace Amherst
             float core=y[0];
             if(!(core>8*noise))return "missing core";
             for(int i=1;i<y.Length;i++){
+                // Pure white in the picture: what differs there is the scene behind, not the glare.
+                if(y[i]>.95f&&y[i-1]>.95f)continue;
                 if(!float.IsFinite(y[i])||y[i]>y[i-1]+noise)return "second peak "+i;
                 // Allow a smooth shoulder. A shelf losing over a quarter in one sample has a rim.
                 if(i+1<y.Length&&y[i]>.5f*(y[i-1]+y[i+1])+.125f*y[i-1]+noise)return "rim "+i;
