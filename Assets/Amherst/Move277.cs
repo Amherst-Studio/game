@@ -10,6 +10,13 @@ namespace Amherst
             new Keyframe(0,0,.66f,.66f),new Keyframe(.5f,.54f,1.32f,1.32f),new Keyframe(1,1,0,0));
         static readonly AnimationCurve move277Brake=new(
             new Keyframe(0,1,-.62f,-.62f),new Keyframe(.54f,.39f,-1.4f,-1.4f),new Keyframe(1,0,0,0));
+        static float BrakeTime308(float speed)=>Mathf.Lerp(.25f,.5f,Mathf.InverseLerp(M10WalkSpeed,M10SprintSpeed,speed));
+        // Integrate the motor curve once per stop so short taps use a shorter step.
+        static float BrakeDistance308(float speed){
+            float sum=0;
+            for(int i=0;i<16;i++)sum+=move277Brake.Evaluate((i+.5f)/16);
+            return Mathf.Max(.01f,speed*BrakeTime308(speed)*sum/16);
+        }
         struct Speed277 {
             float target,from,elapsed,duration;
             internal float Sample(float now,float want,float dt){
@@ -19,7 +26,7 @@ namespace Amherst
                     float high=Mathf.Max(from,want);
                     float rise=high<=M10JogSpeed?Mathf.Lerp(.25f,.45f,Mathf.InverseLerp(M10WalkSpeed,M10JogSpeed,high)):
                         Mathf.Lerp(.45f,.9f,Mathf.InverseLerp(M10JogSpeed,M10SprintSpeed,high));
-                    float stop=Mathf.Lerp(.25f,.5f,Mathf.InverseLerp(M10WalkSpeed,M10SprintSpeed,high));
+                    float stop=BrakeTime308(high);
                     duration=Mathf.Max(.07f,(want>from?rise:stop)*Mathf.Abs(want-from)/Mathf.Max(.2f,high));
                 }
                 elapsed+=dt;
@@ -108,9 +115,6 @@ namespace Amherst
             if(analog)demand*=radius;
             bool fight=street13Swing>=0||fight30Stomp>=0||street13SinceSwing<.65f;
             bool strafe=guns27Aiming||fight;
-#if AMHERST_TESTS
-            strafe|=anim277Aim;
-#endif
             if(guns27Aiming)demand=Mathf.Min(demand,Gun132Pace);
             if(fight)demand=Mathf.Min(demand,M10JogSpeed);
             demand=Mathf.Lerp(demand,Mathf.Min(1.14f,demand),Move277Lower);
@@ -156,7 +160,7 @@ namespace Amherst
             Vector2 target=dir*next;
             if(strafe||move277Recoil>0)target=Vector2.MoveTowards(m10Vel,target,dt*(strafe?18:12));
             m10Vel=target;
-            effort.Exert(m10Speed,anim128Player.move132Load.grade,dt);
+            effort.Exert(m10Speed,player308.grade,dt);
             Door149Split("heading and speed");
             if(!move277Sound||(player-move277SoundAt).sqrMagnitude>.16f){
                 move277SoundAt=player;move277Sound=true;Move277Noise=Move277Under(player);

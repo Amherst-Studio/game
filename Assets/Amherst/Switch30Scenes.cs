@@ -167,7 +167,9 @@ namespace Amherst {
         void Switch30Layer(Folk9Pose pose,int id,float weight){
             var rig=travelers[id];
             int scene=Switch30Lives[id].scene;
-            var clip=people20.sets[rig.person.female?1:0][Switch30Clips[scene]];
+            int gender=rig.person.female?1:0;
+            var clip=Switch30Clips[scene]=="crouch_idle"?people20.players[gender].clips["own_crouch_idle"]:
+                people20.sets[gender][Switch30Clips[scene]];
             pose.Over(clip,Valley.Time/clip.length+id*.23f,weight);
         }
         void Switch30PhoneProp(int id,bool show){

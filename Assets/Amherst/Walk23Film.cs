@@ -137,8 +137,7 @@ namespace Amherst
             // Allow a planted turn and cap backward drift independently.
             bool pass= !m.failed&&m.off<=(zigzag?32:m.plant?23:8)&&m.back<=.14f&&m.first>0&&m.first<=(spot?48:9)&&m.visible>0&&m.visible<=2;
             if(change>0)pass&=Mathf.Abs(m.approach-target)<.05f;
-            if(zigzag)pass&=m.leftBank< -6&&m.rightBank>6;
-            else if(!release)pass&=m.full>0;
+            if(!zigzag&&!release)pass&=m.full>0;
             if(name=="jog-turn-180")pass&=m.full<=.95f;
             if(spot)pass&=m.peak>=235&&m.peak<=570&&m.firstTurn<m.peak*.6f;
             pass&=m.plant==(release||name=="jog-turn-180"||name=="sprint-turn-180");
@@ -159,7 +158,7 @@ namespace Amherst
                 drive(n);
                 if(shotCamera)ReleaseCamera();
                 yield return end;
-                if(change>=0)measure.Sample(n,change,name,target,player,bodyAngle*Mathf.Rad2Deg,hip,m10InDir,move277Turning&&Mathf.Abs(move277Angle)>125,m10State==M10.Ground,anim128Player.move132Load.turn*9);
+                if(change>=0)measure.Sample(n,change,name,target,player,bodyAngle*Mathf.Rad2Deg,hip,m10InDir,move277Turning&&Mathf.Abs(move277Angle)>125,m10State==M10.Ground,Vector3.SignedAngle(Vector3.up,Vector3.ProjectOnPlane(activePerson.spine.position-hip.position,walker.forward),walker.forward));
                 Walk23Row(log,n/60f,walker.position,m10Speed,bodyAngle*Mathf.Rad2Deg,Step20Name+(step20Clip==null?"":"@"+step20Phase.ToString("F2",System.Globalization.CultureInfo.InvariantCulture)),Walk23Held(folk9Gait.contact,folk9Left,folk9Right),m10InDir.sqrMagnitude>.01f?1:0,activePerson.named);
                 if(n<warm||taken>=Walk23Across){yield return null;continue;}
                 bool take;

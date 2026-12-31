@@ -8,6 +8,11 @@ namespace Amherst
     // Epic's files are not in Git, so neither is that folder.
     public sealed class People20Library : ScriptableObject
     {
+        [Serializable] public struct Grip {
+            public bool left;
+            public int first,last;
+            public float side,depth;
+        }
         [Serializable] public sealed class Clip {
             public string name;
             public int gender;               // 0 male, 1 female, 2 both
@@ -17,6 +22,11 @@ namespace Amherst
             public float offset;             // where the left foot first lands, 0..1
             public float[] stride;           // strides taken at each moment
             public byte[] contact;           // bit 0 left foot down, bit 1 right, evenly spaced
+            public string measurement;
+            public float[] turn,forward,up;
+            public float height,exitPhase;
+            public int shelf;
+            public Grip[] hands;
             public float[] travel;           // metres covered so far at the same moments
         }
         [Serializable] public sealed class Person {

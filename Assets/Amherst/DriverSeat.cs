@@ -10,26 +10,16 @@ namespace Amherst {
         delegate void Hitch131Slide(float dt,float range,bool onFoot,ref Vector2 pivot,ref Vector2 offset,out float tight);
         delegate void Move132Steady(float dt,ref Vector3 eye);
         delegate void Move132Out(Vector2 player,ref Vector3 eye);
-        delegate void Perf132Foot(BodySide side,FootTarget target,Quaternion facing,ref Folk9Foot foot,float rise,float dt);
-        delegate Vector3 Perf132Goal(bool left,Vector3 goal,in Folk9Foot foot,float floor);
-        delegate Quaternion Perf132Turn(bool left,Quaternion target,in Folk9Foot foot);
         delegate void Perf132Aim(Vector3 feet,float range,ref Vector3 eye,ref Vector3 aim);
         delegate void Perf132Shoulder(float dt,float range,float tight,ref Vector3 eye);
         delegate void Perf132Porch(Vector2 at,float deck,float range,ref Vector3 eye,ref Vector3 aim);
 
         // Mono compiles callees separately. Keep the first foot solve off the exit frame.
         void Perf132Feet(){
-            Move10Compile56((Action<Folk9Library.Set,Folk9Pose,float>)Move10OverStride);
-            Move10Compile56((Func<Folk9Body,int,float,float,byte,bool,Anim128Motion,byte>)anim128Player.Apply);
-            Move10Compile56((Func<CastRig,Transform,Quaternion>)anim128Player.Step131Stance);
-            Move10Compile56((Perf132Goal)anim128Player.Step131Goal);
-            Move10Compile56((Perf132Turn)anim128Player.Step131Rotation);
-            Move10Compile56((Perf132Foot)SetFoot);
+            Move10Compile56((Action<CastRig,float,bool>)PlantFeet);
             Move10Compile56((Action<CastRig>)FootHooks);
             Move10Compile56((Action<CastRig>)SkipGesture);
             Move10Compile56((Action<CastRig,float>)Hold14);
-            typeof(FootTarget).GetConstructor(new[]{typeof(Homecoming),typeof(BodySide),typeof(CastRig),
-                typeof(float),typeof(Anim128Motion)})?.MethodHandle.GetFunctionPointer();
         }
         void Perf132Board(){
             Move10Compile56((Action)activePerson.steps48.Clear48);
@@ -173,7 +163,7 @@ namespace Amherst {
                     if(phase==0){
                         anim124Floor=default;
                         anim128Player.Reset();
-                        folk9Gait.contact=anim128Player.Apply(body,100,0,0,3);
+                        folk9Gait.contact=3;
                         PlantFeet(rig,0);
                     }else Move10Warm();
                 }finally{

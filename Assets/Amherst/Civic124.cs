@@ -36,18 +36,17 @@ namespace Amherst
     public sealed partial class Events16Host
     {
         // The operator watches the moving part even when a helper steps behind the display.
-        Vector2 Events128Focus(int folk,Vector2 player){
-            if(!events16Joined)return player;
+        bool Events128Focus(int folk,out Vector2 focus){
+            focus=default;
+            if(!events16Joined)return false;
             switch(events16Kind){
-                case 42 when folk==0:return events16Mark;
-                case 44:return events16Prop[0].at;
-                case 50 or 51 or 54 or 55 or 56 or 59 or 60 or 63:return events16At;
-                case 46 or 47 or 48: // The act already sets each performer's heading.
-                case 57 when folk==1:
-                case 61 when folk==1:return events16Folk[folk].at;
-                case 62 when events16Phase<20:return events16Mark;
-                default:return player;
+                case 42 when folk==0:
+                case 62 when events16Phase<20:focus=events16Mark;break;
+                case 44:focus=events16Prop[0].at;break;
+                case 50 or 51 or 54 or 55 or 56 or 59 or 60 or 63:focus=events16At;break;
+                default:return false;
             }
+            return true;
         }
 
         static partial void Civic124(Quest84[] q){

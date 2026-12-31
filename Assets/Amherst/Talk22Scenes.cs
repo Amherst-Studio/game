@@ -32,7 +32,7 @@ namespace Amherst
         bool mutedView22;
         sealed partial class Folk
         {
-            public float glanceUntil22, glanceYaw22, gestureUntil22;
+            public float gestureUntil22;
             public int gestureId22;
         }
 
@@ -137,13 +137,13 @@ namespace Amherst
                 if (f.pinned){if(!Voice76.Speaking76(100000+f.id))Coop29Speak(1,f.id,f.map,"Say that again!",2);return;}
             }
             // Break the group, then let the normal pavement steering take over.
-            if (f.state==FolkState.Sitting) { f.glanceUntil22=0; return; }
+            if (f.state==FolkState.Sitting) return;
             if (f.partner>=0 && f.partner<folks.Length && folks[f.partner].partner==slot) folks[f.partner].partner=-1;
             Rag10Free(f);
             f.group=0;
             f.want=Heading(at-player);
             f.think=1.6f;
-            f.glanceUntil22=f.gestureUntil22=0;
+            f.gestureUntil22=0;
         }
 
         void TalkAdvance22(float now,float dt)
@@ -205,17 +205,6 @@ namespace Amherst
             if ((!cast || c.scene.kind==Kind.react) && memory22.people[index].pressure==Word.following) return false;
             f.clock+=dt;
             f.vel=default; f.pace=Mathf.MoveTowards(f.pace,0,dt*4);
-            if (!cast || c.scene.kind!=Kind.phone)
-            {
-                Vector2 target=!cast || c.b<0 ? player : folks[index==c.a ? c.b : c.a].map;
-                var delta=target-f.map;
-                if (delta.sqrMagnitude>.01f)
-                {
-                    // Let the eyes lead the last few degrees of the turn.
-                    float turn=Angle(f.heading,Heading(delta));
-                    f.heading+=Mathf.Clamp(turn-Mathf.Clamp(turn,-.21f,.21f),-4*dt,4*dt);
-                }
-            }
             return true;
         }
 
@@ -229,6 +218,7 @@ namespace Amherst
 
         Folk9Clip TalkClip22(Folk f,Folk9Library.Set set)
         {
+            if(f.state==FolkState.Sitting)return null;
             int slot=TalkPart22(f);
             if (slot<0) return f.gestureId22==f.id && f.gestureUntil22>Valley.Time && f.flee<=0 && !f.pinned
                 ? set["gestic_talk_neutral_01"] : null;
@@ -237,22 +227,6 @@ namespace Amherst
             bool odd=(f.id&1)==1;
             return speaking ? set[odd ? "gestic_talk_neutral_01" : "gestic_talk_relaxed_01"]
                             : set[odd ? "gestic_listen_neutral_01" : "gestic_listen_accept_02"];
-        }
-
-        void TalkLook22(Folk f,ref float yaw22,ref float weight,float dt)
-        {
-            if (memory22==null) return;
-            int slot=TalkPart22(f);
-            bool glance=f.glanceUntil22>Valley.Time && !mutedView22 && f.flee<=0 && !f.pinned;
-            if (slot<0 && !glance && f.glanceYaw22==0) return;
-            ref var c=ref current22;
-            bool phone=slot>=0 && c.scene.kind==Kind.phone;
-            bool aside=slot>=0 && c.lookUntil>Valley.Time;
-            bool eye=glance || aside || slot>=0 && !phone;
-            var target=slot>=0 && c.b>=0 && !aside && !glance ? folks[slot==c.a ? c.b : c.a].map : player;
-            float desired=eye ? Mathf.Clamp(Angle(f.heading,Heading(target-f.map))*Mathf.Rad2Deg,-58,58) : 0;
-            f.glanceYaw22=Mathf.MoveTowards(f.glanceYaw22,desired,dt*175);
-            if (eye || f.glanceYaw22!=0) { yaw22=f.glanceYaw22; weight=1; }
         }
 
         internal bool TalkBubble22(out Vector3 head,out string line,out float alpha)

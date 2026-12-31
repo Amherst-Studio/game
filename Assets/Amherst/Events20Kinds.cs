@@ -876,7 +876,7 @@ namespace Amherst
             if(events20ChantClock<=0&&!events20Asking){
                 events20ChantClock=2.9f;
                 int who=events20ChantTurn&1;
-                Events20BubbleSay(who,Events20DentYells[events20ChantTurn%Events20DentYells.Length],2.5f);
+                Events20BubbleSay(who,Events20DentYells[events20ChantTurn%Events20DentYells.Length],2.5f,Face315Partner:true);
                 events20ChantTurn++;
             }
         }
@@ -918,8 +918,8 @@ namespace Amherst
             events20ChantClock-=dt;
             if(events20ChantClock<=0&&events16Phase<2){
                 events20ChantClock=3.1f;
-                if((events20ChantTurn++&1)==0)Events20BubbleSay(clerk,"DROP THE BUTTERBALL, ASSHOLE!",2.5f);
-                else Events20BubbleSay(thief,"THANKSGIVING IS A HUMAN RIGHT!",2.5f);
+                if((events20ChantTurn++&1)==0)Events20BubbleSay(clerk,"DROP THE BUTTERBALL, ASSHOLE!",2.5f,Face315Partner:true);
+                else Events20BubbleSay(thief,"THANKSGIVING IS A HUMAN RIGHT!",2.5f,Face315Partner:true);
             }
             if(events16Phase>=2){
                 events16Mark=events16Goal;
@@ -962,7 +962,7 @@ namespace Amherst
             if(events20ChantClock<=0){
                 events20ChantClock=3.0f;
                 int who=(events20ChantTurn&1)==0?1:0;
-                Events20BubbleSay(who,Events20TowYells[events20ChantTurn%Events20TowYells.Length],2.6f);
+                Events20BubbleSay(who,Events20TowYells[events20ChantTurn%Events20TowYells.Length],2.6f,Face315Partner:true);
                 events20ChantTurn++;
             }
         }
@@ -1006,7 +1006,7 @@ namespace Amherst
             events20ChantClock-=dt;
             if(events20ChantClock<=0&&!events20Asking){
                 events20ChantClock=3.6f;
-                Events20BubbleSay(c,"YO! DONNY! DON'T IGNORE ME!",2.5f);
+                Events20BubbleSay(c,"YO! DONNY! DON'T IGNORE ME!",2.5f,Face315Partner:true);
             }
         }
 
@@ -1023,12 +1023,12 @@ namespace Amherst
             if(events16Phase==1){
                 if(events20SubStep==0&&events20Timer>=1.5f){
                     events20SubStep=1;
-                    Events20BubbleSay(0,"Ever since you towed me out of that ditch...",2.8f);
+                    Events20BubbleSay(0,"Ever since you towed me out of that ditch...",2.8f,Face315Partner:true);
                 }
                 if(events20Timer>=4.5f){
                     events16Phase=2;events20Timer=0;
                     events16GoalLine="HONK NOW! ({Use})";
-                    Events20BubbleSay(0,"Will you marry me?!",3.5f);
+                    Events20BubbleSay(0,"Will you marry me?!",3.5f,Face315Partner:true);
                     Events16Say("Proposer","NOW! HIT THE HORN!",2.4f);
                 }
             }else if(events16Phase==2&&events20Timer>=5.0f){
@@ -1044,7 +1044,7 @@ namespace Amherst
                 Events16Say("Proposer","DUDE! Too early! You ruined the whole buildup!",3f);
                 Events16Finish(game,0,-5,"proposal early");
             }else if(events16Phase==2){
-                Events20BubbleSay(1,"OH MY GOD, YES!!",3f);
+                Events20BubbleSay(1,"OH MY GOD, YES!!",3f,Face315Partner:true);
                 Events16Say("Proposer","PERFECT! She said yes! Take fifty bucks, legend!",3.2f);
                 Events16Finish(game,Prize.Complete,10,"proposal hit");
             }

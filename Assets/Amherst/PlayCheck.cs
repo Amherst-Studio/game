@@ -209,7 +209,7 @@ namespace Amherst
             "-shade145Probe",
             "-day155Probe",
             "-night148Probe",
-            "-anim277Probe",
+            "-play308Probe","-playGifs308",
             "-wild127Probe",
             "-woods128Probe",
             "-campus124Probe",
@@ -246,6 +246,7 @@ namespace Amherst
             "-heads160Probe",
             "-smear189Probe",
             "-skin157Probe",
+            "-face315Probe",
             "-face127Probe", // Includes close portraits and unvoiced captions for Face132.
             "-fight30Probe", // Add -hit132Probe for the short balance and recovery run.
             "-factions28Probe",
@@ -529,9 +530,9 @@ namespace Amherst
                 yield return ShotGuard(SoundProbe75());
                 Application.Quit(soundPassed75?0:3);yield break;
             }
-            if(Valley.Has("-anim277Probe")){
+            if(Valley.Has("-play308Probe")||Valley.Has("-playGifs308")){
                 yield return ShotGuard(Move10Probe());
-                Application.Quit(anim277Finished&&move10Fails==0?0:3);yield break;
+                Application.Quit(play308Finished&&move10Fails==0?0:3);yield break;
             }
             if(Valley.Has("-ground96Probe")){
                 Directory.CreateDirectory(TestFolder);
@@ -580,6 +581,11 @@ namespace Amherst
                 bool smear189=Valley.Has("-smear189Probe");
                 yield return ShotGuard(Skin157Probe(smear189));
                 Application.Quit((smear189?smear189Passed:skin157Passed)?0:3);yield break;
+            }
+            if(Valley.Has("-face315Probe")){
+                Directory.CreateDirectory(TestFolder);
+                yield return ShotGuard(Face315Probe());
+                Application.Quit(Face315Passed?0:3);yield break;
             }
             if(Valley.Has("-face127Probe")){
                 Directory.CreateDirectory(TestFolder);

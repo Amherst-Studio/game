@@ -508,6 +508,7 @@ namespace Amherst
                     var p=people[FirstDriver+k];
                     if(p.rig==null)continue;
                     bool out_=Standing(k);
+                    p.rig.Face315Activity=!out_?Face315Reason.Driving:p.fall80!=null?Face315Reason.Hurt:Face315Reason.Address;
                     if(p.fall80!=null){
                         if(out_&&p.fall80.used&&p.fall80.age+p.fall80.down<60)continue;
                         g.Rag10End(p.fall80);p.fall80=null;
@@ -520,7 +521,7 @@ namespace Amherst
                         if(Mathf.Abs(hit80.x)<1.18f&&Mathf.Abs(hit80.z)<2.52f&&Mathf.Abs(hit80.y)<1.8f&&speed80>=11){
                             p.fall80=g.Rag10Start(p.rig,p.rig.person.female?1:0,v80*.45f,default,default);
                             if(k!=Danny27Race&&!p.danny)g.Hit80(p.fall80,k,Code80(speed80,v80,p.rig.body.right),true);
-                            if(p.fall80!=null)continue;
+                            if(p.fall80!=null){p.rig.Face315Activity=Face315Reason.Hurt;continue;}
                         }
                     }
                     if(out_!=p.shown){
@@ -562,7 +563,7 @@ namespace Amherst
             public int Bubbles;                 // lines said in the town's own speech bubbles, for the probe
             void Aside(Person p,string name,string text){
                 var talk=Talk16Host.Instance;
-                if(talk&&talk.Talk23(p.rig.body.position+Vector3.up*(p.danny?Danny27Bubble:1.85f*p.rig.stature),text,Racer76(name))){Bubbles++;return;}
+                if(talk&&talk.Talk23(p.rig.body.position+Vector3.up*(p.danny?Danny27Bubble:1.85f*p.rig.stature),text,Racer76(name),p.rig.head)){Bubbles++;return;}
                 Say(name,text);
             }
             static readonly string[] DannyLines={"Yo. You took one off me. I've been practicing.","There's the one who beat me. Once. Enjoy it, bro.",
