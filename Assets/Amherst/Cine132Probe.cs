@@ -397,8 +397,35 @@ namespace Amherst
                     Debug.Log($"AMHERST wide351 far walker after {elapsed:F2} s: wait {wFar.cine132Wait} pace {wFar.pace:F2} state {wFar.state}");
                 }
             }
-            Cine132Stop();
             Vector2 stopA=wA.map,stopB=wB.map;
+            // Fear, injuries and a half-crossed road come before the picture. The distant walker is done and plays these parts.
+            var across=(rightAt-leftAt).normalized;
+            bool fled=false,left351=false,crossed=false;
+            float ran=0,walked=0,keptPace=0;
+            if(Cine132Active&&wFar.alive&&wFar.id==idFar){
+                wFar.map=leftAt;wFar.heading=headA;wFar.state=FolkState.Walking;
+                wFar.fleeWay=across;wFar.fleeWait=0;wFar.flee=2;
+                for(float t=0;t<1.7f&&Cine132Active;t+=Valley.Dt){cine132Time=wideFraction*cine132Length;yield return null;}
+                ran=Vector2.Dot(wFar.map-leftAt,across);fled=ran>4;
+                wFar.flee=0;wFar.gawk=0;
+                var edge=leftAt;
+                for(int k=0;k<600&&!Cine351Inside(edge+across*.01f);k++)edge+=across*.01f;
+                wFar.map=edge;
+                for(int k=0;k<10;k++)Rag10Walk(wFar,across,.05f,false);
+                walked=(wFar.map-edge).magnitude;left351=walked>.45f;
+                bool waited=wA.cine132Wait;int lead=wFar.lead,leadId=wFar.leadId;
+                wA.cine132Wait=true;wFar.map=stopA-across*2;wFar.lead=slotA;wFar.leadId=wA.id;
+                wFar.state=FolkState.Crossing;wFar.goal=stopA;
+                float nudge=0;
+                crossed=StreetFollow(wFar,ref keptPace,ref nudge,.05f)&&wFar.state==FolkState.Crossing&&keptPace>1;
+                wA.cine132Wait=waited;wFar.lead=lead;wFar.leadId=leadId;wFar.state=FolkState.Walking;
+                wFar.map=farAt;
+            }
+            Debug.Log($"AMHERST wide351 exceptions: fled {ran:F2} m, left the road {walked:F2} m, kept crossing at {keptPace:F2}");
+            Cine132Check(fled,"wide351 a fleeing walker runs through");
+            Cine132Check(left351,"wide351 an injured walker gets out of the road");
+            Cine132Check(crossed,"wide351 a companion finishes crossing");
+            Cine132Stop();
             bool movedA=false,movedB=false;
             float after=0;
             while(after<4f&&(!movedA||!movedB)){

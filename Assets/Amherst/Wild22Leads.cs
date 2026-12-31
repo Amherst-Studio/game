@@ -129,7 +129,7 @@ namespace Amherst
                         var delta = WildMap22(dog.goal) - at;
                         float step = Mathf.Min(delta.magnitude, Mathf.Min(3.6f, dog.speed + 12 * dt) * dt);
                         if (delta.sqrMagnitude > .0025f && WildDogSpace22(at + delta.normalized * step, out var feet,
-                            cine351Count > 0 && Cine351Inside(at)))
+                            f.flee > 0 || cine351Count > 0 && Cine351Inside(at)))
                         {
                             dog.facing = Quaternion.RotateTowards(dog.facing, WildFace22(delta), dt * 500);
                             dog.feet = feet;

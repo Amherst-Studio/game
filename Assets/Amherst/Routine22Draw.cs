@@ -248,7 +248,7 @@ namespace Amherst
             // On a turn follow the walker's track first. If a post gets in
             // the way, try a small detour to either side before stopping.
             if (gap>1.4f*1.4f) goal=f.map-forward*.28f;
-            bool blockStrip=cine351Count>0&&!Cine351Inside(f.dog22);
+            bool blockStrip=cine351Count>0&&f.flee<=0&&!Cine351Inside(f.dog22);
             float pace=0;
             for (int i=0;i<4;i++)
             {
