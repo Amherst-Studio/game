@@ -316,8 +316,7 @@ namespace Amherst
         Vector3 anchor,offset,from,ankleWas,toeWas;   // the last two: where both were put last time
         float anim128Yaw,anim128Twist,anim128Lip;
         internal Vector3 Step131Ankle=>ankleWas;
-        internal Quaternion move277Thigh,move277Knee;
-        internal bool move277LegKnown;
+        internal float move300Bend;
         internal Quaternion Step131Rotation {get;set;}
         internal Quaternion Foot124Turn(Quaternion target,float dt,float degrees=690){
             // A pivot can unwind in the same direction as the incoming stride.
@@ -406,7 +405,7 @@ namespace Amherst
         float ground,under;
         bool grounded,anim124WasDown;
         public void Clear(){locked=grounded=anim124WasDown=false;step=air=tiptoe=0;offset=default;lift=0;turn=0;pointed=false;
-            move277LegKnown=anim124Placed=anim124Pivot=anim124Settling=anim128Loaded=false;anim124Rate=anim124Slope=anim128Lip=0;}
+            move300Bend=0;anim124Placed=anim124Pivot=anim124Settling=anim128Loaded=false;anim124Rate=anim124Slope=anim128Lip=0;}
         // The clip twists a planted shoe round its ankle, which sweeps the toe over the ground: hold it still.
         // Call before Solve, and give Solve the turned toe.
         public Vector3 Turn(Vector3 ankle,Vector3 toe,Quaternion shoe,float clear,bool down,float dt){

@@ -577,6 +577,16 @@ namespace Amherst
             else{m10ViewY=m10Y;move277HeightRate=0;}
             m10CamY=Mathf.SmoothDamp(m10CamY,m10State==M10.Swim?swim21Surf-1.1f:m10ViewY,ref m10CamSpeed,m10State==M10.Air?.14f:.11f,30,dt);
         }
+        bool Move300CapAhead(Vector2 face){
+            var at=player+face*.55f;
+            for(int i=0;i<m10Count;i++){
+                var shape=m10Near[i];
+                if(shape.dead||!Move10Climbable(shape)||!Move10Near56(shape,at,.05f))continue;
+                float rise=Move10Height(shape,at)-m10Y;
+                if(rise>M10Step&&rise<=Vault144Height&&shape.Distance(at,out _)<=.05f)return true;
+            }
+            return false;
+        }
         float Move10Grounded(float dt){
             var input=m10InDir;
             if(boltwoodPose.Surface==BoltwoodSupport.Level.Lower)m10Buffer=0;
@@ -596,15 +606,27 @@ namespace Amherst
                 if(m10State==M10.Air){m10Time=dt;Move10Airborne(dt);}
                 return 0;
             }
+            // Keep the approach through a brief stop, but never through a change of intent.
+            bool running=pushing&&m10InRun&&activePerson!=null&&!BoltwoodBelow&&move277CutEnd<=0&&move277Recoil<=0;
+            var face=input.normalized;
+            if(!running||Vector2.Dot(face,move300Approach.normalized)<.94f)move300VaultTime=0;
+            if(running&&speed>2.4f&&Vector2.Dot(m10Vel,face)>2.4f){
+                move300Approach=face*speed;
+                move300VaultTime=.115f;
+            }
+            // Catch thin mesh caps before the slide can carry the runner past the face.
+            if(move300VaultTime>0&&speed>2.4f&&Move300CapAhead(face)&&!Move10People(player+move)&&Move10Plan(face,false))
+                return 0;
             var from=player;
             float covered=Move10Travel(move,false,out bool hit);
             Door149Split("ground travel");
             // Running at something low goes over it without asking.
             if(hit&&Move277Person&&move277Recoil<=0)Move277Meet(m10Vel,true);
-            if(!BoltwoodBelow&&hit&&pushing&&m10InRun&&speed>2.4f&&move277VaultWait<=0&&move277CutEnd<=0&&move277Blocked<=0&&
-                !Move277Person){
-                move277VaultWait=.25f;
-                if(Move10Plan(input.normalized,false))return covered;
+            if(Move277Person)move300VaultTime=0;
+            if(move300VaultTime>0&&(hit||move277Blocked>0)&&Move10Plan(face,false)){
+                m10Vel=Vector2.ClampMagnitude(move300Approach,3.6f);
+                move300VaultTime=0;
+                return covered;
             }
             float under=Move10Top(player,m10Y,m10Y+M10Step,.05f);
             if(under<m10Y-.46f){
@@ -854,19 +876,37 @@ namespace Amherst
                 near=front;
             }
             var edge=player+f*near;
-            var across=new Vector2(-f.y,f.x)*(.286f*PlayerSize);
-            // Only the right palm bears weight. Check its actual contact patch on the cap.
-            var support=edge+f*(Mathf.Min(.051f,depth*.38f)-.03f);
-            if(!asked&&Move10Top(support+across,y,peak+.03f,.025f)<peak-.03f)
-                return Move10Refuse("no support under the vault palm",false);
             bool low1=peak<=y+Vault144Height,thin=depth<=(car>0?2.35f:1.1f);
+            var vaultEdge=edge;
+            if(!asked){
+                // Reject small street fixtures even if a neighboring cap could carry the palm.
+                for(int i=0;i<m10Count;i++){
+                    var shape=m10Near[i];
+                    if(shape.source==Solid8Source.Prop&&(shape.element==(int)KerbsideKit.Kind.Meter||Street20IsBin(shape.element))&&
+                        shape.Distance(edge,out _)<=.05f&&Mathf.Abs(shape.y1-peak)<.04f)
+                        return Move10Refuse("small street fixture",false);
+                }
+                // An angled rail meets the palm farther along than the center of the chest.
+                var forward=Hit132World(f);
+                var palm=Move10Map(Move300Palm(activePerson,Hit132World(edge),forward,depth));
+                bool supported=false;
+                for(int i=0;i<=8;i++){
+                    float offset=((i+1)/2)*(i%2==0?-.03f:.03f);
+                    if(near+offset<=0||offset>=depth)continue;
+                    if(Move10Top(palm+f*offset,y,peak+.03f,.025f)<peak-.03f)continue;
+                    vaultEdge+=f*offset;
+                    supported=true;
+                    break;
+                }
+                if(!supported)return Move10Refuse("no support under the vault palm",false);
+            }
             if(far>0&&thin&&(low1||depth<.3f)){
                 for(float beyond=.4f;beyond<=1.05f;beyond+=.2f){
                     var b=player+f*(far+beyond);
                     float yb=Move10Top(b,y,peak-.25f,.05f);
                     if(yb<y-2.0f||!Move10Room(b,yb)||!Move10Path(player,b,y)||!Move10Open(b,yb,.6f))continue;
                     m10Over=!low1;
-                    Move10Start(M10.Vault,f,edge,peak,b,yb,low1?Mathf.Lerp(.9f,1.05f,rise/1.15f)+depth*.12f:1.25f+rise*.15f,depth);
+                    Move10Start(M10.Vault,f,vaultEdge,peak,b,yb,low1?Mathf.Lerp(.9f,1.05f,rise/1.15f)+depth*.12f:1.25f+rise*.15f,depth);
                     m10Vaults++;
                     return true;
                 }

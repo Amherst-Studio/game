@@ -111,6 +111,14 @@ namespace Amherst
 
         struct Motion277 {
             internal int key;
+            internal Clip277 prior300;
+            internal float Fade300(float seconds){
+                if(clip==Clip277.Stand90)return Mathf.Max(seconds,.38f);
+                if(prior300==Clip277.Stand90)return Mathf.Max(seconds,.2f);
+                if(clip==Clip277.Squat||prior300==Clip277.Squat)return Mathf.Max(seconds,.4f);
+                if(clip==Clip277.Up||prior300==Clip277.Up)return Mathf.Max(seconds,.29f);
+                return seconds;
+            }
             internal float time,grade;
             internal Clip277 clip;
             internal bool mirror;
@@ -172,8 +180,9 @@ namespace Amherst
                 bool loop=next is Clip277.Walk or Clip277.Jog or Clip277.Sprint;
                 bool change=!known||next!=clip||mirror!=flip;
                 if(change){
-                    if(!loop||!(clip is Clip277.Walk or Clip277.Jog or Clip277.Sprint))key++;
-                    time=0;clip=next;mirror=flip;
+                    // Walking owns a straight-leg stance that must fade out into the jog.
+                    if(!loop||next==Clip277.Walk||!(clip is Clip277.Jog or Clip277.Sprint))key++;
+                    prior300=clip;time=0;clip=next;mirror=flip;
                 }
                 known=true;previous=speed;time+=dt;
                 bool idle=next is Clip277.Idle or Clip277.Squat;

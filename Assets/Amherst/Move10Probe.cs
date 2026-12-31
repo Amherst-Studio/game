@@ -326,7 +326,7 @@ namespace Amherst
         bool Move10Try(Vector2 start,Vector2 dir,out Move10Spot spot){
             spot=default;
             Move10Put(start,Heading(dir));
-            Move10Gather(player,6);
+            Move10Gather(player,5);
             int v=m10Vaults,m=m10Mantles,refused=m10Refusals;
             bool ok=Move10Plan(dir,true);
             if(ok)spot=new Move10Spot{start=start,dir=dir,kind=m10State,rise=m10TopY-m10FromY,depth=m10Depth,centre=m10To};
@@ -360,10 +360,15 @@ namespace Amherst
                 Debug.Log($"AMHERST move10 {move10AreaNames[a]}: {move10Shapes.Count} shapes, {move10Spots.Count} places to climb so far");
             }
         }
+        const float move300LensLimit=travel278PerSecond+.05f;
         float move10CamMost,move10CamHere;int move10LensIn;
         IEnumerator Move10Do(Move10Spot spot,bool[] ok){
             Move10Put(spot.start,Heading(spot.dir));
             Pose(1);yield return Move10Frames(8);
+            // Discovery plans immediately after placement. Reapply it after the scene settles.
+            float drift=(player-spot.start).magnitude,settledY=m10Y;
+            Move10Put(spot.start,Heading(spot.dir));
+            float heightDrift=settledY-m10Y;
             int v=m10Vaults+m10Mantles,resets=m10Resets,refusals=m10Refusals,jumps=m10Jumps;
             m10InDir=spot.dir;m10InJump=true;
             yield return null;
@@ -375,7 +380,7 @@ namespace Amherst
                 yield return null;
                 started|=m10Vaults+m10Mantles>v;
                 var now=lens.transform.position;
-                if(walker.gameObject.activeSelf)move10CamHere=Mathf.Max(move10CamHere,(now-camera).magnitude);
+                if(Time.deltaTime>0)move10CamHere=Mathf.Max(move10CamHere,(now-camera).magnitude/Time.deltaTime);
                 move10CamMost=Mathf.Max(move10CamMost,move10CamHere);
                 camera=now;
                 if(LensInWall())move10LensIn++;
@@ -384,7 +389,7 @@ namespace Amherst
                 &&(player-spot.centre).magnitude<.6f&&Move10Legal(player,m10Y);
             if(!ok[0]){
                 string reason=m10Refusals>refusals||m10Jumps>jumps?m10Why:"none";
-                Debug.Log(Move10F($"AMHERST move10 climb detail started={started} jump={m10Jumps>jumps} refusal={reason} state={m10State} resets={m10Resets-resets} targetError={(player-spot.centre).magnitude:F3} house={Move10House(player,0)} legal={Move10Legal(player,m10Y)}"));
+                Debug.Log(Move10F($"AMHERST move10 climb detail started={started} jump={m10Jumps>jumps} refusal={reason} state={m10State} resets={m10Resets-resets} settleDrift={drift:F3} heightDrift={heightDrift:F3} landingError={(player-spot.centre).magnitude:F3} house={Move10House(player,0)} legal={Move10Legal(player,m10Y)}"));
             }
         }
         IEnumerator Move10Climbs(){
@@ -410,11 +415,11 @@ namespace Amherst
                 if(ok[0])good++;
                 string key=s.source+" "+s.kind;
                 bySort.TryGetValue(key,out int have);bySort[key]=have+1;
-                Debug.Log(Move10F($"AMHERST move10 climb {(ok[0]?"ok":"FAILED")} {s.kind} {s.source} rise {s.rise:F2} depth {Mathf.Min(s.depth,9):F2} at ({s.start.x:F1},{s.start.y:F1}) ended ({player.x:F1},{player.y:F1}) hand gap {m10HandWorst*100:F0} cm camera step {move10CamHere:F2} m"));
+                Debug.Log(Move10F($"AMHERST move10 climb {(ok[0]?"ok":"FAILED")} {s.kind} {s.source} rise {s.rise:F2} depth {Mathf.Min(s.depth,9):F2} at ({s.start.x:F1},{s.start.y:F1}) ended ({player.x:F1},{player.y:F1}) hand gap {m10HandWorst*100:F0} cm peak lens speed {move10CamHere:F2} m/s"));
             }
             var say="";foreach(var p in bySort)say+=$"{p.Key} {p.Value}, ";
             Move10Line(order.Count>=20&&good==order.Count,$"vaults and climbs on real things {good} of {order.Count}: {say}");
-            Move10Line(move10CamMost<.45f,Move10F($"camera largest step in one frame during climbs {move10CamMost:F2} m; lens inside a wall {move10LensIn} frames"));
+            Move10Line(move10CamMost<=move300LensLimit&&move10LensIn==0,Move10F($"peak lens speed during climbs {move10CamMost:F2} m/s; lens inside a wall {move10LensIn} frames"));
             Debug.Log(Move10F($"AMHERST move10 worst hand-to-edge gap while gripping {move10GapWorst*100:F0} cm"));
             // Running at something low goes over it.
             int autos=0,autoTried=0;area=-1;

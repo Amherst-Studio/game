@@ -17,6 +17,11 @@ namespace Amherst
             Debug.Log($"PROBE {(ok?"PASS":"FAIL")} talk278 {what}");
         }
 
+        bool move300RecordEye;
+        Solid8Source move300EyeSource;
+        Vector2 move300EyeCenter;
+        Vector3 move300EyeStart;
+
         IEnumerator CameraCases278(){
             move10Known=move10On=true;
             onFootView=false;
@@ -33,6 +38,7 @@ namespace Amherst
                 var last=lens.transform.position;
                 float high=0,low=float.PositiveInfinity;
                 int walls=0,worst=0;
+                move300RecordEye=true;
                 for(int n=0;n<frames;n++){
                     street13Health=Street13MaxHealth;
                     yield return null;
@@ -41,9 +47,13 @@ namespace Amherst
                     float step=Vector3.Distance(eye,last);
                     if((!move277BoomEscape||Wall278(eye))&&step>high){high=step;worst=n;}
                     low=Mathf.Min(low,eye.y-Ground278(eye));
-                    if(Wall278(eye))walls++;
+                    if(Wall278(eye,out var source,out var center)&&walls++==0)
+                        Debug.Log($"PROBE talk278 {name} blocked frame={n} solid={source} center={center:F3} eye={eye:F3} boom={boomEye278:F3} player={player:F3}");
                     last=eye;
                 }
+                if(!move300RecordEye)
+                    Debug.Log($"PROBE talk278 {name} escape solid={move300EyeSource} center={move300EyeCenter:F3} eye={move300EyeStart:F3}");
+                move300RecordEye=false;
                 Check278(high<=.501f&&walls==0&&low>=.499f,
                     $"{name} largest lens step={high:F4} m frame={worst} wall frames={walls} min height={low:F3} m");
             }
