@@ -199,6 +199,7 @@ namespace Amherst
             coop16Root=null;
         }
         void Coop16Forget(int id){
+            cine132Crew&=~(1<<id);
             Summon124Forget(id);
             var g=coop16Guests[id];if(g==null)return;
             if(g.dealer126Loan!=0)Wreck31Forget(g.dealer126Loan);

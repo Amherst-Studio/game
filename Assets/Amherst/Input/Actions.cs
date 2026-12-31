@@ -34,7 +34,13 @@ namespace Amherst
         internal static int Revision {get;private set;}
         internal static bool Custom {get;private set;}
         internal static bool Listening=>capture!=null;
-        internal static bool Blocked=>Listening||finished==Time.frameCount;
+        internal static bool Blocked=>Listening||finished==Time.frameCount||Homecoming.Game&&Homecoming.Game.Cine132Active;
+        internal static UnityEngine.InputSystem.Controls.ButtonControl Cine132Held(Cmd cmd)=>
+            inputs.TryGetValue(cmd,out var a)&&a.IsPressed()?a.activeControl as UnityEngine.InputSystem.Controls.ButtonControl:null;
+
+        // A film blocks gameplay, but its own controls still use the rebound actions.
+        internal static Vector2 Talk278Vector(Cmd cmd)=>!Listening&&inputs.TryGetValue(cmd,out var a)?a.ReadValue<Vector2>():default;
+        internal static bool Talk278Tap(Cmd cmd)=>!Listening&&inputs.TryGetValue(cmd,out var a)&&a.WasPressedThisFrame();
 
         internal static void Start(bool testing){
             var json=Resources.Load<TextAsset>("AmherstBindings");
@@ -100,8 +106,8 @@ namespace Amherst
         internal static bool Tap(Cmd cmd)=>!Blocked&&inputs.TryGetValue(cmd,out var a)&&a.WasPressedThisFrame();
         internal static bool Held(Cmd cmd)=>!Blocked&&inputs.TryGetValue(cmd,out var a)&&a.IsPressed();
         internal static bool Released(Cmd cmd)=>!Blocked&&inputs.TryGetValue(cmd,out var a)&&a.WasReleasedThisFrame();
-        internal static Vector2 Vector(Cmd cmd)=>inputs.TryGetValue(cmd,out var a)?a.ReadValue<Vector2>():Vector2.zero;
-        internal static float Axis(Cmd cmd)=>inputs.TryGetValue(cmd,out var a)?a.ReadValue<float>():0;
+        internal static Vector2 Vector(Cmd cmd)=>!Blocked&&inputs.TryGetValue(cmd,out var a)?a.ReadValue<Vector2>():Vector2.zero;
+        internal static float Axis(Cmd cmd)=>!Blocked&&inputs.TryGetValue(cmd,out var a)?a.ReadValue<float>():0;
         // The picture of what is bound to a command; a control nobody drew keeps Unity's name for it.
         internal static string Label(Cmd cmd){
             if(!inputs.TryGetValue(cmd,out var a))return "";

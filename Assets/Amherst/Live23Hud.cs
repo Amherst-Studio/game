@@ -57,7 +57,7 @@ namespace Amherst
                 if(!on){Hide();return;}
                 if(!Open())return;
                 Show(root,true);
-                bool asks=e.Now==Live23.State.Card,running=e.Now==Live23.State.Count||e.Now==Live23.State.Run,done=e.Now==Live23.State.Results;
+                bool asks=e.Now==Live23.State.Card&&!e.Organizer,running=e.Now==Live23.State.Count||e.Now==Live23.State.Run,done=e.Now==Live23.State.Results;
                 Show(card,asks);Show(run,running);Show(result,done);Show(say,speaking);Show(fade,e.Fade>0);
                 if(e.Fade>0)fade.style.opacity=e.Fade;
                 if(e.Offer30)Organizer30Hint();
@@ -69,10 +69,10 @@ namespace Amherst
                     L("card-best").text=e.StagePick>=0?"Mark the start and get directions":e.Record>0?"Your best lap "+Rally21Hud.Time(e.Record):"No lap timed yet";
                 }
                 // The keys as the player has them now: rebound ones, or the pad's.
-                int keys=Pad16Hints.Stamp*16+(e.Organizer?2:0)+(g.walking?4:0)+(e.StagePick>=0?8:0);
+                int keys=Pad16Hints.Stamp;
                 if(keyStamp!=keys){
                     keyStamp=keys;
-                    L("card-keys").text=e.Organizer?Organizer30Keys():Pad16.Text(Pad16Hints.Either("{SignalLeft} car    {SignalRight} mode    {Interact} take part","{IndicateLeft} car    {IndicateRight} mode    {Horn} take part"));
+                    L("card-keys").text=Pad16.Text(Pad16Hints.Either("{SignalLeft} car    {SignalRight} mode    {Interact} take part","{IndicateLeft} car    {IndicateRight} mode    {Horn} take part"));
                     L("hint").text=Pad16.Text(Pad16Hints.Either("{Recover} back on course      {LeaveRace} leave the race","{Wheel} wheel: Recover or Leave race"));
                 }
                 Show(L("hint"),e.Now==Live23.State.Count);

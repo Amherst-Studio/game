@@ -666,8 +666,12 @@ namespace Amherst {
                     }
                     Grass18Add(kind,m,local,slopeX,slopeZ,height);
                 }
-                if(kind==Grass9Mown&&shape==2&&(!grass18.lush||Valley.Hash01(m.m03,m.m23,145)<.34f))for(int w=0;w<3;w++)
-                    Grass18Add(Grass18Weed,m,new Vector3(Valley.Hash01(m.m03+w,m.m23,186)-.5f,0,Valley.Hash01(m.m03,m.m23+w,187)-.5f)*.8f,slopeX,slopeZ,1);
+                if(kind==Grass9Mown&&shape==2&&(!grass18.lush||Valley.Hash01(m.m03,m.m23,145)<.34f))for(int w=0;w<3;w++){
+                    var local=new Vector3(Valley.Hash01(m.m03+w,m.m23,186)-.5f,0,Valley.Hash01(m.m03,m.m23+w,187)-.5f)*.8f;
+                    var at=m.MultiplyPoint3x4(local);
+                    // Keep weeds off maintained car dealer lawns.
+                    if(Homecoming.DealerLot330(new Vector2(at.x,-at.z))==0)Grass18Add(Grass18Weed,m,local,slopeX,slopeZ,1);
+                }
             }
         }
 
