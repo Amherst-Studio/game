@@ -598,7 +598,8 @@ namespace Amherst
             long from=System.Diagnostics.Stopwatch.GetTimestamp();
 #endif
             var c=Cars18.Body(type);
-            town.Rival18(type,out var panes,out _);
+            // Without the rally file its cars wear a stand-in, windows included.
+            town.Rival18(Cars18.Have21(type),out var panes,out _);
             var corners=new List<Vector3>(60000);
             float rear=c.Seat.z-1.6f,front=c.Seat.z+1.3f;
             foreach(var mesh in new[]{town.Street13Shell(type),panes}){
