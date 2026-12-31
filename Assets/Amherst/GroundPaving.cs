@@ -161,6 +161,7 @@ namespace Amherst
             painted43=s.forms;
 #endif
             const int row=4*Aprons.Side;
+            bool backLane=BackLane.Tile(origin);
             beach=false;
             hasLots32=false;
             // Servers need the same tire surface. Skip 8 m blocks beyond the tent and its contact ring.
@@ -332,6 +333,7 @@ namespace Amherst
                         leaves*=1-blend;
                     }
                 }
+                if(backLane)BackLane.Pave(mx,mz,ref asphalt,ref concrete);
                 a[k]=asphalt;c[k]=concrete;g[k]=gravel;
                 surface32[k]=(byte)(Mathf.Max(asphalt,Mathf.Max(concrete,gravel))<=0?Kind.Open:gravel>asphalt&&gravel>concrete?Kind.Gravel:
                     concrete>asphalt?Kind.Concrete:Kind.Asphalt);
