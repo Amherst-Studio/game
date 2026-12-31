@@ -181,6 +181,7 @@ namespace Amherst
         // Self-tests that bring their own driver. The standard test must not move the player while one of them plays.
         // One a line, in alphabetical order, so that two branches can each add one.
         static readonly string[] ownTests={
+            "-alloc343Probe",
             "-dents177Probe",
             "-dents217First",
             "-fronts128Probe",
@@ -527,6 +528,11 @@ namespace Amherst
                 Directory.CreateDirectory(TestFolder);
                 yield return ShotGuard(StuckProbe86());
                 Application.Quit(passed86==StuckCases86?0:3);yield break;
+            }
+            if(Valley.Has("-alloc343Probe")){
+                Directory.CreateDirectory(TestFolder);
+                yield return ShotGuard(Alloc343Probe());
+                Application.Quit(alloc343Passed?0:3);yield break;
             }
             if(Valley.Has("-river100Probe")){
                 Directory.CreateDirectory(TestFolder);

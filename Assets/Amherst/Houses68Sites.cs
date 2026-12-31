@@ -19,7 +19,22 @@ namespace Amherst {
             internal Vector3 lamp68,front68;
             internal bool porch158Sconce;
             internal bool metered68,cooled68,vented68;
+            static void ClearList68<T>(List<T> list){
+                list.Clear();
+                if(list.Capacity>8192)list.Capacity=0;
+            }
+            internal void Reset68(FabricBuilding source){
+                ClearList68(walls68);ClearList68(eaves68);ClearList68(caps68);
+                ClearList68(stops68);ClearList68(openings68);ClearList68(slopes68);
+                ClearList68(decks68);ClearList68(mouths68);
+                source68=source;
+                lamp68=default;front68=default;
+                porch158Sconce=false;
+                metered68=cooled68=vented68=false;
+            }
         }
+        // Per-reader scratch reused across near cells so Shell68 avoids regrowing eight lists per building.
+        readonly List<Lot68> lotPool68=new();
         Lot68[] lots68;
         Vector3 origin68;
 
@@ -43,8 +58,17 @@ namespace Amherst {
         void Begin68(FabricBuilt built,FabricCell cell){
             long began68=Timer68.GetTimestamp();
             origin68=new Vector3(built.cell.x*144+72,0,-built.cell.y*144-72);
-            lots68=new Lot68[cell.count];
-            for(int i=0;i<cell.count;i++)if(!Skip68(set.buildings[cell.first+i]))lots68[i]=new Lot68{source68=set.buildings[cell.first+i]};
+            if(lots68==null||lots68.Length<cell.count)lots68=new Lot68[cell.count];
+            else if(lots68.Length>cell.count)Array.Clear(lots68,cell.count,lots68.Length-cell.count);
+            int used=0;
+            for(int i=0;i<cell.count;i++){
+                var b=set.buildings[cell.first+i];
+                if(Skip68(b)){lots68[i]=null;continue;}
+                if(used==lotPool68.Count)lotPool68.Add(new Lot68());
+                var lot=lotPool68[used++];
+                lot.Reset68(b);
+                lots68[i]=lot;
+            }
             built.houses68=new Page68();
             built.houses68.ticks68=Timer68.GetTimestamp()-began68;
         }
@@ -146,32 +170,41 @@ namespace Amherst {
         void Finish68(FabricBuilt built,FabricCell cell){
             long t=Timer68.GetTimestamp();
             page68=built.houses68;
-            for(int i=0;i<cell.count;i++){
-                var lot=lots68[i];if(lot==null)continue;
-                current68=lot;
-                int id=cell.first+i;
-                float roll=Valley.Hash01(id,68);
-                foreach(var e in lot.eaves68){
-                    foreach(var wall in lot.walls68){
-                        if(Vector3.Dot(e.out68,wall.out68)<.9998f||Mathf.Abs(e.mid68.y-wall.top68)>.35f)continue;
-                        float depth=Vector3.Dot(e.mid68-wall.mid68,wall.out68);
-                        if(depth<.035f||depth>.72f)continue;
-                        var axis=Vector3.Cross(Vector3.up,wall.out68);
-                        float shift=Vector3.Dot(e.mid68-wall.mid68,axis);
-                        float left=Mathf.Max(-wall.span68*.5f,shift-e.span68*.5f);
-                        float right=Mathf.Min(wall.span68*.5f,shift+e.span68*.5f);
-                        if(right-left<2.1f)continue;
-                        Eave68(lot,wall,e.mid68.y,depth,left,right,roll);
-                        break;
+            try{
+                for(int i=0;i<cell.count;i++){
+                    var lot=lots68[i];if(lot==null)continue;
+                    current68=lot;
+                    int id=cell.first+i;
+                    float roll=Valley.Hash01(id,68);
+                    foreach(var e in lot.eaves68){
+                        foreach(var wall in lot.walls68){
+                            if(Vector3.Dot(e.out68,wall.out68)<.9998f||Mathf.Abs(e.mid68.y-wall.top68)>.35f)continue;
+                            float depth=Vector3.Dot(e.mid68-wall.mid68,wall.out68);
+                            if(depth<.035f||depth>.72f)continue;
+                            var axis=Vector3.Cross(Vector3.up,wall.out68);
+                            float shift=Vector3.Dot(e.mid68-wall.mid68,axis);
+                            float left=Mathf.Max(-wall.span68*.5f,shift-e.span68*.5f);
+                            float right=Mathf.Min(wall.span68*.5f,shift+e.span68*.5f);
+                            if(right-left<2.1f)continue;
+                            Eave68(lot,wall,e.mid68.y,depth,left,right,roll);
+                            break;
+                        }
+                    }
+                    if(lot.front68!=default&&!lot.porch158Sconce)Door68(lot,id,built,i);
+                    foreach(var p in lot.mouths68)Chimney68(p);
+                    Deck68(lot,roll);
+                    CheckPart68();current68=null;
+                }
+            }finally{
+                page68.ticks68+=Timer68.GetTimestamp()-t;
+                if(lots68!=null){
+                    for(int i=0;i<cell.count;i++){
+                        if(lots68[i]!=null)lots68[i].source68=null;
+                        lots68[i]=null;
                     }
                 }
-                if(lot.front68!=default&&!lot.porch158Sconce)Door68(lot,id,built,i);
-                foreach(var p in lot.mouths68)Chimney68(p);
-                Deck68(lot,roll);
-                CheckPart68();current68=null;
+                current68=null;page68=null;batch68=null;
             }
-            page68.ticks68+=Timer68.GetTimestamp()-t;
-            lots68=null;page68=null;batch68=null;
         }
     }
 }

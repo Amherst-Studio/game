@@ -33,6 +33,9 @@ namespace Amherst {
             }
         }
         static int Word(byte[] a,int k)=>a[k]+256*a[k+1];
+#if AMHERST_TESTS
+        internal int Alloc343Bytes(Vector2Int key)=>offsets.TryGetValue(key,out int pos)?System.BitConverter.ToInt32(pack,pos-8):-1;
+#endif
         public Section Load(Vector2Int key,WorldData data){
             if(!offsets.TryGetValue(key,out int pos))return null;
             int length=System.BitConverter.ToInt32(pack,pos-12),bytes=System.BitConverter.ToInt32(pack,pos-8);

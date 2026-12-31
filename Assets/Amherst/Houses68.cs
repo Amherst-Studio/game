@@ -27,10 +27,32 @@ namespace Amherst {
             indices68.Add((ushort)i);indices68.Add((ushort)(i+1));indices68.Add((ushort)(i+2));
             indices68.Add((ushort)i);indices68.Add((ushort)(i+2));indices68.Add((ushort)(i+3));
         }
+        internal void Clear68(){
+            vertices68.Clear();indices68.Clear();
+            bounds68=default;
+        }
     }
     sealed class Batch68 {
+        const int MaxPool68=64,MaxPooledBytes68=512*1024;
+        static readonly Stack<Batch68> pool68=new();
         internal readonly Skin68 close68=new(),low68=new();
         internal Vector3 center68;
+        // Reuse uploaded batches so Face68 keeps its grown vertex and index arrays.
+        internal static Batch68 Rent68(Vector3 center){
+            Batch68 b=null;
+            lock(pool68){if(pool68.Count>0)b=pool68.Pop();}
+            b??=new Batch68();
+            b.center68=center;
+            return b;
+        }
+        internal static void Return68(Batch68 b){
+            if(b==null)return;
+            // Drop oversized outliers so a dense block does not inflate held68 later.
+            if(b.close68.Capacity68+b.low68.Capacity68>MaxPooledBytes68)return;
+            b.close68.Clear68();b.low68.Clear68();
+            b.center68=default;
+            lock(pool68){if(pool68.Count<MaxPool68)pool68.Push(b);}
+        }
     }
     sealed class Page68 {
         internal readonly List<Batch68> parts68=new();
@@ -42,7 +64,16 @@ namespace Amherst {
         internal Batch68 At68(Vector3 p){
             foreach(var b in parts68)
                 if((p-b.center68).sqrMagnitude<14*14&&b.close68.vertices68.Count<6000)return b;
-            var batch=new Batch68{center68=p};parts68.Add(batch);return batch;
+            var batch=Batch68.Rent68(p);parts68.Add(batch);return batch;
+        }
+        internal void Return68(){
+            for(int i=next68;i<parts68.Count;i++){
+                var b=parts68[i];
+                if(b==null)continue;
+                parts68[i]=null;
+                Batch68.Return68(b);
+            }
+            next68=parts68.Count;
         }
     }
     sealed partial class FabricBuilt {internal Page68 houses68;}
@@ -51,6 +82,7 @@ namespace Amherst {
         long uploadTicks68,worst68,frames68;
         int bytes68,pendingBytes68,peak68;
         void Accept68(FabricLive live,Page68 page){
+            if(page==null)return;
             foreach(var part in page.parts68)page.held68+=part.close68.Capacity68+part.low68.Capacity68;
             if(bytes68+pendingBytes68+page.held68>32*1024*1024)return;
             live.houses68=page;
@@ -82,22 +114,28 @@ namespace Amherst {
             int held=b.close68.Capacity68+b.low68.Capacity68;
             pendingBytes68-=held;page.held68-=held;
             page.parts68[page.next68++]=null;
-            if(size==0)return;
-            var near=Surface68(live.near,b.close68);
-            var far=b.low68.vertices68.Count>0?Surface68(live.near,b.low68):null;
-            Solid18.Reach(near.gameObject,b.center68,70,near,144,far);
-            var cast=new GameObject("Fitting shadows");cast.transform.SetParent(live.near.transform,false);
-            cast.AddComponent<MeshFilter>().sharedMesh=near.GetComponent<MeshFilter>().sharedMesh;
-            var shadow=cast.AddComponent<MeshRenderer>().Unbounced();
-            shadow.sharedMaterial=near.sharedMaterial;shadow.shadowCastingMode=ShadowCastingMode.ShadowsOnly;
-            Solid18.Reach(cast,b.center68,40,shadow);
-            bytes68+=size;page.bytes68+=size;
-            long elapsed=Timer68.GetTimestamp()-start;
-            uploadTicks68+=elapsed;worst68=Math.Max(worst68,elapsed);
+            try{
+                if(size==0)return;
+                var near=Surface68(live.near,b.close68);
+                var far=b.low68.vertices68.Count>0?Surface68(live.near,b.low68):null;
+                Solid18.Reach(near.gameObject,b.center68,70,near,144,far);
+                var cast=new GameObject("Fitting shadows");cast.transform.SetParent(live.near.transform,false);
+                cast.AddComponent<MeshFilter>().sharedMesh=near.GetComponent<MeshFilter>().sharedMesh;
+                var shadow=cast.AddComponent<MeshRenderer>().Unbounced();
+                shadow.sharedMaterial=near.sharedMaterial;shadow.shadowCastingMode=ShadowCastingMode.ShadowsOnly;
+                Solid18.Reach(cast,b.center68,40,shadow);
+                bytes68+=size;page.bytes68+=size;
+                long elapsed=Timer68.GetTimestamp()-start;
+                uploadTicks68+=elapsed;worst68=Math.Max(worst68,elapsed);
+            }finally{
+                Batch68.Return68(b);
+            }
         }
         void Retire68(FabricLive live){
             pendingBytes68-=live.houses68?.held68??0;
-            bytes68-=live.houses68?.bytes68??0;live.houses68=null;
+            bytes68-=live.houses68?.bytes68??0;
+            live.houses68?.Return68();
+            live.houses68=null;
         }
     }
 }
