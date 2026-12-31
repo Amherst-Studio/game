@@ -503,7 +503,7 @@ namespace Amherst {
             Fabric126Discard(ref fabric126Next);
             fabric126Candidates.Clear();fabric126Valid=false;fabricPending=0;
             while(fabricDone.TryDequeue(out var built))built.Dispose();
-            foreach(var live in fabricLive.Values){if(live.nearMesh)Destroy(live.nearMesh);if(live.farMesh)Destroy(live.farMesh);}
+            foreach(var live in fabricLive.Values){live.houses68?.Return68();live.houses68=null;if(live.nearMesh)Destroy(live.nearMesh);if(live.farMesh)Destroy(live.farMesh);}
             fabricLive.Clear();
             foreach(var kit in fabric.kits)kit.Release();
             foreach(var m in fabricMats)Destroy(m);
@@ -982,7 +982,9 @@ namespace Amherst {
             if(built.near){
                 FabricWearAttach(go,mesh,built);
                 if(host?.season22!=null)try{SeasonRoofRead22(built,mesh,go.transform.position);}catch(System.Exception e){host.SeasonFault22(e);}
-                Accept68(live,built.houses68);live.front22=built.fronts22;
+                Accept68(live,built.houses68);
+                if(live.houses68==built.houses68)built.houses68=null;
+                live.front22=built.fronts22;
                 live.near=go;live.nearMesh=mesh;live.nearSlots=built.slots;live.nearPaints=built.paints;live.groups=built.groups;live.lights=built.lights;live.floors=built.treads36;live.bounds=box;
                 if(Solid18.New&&live.groups!=null)FabricStand18(live);
                 if(FabricGap(built.cell,fabricEye)<FabricShow18)Fabric126Show(live,true);
@@ -1157,30 +1159,55 @@ namespace Amherst {
             return new FabricVertex{position=p,normal=Pack(nx,ny,nz,0),tangent=Pack((int)x,0,(int)z,-127),at=new Vector2(((colour&255)+.5f)/256f,((colour>>8)+.5f)/128f),uv=uv};
         }
         internal static int Colour(Vector2 at)=>(int)(at.y*128)*256+(int)(at.x*256);
+        sealed class GroupScratch {
+            internal readonly List<int> slot=new List<int>(),paint=new List<int>(),count=new List<int>();
+            internal readonly Dictionary<int,List<uint>> by=new Dictionary<int,List<uint>>();
+            internal readonly List<List<uint>> pool=new List<List<uint>>();
+        }
+        [ThreadStatic] static GroupScratch groupScratch;
         // One sub-mesh for each paint of a textured wall, and its vertices take the wall texture's tiles in UV0.
         internal static int[] Group(float[] periods,NativeArray<FabricVertex> vertices,NativeArray<uint> indices,ref int[] slots,ref int[] counts){
-            var slot=new List<int>();var paint=new List<int>();var count=new List<int>();
-            var by=new Dictionary<int,List<uint>>();
-            for(int s=0,from=0;s<slots.Length;from+=counts[s],s++){
-                if(counts[s]==0)continue;
-                float period=periods[slots[s]];
-                if(period<=0){slot.Add(slots[s]);paint.Add(-1);count.Add(counts[s]);continue;}
-                by.Clear();
-                for(int t=from;t+2<from+counts[s];t+=3){
-                    int c=Colour(vertices[(int)indices[t]].at);
-                    if(!by.TryGetValue(c,out var list))by[c]=list=new List<uint>();
-                    list.Add(indices[t]);list.Add(indices[t+1]);list.Add(indices[t+2]);
-                }
-                int o=from;
-                foreach(var pair in by){
-                    slot.Add(slots[s]);paint.Add(pair.Key);count.Add(pair.Value.Count);
-                    foreach(uint i in pair.Value){
-                        indices[o++]=i;
-                        var v=vertices[(int)i];v.at=v.uv/period;vertices[(int)i]=v;
+            var scratch=groupScratch??=new GroupScratch();
+            var slot=scratch.slot;var paint=scratch.paint;var count=scratch.count;
+            var by=scratch.by;var pool=scratch.pool;
+            int used=0;
+            try{
+                for(int s=0,from=0;s<slots.Length;from+=counts[s],s++){
+                    if(counts[s]==0)continue;
+                    float period=periods[slots[s]];
+                    if(period<=0){slot.Add(slots[s]);paint.Add(-1);count.Add(counts[s]);continue;}
+                    for(int k=0;k<used;k++){
+                        var reuse=pool[k];
+                        reuse.Clear();
+                        if(reuse.Capacity>65536)reuse.Capacity=0;
+                    }
+                    used=0;by.Clear();
+                    for(int t=from;t+2<from+counts[s];t+=3){
+                        int c=Colour(vertices[(int)indices[t]].at);
+                        if(!by.TryGetValue(c,out var list)){
+                            if(used==pool.Count)pool.Add(new List<uint>());
+                            by[c]=list=pool[used++];
+                        }
+                        list.Add(indices[t]);list.Add(indices[t+1]);list.Add(indices[t+2]);
+                    }
+                    int o=from;
+                    foreach(var pair in by){
+                        slot.Add(slots[s]);paint.Add(pair.Key);count.Add(pair.Value.Count);
+                        foreach(uint i in pair.Value){
+                            indices[o++]=i;
+                            var v=vertices[(int)i];v.at=v.uv/period;vertices[(int)i]=v;
+                        }
                     }
                 }
+                slots=slot.ToArray();counts=count.ToArray();return paint.ToArray();
+            }finally{
+                for(int k=0;k<used;k++){
+                    var reuse=pool[k];
+                    reuse.Clear();
+                    if(reuse.Capacity>65536)reuse.Capacity=0;
+                }
+                by.Clear();slot.Clear();paint.Clear();count.Clear();
             }
-            slots=slot.ToArray();counts=count.ToArray();return paint.ToArray();
         }
     }
     sealed class FabricBuilding {
@@ -1443,6 +1470,7 @@ namespace Amherst {
         public void Dispose(){
             if(vertices.IsCreated)vertices.Dispose();
             if(indices.IsCreated)indices.Dispose();
+            houses68?.Return68();houses68=null;
         }
     }
 
@@ -1451,6 +1479,13 @@ namespace Amherst {
         readonly FabricData set;
         readonly WorldData data;
         byte[] packed=new byte[1<<18],raw=new byte[1<<20];
+        // Scratch reused per reader instance; Fabric126ReadCell copies out final arrays before returning.
+        int[] readRuns,readVerts;
+        float[] readDatum;
+        readonly Dictionary<int,List<Matrix4x4>> readGroups=new Dictionary<int,List<Matrix4x4>>();
+        readonly List<List<Matrix4x4>> readGroupPool=new List<List<Matrix4x4>>();
+        readonly Dictionary<int,List<byte>> readRanks=new Dictionary<int,List<byte>>();
+        readonly List<List<byte>> readRankPool=new List<List<byte>>();
         internal FabricReader(FabricData set,WorldData data){this.set=set;this.data=data;}
         internal FabricBuilt Read(Vector2Int key,bool near){
             var cell=set.cells[key];
@@ -1474,7 +1509,8 @@ namespace Amherst {
             float step=BitConverter.ToSingle(raw,0);
             int ns=raw[4],o=5,nv=0,ni=0;
             built.slots=new int[ns];built.counts=new int[ns];
-            var runs=new int[ns];var verts=new int[ns];
+            if(readRuns==null||readRuns.Length<ns){readRuns=new int[ns];readVerts=new int[ns];}
+            var runs=readRuns;var verts=readVerts;
             for(int s=0;s<ns;s++){
                 built.slots[s]=raw[o];runs[s]=BitConverter.ToUInt16(raw,o+1);
                 verts[s]=BitConverter.ToInt32(raw,o+3);built.counts[s]=BitConverter.ToInt32(raw,o+7);
@@ -1484,7 +1520,8 @@ namespace Amherst {
             built.vertices=new NativeArray<FabricVertex>(nv,Allocator.Persistent,NativeArrayOptions.UninitializedMemory);
             built.indices=new NativeArray<uint>(ni,Allocator.Persistent,NativeArrayOptions.UninitializedMemory);
             int paint=set.garagePaint>=0?set.garagePaint:cell.lake27?.paint??0;
-            var datum=new float[cell.count];
+            if(readDatum==null||readDatum.Length<cell.count)readDatum=new float[cell.count];
+            var datum=readDatum;
             for(int b=0;b<cell.count;b++)datum[b]=set.buildings[cell.first+b].Datum(data);
             Vector3 lo=Vector3.positiveInfinity,hi=Vector3.negativeInfinity;
             var outVerts=built.vertices;var outIndex=built.indices;
@@ -1546,43 +1583,62 @@ namespace Amherst {
             int np=BitConverter.ToInt32(raw,o);o+=4;
             if(np>0){
                 int bld=o,kit=bld+np*2,scheme=kit+np*2,lit=scheme+np,x=lit+np,y=x+np*2,z=y+np*2,yaw=z+np*2,sx=yaw+np*2,sz=sx+np*2;
-                var groups=new Dictionary<int,List<Matrix4x4>>();
+                var groups=readGroups;
                 var centre=new Vector2(key.x*144+72,key.y*144+72);
-                var ranks=new Dictionary<int,List<byte>>();
-                for(int i=0;i<np;i++){
-                    if(set.buildings[cell.first+BitConverter.ToUInt16(raw,bld+i*2)].omitShell)continue;
-                    var at=new Vector3(centre.x+BitConverter.ToInt16(raw,x+i*2)*step,
-                        datum[BitConverter.ToUInt16(raw,bld+i*2)]+BitConverter.ToInt16(raw,y+i*2)*step,
-                        -centre.y+BitConverter.ToInt16(raw,z+i*2)*step);
-                    var pose=Matrix4x4.TRS(at,Quaternion.Euler(0,BitConverter.ToUInt16(raw,yaw+i*2)*(360f/65536),0),
-                        new Vector3(BitConverter.ToUInt16(raw,sx+i*2)*.001f,BitConverter.ToUInt16(raw,sz+i*2)*.001f,1));
-                    int number=BitConverter.ToUInt16(raw,kit+i*2);
-                    if(cell.lake27!=null)number=cell.lake27.kits[number];
-                    int code=number*32+raw[scheme+i]*2+raw[lit+i];
-                    if(!groups.TryGetValue(code,out var list))groups[code]=list=new List<Matrix4x4>();
-                    list.Add(pose);
-                    if(!near)continue;
-                    var piece=set.kits[code/32];
-                    long kitStart68=System.Diagnostics.Stopwatch.GetTimestamp();
-                    Kit68(BitConverter.ToUInt16(raw,bld+i*2),piece,pose,datum);
-                    built.houses68.ticks68+=System.Diagnostics.Stopwatch.GetTimestamp()-kitStart68;
-                    if(FrontSite22.Reading)try{FrontKit22(built,piece,BitConverter.ToUInt16(raw,bld+i*2),datum,pose);}catch(System.Exception e){FrontSite22.Fail(e);}
-                    int home=BitConverter.ToUInt16(raw,bld+i*2);
-                    if(piece.name=="sconce"){
-                        // The front pane spans 3 to 21 cm above the mount, 142 mm out.
-                        Porch158Lamp(built,home,pose.MultiplyPoint3x4(new Vector3(0,.12f,-.144f)),pose.MultiplyVector(Vector3.back).normalized);
-                        if(lots68[home]!=null)lots68[home].porch158Sconce=true;
+                var ranks=readRanks;
+                int groupUsed=0,rankUsed=0;
+                try{
+                    for(int i=0;i<np;i++){
+                        if(set.buildings[cell.first+BitConverter.ToUInt16(raw,bld+i*2)].omitShell)continue;
+                        var at=new Vector3(centre.x+BitConverter.ToInt16(raw,x+i*2)*step,
+                            datum[BitConverter.ToUInt16(raw,bld+i*2)]+BitConverter.ToInt16(raw,y+i*2)*step,
+                            -centre.y+BitConverter.ToInt16(raw,z+i*2)*step);
+                        var pose=Matrix4x4.TRS(at,Quaternion.Euler(0,BitConverter.ToUInt16(raw,yaw+i*2)*(360f/65536),0),
+                            new Vector3(BitConverter.ToUInt16(raw,sx+i*2)*.001f,BitConverter.ToUInt16(raw,sz+i*2)*.001f,1));
+                        int number=BitConverter.ToUInt16(raw,kit+i*2);
+                        if(cell.lake27!=null)number=cell.lake27.kits[number];
+                        int code=number*32+raw[scheme+i]*2+raw[lit+i];
+                        if(!groups.TryGetValue(code,out var list)){
+                            if(groupUsed==readGroupPool.Count)readGroupPool.Add(new List<Matrix4x4>());
+                            groups[code]=list=readGroupPool[groupUsed++];
+                        }
+                        list.Add(pose);
+                        if(!near)continue;
+                        var piece=set.kits[code/32];
+                        long kitStart68=System.Diagnostics.Stopwatch.GetTimestamp();
+                        Kit68(BitConverter.ToUInt16(raw,bld+i*2),piece,pose,datum);
+                        built.houses68.ticks68+=System.Diagnostics.Stopwatch.GetTimestamp()-kitStart68;
+                        if(FrontSite22.Reading)try{FrontKit22(built,piece,BitConverter.ToUInt16(raw,bld+i*2),datum,pose);}catch(System.Exception e){FrontSite22.Fail(e);}
+                        int home=BitConverter.ToUInt16(raw,bld+i*2);
+                        if(piece.name=="sconce"){
+                            // The front pane spans 3 to 21 cm above the mount, 142 mm out.
+                            Porch158Lamp(built,home,pose.MultiplyPoint3x4(new Vector3(0,.12f,-.144f)),pose.MultiplyVector(Vector3.back).normalized);
+                            if(lots68[home]!=null)lots68[home].porch158Sconce=true;
+                        }
+                        if(piece.name.StartsWith("door_")&&pose.m13-datum[home]<2.6f)homeDoors.Add(home);
+                        if(!HomeGlazed(piece.name))continue;
+                        byte rank=HomePiece(piece,key,home,datum[home],pose);
+                        if(!ranks.TryGetValue(code,out var of)){
+                            if(rankUsed==readRankPool.Count)readRankPool.Add(new List<byte>());
+                            ranks[code]=of=readRankPool[rankUsed++];
+                        }
+                        of.Add(rank);
                     }
-                    if(piece.name.StartsWith("door_")&&pose.m13-datum[home]<2.6f)homeDoors.Add(home);
-                    if(!HomeGlazed(piece.name))continue;
-                    byte rank=HomePiece(piece,key,home,datum[home],pose);
-                    if(!ranks.TryGetValue(code,out var of))ranks[code]=of=new List<byte>();
-                    of.Add(rank);
+                    built.groups=new FabricGroup[groups.Count];
+                    int n=0;
+                    foreach(var g in groups)built.groups[n++]=new FabricGroup{kit=g.Key/32,scheme=(g.Key>>1)&15,lit=(g.Key&1)!=0,poses=g.Value.ToArray(),
+                        rank=ranks.TryGetValue(g.Key,out var r)?r.ToArray():null};
+                }finally{
+                    for(int i=0;i<groupUsed;i++){
+                        var list=readGroupPool[i];list.Clear();
+                        if(list.Capacity>4096)list.Capacity=0;
+                    }
+                    for(int i=0;i<rankUsed;i++){
+                        var list=readRankPool[i];list.Clear();
+                        if(list.Capacity>4096)list.Capacity=0;
+                    }
+                    groups.Clear();ranks.Clear();
                 }
-                built.groups=new FabricGroup[groups.Count];
-                int n=0;
-                foreach(var g in groups)built.groups[n++]=new FabricGroup{kit=g.Key/32,scheme=(g.Key>>1)&15,lit=(g.Key&1)!=0,poses=g.Value.ToArray(),
-                    rank=ranks.TryGetValue(g.Key,out var r)?r.ToArray():null};
             }
             if(near){FabricWearSills(built);built.lights=homeFound.ToArray();built.treads36=FabricFloors(built);}
             // Surface Cache needs the exact vertex span of each paint, even for scattered indices.

@@ -56,13 +56,16 @@ namespace Amherst {
             var file=Path.Combine(root,"lake","surface.bin");
             if(File.Exists(file))lake27=new Groundwork(file);else Debug.LogError("AMHERST lake absent: no lake/surface.bin");
         }
+        [ThreadStatic] static byte[] seamScratch,packedScratch;
         // Tile worker: inflate into the loaned buffer. The directory is read only.
         internal byte[] Read(Vector2Int cell,byte[] reuse){
             bool own=directory.TryGetValue(cell,out var page);
             if(lake27!=null&&lake27.directory.ContainsKey(cell)){
                 if(!own)return lake27.Read(cell,reuse);
                 // The old map's last row: the lake's part ends at the seam.
-                var whole=Read(cell,page,reuse);var north=lake27.Read(cell,null);
+                var whole=Read(cell,page,reuse);
+                var north=seamScratch??=new byte[Aprons.Bytes];
+                lake27.Read(cell,north);
                 float top=WorldData.Origin(cell).y;
                 Buffer.BlockCopy(north,0,whole,0,4*Aprons.Side*Mathf.Clamp(Mathf.FloorToInt((Lake27Data.Seam-top)*2)+1,0,Aprons.Side));
                 return whole;
@@ -71,13 +74,27 @@ namespace Amherst {
         }
         byte[] Read(Vector2Int cell,(int pos,int bytes) page,byte[] reuse){
             var buffer=reuse??new byte[Aprons.Bytes];
-            using var file=File.OpenRead(path);
-            file.Seek(page.pos,SeekOrigin.Begin);
-            using var stream=new DeflateStream(file,CompressionMode.Decompress);
-            for(int at=0;at<buffer.Length;){
-                int amount=stream.Read(buffer,at,buffer.Length-at);
-                if(amount<=0)throw new EndOfStreamException("Truncated ground page "+cell);
-                at+=amount;
+            // Stage compressed bytes per thread so FileStream does not allocate a 4 KB read buffer every call.
+            var packed=packedScratch;
+            if(packed==null||packed.Length<page.bytes){
+                int capacity=packed==null?page.bytes:Math.Max(page.bytes,Math.Min(Aprons.Bytes+1024,packed.Length*2));
+                packedScratch=packed=new byte[capacity];
+            }
+            using(var file=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read,1)){
+                file.Seek(page.pos,SeekOrigin.Begin);
+                for(int at=0;at<page.bytes;){
+                    int amount=file.Read(packed,at,page.bytes-at);
+                    if(amount<=0)throw new EndOfStreamException("Truncated ground page "+cell);
+                    at+=amount;
+                }
+            }
+            using(var source=new MemoryStream(packed,0,page.bytes,false))
+            using(var stream=new DeflateStream(source,CompressionMode.Decompress)){
+                for(int at=0;at<Aprons.Bytes;){
+                    int amount=stream.Read(buffer,at,Aprons.Bytes-at);
+                    if(amount<=0)throw new EndOfStreamException("Truncated ground page "+cell);
+                    at+=amount;
+                }
             }
             Campus10.Page(cell,buffer);
             return buffer;

@@ -354,6 +354,14 @@ namespace Amherst
         // ------------------------------------------------------------ furniture
         // Cut what stands on the pavement out of the walk raster, one cell a tick,
         // once the street furniture of that cell has been placed.
+        // Static helper keeps StreetFurnish free of per-iteration closure allocations.
+        static void StreetCut(FolkWalks.Cell walk,Vector2 origin,Vector2 p,float r){
+            const int side=FolkWalks.Side;
+            int x0=Mathf.Max(0,Mathf.FloorToInt((p.x-r-origin.x)*2)),x1=Mathf.Min(side-1,Mathf.FloorToInt((p.x+r-origin.x)*2));
+            int y0=Mathf.Max(0,Mathf.FloorToInt((p.y-r-origin.y)*2)),y1=Mathf.Min(side-1,Mathf.FloorToInt((p.y+r-origin.y)*2));
+            for(int y=y0;y<=y1;y++)for(int x=x0;x<=x1;x++)
+                if((origin+new Vector2(x+.5f,y+.5f)*.5f-p).sqrMagnitude<r*r)walk.kind[y*side+x]=FolkWalks.None;
+        }
         void StreetFurnish(Vector2 eye){
             if(kerbside==null)return;
             var mid=Cell(eye);
@@ -373,25 +381,26 @@ namespace Amherst
                 const int side=FolkWalks.Side;
                 if(built.solid!=null)for(int y=0;y<side;y++)for(int x=0;x<side;x++)
                     if(built.solid[(y+6)*300+x+6]!=0)walk.kind[y*side+x]=FolkWalks.None;
-                void Cut(Vector2 p,float r){
-                    int x0=Mathf.Max(0,Mathf.FloorToInt((p.x-r-origin.x)*2)),x1=Mathf.Min(side-1,Mathf.FloorToInt((p.x+r-origin.x)*2));
-                    int y0=Mathf.Max(0,Mathf.FloorToInt((p.y-r-origin.y)*2)),y1=Mathf.Min(side-1,Mathf.FloorToInt((p.y+r-origin.y)*2));
-                    for(int y=y0;y<=y1;y++)for(int x=x0;x<=x1;x++)
-                        if((origin+new Vector2(x+.5f,y+.5f)*.5f-p).sqrMagnitude<r*r)walk.kind[y*side+x]=FolkWalks.None;
-                }
                 propScratch.Clear();KerbsideProps.Near(origin+Vector2.one*72,104,propScratch);
-                foreach(var prop in propScratch)Cut(prop.position,prop.radius+.22f);
+                foreach(var prop in propScratch)StreetCut(walk,origin,prop.position,prop.radius+.22f);
                 // A bench is longer than its footprint circle.
                 benchScratch.Clear();KerbsideProps.Benches(origin+Vector2.one*72,104,benchScratch);
                 foreach(var bench in benchScratch){
                     var along=new Vector2(-bench.forward.y,bench.forward.x);
-                    Cut(bench.position+along*.65f,.55f);Cut(bench.position-along*.65f,.55f);
+                    StreetCut(walk,origin,bench.position+along*.65f,.55f);StreetCut(walk,origin,bench.position-along*.65f,.55f);
                 }
                 float cut=Time.realtimeSinceStartup;
                 trunkScratch.Clear();town.LifeTrunks(key,trunkScratch);
                 float listed=Time.realtimeSinceStartup;
-                foreach(var trunk in trunkScratch)Cut(trunk,.55f);
-                walk.spots.RemoveAll(p=>walk.kind[Mathf.FloorToInt((p.y-origin.y)*2)*side+Mathf.FloorToInt((p.x-origin.x)*2)]==FolkWalks.None);
+                foreach(var trunk in trunkScratch)StreetCut(walk,origin,trunk,.55f);
+                // Compact in place instead of RemoveAll with a capturing lambda that allocates 9 closures per frame.
+                int kept=0;
+                for(int k=0;k<walk.spots.Count;k++){
+                    var p=walk.spots[k];
+                    if(walk.kind[Mathf.FloorToInt((p.y-origin.y)*2)*side+Mathf.FloorToInt((p.x-origin.x)*2)]!=FolkWalks.None)
+                        walk.spots[kept++]=p;
+                }
+                if(kept<walk.spots.Count)walk.spots.RemoveRange(kept,walk.spots.Count-kept);
                 furnished++;
                 float took=(Time.realtimeSinceStartup-began)*1000;
                 if(took>6)Debug.Log($"AMHERST life furnish {key} {took:F1} ms: props {(cut-began)*1000:F1} trunks {(listed-cut)*1000:F1} ({trunkScratch.Count}) gc {System.GC.CollectionCount(0)-collections}");

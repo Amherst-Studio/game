@@ -88,8 +88,33 @@ namespace Amherst
     internal static class Solid8Mesh{
         struct Run{public float t0,t1,lo,hi;}
         sealed class Lines{
+            sealed class StackOrder : IComparer<Run>{
+                public int Compare(Run x,Run y){
+                    int c=Mathf.RoundToInt(x.t0*20).CompareTo(Mathf.RoundToInt(y.t0*20));
+                    if(c!=0)return c;
+                    c=Mathf.RoundToInt(x.t1*20).CompareTo(Mathf.RoundToInt(y.t1*20));
+                    return c!=0?c:x.lo.CompareTo(y.lo);
+                }
+            }
+            sealed class StartOrder : IComparer<Run>{
+                public int Compare(Run x,Run y)=>x.t0.CompareTo(y.t0);
+            }
+            // Static comparers avoid List<T>.Sort(Comparison<T>) FunctorComparer allocations.
+            static readonly StackOrder stackOrder=new StackOrder();
+            static readonly StartOrder startOrder=new StartOrder();
             readonly Dictionary<long,List<Run>> lines=new Dictionary<long,List<Run>>(512);
+            readonly List<List<Run>> pool=new List<List<Run>>(512);
+            int used;
             const float Turn=Mathf.PI/60,Step=.08f;
+            public void Reset(){
+                for(int i=0;i<used;i++){
+                    var list=pool[i];
+                    list.Clear();
+                    if(list.Capacity>1024)list.Capacity=0;
+                }
+                used=0;
+                lines.Clear();
+            }
             public void Add(WorldData data,Vector3 a,Vector3 b,Vector3 c){
                 var n=Vector3.Cross(b-a,c-a);
                 float len=n.magnitude;
@@ -111,7 +136,10 @@ namespace Amherst
                 // Offsets are taken from the map origin: two degrees of rounding would move a wall far
                 // away, so key on the offset the segment really has along the rounded normal.
                 long key=((long)k<<40)^(long)(uint)Mathf.RoundToInt(off/Step);
-                if(!lines.TryGetValue(key,out var list))lines[key]=list=new List<Run>(2);
+                if(!lines.TryGetValue(key,out var list)){
+                    if(used==pool.Count)pool.Add(new List<Run>(2));
+                    lines[key]=list=pool[used++];
+                }
                 list.Add(new Run{t0=t-m*.5f,t1=t+m*.5f,lo=lo,hi=hi});
             }
             public void Finish(WorldData data,List<Solid8Seg> into){
@@ -122,8 +150,7 @@ namespace Amherst
                     var normal=new Vector2(-dir.y,dir.x);
                     var list=line.Value;
                     // First stack faces covering the same stretch, then join neighbours of like height.
-                    list.Sort((x,y)=>{int c=Mathf.RoundToInt(x.t0*20).CompareTo(Mathf.RoundToInt(y.t0*20));if(c!=0)return c;
-                        c=Mathf.RoundToInt(x.t1*20).CompareTo(Mathf.RoundToInt(y.t1*20));return c!=0?c:x.lo.CompareTo(y.lo);});
+                    list.Sort(stackOrder);
                     int keep=0;
                     for(int i=1;i<list.Count;i++){
                         Run top=list[keep],next=list[i];
@@ -132,7 +159,7 @@ namespace Amherst
                         }else list[++keep]=next;
                     }
                     list.RemoveRange(keep+1,list.Count-keep-1);
-                    list.Sort((x,y)=>x.t0.CompareTo(y.t0));
+                    list.Sort(startOrder);
                     var run=list[0];
                     for(int i=1;i<=list.Count;i++){
                         if(i<list.Count){
@@ -151,40 +178,54 @@ namespace Amherst
                 }
             }
         }
+        // Per-thread scratch: tile workers run Surfaces concurrently and Lines dies on return.
+        [ThreadStatic] static Lines threadLines;
         public static double WorkerTotal,WorkerWorst;
         public static int WorkerCells;
         public static List<Solid8Seg> Surfaces(WorldData data,Neighborhood.SurfaceBuffers s){
-            var watch=System.Diagnostics.Stopwatch.StartNew();
+            long start=Stopwatch.GetTimestamp();
             var into=new List<Solid8Seg>(256);
-            var lines=new Lines();
-            var v=s.vertices;
-            if(s.groups!=null)for(int g=0;g<s.groupCount;g++){
-                var t=s.groups[g];
-                for(int i=0;i+2<t.Count;i+=3)lines.Add(data,v[t[i]],v[t[i+1]],v[t[i+2]]);
-            }else if(s.order!=null)for(int i=0;i+2<s.vertexCount;i+=3)lines.Add(data,v[s.order[i]],v[s.order[i+1]],v[s.order[i+2]]);
-            lines.Finish(data,into);
-            double ms=watch.Elapsed.TotalMilliseconds;
+            var lines=threadLines??=new Lines();
+            try{
+                var v=s.vertices;
+                if(s.groups!=null)for(int g=0;g<s.groupCount;g++){
+                    var t=s.groups[g];
+                    for(int i=0;i+2<t.Count;i+=3)lines.Add(data,v[t[i]],v[t[i+1]],v[t[i+2]]);
+                }else if(s.order!=null)for(int i=0;i+2<s.vertexCount;i+=3)lines.Add(data,v[s.order[i]],v[s.order[i+1]],v[s.order[i+2]]);
+                lines.Finish(data,into);
+            }finally{
+                lines.Reset();
+            }
+            double ms=(Stopwatch.GetTimestamp()-start)*1000.0/Stopwatch.Frequency;
             WorkerTotal+=ms;WorkerWorst=System.Math.Max(WorkerWorst,ms);WorkerCells++;
             return into;
         }
         // Raw packed triangles: positions in the first half, 36 bytes each.
         public static List<Solid8Seg> Raw(WorldData data,byte[] raw){
             var into=new List<Solid8Seg>(256);
-            var lines=new Lines();
-            var f=System.Runtime.InteropServices.MemoryMarshal.Cast<byte,float>(raw.AsSpan(0,raw.Length/72*72));
-            int n=raw.Length/72*3;
-            for(int i=0;i+2<n;i+=3){
-                int k=i*3;
-                lines.Add(data,new Vector3(f[k],f[k+1],-f[k+2]),new Vector3(f[k+3],f[k+4],-f[k+5]),new Vector3(f[k+6],f[k+7],-f[k+8]));
+            var lines=threadLines??=new Lines();
+            try{
+                var f=System.Runtime.InteropServices.MemoryMarshal.Cast<byte,float>(raw.AsSpan(0,raw.Length/72*72));
+                int n=raw.Length/72*3;
+                for(int i=0;i+2<n;i+=3){
+                    int k=i*3;
+                    lines.Add(data,new Vector3(f[k],f[k+1],-f[k+2]),new Vector3(f[k+3],f[k+4],-f[k+5]),new Vector3(f[k+6],f[k+7],-f[k+8]));
+                }
+                lines.Finish(data,into);
+            }finally{
+                lines.Reset();
             }
-            lines.Finish(data,into);
             return into;
         }
         public static List<Solid8Seg> Triangles(WorldData data,List<Vector3> world){
             var into=new List<Solid8Seg>(256);
-            var lines=new Lines();
-            for(int i=0;i+2<world.Count;i+=3)lines.Add(data,world[i],world[i+1],world[i+2]);
-            lines.Finish(data,into);
+            var lines=threadLines??=new Lines();
+            try{
+                for(int i=0;i+2<world.Count;i+=3)lines.Add(data,world[i],world[i+1],world[i+2]);
+                lines.Finish(data,into);
+            }finally{
+                lines.Reset();
+            }
             return into;
         }
     }

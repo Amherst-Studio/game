@@ -32,23 +32,45 @@ namespace Amherst {
                 }
             }
         }
+        [System.ThreadStatic] static byte[] rawScratch;
         static int Word(byte[] a,int k)=>a[k]+256*a[k+1];
+        static int ReadExact(Stream stream,byte[] buffer,int count){
+            int total=0;
+            while(total<count){
+                int n=stream.Read(buffer,total,count-total);
+                if(n==0)break;
+                total+=n;
+            }
+            return total;
+        }
+#if AMHERST_TESTS
+        internal int Alloc343Bytes(Vector2Int key)=>offsets.TryGetValue(key,out int pos)?System.BitConverter.ToInt32(pack,pos-8):-1;
+#endif
         public Section Load(Vector2Int key,WorldData data){
             if(!offsets.TryGetValue(key,out int pos))return null;
             int length=System.BitConverter.ToInt32(pack,pos-12),bytes=System.BitConverter.ToInt32(pack,pos-8);
             int yard=System.BitConverter.ToInt32(pack,pos-4);
-            var s=new Section();
-            byte[] raw;
+            var s=new Section{field=new byte[FieldBytes]};
+            byte[] raw=null;
+            int fieldRead,rawRead=0;
             using(var source=new MemoryStream(pack,pos,length,false))
-            using(var reader=new BinaryReader(new DeflateStream(source,CompressionMode.Decompress))){
-                s.field=reader.ReadBytes(FieldBytes);
+            using(var stream=new DeflateStream(source,CompressionMode.Decompress)){
+                fieldRead=ReadExact(stream,s.field,FieldBytes);
                 if(yard>0){
-                    s.frontage=reader.ReadBytes(yard);
-                    if(s.frontage.Length!=yard)throw new EndOfStreamException("Short yard field");
+                    s.frontage=new byte[yard];
+                    if(ReadExact(stream,s.frontage,yard)!=yard)throw new EndOfStreamException("Short yard field");
                 }
-                raw=reader.ReadBytes(bytes);
-                if(s.field.Length!=FieldBytes||raw.Length!=bytes)throw new EndOfStreamException("Short pavement field");
+                if(bytes>0){
+                    // Reuse a per-thread scratch buffer because raw dies as soon as Load finishes.
+                    raw=rawScratch;
+                    if(raw==null||raw.Length<bytes){
+                        int capacity=raw==null?bytes:System.Math.Max(bytes,System.Math.Min(1<<20,raw.Length*2));
+                        rawScratch=raw=new byte[capacity];
+                    }
+                    rawRead=ReadExact(stream,raw,bytes);
+                }
             }
+            if(fieldRead!=FieldBytes||rawRead!=bytes)throw new EndOfStreamException("Short pavement field");
             if(bytes==0)return s;
             int n=bytes/8;
             var origin=WorldData.Origin(key);
