@@ -21,7 +21,7 @@ namespace Amherst
         static readonly string[] move10AreaNames={"cherry lane","downtown","campus","town hall","school"};
         int move10Fails;
         // -moveSpeeds, -moveJumps, ... run only those parts; none of them runs the lot.
-        static readonly string[] move10Parts={"keys","speeds","jumps","climbs","refusals","random","rag"};
+        static readonly string[] move10Parts={"keys","speeds","jumps","climbs","refusals","random","boulders","rag"};
         static bool Move10Flag(string part)=>Valley.Has("-move"+char.ToUpperInvariant(part[0])+part.Substring(1));
         static bool Move10Part(string part){
             if(Move10Flag(part))return true;
@@ -102,6 +102,7 @@ namespace Amherst
             if(Move10Part("climbs"))yield return Move10Rails();
             if(Move10Part("refusals"))yield return Move10Refusals();
             if(Move10Part("random"))yield return Move10Random();
+            if(Move10Part("boulders"))yield return Move10Boulders425();
             if(Move10Part("rag"))yield return Move10Rags(lane,way);
             Move10Line(m10CostSum/Math.Max(1,m10CostCount)<=.3&&m10CostWorst<=2,
                 Move10F($"step cost average {m10CostSum/Math.Max(1,m10CostCount):F3} ms worst {m10CostWorst:F2} ms over {m10CostCount} steps (limit .3 / 2)"));
@@ -606,6 +607,142 @@ namespace Amherst
             Move10Line(differed==0&&raised>50,Move10F($"binned walk surface against the full search: {compared} points, {raised} on a walk or floor, {differed} differ, worst {worstOff:F4} m"));
             Move10Line(moves>=190&&house==0&&under==0&&stuck==0,
                 Move10F($"random moves {moves} of 5 s in five districts: in a house {house}, fell through {under}, stuck {stuck}; sent back to safe {m10Resets-resets}; jumps {m10Jumps-jumps} climbs {m10Vaults+m10Mantles-vaults}; {moved} went over 2 m, mean {far/Math.Max(1,moves):F1} m"));
+        }
+        IEnumerator Move10Boulders425(){
+            var pond=new Vector2(-193.395f,-2877.47f);
+            yield return Move10Visit(pond);
+            Move10Group425("pond",pond);
+            Move10Group425("old-stuck",new Vector2(-192.481f,-2876.403f));
+            var north=new Vector2(-33.54f,-999.30f);
+            yield return Move10Visit(north);
+            Move10Group425("eastman-north",north);
+            Move10Group425("eastman-middle",new Vector2(-35.54f,-970.95f));
+            var south=new Vector2(-24,-872.35f);
+            yield return Move10Visit(south);
+            Move10Group425("eastman-south",south);
+        }
+        bool Move10Free425(Vector2 p){
+            float y=Move10Base(p);
+            if(Move10Blocked(p,M10Radius)||Move10House(p,.16f))return false;
+            for(int i=0;i<m10Count;i++){
+                var s=m10Near[i];
+                if(s.y1>y&&s.Distance(p,out _)<s.walk&&!Move10Above(s,y))return false;
+            }
+            return true;
+        }
+        void Move10Group425(string name,Vector2 center){
+            Move10Put(center,0);
+            Solid8Shape rock=null;
+            float closest=1.6f;
+            for(int i=0;i<m10Count;i++){
+                var s=m10Near[i];
+                if(!s.boulder444)continue;
+                float gap=s.Distance(center,out _);
+                if(gap<closest){closest=gap;rock=s;}
+            }
+            const float radius=1.6f;
+            int starts=0,escaped=0,inside=0,below=0,tremble=0,resets=m10Resets;
+            bool landed=false,down=false,ran=false;
+            M10 takeoff=M10.Ground;
+            float worst=-1,maxShake=0,best=float.NegativeInfinity;
+            Vector2 at=center,dir=default,extra=default;
+            M10 state=m10State;
+            int worstTrial=-1;
+            string reason="missing rock";
+            void Record(float score,int trial,string why){
+                if(score<=worst)return;
+                worst=score;worstTrial=trial;reason=why;at=player;dir=m10InDir;state=m10State;
+            }
+            // Batch the same 30 Hz input steps as the random moves, without rendering each one.
+            for(int trial=0;trial<18;trial++){
+                bool run=trial==16,jump=trial==17;
+                var outward=Direction(trial*Mathf.PI/8);
+                var start=extra;
+                if(trial<16){
+                    Move10Gather(center,7);
+                    int k=0;
+                    // A neighboring rock may cover the nominal start. Stay on the same ray.
+                    for(;k<=20;k++){
+                        start=center+outward*(radius+k*.1f);
+                        if(Move10Free425(start))break;
+                    }
+                    if(k>20){
+                        if(worst<10){worst=10;worstTrial=trial;at=start;dir=-outward;state=M10.Ground;reason="blocked start";}
+                        continue;
+                    }
+                    starts++;
+                    if(rock!=null){
+                        // Approach along the long axis so the jump has room to land.
+                        float score=Mathf.Abs(Vector2.Dot((start-rock.c).normalized,rock.axis))
+                            -Mathf.Abs(rock.Distance(start,out _)-.9f);
+                        if(score>best){best=score;extra=start;}
+                    }
+                }else if(rock==null||starts==0)break;
+                var aim=((jump?rock.c:center)-start).normalized;
+                Move10Put(start,Heading(aim));
+                bool entered=false,low=false,back=false,pressed=false,arrived=false;
+                int jumps=m10Jumps,mantles=m10Mantles;
+                Vector2 drift=default;
+                float travel=0;
+                for(int frame=0;frame<75+16*45;frame++){
+                    if(frame==75)outward=(player-center).sqrMagnitude>.0001f?(player-center).normalized:-aim;
+                    if(frame<75){
+                        // Release at the destination so steering across it can't manufacture a tremor.
+                        if(!jump&&(center-player).sqrMagnitude<.08f*.08f)arrived=true;
+                        m10InDir=jump?aim:arrived?default:(center-player).normalized;
+                        if(jump&&!pressed&&rock.Distance(player,out _)<=.85f)pressed=m10InJump=true;
+                        if(jump&&landed)m10InDir=default;
+                    }else m10InDir=Move10Turn(outward,((frame-75)/45)*(Mathf.PI/8));
+                    m10InRun=run&&frame<75;
+                    var before=player;
+                    int prior=m10Resets;
+                    Move10Sim(1f/30);
+                    if(prior!=m10Resets)Record(9,trial,"reset");
+                    if(run&&frame<75&&m10Speed>M10WalkSpeed+.1f)ran=true;
+                    if(jump&&pressed&&takeoff==M10.Ground&&m10State!=M10.Ground)takeoff=m10State;
+                    float ground=data.Height(player);
+                    if(m10Y<ground){low=true;Record(7+ground-m10Y,trial,"below ground");}
+                    bool onRock=false,contact=false;
+                    for(int i=0;i<m10Count;i++){
+                        var s=m10Near[i];
+                        if(!s.boulder444)continue;
+                        float gap=s.Distance(player,out _);
+                        if(gap<=.05f&&Mathf.Abs(m10Y-s.y1)<.01f){
+                            onRock=true;
+                            if(jump&&pressed&&frame<75&&s==rock&&(m10State==M10.Ground||m10State==M10.Land)&&
+                                (m10Jumps>jumps||m10Mantles>mantles))landed=true;
+                        }
+                        if(s.y1<=ground+M10Step||m10Y>=s.y1)continue;
+                        if(frame>=45&&frame<75&&gap<=s.walk+.05f)contact=true;
+                        if(gap<-.1f){entered=true;Record(6-gap,trial,"inside");}
+                    }
+                    if(contact){
+                        drift+=player-before;
+                        travel+=(player-before).magnitude;
+                    }
+                    if(frame==74){
+                        float shake=travel-drift.magnitude;
+                        maxShake=Mathf.Max(maxShake,shake);
+                        if(shake>.03f){tremble++;Record(4+shake,trial,"tremble");}
+                        else Record(shake,trial,"approach");
+                        if(jump&&!landed)Record(3,trial,"missed top");
+                        if(run&&!ran)Record(3,trial,"no run");
+                    }
+                    if(frame>=75&&m10State==M10.Ground&&(!jump||!onRock)&&(player-center).sqrMagnitude>=radius*radius){
+                        back=true;
+                        if(jump)down=landed;
+                        Record((frame-74)/1000f,trial,"exit");
+                        break;
+                    }
+                }
+                if(back)escaped++;else Record(8,trial,"trapped");
+                if(entered)inside++;
+                if(low)below++;
+                m10InDir=default;m10InRun=m10InJump=false;
+            }
+            int restored=m10Resets-resets;
+            bool pass=rock!=null&&starts==16&&escaped==18&&ran&&down&&inside+below+tremble+restored==0;
+            Move10Line(pass,Move10F($"boulders {name} rocks={rock!=null} starts={starts}/16 returned={escaped}/18 run={ran} jump={takeoff} landed={landed} down={down} inside={inside} below={below} tremble={tremble} max={maxShake:F3}m resets={restored} worst={worstTrial} {reason} at ({at.x:F3},{at.y:F3}) dir ({dir.x:F3},{dir.y:F3}) state={state}"));
         }
         // ---------------------------------------------------------------- film strips
         Texture2D move10Sheet;int move10Cell;

@@ -221,7 +221,12 @@ namespace Amherst
         }
         // Where a move from 'at' by 'move' ends: turned along whatever stands in the way.
         Vector2 Move10Slide(Vector2 at,Vector2 move,float y,float step,out bool hit){
-            var p=Move10Push(at,move,y,step,out hit);
+            return Move10Slide425(at,move,y,step,out hit,out _);
+        }
+        Vector2 Move10Slide425(Vector2 at,Vector2 move,float y,float step,out bool hit,out bool rock){
+            var p=Move10Push425(at,move,y,step,out hit,out rock);
+            // A filled rock already has a continuous face. Extra turns can alternate at a corner.
+            if(rock&&step==M10Step)return p;
             // Caught or turned: take the face of all that is touched as one (Walk12Slide.cs).
             if(hit&&Walk12Along(m10Near,m10Count,at,move,true,y,step,out var along)){
                 var q=Move10Push(at,along,y,step,out _);
@@ -230,7 +235,10 @@ namespace Amherst
             return p;
         }
         Vector2 Move10Push(Vector2 at,Vector2 move,float y,float step,out bool hit){
-            hit=false;
+            return Move10Push425(at,move,y,step,out hit,out _);
+        }
+        Vector2 Move10Push425(Vector2 at,Vector2 move,float y,float step,out bool hit,out bool rock){
+            hit=rock=false;
             var next=at+move;
             for(int pass=0;pass<3;pass++){
                 bool turned=false;
@@ -243,7 +251,7 @@ namespace Amherst
                     float now=s.Distance(at,out var normal),keep=Solid8Keep(s,now);
                     if(then>=keep-.0005f)continue;
                     float into=Vector2.Dot(next-at,normal),room=now-keep;
-                    if(into< -room){next+=normal*(-room-into);turned=true;hit=true;}
+                    if(into< -room){next+=normal*(-room-into);turned=true;hit=true;rock|=s.boulder444;}
                 }
                 if(!turned)break;
             }
@@ -252,7 +260,7 @@ namespace Amherst
                 if(!Move10Near56(s,next,s.walk))continue;
                 float then=s.Distance(next,out _);
                 if(then>=s.walk||!Move10Blocks(s,next,y,step))continue;
-                if(then<Solid8Keep(s,s.Distance(at,out _))-.004f){hit=true;return at;}
+                if(then<Solid8Keep(s,s.Distance(at,out _))-.004f){hit=true;rock|=s.boulder444;return at;}
             }
             return next;
         }
@@ -286,15 +294,15 @@ namespace Amherst
                 var from=player;
                 float side=0;
                 Vector2 ahead=default;
-                bool caught=false;
+                bool caught=false,rock=false;
                 // Walk12Slide.cs: caught among small things, follow round them on one side.
                 if(!air){
-                    ahead=Move10Slide(player,part,m10Y,step,out caught);
+                    ahead=Move10Slide425(player,part,m10Y,step,out caught,out rock);
                     // A clear detour still means the forward step hit a wall.
                     hit|=caught;
-                    if(caught&&Walk12Stalled(player,part,ahead))side=Walk12Way(m10Near,m10Count,player,part);
+                    if(caught&&!rock&&Walk12Stalled(player,part,ahead))side=Walk12Way(m10Near,m10Count,player,part);
                 }
-                int rounds=air?1:m10Rounds.Length,follows=side!=0?walk12Turns.Length:0;
+                int rounds=air||rock?1:m10Rounds.Length,follows=side!=0?walk12Turns.Length:0;
                 for(int a=0;a<follows+rounds;a++){
                     int r=a-follows;
                     var way=a<follows?Move10Turn(part,side*walk12Turns[a]):r==0?part:Move10Turn(part,m10Rounds[r])*Mathf.Cos(m10Rounds[r]);
