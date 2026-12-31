@@ -24,6 +24,7 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 
 | Task | Assigned Agent | Locked Files | Status |
 | --- | --- | --- | --- |
+| Fitted patrol arm animation | Codex | `.gitignore`, `Packages/manifest.json`, `Packages/packages-lock.json`, `Assets/MetaHumans/People/Police/Patrol.mat`, `Assets/Amherst/People20Rig.cs`, `Assets/Amherst/PatrolRig.cs`, `Assets/Amherst/Police28.cs`, `Assets/Amherst/Folk9.cs`, `Assets/Amherst/Street13Police.cs`, `Assets/Amherst/ArmRest.cs`, `Assets/Amherst/PatrolCuffs.cs`, `Assets/Amherst/Police28Probe.cs`, `Assets/Amherst/PatrolMotionProbe.cs` | In progress |
 
 ## Grok-Build
 
