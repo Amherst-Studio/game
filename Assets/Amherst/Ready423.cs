@@ -8,8 +8,8 @@ using UnityEngine;
 
 namespace Amherst
 {
-    // A Mono build compiles a method the first time it is called, in the middle of that frame: the first mission mark on
-    // the small map took 6 ms, the first time out of the car 14 ms. Compile them on a thread of their own while the game
+    // A Mono build compiles a method the first time it is called, in the middle of that frame: a large
+    // one takes several milliseconds. Compile them on a thread of their own while the game
     // loads. An IL2CPP build has nothing left to compile, so this is only here for Mono.
     static class Ready423
     {
@@ -30,6 +30,9 @@ namespace Amherst
         static void Work(){
             long began=System.Diagnostics.Stopwatch.GetTimestamp();
             int done=0,left=0,failed=0;
+#if AMHERST_TESTS
+            var slow=new List<(double ms,string name)>();
+#endif
             const BindingFlags all=BindingFlags.Instance|BindingFlags.Static|BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.DeclaredOnly;
             Type[] types;
             try{types=typeof(Homecoming).Assembly.GetTypes();}
@@ -43,11 +46,21 @@ namespace Amherst
                     if(stop)return;
                     if(method.IsAbstract||method.ContainsGenericParameters||(method.Attributes&MethodAttributes.PinvokeImpl)!=0||
                         (method.GetMethodImplementationFlags()&(MethodImplAttributes.InternalCall|MethodImplAttributes.Runtime))!=0)continue;
-                    try{RuntimeHelpers.PrepareMethod(method.MethodHandle);done++;}
+#if AMHERST_TESTS
+                    long at=System.Diagnostics.Stopwatch.GetTimestamp();
+#endif
+                    // PrepareMethod does nothing in Unity's Mono. Asking for the address compiles the method.
+                    try{method.MethodHandle.GetFunctionPointer();done++;}
                     catch(Exception){failed++;}
+#if AMHERST_TESTS
+                    double ms=(System.Diagnostics.Stopwatch.GetTimestamp()-at)*1000.0/System.Diagnostics.Stopwatch.Frequency;
+                    if(ms>2)slow.Add((ms,type.Name+"."+method.Name));
+#endif
                 }
             }
 #if AMHERST_TESTS
+            slow.Sort((a,b)=>b.ms.CompareTo(a.ms));
+            for(int i=0;i<slow.Count&&i<40;i++)Debug.Log(FormattableString.Invariant($"AMHERST ready423 slow {slow[i].ms:F1} ms {slow[i].name}"));
             Debug.Log(FormattableString.Invariant($"AMHERST ready423 {done} methods in {(System.Diagnostics.Stopwatch.GetTimestamp()-began)/(double)System.Diagnostics.Stopwatch.Frequency:F1} s, {failed} failed, {left} classes left out"));
 #endif
         }
