@@ -537,7 +537,7 @@ ModelImporter:
     skeleton:
     - name: own_jog
       parentName: 
-      position: {x: 0, y: 0, z: 0}
+      position: {x: -0, y: 0, z: 0}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
     - name: pelvis
@@ -836,7 +836,7 @@ ModelImporter:
   importBlendShapeDeformPercent: 1
   remapMaterialsIfMaterialImportModeIsNone: 0
   additionalBone: 0
-  userData: play308-1
+  userData: play308-2-68b72b44c2f00b19d630e31e4ec566d6-True
   assetBundleName: 
   assetBundleVariant: 
   script: {fileID: 21018, guid: 0000000000000000e000000000000000, type: 0}
