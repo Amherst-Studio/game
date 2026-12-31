@@ -319,8 +319,11 @@ namespace Amherst
             if(record.own>=0){
                 Upgrades20Book.cars.RemoveAll(c=>c.own==record.own);
                 Upgrades20Book.cars.Add(record);
-                SelectOwn78(record.own==3?-1:record.own,(int)parts.paint);
-                TitleFor124(OwnModel78).paint=(int)parts.paint;
+                // The disposable Editor garage starts with only the starter title.
+                int model=ModelOfSlot124(record.own);
+                if(!Owned78(model))Grant124(model,(int)parts.paint,0);
+                else TitleFor124(model).paint=(int)parts.paint;
+                SelectOwn78(model,(int)parts.paint);
             }else{
                 if(Rally21.Is(key)){
                     if(street13Stars>0||street13Heat>0)StreetSetStars(0);
@@ -336,8 +339,13 @@ namespace Amherst
             upgrades20Fitted=record;
             if(!Upgrades20.On||tune18Key!=key||tune18==upgrades20From||Upgrades20Current!=record)
                 throw new InvalidOperationException(parts.Label+" did not receive its own garage tune.");
+            GarageApplyOptions(parts,record);
+        }
+
+        // Also used by the workshop when rebuilding a test car with a new part.
+        void GarageApplyOptions(ClubHatchParts parts,Car20 record){
             parts.FitParts(tune18,record);
-            chassis.name=(key==Cars18.Hatchback?"Club hatch":parts.Label)+" · Test Drive";
+            chassis.name=(parts.Key==Cars18.Hatchback?"Club hatch":parts.Label)+" · Test Drive";
             chassis.mass=tune18.Mass;
             for(int i=0;i<4;i++)tires[i].mass=tune18.WheelMass[i>>1];
             if(parts.engine!=ClubHatchParts.Engine.Standard){

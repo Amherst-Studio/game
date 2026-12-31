@@ -266,6 +266,10 @@ namespace AmherstEditor
                 wash.style.flexGrow=1;
                 washes.Add(wash);
             }
+            var service=new Button(()=>Homecoming.ClubHatchSession?.GarageVisitMechanic()){
+                text="Mechanic",name="mechanic",tooltip="Restart outside Reliance Auto with test damage and $1,200 in the temporary wallet. Pull into the open bay."};
+            service.style.flexGrow=1;
+            washes.Add(service);
             root.Add(washes);
             var mechanical=new Foldout{text="Parts and setup",value=!ClubHatchDrive.Requested};
             root.Add(mechanical);
