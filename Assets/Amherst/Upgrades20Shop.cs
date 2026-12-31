@@ -148,7 +148,9 @@ namespace Amherst
         // ---- the numbers ----
         // The drive of Handling.cs, Drive10.cs and Drivetrain.cs along a straight, dry, flat road.
         internal Figures20 Upgrades20Figures(VehicleTable stock,Car20 c){
-            var row=Upgrades20.Apply(stock,c);
+            return Upgrades20Estimate(stock,c,Upgrades20.Apply(stock,c),27.78f);
+        }
+        internal Figures20 Upgrades20Estimate(VehicleTable stock,Car20 c,VehicleTable row,float targetSpeed){
             bool hand=(c!=null&&c.manual>0||Manual20Sold(stock,c))&&!Manual20.ShiftForMe;
             var set=new GearSet{idle=row.Idle,redline=row.Redline,cut=hand?row.ShiftCut*.65f:row.ShiftCut,peak=row.Peak,peakAt=row.PeakAt,
                 fall=row.Fall,launch=row.Launch,top=hand?Manual20.Ratios(row):row.Gears};
@@ -169,7 +171,7 @@ namespace Amherst
             }
             float speed0=0,time=0,throttle0=0,cut=0,age=9;int gear0=1;
             const float h=.01f;
-            while(speed0<27.78f&&time<60){
+            while(speed0<targetSpeed&&time<60){
                 time+=h;age+=h;cut=Mathf.Max(0,cut-h);
                 throttle0=Mathf.MoveTowards(throttle0,1,h*row.ThrottleRate);
                 float wheel=set.redline*speed0/set.top[gear0-1];
@@ -189,10 +191,10 @@ namespace Amherst
                 speed0+=force/heavy*h;
                 if(speed0<0)speed0=0;
             }
-            // Braking from 100 km/h: what the brakes ask against what the tyres hold.
+            // Braking from the requested speed: what the brakes ask against what the tyres hold.
             float asked=row.Brake*2*(row.BrakeShare[0]+row.BrakeShare[1])/radius;
             float held=grip*row.GripX*Upgrades20.Bite(c)*9.81f*row.Mass*.93f;
-            float b=27.78f,way=0,press=0;
+            float b=targetSpeed,way=0,press=0;
             for(int i=0;i<3000&&b>0;i++){
                 press=Mathf.MoveTowards(press,1,h*12);
                 float force=Mathf.Min(asked*press,held)+row.Drag*b*b+row.Mass*(.013f*9.81f+row.Damping*b);

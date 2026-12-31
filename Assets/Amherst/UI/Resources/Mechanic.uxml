@@ -1,0 +1,57 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+  <ui:VisualElement name="shade">
+    <ui:VisualElement name="speech">
+      <ui:Label text="JO    /    MECHANIC" class="tag"/>
+      <ui:Label name="advice"/>
+    </ui:VisualElement>
+    <ui:VisualElement name="work">
+      <ui:VisualElement class="line">
+        <ui:Label text="RELIANCE AUTO    /    BAY 02" class="tag"/>
+        <ui:Label text="CASH" class="muted"/>
+      </ui:VisualElement>
+      <ui:VisualElement class="line" name="carline">
+        <ui:Label name="vehicle"/>
+        <ui:Label name="cash"/>
+      </ui:VisualElement>
+      <ui:VisualElement class="line categories">
+        <ui:Button name="repair" text="Repair"/>
+        <ui:Button name="part0"/><ui:Button name="part1"/><ui:Button name="part2"/><ui:Button name="part3"/>
+      </ui:VisualElement>
+      <ui:VisualElement class="line categories">
+        <ui:Button name="part4"/><ui:Button name="part5"/><ui:Button name="part6"/><ui:Button name="part7"/><ui:Button name="part8"/>
+      </ui:VisualElement>
+      <ui:VisualElement class="line" name="selectline">
+        <ui:Label name="job"/>
+        <ui:Button name="prev" text="‹"/><ui:Button name="next" text="›"/>
+      </ui:VisualElement>
+      <ui:Label name="fitted" class="muted"/>
+      <ui:VisualElement class="line stat header">
+        <ui:Label text="PERFORMANCE" name="kind"/><ui:Label text="NOW" class="value"/><ui:Label text="AFTER" class="value"/>
+      </ui:VisualElement>
+      <ui:VisualElement class="line stat">
+        <ui:Label name="metric0"/><ui:Label name="now0" class="value"/><ui:Label name="after0" class="value"/>
+      </ui:VisualElement>
+      <ui:VisualElement class="line stat">
+        <ui:Label name="metric1"/><ui:Label name="now1" class="value"/><ui:Label name="after1" class="value"/>
+      </ui:VisualElement>
+      <ui:VisualElement class="line stat">
+        <ui:Label name="metric2"/><ui:Label name="now2" class="value"/><ui:Label name="after2" class="value"/>
+      </ui:VisualElement>
+      <ui:VisualElement class="line stat">
+        <ui:Label name="metric3"/><ui:Label name="now3" class="value"/><ui:Label name="after3" class="value"/>
+      </ui:VisualElement>
+      <ui:VisualElement class="line stat">
+        <ui:Label name="metric4"/><ui:Label name="now4" class="value"/><ui:Label name="after4" class="value"/>
+      </ui:VisualElement>
+      <ui:Label name="details" class="muted"/>
+      <ui:VisualElement class="line" name="invoice">
+        <ui:Label name="bill"/><ui:Label name="balance"/>
+      </ui:VisualElement>
+      <ui:VisualElement class="line" name="actions">
+        <ui:Button name="leaveBay" text="Leave"/><ui:Button name="cancel" text="Cancel"/>
+        <ui:Button name="checkout"/>
+      </ui:VisualElement>
+      <ui:Label name="close-hint" class="muted"/>
+    </ui:VisualElement>
+  </ui:VisualElement>
+</ui:UXML>
