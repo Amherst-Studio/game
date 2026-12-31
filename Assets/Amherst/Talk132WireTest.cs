@@ -1,4 +1,8 @@
 #if TALK132_WIRE
+// Runs without Unity. From Assets/Amherst, with the .NET SDK that comes with the Editor or any other:
+//   csc -langversion:9 -define:TALK132_WIRE,TALK132_ALONE -r:<.NET reference assemblies> -out:talk.dll
+//       Net16.cs Net16Link.cs Net16Wire.cs Talk132Board.cs Talk132Codec.cs Talk132WireTest.cs
+//   dotnet talk.dll     (needs a talk.runtimeconfig.json for the same .NET version)
 using System;
 using Amherst.Net16;
 
@@ -11,6 +15,23 @@ namespace Amherst
         }
 
 #if TALK132_ALONE
+        // Two ends in memory instead of a network.
+        sealed class Pipe:INet16Link
+        {
+            static readonly Pipe[] ends=new Pipe[2];
+            readonly Net16Address address;
+            readonly System.Collections.Generic.Queue<(Net16Address from,byte[] data)> packets=
+                new System.Collections.Generic.Queue<(Net16Address,byte[])>();
+            internal Pipe(int i){address=new Net16Address((uint)i+1,47616);ends[i]=this;}
+            public bool Open(int port,out string error){error=null;return true;}
+            public void Close()=>packets.Clear();
+            public void Send(Net16Address to,byte[] data,int count)=>
+                ends[to.Ip-1].packets.Enqueue((address,data.AsSpan(0,count).ToArray()));
+            public int Receive(byte[] into,out Net16Address from){
+                if(!packets.TryDequeue(out var item)){from=default;return -1;}
+                from=item.from;item.data.CopyTo(into,0);return item.data.Length;
+            }
+        }
         static void Main(){
             Run();
             var host=new Net16Session(new Pipe(0));
