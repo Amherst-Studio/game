@@ -186,12 +186,12 @@ namespace Amherst
             one.pose.Restore(rig);two.pose.Restore(other);
         }
 
-        bool Face315Level(Vector2 p,float y){
+        bool Face315Level(Vector2 p,float y,float half=.48f,float flat=.025f){
             for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
-                var q=p+new Vector2(i,j)*.48f;
+                var q=p+new Vector2(i,j)*half;
                 if(folkWalks.Kind(q)!=FolkWalks.Walk||town.Paving(q)!=2||
-                    Mathf.Abs(data.Height(q)+town.WalkLift(q)-y)>.025f||
-                    Mathf.Abs(Folk9Surface(q,y)-y)>.025f)return false;
+                    Mathf.Abs(data.Height(q)+town.WalkLift(q)-y)>flat||
+                    Mathf.Abs(Folk9Surface(q,y)-y)>flat)return false;
             }
             return true;
         }
@@ -282,17 +282,23 @@ namespace Amherst
             Talk16ProbeStand(near,0);
             for(int n=0;n<360&&(n<45||Talk16ProbeQueued);n++)yield return null;
             Vector2 spot=default,axis=default;
-            for(int n=0;n<2400&&axis==default;n++){
+            // The widest level paving first. A sloping downtown walk is still fit for a picture.
+            int open=0,level=0;
+            for(int n=0;n<9600&&axis==default;n++){
+                int pass=n/3200;
                 var p=near+new Vector2(Valley.Hash01(n,317)-.5f,Valley.Hash01(n,318)-.5f)*84;
                 if(folkWalks.Kind(p)!=FolkWalks.Walk||!StreetClear(p)||town.InBuilding(p))continue;
+                open++;
                 var point=data.World(p,town.WalkLift(p));
-                if(!Face315Level(p,point.y))continue;
+                if(!Face315Level(p,point.y,.48f-.14f*pass,.025f+.02f*pass))continue;
+                level++;
                 for(int j=0;j<24;j++){
                     var d=WorldData.Direction(j*Mathf.PI/12);
                     if(!Face315View(point,d))continue;
                     spot=p;axis=d;break;
                 }
             }
+            Debug.Log($"AMHERST face315 spots open {open} level {level}");
             if(!Face315Check(axis!=default,"clear fixed view"))yield break;
             Talk16ProbeStand(spot+axis*5,WorldData.Heading(-axis));
             var crowd=(folkPrefill,folkTarget,folkCheck,anchorClock);
