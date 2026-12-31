@@ -546,6 +546,7 @@ namespace Amherst {
         void FabricReplace(WorldData.Tile tile,WorldData data){
             var set=fabric;
             if(set==null||!set.touch.TryGetValue(tile.cell,out var list))return;
+            if(set.garages!=null)WashApron(tile);
             List<FabricBuilding> old=null;
             for(int i=tile.houses.Count-1;i>=0;i--){
                 var f=tile.houses[i];
@@ -1188,6 +1189,8 @@ namespace Amherst {
         internal Vector2 lo,hi;
         internal Vector2Int cell;
         internal float datum=float.NaN;
+        internal bool garage;
+        internal bool omitShell=>left||garage;
         internal bool left;                 // left out: the woods shelter stands here (Shelter28Kit.cs)
         internal FabricBuilding(){}
         internal FabricBuilding(Vector2[] points){ring=points;Box();}
@@ -1299,7 +1302,8 @@ namespace Amherst {
                 }
             return raw;
         }
-        internal FabricData(string file){
+        internal FabricData(string file,int garagePaint=-1){
+            this.garagePaint=garagePaint;
             path=file;
             using(var r=new BinaryReader(File.OpenRead(file))){
                 if(r.ReadUInt32()!=0x31424146||r.ReadUInt32()!=1)throw new InvalidDataException("Expected FAB1");
@@ -1336,7 +1340,7 @@ namespace Amherst {
                         }
                     }
                     // The survey drew the woods shelter as a closed house; a later bake must still find exactly that one.
-                    if(shelter!=1)Debug.LogWarning("AMHERST shelter28: "+shelter+" surveyed buildings stand where the woods shelter is, expected 1");
+                    if(garagePaint<0&&shelter!=1)Debug.LogWarning("AMHERST shelter28: "+shelter+" surveyed buildings stand where the woods shelter is, expected 1");
                     for(int i=0;i<nc;i++){
                         var key=new Vector2Int(d.ReadInt16(),d.ReadInt16());
                         cells.Add(key,new FabricCell{first=d.ReadInt32(),count=d.ReadUInt16(),
@@ -1344,11 +1348,13 @@ namespace Amherst {
                             farAt=d.ReadUInt32(),farPacked=d.ReadUInt32(),farRaw=d.ReadUInt32()});
                     }
                     if(d.BaseStream.Position<d.BaseStream.Length)ReadSolids(d);
+                    if(garagePaint>=0)return;
                     LocateDealer78();
                 }
             }
             kits=ReadKit(Path.Combine(Path.GetDirectoryName(file),"fabrickit.bin"));
             Lake27Add(Path.Combine(Path.GetDirectoryName(file),"lake"));
+            AddGarages(Path.Combine(Path.GetDirectoryName(file),"garages.bin"));
             var towers=Path.Combine(Path.GetDirectoryName(file),"fabrictall.txt");
             if(File.Exists(towers))foreach(var line in File.ReadAllLines(towers)){
                 var part=line.Split(' ');
@@ -1477,14 +1483,14 @@ namespace Amherst {
             built.vertexCount=nv;built.indexCount=ni;
             built.vertices=new NativeArray<FabricVertex>(nv,Allocator.Persistent,NativeArrayOptions.UninitializedMemory);
             built.indices=new NativeArray<uint>(ni,Allocator.Persistent,NativeArrayOptions.UninitializedMemory);
-            int paint=cell.lake27?.paint??0;
+            int paint=set.garagePaint>=0?set.garagePaint:cell.lake27?.paint??0;
             var datum=new float[cell.count];
             for(int b=0;b<cell.count;b++)datum[b]=set.buildings[cell.first+b].Datum(data);
             Vector3 lo=Vector3.positiveInfinity,hi=Vector3.negativeInfinity;
             var outVerts=built.vertices;var outIndex=built.indices;
             int vertex=0,index=0;
             homeFound.Clear();homeDoors.Clear();
-            if(near)Begin68(built,cell);
+            if(near&&set.garagePaint<0)Begin68(built,cell);
             for(int s=0;s<ns;s++){
                 int table=o;o+=runs[s]*8;
                 int count=verts[s],indexCount=built.counts[s];
@@ -1494,7 +1500,7 @@ namespace Amherst {
                 for(int run=0;run<runs[s];run++){
                     int building=BitConverter.ToUInt16(raw,table+run*8),rv=BitConverter.ToUInt16(raw,table+run*8+2),ri=BitConverter.ToInt32(raw,table+run*8+4);
                     float ground=datum[building];
-                    if(set.buildings[cell.first+building].left){        // no shell: flat triangles, nothing to see or hit
+                    if(set.buildings[cell.first+building].omitShell){        // no shell: flat triangles, nothing to see or hit
                         for(int i=0;i<ri;i++,k++)outIndex[index++]=(uint)vertex;
                         for(int i=0;i<rv;i++,v++)outVerts[vertex++]=default;
                         continue;
@@ -1508,6 +1514,7 @@ namespace Amherst {
                         outVerts[vertex++]=FabricVertex.Make(p,(sbyte)raw[nrm+v*3],(sbyte)raw[nrm+v*3+1],(sbyte)raw[nrm+v*3+2],
                             paint+BitConverter.ToUInt16(raw,col+v*2),new Vector2(BitConverter.ToInt16(raw,uv+v*4)*.01f,BitConverter.ToInt16(raw,uv+v*4+2)*.01f));
                     }
+                    if(set.garagePaint>=0)continue;
                     if(near)Shell68(built,building,set.slots[built.slots[s]],ground,paneFrom,ri);
                     if(near&&FrontSite22.Reading)try{FrontShell22(built,built.slots[s],building,ground,paneFrom,ri);}catch(System.Exception e){FrontSite22.Fail(e);}
                     if(walked)for(int t=paneFrom;t+2<index;t+=3)
@@ -1517,7 +1524,9 @@ namespace Amherst {
                 }
             }
             if(nv==0||lo.x>hi.x){lo=hi=Vector3.zero;}      // or every building here is left out
+            if(set.garagePaint>=0)return built; // Freestanding geometry, no kit pieces.
             Shops12Apply(built,key,datum);
+            AddGaragePage(built,key,near);
             // Include projecting signs and awnings in both page bounds.
             for(int i=nv;i<built.vertexCount;i++){
                 var p=built.vertices[i].position;
@@ -1541,7 +1550,7 @@ namespace Amherst {
                 var centre=new Vector2(key.x*144+72,key.y*144+72);
                 var ranks=new Dictionary<int,List<byte>>();
                 for(int i=0;i<np;i++){
-                    if(set.buildings[cell.first+BitConverter.ToUInt16(raw,bld+i*2)].left)continue;
+                    if(set.buildings[cell.first+BitConverter.ToUInt16(raw,bld+i*2)].omitShell)continue;
                     var at=new Vector3(centre.x+BitConverter.ToInt16(raw,x+i*2)*step,
                         datum[BitConverter.ToUInt16(raw,bld+i*2)]+BitConverter.ToInt16(raw,y+i*2)*step,
                         -centre.y+BitConverter.ToInt16(raw,z+i*2)*step);
