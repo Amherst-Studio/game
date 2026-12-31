@@ -38,6 +38,55 @@ namespace Amherst
             }
         }
 
+        // What far objects cost although nobody sees them: the whole program's processor time with and without them.
+        // 0 all, 1 without objects past their own last detail level, 2 also no shadows from objects past the shadow distance.
+        IEnumerator Culling398Cost(){
+            var eye=lens.transform.position;
+            float reach=UniversalRenderPipeline.asset.shadowDistance,view=2*Mathf.Tan(lens.fieldOfView*.5f*Mathf.Deg2Rad);
+            var past=new System.Collections.Generic.List<GameObject>();
+            int groups=0,parts=0;
+            foreach(var g in FindObjectsByType<LODGroup>(FindObjectsInactive.Exclude,FindObjectsSortMode.None)){
+                groups++;
+                var lods=g.GetLODs();
+                if(lods.Length==0)continue;
+                var scale=g.transform.lossyScale;
+                float size=g.size*Mathf.Max(Mathf.Abs(scale.x),Mathf.Abs(scale.y),Mathf.Abs(scale.z));
+                float last=lods[lods.Length-1].screenRelativeTransitionHeight;
+                if(last<=0)continue;
+                float gone=size*QualitySettings.lodBias/(last*view);
+                if((g.transform.TransformPoint(g.localReferencePoint)-eye).magnitude<gone*1.05f)continue;
+                past.Add(g.gameObject);
+                parts+=g.GetComponentsInChildren<MeshRenderer>(false).Length;
+            }
+            var casters=new System.Collections.Generic.List<(MeshRenderer r,ShadowCastingMode mode)>();
+            foreach(var r in FindObjectsByType<MeshRenderer>(FindObjectsInactive.Exclude,FindObjectsSortMode.None))
+                if(r.shadowCastingMode!=ShadowCastingMode.Off&&r.bounds.SqrDistance(eye)>reach*reach)casters.Add((r,r.shadowCastingMode));
+            Debug.Log($"CULLING398 cost groups={groups} past their reach={past.Count} with {parts} renderers, casters past the shadow distance={casters.Count}");
+            var process=System.Diagnostics.Process.GetCurrentProcess();
+            var timing=new FrameTiming[1];
+            const int Frames=300;
+            for(int turn=0;turn<6;turn++){
+                int step=turn%3;
+                foreach(var go in past)if(go)go.SetActive(step==0);
+                foreach(var item in casters)if(item.r)item.r.shadowCastingMode=step==2?ShadowCastingMode.Off:item.mode;
+                for(int i=0;i<60;i++){yield return null;if(page!=0)page=0;}
+                process.Refresh();
+                var before=process.TotalProcessorTime;
+                double start=Time.realtimeSinceStartupAsDouble,main=0;int n=0;
+                for(int i=0;i<Frames;i++){
+                    yield return null;
+                    FrameTimingManager.CaptureFrameTimings();
+                    if(FrameTimingManager.GetLatestTimings(1,timing)>0&&timing[0].cpuMainThreadFrameTime>0){
+                        main+=timing[0].cpuMainThreadFrameTime-timing[0].cpuMainThreadPresentWaitTime;n++;
+                    }
+                }
+                process.Refresh();
+                Debug.Log(FormattableString.Invariant($"CULLING398 cost step={step} round={turn/3} programMs={(process.TotalProcessorTime-before).TotalMilliseconds/Frames:F2} mainMs={main/Math.Max(1,n):F2} frameMs={(Time.realtimeSinceStartupAsDouble-start)*1000/Frames:F2}"));
+            }
+            foreach(var go in past)if(go)go.SetActive(true);
+            foreach(var item in casters)if(item.r)item.r.shadowCastingMode=item.mode;
+        }
+
         // -amherstTest -detail -gfx High -culling398Probe: counts cameras, shadow lights, and render counters at 12:00 and 22:00.
         IEnumerator Culling398Probe(){
             Require(!Valley.Headless,"culling398 needs graphics");
@@ -197,6 +246,7 @@ namespace Amherst
 
                     Debug.Log(FormattableString.Invariant(
                         $"CULLING398 {labels[h]} summary frames={Frames} cameras={activeCams} camRendersPerFrame={(double)totalCamRenders/Frames:F3} shadowLightsPerFrame={(double)lightReachSum/Frames:F3} shadowCasters={Avg(scSum,scN):F1} setPass={Avg(spSum,spN):F1} drawCalls={Avg(dcSum,dcN):F1} batches={Avg(baSum,baN):F1} triangles={Avg(trSum,trN):F0} mainMs={AvgDouble(mainSum,mainN):F2} renderMs={AvgDouble(renderSum,renderN):F2} frameMs={wallSum/Frames:F2}"));
+                    if(h==0)yield return Culling398Cost();
                 }
 
                 culling398Passed=true;
