@@ -204,6 +204,7 @@ namespace Amherst
         public readonly bool loose;
         public CellShapes next;
         public Vector2Int nextKey;
+        public int nextAsked;                        // the last frame somebody still wanted it
         internal List<Vector2> stems312;
         internal List<WorldData.Footprint> outlines312;
         internal int house312,frame312;
@@ -276,6 +277,9 @@ namespace Amherst
         }
         readonly Dictionary<object,List<Solid8Seg>[]> solid8Kits=new Dictionary<object,List<Solid8Seg>[]>();
 
+#if AMHERST_TESTS
+        internal List<Vector2Int> Solid425Keys()=>new List<Vector2Int>(active.Keys);
+#endif
         internal object Solid8Block(Vector2Int k)=>active.TryGetValue(k,out var b)&&b.tile!=null?b:null;
         internal object Solid8Fabric(Vector2Int k)=>fabric!=null&&fabricLive.TryGetValue(k,out var live)?live.groups:null;
         internal int Solid8Parts(Vector2Int k)=>active.TryGetValue(k,out var b)&&b.tile!=null?b.tile.houses.Count+b.grove.Count:0;
@@ -449,6 +453,7 @@ namespace Amherst
             long start=slice?Stopwatch.GetTimestamp():0;
             w.stems312=new List<Vector2>();
             w.outlines312=new List<WorldData.Footprint>();
+            w.house312=0;                            // the live world gathers one cell after another
             Solid312Props(w,key,into);
             Solid312Houses(w,key,into,start);
         }
@@ -815,6 +820,7 @@ namespace Amherst
             // Keep the previous cell live. Never prolong a gap at the walker's or car's feet.
             bool slice=later&&(have?.block==block||Solid312Away(key,player)&&Solid312Away(key,parked));
             if(solid8.next!=null&&solid8.nextKey==key){
+                solid8.nextAsked=Time.frameCount;
                 var next=solid8.next;
                 if(next.block==block&&next.street==yard&&next.props==props&&next.fabric==fabricPieces&&next.parts==town.Solid8Parts(key)){
                     if(next.gathering312 is {} pending){
@@ -848,7 +854,10 @@ namespace Amherst
                 solid8.next=null;
             }
             if(later&&solid21&&(have!=null||WorldData.Cell(player)!=key)){
-                if(solid8.next!=null)return;
+                // One cell is made ahead at a time. When the car has left it behind nobody asks for it again: give it up,
+                // or no other cell gets its turn. Its last published shapes stay, and a worker still busy with it writes to
+                // its own list. The drive and the flight between characters may ask in turns, so wait a few frames.
+                if(solid8.next!=null&&Time.frameCount-solid8.nextAsked<8)return;
                 long t=Load13.Begin();
                 var next=new Solid8World.CellShapes{block=block,street=yard,props=props,fabric=fabricPieces};
 #if AMHERST_TESTS
@@ -859,7 +868,7 @@ namespace Amherst
                 Load13.Hitch130End(Load13.Flight259Gather);
 #endif
                 next.parts=town.Solid8Parts(key);
-                solid8.next=next;solid8.nextKey=key;
+                solid8.next=next;solid8.nextKey=key;solid8.nextAsked=Time.frameCount;
                 Load13.End(Load13.SolidCell,t);
                 return;
             }

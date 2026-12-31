@@ -283,6 +283,13 @@ namespace Amherst
                 yield return new WaitForSecondsRealtime(2.5f);
                 while((town.Queued>0||kerbside!=null&&!kerbside.Idle(player))&&Time.realtimeSinceStartup-began<45)yield return null;
                 yield return new WaitForSecondsRealtime(1);
+                // Every cell gathered right here, one after another in the live world, against each gathered by itself.
+                foreach(var key in new List<Vector2Int>(solid8.cells.Keys))solid8.Drop(key);
+                Solid8Rebuild(site.at,Vector2.up);
+                Solid8Ensure(site.at,75);
+                string row425=Solid21Check();
+                Debug.Log($"AMHERST solid probe cells in a row {site.name}: {row425} {(row425.EndsWith(", 0 different")?"PASS":"FAIL")}");
+                yield return Solid425Behind(site.name);
                 Solid8Rebuild(site.at,Vector2.up);
                 Solid8Ensure(site.at,75);
                 objects.Clear();
@@ -473,6 +480,26 @@ namespace Amherst
             var miss=new StringBuilder();foreach(var m in missed)miss.Append(FormattableString.Invariant($" ({m.x:F1},{m.y:F1})"));
             Debug.Log($"AMHERST solid probe drawn landmark geometry on paving with a shape or building over it {covered}/{drawn} = {Pct(covered,drawn)}; first uncovered:{miss}");
             yield return Solid8DriveCheck();
+        }
+        // A cell begun and then left behind must not keep the next one from being made.
+        IEnumerator Solid425Behind(string site){
+            var mid=WorldData.Cell(player);
+            Vector2Int behind=mid,ahead=mid;
+            float far=0;
+            foreach(var key in town.Solid425Keys()){
+                float d=(WorldData.Origin(key)+Vector2.one*(WorldData.Size*.5f)-player).magnitude;
+                if(d>far){far=d;behind=key;}
+                if(key!=mid&&solid8.cells.ContainsKey(key)&&(WorldData.Cell(player+new Vector2(61,0))==key||WorldData.Cell(player-new Vector2(61,0))==key||
+                    WorldData.Cell(player+new Vector2(0,61))==key||WorldData.Cell(player-new Vector2(0,61))==key))ahead=key;
+            }
+            if(ahead==mid||far<62+WorldData.Size){Debug.Log($"AMHERST solid probe cell left behind {site}: no pair of cells here");yield break;}
+            solid8.next=null;
+            Solid8Cell(behind,true);
+            bool begun=solid8.next!=null&&solid8.nextKey==behind;
+            solid8.cells[ahead].parts=-1;                      // out of date, still solid
+            int frames=0;
+            while(frames<120&&(!solid8.cells.TryGetValue(ahead,out var made)||made.parts!=town.Solid8Parts(ahead))){frames++;yield return null;}
+            Debug.Log($"AMHERST solid probe cell left behind {site}: {behind} begun {begun}, {ahead} made after {frames} frames {(begun&&frames<120?"PASS":"FAIL")}");
         }
         // The real car at 9 m/s into one of each prop, then a long drive for the cost.
         IEnumerator Solid8DriveCheck(){
