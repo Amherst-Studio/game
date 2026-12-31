@@ -170,6 +170,7 @@ namespace Amherst
             back.position=at+Vector3.forward*2;
             back.localScale=new Vector3(20,12,.1f);
             bool processing=lensData.renderPostProcessing;
+            string faults="";
             var end=new WaitForEndOfFrame();
             try{
                 lensData.renderPostProcessing=false;
@@ -183,9 +184,9 @@ namespace Amherst
                         for(int side=0;side<2;side++){
                             bool hidden=side==1;
                             string shot=name+(hidden?"-hidden":"-half");
-                            // The post is halfway to the card. Move its edge just across the center.
+                            // The post is .6 wide: at .32 its edge stops short of the lens, at .28 it covers it.
                             post.localScale=new Vector3(span*.6f,span*3,.01f);
-                            post.position=eye+Vector3.forward*3+Vector3.left*(span*(hidden?.32f:.28f));
+                            post.position=eye+Vector3.forward*3+Vector3.left*(span*(hidden?.28f:.32f));
                             Texture2D lit=null,dark=null;
                             try{
                                 for(int pass=0;pass<2;pass++){
@@ -205,7 +206,9 @@ namespace Amherst
                                     if(pass==0)lit=image;else dark=image;
                                     File.WriteAllBytes(Path.Combine(folder,shot+(pass==0?".png":"-off.png")),image.EncodeToPNG());
                                 }
-                                Glare254Profile(shot,at,span,lit,dark,true,hidden);
+                                // Measure every lamp before failing.
+                                try{Glare254Profile(shot,at,span,lit,dark,true,hidden);}
+                                catch(System.InvalidOperationException e){faults+=e.Message+"; ";}
                             }finally{Destroy(lit);Destroy(dark);}
                         }
                     }finally{cards.Release();ReleaseCamera();}
@@ -215,6 +218,8 @@ namespace Amherst
                 yield return View("blinker",EffectCards.Shape.Lamp,.32f,new Color(1,.42f,.01f)*5,0);
                 yield return View("street",EffectCards.Shape.Halo,.62f,new Color(2.6f,1.75f,.92f),.45f);
                 yield return View("porch",EffectCards.Shape.Halo,.2f,new Color(1.9f,1.2f,.55f),.25f);
+                Require(faults=="",faults);
+                Debug.Log("GLARE254 fixtures passed: 5 lamps, half covered and hidden");
             }finally{
                 lensData.renderPostProcessing=processing;
                 Destroy(post.gameObject);Destroy(back.gameObject);Destroy(ink);
