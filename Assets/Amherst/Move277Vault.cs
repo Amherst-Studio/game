@@ -19,17 +19,147 @@ namespace Amherst
             return goal;
         }
 
+        internal struct EdgeHand374 {
+            internal float weight,rawFlex,flex,change;
+            internal bool sampled,behind;
+            internal int frame;
+            internal Vector3 pole,edge;
+        }
+
+        static float Elbow374(BodySide arm)=>
+            Vector3.Angle(arm.lower.position-arm.upper.position,arm.wrist.position-arm.lower.position);
+
+        static Vector3 ClearPoint374(Vector3 point,Vector3 edge,Vector3 forward,float depth){
+            float into=Vector3.Dot(point-edge,forward);
+            float below=edge.y-point.y;
+            if(into<=0||into>=depth||below<=0)return point;
+            float back=depth-into;
+            // Push out through the nearest face so a releasing hand never cuts through the wall or ledge.
+            if(below<=into&&below<=back)point.y=edge.y;
+            else if(into<=back)point-=forward*into;
+            else point+=forward*back;
+            return point;
+        }
+
+        static Vector3 ClearWall374(Vector3 wrist,Vector3 padOffset,Vector3 shoulder,float target,bool pushOut,
+            Vector3 edge,Vector3 forward,float depth){
+            var before=wrist;
+            wrist=ClearPoint374(wrist,edge,forward,depth);
+            var pad=wrist+padOffset;
+            var clear=ClearPoint374(pad,edge,forward,depth);
+            wrist+=clear-pad;
+            // If lifting off the top ledge shortened an arm that cannot bend faster, slide along the ledge surface.
+            if(pushOut&&wrist.y>before.y+.0001f){
+                float dy=wrist.y-shoulder.y;
+                float needSq=target*target-dy*dy;
+                var flat=new Vector3(wrist.x-shoulder.x,0,wrist.z-shoulder.z);
+                if(needSq>0&&flat.sqrMagnitude<needSq){
+                    var dir=flat.sqrMagnitude>1e-6f?flat.normalized:-forward;
+                    float need=Mathf.Sqrt(needSq);
+                    wrist.x=shoulder.x+dir.x*need;
+                    wrist.z=shoulder.z+dir.z*need;
+                }
+            }
+            return wrist;
+        }
+
+        // Near extension a small shift turns the elbow fast. During release let the hand give way
+        // toward the clip's hand without cutting through the wall or ledge.
+        static Vector3 ReleaseElbow374(BodySide arm,in EdgeHand374 hand,Vector3 clipWrist,Vector3 goal,
+            float w,Vector3 padOffset,Vector3 edge,Vector3 forward,float depth,out bool behind){
+            behind=false;
+            var shoulder=arm.upper.position;
+            float u=(arm.lower.position-shoulder).magnitude,v=(clipWrist-arm.lower.position).magnitude;
+            var desired=w>0?Vector3.Lerp(clipWrist,goal,w):clipWrist;
+            var line=desired-shoulder;
+            float far=line.magnitude;
+            if(far<.0001f||u<.001f||v<.001f)return desired;
+            float flex=Mathf.Acos(Mathf.Clamp((far*far-u*u-v*v)/(2*u*v),-1,1))*Mathf.Rad2Deg;
+            float held=Mathf.Clamp(flex,Mathf.Max(5,hand.flex-hand.change),Mathf.Min(175,hand.flex+hand.change));
+            behind=held!=flex;
+            if(!behind)return ClearWall374(desired,padOffset,shoulder,far,false,edge,forward,depth);
+            float target=Mathf.Sqrt(Mathf.Max(0,u*u+v*v+2*u*v*Mathf.Cos(held*Mathf.Deg2Rad)));
+            Vector3 eased;
+            if(held>flex){
+                // Arm would open too fast: give way from desired toward the clip's hand.
+                var toClip=clipWrist-desired;
+                float clipSq=(clipWrist-shoulder).sqrMagnitude;
+                float bb=toClip.sqrMagnitude;
+                if(clipSq<=target*target&&bb>1e-8f){
+                    float ab=Vector3.Dot(line,toClip);
+                    float c=far*far-target*target;
+                    float s=(-ab-Mathf.Sqrt(Mathf.Max(0,ab*ab-bb*c)))/bb;
+                    eased=desired+toClip*Mathf.Clamp01(s);
+                }else{
+                    var toward=clipSq<far*far?clipWrist-shoulder:line;
+                    float len=toward.magnitude;
+                    eased=len>.0001f?shoulder+toward*(target/len):desired;
+                }
+            }else{
+                // Arm would close too fast: extend radially like FreeKnee347 so the upper arm stays smooth.
+                eased=shoulder+line*(target/far);
+            }
+            return ClearWall374(eased,padOffset,shoulder,target,held<flex,edge,forward,depth);
+        }
+
         // Solve after the body blend. A second shoulder correction would move the first palm.
-        static void Move277Press(BodySide arm,Vector3 goal,Quaternion flat,Vector3 forward,float w){
+        static void Move277Press(BodySide arm,Vector3 goal,Quaternion flat,Vector3 forward,float w,Vector3 pole=default){
             var hand=arm.wrist.rotation;
             var upper=arm.upper.rotation;
             var elbow=arm.lower.localRotation;
-            var pole=Vector3.ProjectOnPlane(arm.lower.position-arm.upper.position,arm.wrist.position-arm.upper.position);
+            if(pole==default)pole=Vector3.ProjectOnPlane(arm.lower.position-arm.upper.position,arm.wrist.position-arm.upper.position);
             if(pole.sqrMagnitude<.0001f)pole=Vector3.Cross(Vector3.up,forward)*arm.sign-forward*.62f-Vector3.up*.24f;
             Reach(arm.upper,arm.lower,arm.wrist,goal,pole);
             arm.upper.rotation=Quaternion.Slerp(upper,arm.upper.rotation,w);
             arm.lower.localRotation=Quaternion.Slerp(elbow,arm.lower.localRotation,w);
             arm.wrist.rotation=Quaternion.Slerp(hand,flat,w);
+        }
+
+        static void EdgeArm374(BodySide arm,Vector3 goal,Vector3 point,Quaternion flat,
+            Vector3 edge,Vector3 forward,float depth,float w,float dt){
+            ref var hand=ref arm.edge374;
+            int now=Time.frameCount;
+            bool continuous=dt>0&&hand.sampled&&hand.frame==now-1&&(edge-hand.edge).sqrMagnitude<.01f;
+            float rawFlex=Elbow374(arm);
+            float change=continuous?Mathf.Abs(rawFlex-hand.rawFlex)+dt*180:180;
+            bool late=continuous&&w<=0&&Mathf.Abs(rawFlex-hand.flex)>change;
+            // Limit the elbow while a grip opens, and into the next one until the arm has caught up.
+            // A hand that only reaches out needs no limit, and full-weight grips stay on the palm point.
+            bool limited=continuous&&(w>0&&w<.999f&&(w<hand.weight||hand.behind)||late);
+            if(limited){
+                var clipWrist=arm.wrist.position;
+                var wristLocal=arm.wrist.localRotation;
+                var clipPad=Move277Pad(arm)-clipWrist;
+                var padOffset=w>0?Vector3.Lerp(clipPad,point-goal,w):clipPad;
+                hand.change=change;
+                var target=ReleaseElbow374(arm,hand,clipWrist,goal,w,padOffset,edge,forward,depth,out hand.behind);
+                var bend=Vector3.ProjectOnPlane(arm.lower.position-arm.upper.position,clipWrist-arm.upper.position);
+                var fallback=Vector3.Cross(Vector3.up,forward)*arm.sign-forward*.62f-Vector3.up*.24f;
+                if(bend.sqrMagnitude<.0009f)bend=hand.pole==default?fallback:hand.pole;
+                if(hand.pole!=default)bend=Vector3.RotateTowards(hand.pole,bend.normalized,dt*12,1);
+                hand.pole=bend.normalized;
+                Reach(arm.upper,arm.lower,arm.wrist,target,hand.pole);
+                if(w>0)arm.wrist.localRotation=Quaternion.Slerp(wristLocal,Quaternion.Inverse(arm.lower.rotation)*flat,w);
+                hand.flex=Elbow374(arm);
+            }else if(w>0){
+                var bend=Vector3.ProjectOnPlane(arm.lower.position-arm.upper.position,arm.wrist.position-arm.upper.position);
+                var fallback=Vector3.Cross(Vector3.up,forward)*arm.sign-forward*.62f-Vector3.up*.24f;
+                if(bend.sqrMagnitude<.0009f)bend=continuous&&hand.pole!=default?hand.pole:fallback;
+                if(continuous&&hand.pole!=default)bend=Vector3.RotateTowards(hand.pole,bend.normalized,dt*12,1);
+                hand.pole=bend.normalized;
+                Move277Press(arm,goal,flat,forward,w,hand.pole);
+                hand.flex=Elbow374(arm);
+            }else{
+                hand.pole=default;
+                hand.flex=rawFlex;
+            }
+            hand.behind&=limited;
+            hand.rawFlex=rawFlex;
+            hand.weight=w;
+            hand.change=change;
+            hand.sampled=dt>0;
+            hand.frame=now;
+            hand.edge=edge;
         }
 
         // Test the same supporting palm the animation will use on angled rails.
@@ -55,7 +185,7 @@ namespace Amherst
 
         // Match the visible root only. The motor owns the capsule and camera.
         void Edge308(CastRig rig,Folk9Clip clip,float t,Vector3 edge,Vector3 forward,bool climb,
-            float floor,bool hands,bool measure,float depth=9,float? landing=null,float dt=-1,bool guest=false,byte down=0){
+            float floor,bool hands,bool measure,float depth=9,float? landing=null,float dt=-1,bool guest=false,byte down=0,Vector3? palm=null){
             float height=edge.y-floor;
             float phase=climb?clip.ClimbPhase(t,height):t;
             float frame=phase*clip.contact.Length;
@@ -98,7 +228,8 @@ namespace Amherst
                         1-Move10Ease(grip.last,grip.last+8,frame);
                     float weight=lead*rise*fall;
                     if(weight<=0)continue;
-                    var point=Point308(grip,edge,forward,depth,rig.WorldSize);
+                    // Use the planner's chosen palm point when the default right-hand offset missed a narrow top.
+                    var point=!climb&&!grip.left&&palm.HasValue?palm.Value:Point308(grip,edge,forward,depth,rig.WorldSize);
                     if(grip.left){left=weight;lPoint=point;}
                     else{right=weight;rPoint=point;}
                 }
@@ -133,8 +264,8 @@ namespace Amherst
                 if((wall&2)!=0)Brace308(rig.right,forward,edge,enter);
                 Support308(rig,dt,guest,down,frame>=clip.shelf?end:brace?float.NaN:floor);
             }
-            if(left>0)Move277Press(rig.left,l,lFlat,forward,left);
-            if(right>0)Move277Press(rig.right,r,rFlat,forward,right);
+            EdgeArm374(rig.left,l,lPoint,lFlat,edge,forward,depth,left,dt);
+            EdgeArm374(rig.right,r,rPoint,rFlat,edge,forward,depth,right,dt);
             if(measure&&left>=.999f)Move10Measure(Vector3.Distance(Move277Pad(rig.left),lPoint));
             if(measure&&right>=.999f)Move10Measure(Vector3.Distance(Move277Pad(rig.right),rPoint));
         }

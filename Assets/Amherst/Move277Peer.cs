@@ -19,7 +19,8 @@ namespace Amherst
                 var side=Vector3.Cross(Vector3.up,Hit132World(m10Dir));
                 float across=Vector3.Dot(m10Edge-Hit132World(m10From),side);
                 int lateral=Mathf.Clamp(Mathf.RoundToInt(across*100)+16,0,31);
-                int depth=Mathf.Clamp(Mathf.RoundToInt(m10Depth*20),1,7);
+                // Zero depth: the usual palm spot misses the thing, so the hand goes to the middle of its edge.
+                int depth=m10HasPalm?0:Mathf.Clamp(Mathf.RoundToInt(m10Depth*20),1,7);
                 p.stride=lateral|(depth<<5);
                 return;
             }
@@ -49,12 +50,14 @@ namespace Amherst
             internal Vector3 edge277,forward277;
             internal float height277;
             float vaultDepth321;
+            bool palm396;
             int lastStride321;
 
             internal void Read(int stamp,int person,float speed,int stride,in Coop29Pose pose,bool feet,Coop16Guest g,Vector3 at){
                 if(pose.pose==10&&pose.aim==Vault144Aim){
                     if(g.pose.pose!=10||g.pose.aim!=Vault144Aim||pose.phase<g.pose.phase){
-                        vaultDepth321=Mathf.Max(1,stride>>5)*.05f;
+                        palm396=stride>>5==0;
+                        vaultDepth321=palm396?.2f:(stride>>5)*.05f;
                         var side=Vector3.Cross(Vector3.up,g.Vault144Forward);
                         g.Vault144Edge+=side*(((stride&31)-16)*.01f);
                     }
@@ -105,9 +108,11 @@ namespace Amherst
                     s.gait.contact=0;
                     if(action==11&&height277>.4f&&(edge277-g.at).sqrMagnitude<30)
                         game.Edge308(rig,clip,t,edge277,forward277,true,edge277.y-height277,true,false,dt:dt,guest:true,down:player.Support(pose));
-                    else if(action==10&&g.Vault144Forward!=default&&(g.Vault144Edge-g.at).sqrMagnitude<30)
-                        game.Edge308(rig,clip,t,g.Vault144Edge-g.Vault144Forward*Mathf.Min(.051f,vaultDepth321*.38f),
-                            g.Vault144Forward,false,g.Vault144Ground,true,false,vaultDepth321,dt:dt,guest:true,down:player.Support(pose));
+                    else if(action==10&&g.Vault144Forward!=default&&(g.Vault144Edge-g.at).sqrMagnitude<30){
+                        var edge=g.Vault144Edge-g.Vault144Forward*Mathf.Min(.051f,vaultDepth321*.38f);
+                        game.Edge308(rig,clip,t,edge,g.Vault144Forward,false,g.Vault144Ground,true,false,vaultDepth321,
+                            dt:dt,guest:true,down:player.Support(pose),palm:palm396?edge+g.Vault144Forward*.1f:(Vector3?)null);
+                    }
                     else if(action==10)
                         game.Support308(rig,dt,true,player.Support(pose),root.position.y);
                     else s.soles.Clear();

@@ -31,6 +31,7 @@ namespace Amherst {
         sealed class BodySide {
             internal int frame79=-2;
             internal Vector3 elbow79,wrist116;
+            internal EdgeHand374 edge374;
             public readonly Transform upper,lower,wrist,thigh,knee,ankle,toe,eye;
             public readonly Transform[,] digits=new Transform[5,3];
             public readonly float heelHeight,toeHeight;
