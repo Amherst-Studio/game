@@ -137,6 +137,7 @@ namespace Amherst
                 int lo=255,hi=0;
                 for(int i=0;i<pixels.Length;i++){lo=Math.Min(lo,pixels[i]);hi=Math.Max(hi,pixels[i]);}
                 Require(hi-lo>8,"selfie132 blank "+label);
+                System.IO.File.WriteAllBytes(System.IO.Path.Combine(TestFolder,"selfie132-"+label+".png"),image.EncodeToPNG());
                 var jpeg=image.EncodeToJPG(25);
                 if(jpeg.Length<=Selfie132Max){
                     Require(Selfie132Jpeg(jpeg,jpeg.Length),"selfie132 encoder header");
