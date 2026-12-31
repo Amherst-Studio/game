@@ -115,6 +115,9 @@ namespace Amherst
         // Slouch: how far this body has to slide forward and down in this seat to have its head free.
         // Found on the car's own shape when the first such figure is posed (Drivers23Pose).
         bool Drivers23Seat(int type,Seat23 seat,int body,out Vector3 hips,out float size){
+            // The seats of the car that is really there: a stand-in pickup has no second row.
+            // The fit stays under the car that was asked for, where Drivers23Turn writes it.
+            int asked=type;type=Cars18.Have21(type);
             var c=Cars18.Body(type);
             hips=seat==Seat23.Driver?c.Seat:Cars18.V(c.passenger);
             hips+=new Vector3(0,.13f,-.04f);
@@ -130,7 +133,7 @@ namespace Amherst
             float room=c.roofInside-Lift23,tall=above23[body];
             size=Mathf.Clamp((room-hips.y+.07f)/tall,.82f,.93f);
             hips.y-=Mathf.Max(0,hips.y+tall*size-room);
-            int slot=(type*3+(int)seat)*Police28Bodies+body;
+            int slot=(asked*3+(int)seat)*Police28Bodies+body;
             var slouch=fitted23[slot]||slot==fitting23?fit23[slot]:Vector2.zero;
             // Never through the floor.
             hips=new Vector3(hips.x,Mathf.Max(hips.y-slouch.y,Mathf.Min(hips.y,c.floor+.05f)),hips.z+slouch.x);
@@ -600,7 +603,8 @@ namespace Amherst
             long from=System.Diagnostics.Stopwatch.GetTimestamp();
 #endif
             var c=Cars18.Body(type);
-            town.Rival18(type,out var panes,out _);
+            // Without the rally file its cars wear a stand-in, windows included.
+            town.Rival18(Cars18.Have21(type),out var panes,out _);
             var corners=new List<Vector3>(60000);
             float rear=c.Seat.z-1.6f,front=c.Seat.z+1.3f;
             foreach(var mesh in new[]{town.Street13Shell(type),panes}){

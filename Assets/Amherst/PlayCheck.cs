@@ -249,7 +249,7 @@ namespace Amherst
             "-lake27Probe",
             "-icons29Probe",
             "-market15Probe",
-            "-missions13Probe","-cine132Probe","-talk278Probe",
+            "-face127Probe","-missions13Probe","-cine132Probe","-talk278Probe",
             "-life82Probe","-breakaway30Probe","-breakaway30PairProbe","-wreck31Probe",
             "-organizer30Probe","-pad16Probe","-senseProbe","-padmap30Probe",
             "-parking17Probe",
@@ -439,6 +439,11 @@ namespace Amherst
                 Directory.CreateDirectory(TestFolder);
                 yield return ShotGuard(Name132Probe());
                 Application.Quit(name132Finished&&coop16Fails==0?0:3);yield break;
+            }
+            if(Valley.Has("-face127Probe")){
+                Directory.CreateDirectory(TestFolder);
+                yield return ShotGuard(Face127Probe());
+                Application.Quit(face127Passed?0:3);yield break;
             }
             if(Valley.Has("-talk278Probe")){
                 yield return ShotGuard(Talk278Probe());
