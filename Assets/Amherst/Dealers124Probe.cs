@@ -152,8 +152,111 @@ namespace Amherst
             Check78(seen==expected,"dealer126 specialty "+shop.name);
         }
 
+        // Every offer a buyer can see, with and without the rally file, against the host's answer.
+        void Deal128Offers(){
+            int tried=0,wrong=0,strange=0;string apart="";
+            for(int dealer=0;dealer<dealers124.Length;dealer++){
+                Offer124[] with=Lineup124(dealer,true),without=Lineup124(dealer,false);
+                int differ=0,first=dealer==0?3:0;
+                for(int row=0;row<with.Length;row++){
+                    if(with[row].id!=without[row].id)differ++;
+                    for(int i=0;i<2;i++){
+                        var offer=i==0?with[row]:without[row];
+                        var peer=new Coop16Guest{dealer128Titles=1<<3};
+                        tried++;
+                        if(!Dealer128Approve(peer,dealer,row+first,offer.id,2,7,true,false)||peer.dealer128Grant.slot!=Slot124(offer.id)||
+                            peer.dealer128Grant.wear!=offer.wear)wrong++;
+                        peer=new Coop16Guest{dealer128Titles=1<<3};
+                        if(Dealer128Approve(peer,dealer,row+first,100+Cars18.Taxi,2,7,true,false)||peer.dealer128Grant.buy)strange++;
+                    }
+                }
+                if(differ>0)apart+=$" {dealers124[dealer].name}={differ}";
+            }
+            Check78(tried>0&&wrong==0&&strange==0,$"dealer128 both line-ups approved={tried-wrong}/{tried} strange={strange} rows apart:{apart}");
+            var w=new Net16Writer(64);var r=new Net16Reader();
+            var ask=new Coop29Request{seat=1,sub=Coop29Bay85,seq=3,kind=24,index=2,value=1,cars128Id=113};
+            ask.Write(w);var got=new Coop29Request();
+            bool whole=got.Read(r.Set(w.Data,0,w.Length))&&got.cars128Id==113&&got.kind==24&&got.value==1;
+            Check78(whole&&!got.Read(r.Set(w.Data,0,w.Length-1)),"dealer128 the request carries the model");
+        }
+
+        // -coop16Probe -deal128Pair, one side with -norally21: the guest buys and sells every car of the two shops
+        // whose rows depend on the rally file. The host's titles must follow each time.
+        IEnumerator Deal128Pair(bool host){
+            mute=true;page=0;
+            if(host)Coop16OnRoad(coop16Town,0);else yield return Coop29Connect();
+            yield return Coop16Until(()=>coop16On&&(host?coop16.Count==2&&coop16Guests[1].heard:coop16Guests[0].heard),240);
+            Coop16Check(coop16Waited,"deal connect","rally cars="+(Cars18.Rally21Head!=null));
+            if(!coop16Waited){Coop16Done();yield break;}
+            if(host){
+                missions13Hour=12;Valley.RequestHour(12,true);Valley.RequestWeather(0,true);
+                yield return Coop16Stage(2,900);
+                int titles=coop16Guests[1].dealer128Titles;
+                Coop16Check(titles==1<<3,"deal: the host knows only the starter car at the end","titles="+titles);
+                yield return Coop16Stage(3,60);
+                Coop16Done();yield break;
+            }
+            yield return Coop16Until(()=>DealerOpen78,60);
+            for(int index=0;index<dealers124.Length;index++){
+                var shop=dealers124[index];
+                if(shop.kind!=Market124.Sport&&shop.kind!=Market124.Rally)continue;
+                yield return PreparePlace31(shop.Pin,"deal128");
+                Place(BayAt85(0,index),shop.yaw);
+                Store30TestCash(350000);
+                dealer124=index;
+                bool stood=true;
+                for(int row=0;row<shop.count&&stood;row++){
+                    // The first car twice: the title must be free again after the sale.
+                    for(int round=0;round<(row==0?2:1)&&stood;round++){
+                        yield return Deal128Stand(index);
+                        OpenDealer78(row+(index==0?3:0));
+                        stood=DealerUp78;
+                        Coop16Check(stood,"deal counter",shop.name);
+                        if(!stood)break;
+                        int id=Id124(choice78),before=StreetCash,cost=Price124(choice78);
+                        counter78.ProbeSubmit("buy78");
+                        yield return Coop16Until(()=>!DealerUp78,8);
+                        bool bought=Owned78(id)&&StreetCash==before-cost;
+                        Coop16Check(bought,"deal bought",$"{shop.name} row={row} round={round} model={id} cash={before}>{StreetCash}");
+                        if(!bought){CloseDealer78();continue;}
+                        yield return Coop16Wait(1.2f);
+                        yield return Deal128Stand(index);
+                        OpenDealer78(0);
+                        int cash=StreetCash;
+                        counter78.ProbeSubmit("trade124");counter78.ProbeSubmit("sell124");counter78.ProbeSubmit("sell124");
+                        yield return Coop16Until(()=>!Owned78(id),8);
+                        Coop16Check(!Owned78(id)&&StreetCash>cash,"deal sold",$"{shop.name} row={row} round={round} model={id} cash={cash}>{StreetCash}");
+                        CloseDealer78();
+                        yield return Coop16Wait(1.2f);
+                    }
+                }
+                if(!stood)continue;
+                // An offer neither line-up has must cost nothing.
+                yield return Deal128Stand(index);
+                OpenDealer78(index==0?3:0);
+                var fake=OfferAt124(choice78);int real=fake.id,purse=StreetCash;
+                fake.id=100+Cars18.BoxTruck;
+                counter78.ProbeSubmit("buy78");
+                yield return Coop16Until(()=>!waiting85,8);
+                yield return Coop16Wait(.5f);
+                Coop16Check(DealerUp78&&StreetCash==purse&&!Owned78(fake.id)&&OwnCount78==1,"deal: a foreign offer is refused before payment",$"{shop.name} cash={purse}>{StreetCash}");
+                fake.id=real;CloseDealer78();
+                yield return Coop16Wait(1.2f);
+            }
+            yield return Coop16Wait(1);
+            yield return Coop16Stage(2,60);yield return Coop16Stage(3,60);
+            Coop16Done();
+        }
+        IEnumerator Deal128Stand(int index){
+            var shop=dealers124[index];
+            walking=true;Store30TestStand(shop.Desk+shop.front*(shop.dealer127Counter?1.96f:1),shop.yaw+Mathf.PI);
+            yield return Coop16Until(()=>Ready124(index)&&!Board18Busy,30);
+            yield return Coop16Wait(.6f);
+        }
+
         IEnumerator Dealers124Probe(){
             yield return Settle(10);
+            Deal128Offers();
             var old=new Appearance{owned78=7,selection78=3,paints78=new[]{1,2,4,5}};
             LoadCar78(old);
             Check78(OwnCount78==4&&OwnModel78==2&&Paint124(-1)==5&&Paint124(0)==1&&Paint124(1)==2&&enamel==4,

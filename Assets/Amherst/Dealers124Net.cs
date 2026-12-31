@@ -61,7 +61,15 @@ namespace Amherst
             internal int dealer,seq,slot,wear,paint,release;
             internal bool buy,sell;
         }
-        bool Dealer128Approve(Coop16Guest peer,int dealer,int choice,int paint,int seq,bool buy,bool sell){
+        // The buyer names the car. A row number alone can mean another car on this machine.
+        static Offer124 Offer128(int dealer,int row,int model){
+            for(int i=0;i<2;i++){
+                var stock=Lineup124(dealer,i==0);
+                if((uint)row<stock.Length&&stock[row]?.id==model)return stock[row];
+            }
+            return null;
+        }
+        bool Dealer128Approve(Coop16Guest peer,int dealer,int choice,int offered,int paint,int seq,bool buy,bool sell){
             var intent=peer.dealer128Grant;
             peer.dealer128Grant=default;
             int release=intent.wear==Dealer128Release&&intent.seq==seq&&intent.dealer==dealer&&
@@ -69,9 +77,11 @@ namespace Amherst
             if(sell&&release<0||release>=0&&(!buy&&!sell||(peer.dealer128Titles&(1<<release))==0))return false;
             int model=-1,wear=0;
             if(!sell){
-                if(dealer==0&&choice<3)model=choice;
-                else{
-                    var offer=Stock124(dealer).stock[choice-(dealer==0?3:0)];
+                if(dealer==0&&choice<3){
+                    if(offered!=choice)return false;
+                    model=choice;
+                }else{
+                    var offer=Offer128(dealer,choice-(dealer==0?3:0),offered);
                     if(offer==null)return false;
                     model=offer.id;wear=offer.wear;
                 }

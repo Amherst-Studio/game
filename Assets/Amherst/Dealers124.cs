@@ -99,10 +99,11 @@ namespace Amherst
         static int UsedWear124(int index,int shape)=>28+(index*11+shape*7)%35;
 
         // Reserve the featured models before filling the remaining stalls.
-        Lot124 Stock124(int index){
-            if(lots124[index]!=null)return lots124[index];
+        Lot124 Stock124(int index)=>lots124[index]??=new Lot124{stock=Lineup124(index,Cars18.Rally21Head!=null)};
+        // Players with and without the optional rally file see different rows, so both can be worked out anywhere.
+        static Offer124[] Lineup124(int index,bool rallies){
             var shop=dealers124[index];
-            var lot=lots124[index]=new Lot124{stock=new Offer124[shop.count]};
+            var stock=new Offer124[shop.count];
             int at=0;
             void Add(int shape){
                 int wear=shop.kind==Market124.Used?UsedWear124(shop.stockSeed,shape):0;
@@ -110,7 +111,7 @@ namespace Amherst
                 // Orchard's model price already reflects its used condition.
                 int price=shop.kind==Market124.Manual?Skills16.ShopPrice(420):
                     wear==0||shape==Cars18.Orchard124?list:list*(85-wear)/1000*10;
-                lot.stock[at++]=new Offer124{id=100+shape,paint=(shop.stockSeed+shape)%6,wear=wear,price=price};
+                stock[at++]=new Offer124{id=100+shape,paint=(shop.stockSeed+shape)%6,wear=wear,price=price};
             }
             if(shop.kind==Market124.New){
                 Add(Cars18.Juniper124);Add(Cars18.Granite124);
@@ -118,7 +119,7 @@ namespace Amherst
             else if(shop.kind==Market124.Work)Add(Cars18.Granite124);
             for(int pass=0;pass<2;pass++)for(int i=0;i<Cars18.Loaded&&at<shop.count;i++){
                 int s=(i+shop.stockSeed*5)%Cars18.Loaded;
-                if(s>=Cars18.Juniper124||!Salable124(100+s))continue;
+                if(s>=Cars18.Juniper124||!Dealer126Model(100+s)||!rallies&&Rally21.Is(s))continue;
                 bool rally=Rally21.Is(s),work=s==Cars18.Van||s==Cars18.BoxTruck||s==Cars18.Pickup;
                 bool special=shop.kind switch {
                     Market124.Work=>work||s==Cars18.Suv,Market124.Rally or Market124.Sport=>rally,
@@ -128,7 +129,7 @@ namespace Amherst
                 if(special!=(pass==0)||rally&&!special)continue;
                 Add(s);
             }
-            return lot;
+            return stock;
         }
 
         internal static bool Reserve124(Vector2 p,float pad=2.6f){

@@ -60,6 +60,7 @@ namespace Amherst {
             internal List<FrontSite22> hitch131Fronts;
             internal Exception hitch131FrontError;
             internal HomeLight[] shops44;
+            internal Flight275River flight275River;
         }
         readonly Stack<ReadBuffers> packets=new Stack<ReadBuffers>(Intro32Readers+1);
         // Two medium blocks and one large block cover the downtown row.
@@ -144,6 +145,7 @@ namespace Amherst {
             packet.hitch131PitsReady=packet.hitch131FrontsReady=false;
             packet.hitch131Fronts=null;packet.hitch131FrontError=null;
             packet.pits44=null;packet.shops44=null;
+            packet.flight275River=null;
             packet.stand.Clear();
             packet.understory.Clear();
             if(packets.Count<=(Intro32On?Intro32Readers:MaxReads))packets.Push(packet);
@@ -171,6 +173,7 @@ namespace Amherst {
             }
         }
         void ReleaseStream(){
+            Flight259Release();
             Intro32Release();
             foreach(var item in u2Pending)item.job.Complete();
             u2Pending.Clear();
@@ -350,6 +353,7 @@ namespace Amherst {
             }
             data.IndexRoads(tile);
             data.rural.Prepare(data,tile);
+            if(!Valley.Headless)Flight275PrepareRiver(tile,packet);
             tile.bank=ShoreProfile(origin);
             if(tile.ground!=null)Rally21Page.Stamp(cell,tile.ground,data.roads,tile.roadIds,origin);
             if(tile.ground!=null)Factions28Page.Stamp(cell,tile.ground,data.roads,tile.roadIds,origin);
@@ -478,7 +482,10 @@ namespace Amherst {
             }
             return StreamRingCore(player,center,jump,covered);
         }
+        int flight259Upload=-1;
+        internal bool Flight259Busy=>flight259Upload==Time.frameCount;
         void PublishBlock49(Vector2Int key,Vector2 player,bool slice){
+            if(host!=null&&host.Flying44)flight259Upload=Time.frameCount;
             long start=Load13.Begin();
             // The inner ring must have real ground before the next physics step. A flight touches no ground.
             slice&=Distance(previous,key)>1||host!=null&&host.Flying44;
@@ -538,8 +545,11 @@ namespace Amherst {
             // Ground beside the player never waits for the steps of a tile farther out.
             bool beside=ground&&!float.IsInfinity(best)&&Distance(center,next)<=1;
             if(building49!=null&&beside)PublishBlock49(building49.tile.cell,player,false);
+            // Keep the current loan through the cut. Reads and ground contacts still advance.
+            bool hold259=slice&&host!=null&&host.Flight259Cut;
+            if(hold259)best=float.PositiveInfinity;
             if(building49!=null){
-                PublishBlock49(building49.tile.cell,player,slice);
+                if(!hold259)PublishBlock49(building49.tile.cell,player,slice);
             }else if(covered&&retiring.Count>0){
                 double until=Time.realtimeSinceStartupAsDouble+.003;
                 do{
@@ -567,11 +577,16 @@ namespace Amherst {
                 }
                 if(nextOut<0&&edge44>=0&&gap44>144*144)nextOut=edge44;
                 if(nextOut>=0){
+                    bool rising=host!=null&&host.Flying44&&host.Switch30Landing31&&!landing44&&slice;
+                    double began=rising?Time.realtimeSinceStartupAsDouble:0;
                     long t13=Load13.Begin();
                     Retire(retiring[nextOut]);retiring.RemoveAt(nextOut);
                     Load13.End(Load13.Retire,t13);
                     // Start in the vacated slot so each extra slice need not delay the rest of the row.
                     if(ground&&(beside||!flush))PublishBlock49(next,player,!beside);
+                    // Use cheap retirements on the climb to get outer landmarks ahead of the crossing.
+                    else if(rising&&!flush&&Time.realtimeSinceStartupAsDouble-began<.00035)
+                        PublishBlock49(next,player,true);
                 }
             }else if(!float.IsInfinity(best)&&(!flush||!slice||beside)){
                 PublishBlock49(next,player,slice);

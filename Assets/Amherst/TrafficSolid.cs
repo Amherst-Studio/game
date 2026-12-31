@@ -56,7 +56,8 @@ namespace Amherst
             for(int i=0;i<SolidCount;i++){
                 var s=solids[i];
                 if(s==null||s.go==null)continue;
-                s.car=null;s.go.SetActive(false);
+                s.car=null;
+                if(s.go.activeSelf)s.go.SetActive(false);
             }
         }
         void SolidDispose(){

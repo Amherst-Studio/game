@@ -108,6 +108,9 @@ namespace Amherst
                     bool shot=false;
                     // Without this the game's own controls brake between two steps.
                     crash8Scripted=true;
+                    // Start rolling. Wheels at rest would skid the car to a stop before the third display.
+                    Engage();
+                    for(int j=0;j<4;j++)tires[j].rotationSpeed=speed/tires[j].radius*Mathf.Rad2Deg;
                     for(int i=0;i<190;i++){
                         Motor(Step,0,0,false);
                         if(!motoring)break;

@@ -231,7 +231,7 @@ namespace Amherst
             if(RoutineOn22)Unlink22();
             if(mannersLive22)MannersEmpty22();
             for(int i=0;i<folks.Length;i++)if(folks[i].alive)FolkRemove(i);
-            folkSerial=0;folkSpawnSerial=0;
+            folkSerial=0;folkSpawnSerial=0;flight301Tries=flight301Misses=0;
             Valley.WalkerCount=0;
             peopleNear22.frame=-1;
         }
@@ -319,16 +319,17 @@ namespace Amherst
         }
         Vector2 FolkEye=>active72&&!bus72?player:new Vector2(Valley.CamPos.x,-Valley.CamPos.z);
         // Build the walk raster around the camera, one cell a frame unless asked for all.
-        void FolkCells(Vector2 eye,bool all){
+        bool FolkCells(Vector2 eye,bool all,double deadline=double.PositiveInfinity){
             var mid=Cell(eye);
-            if(!all&&folkWalks.Busy){folkWalks.Step();return;}
+            if(!all&&folkWalks.Busy){folkWalks.Step(deadline);return true;}
             for(int ring=0;ring<=1;ring++)for(int i=-ring;i<=ring;i++)for(int j=-ring;j<=ring;j++){
                 if(Mathf.Max(Mathf.Abs(i),Mathf.Abs(j))!=ring)continue;
                 var key=mid+new Vector2Int(i,j);
                 if(folkWalks.Built(key)||!town.Resident(key))continue;
                 if(all)folkWalks.BuildNow(key);
-                else{folkWalks.Begin(key);return;}
+                else return folkWalks.Begin(key);
             }
+            return false;
         }
         // How far a straight walk from p in a direction stays on the raster.
         float FolkRun(Vector2 p,Vector2 dir,float reach){
@@ -501,30 +502,59 @@ namespace Amherst
         // ---------------------------------------------------------------
         // Simulation
         // ---------------------------------------------------------------
+        int flight301Tries,flight301Misses;
         partial void FolkTick(float dt){
             Hit132Advance(dt);
             if(!folkReady||dt<=0)return;
             folkWatch.Restart();
+#if AMHERST_TESTS
+            long routine301=Load13.Begin();
+#endif
             // A guest has no local rounds or door visits for mirrored actors.
             if(RoutineOn22)try{TownStep22(dt);}catch(System.Exception e){RoutineFault22(e);}
+#if AMHERST_TESTS
+            Load13.End(Load13.Flight301Routine,routine301);
+#endif
             FolkMark105(0);
             if(coop16Client&&Coop16MirrorFolk(dt)){folkTickCost=folkWatch.Elapsed.TotalMilliseconds;return;}
             Vector2 eye=FolkEye;
             // A camera cut across the same block can leave both views on the same walkers.
             if((eye-folkCentre).sqrMagnitude>240*240){Coop29ResetFolk();folkPrefill=Mathf.Max(folkPrefill,1);}
             folkCentre=eye;
-            if(StreetLife&&folkPrefill<=1)Park100Tick(dt,folkPrefill==1);
+#if AMHERST_TESTS
+            long park301=Load13.Begin();
+#endif
+            if(StreetLife&&folkPrefill<=1)Park100Tick(dt,folkPrefill==1&&flight301Tries==0);
+#if AMHERST_TESTS
+            Load13.End(Load13.Flight301Park,park301);
+#endif
             FolkMark105(1);
             if(folkPrefill>0){
+                // Use the two settling ticks for the same walk survey the fill will need.
+                if(Flight275High&&folkPrefill>1){
+                    long survey=Load13.Begin();
+                    double until=Time.realtimeSinceStartupAsDouble+.00075;
+                    while(Time.realtimeSinceStartupAsDouble<until&&FolkCells(eye,false,until)){}
+                    Load13.End(Load13.FolkRaster,survey);
+                }
                 if(--folkPrefill==0){
-                    long h17=Load13.Begin();FolkCells(eye,true);Load13.End(Load13.FolkRaster,h17);
+                    long h17=Load13.Begin();
+                    if(flight301Tries==0)FolkCells(eye,true);
+                    Load13.End(Load13.FolkRaster,h17);
                     streetFill=true;
                     folkCellsMs=folkWatch.Elapsed.TotalMilliseconds;
-                    h17=Load13.Begin();folkTarget=CrowdShare99(eye);
+                    h17=Load13.Begin();if(flight301Tries==0)folkTarget=CrowdShare99(eye);
                     // A missed sample in the nine raster cells need not end the whole fill.
-                    int misses=0,limit=Crowd71&&StreetLife&&DistrictOf(eye)==Valley.District.Downtown?12:3;
+                    int misses=flight301Misses,limit=Crowd71&&StreetLife&&DistrictOf(eye)==Valley.District.Downtown?12:3;
                     CrowdRadius99(eye,folkTarget,out int present);
-                    for(int tries=0;tries<FolkCapacity*2&&present<folkTarget;tries++){
+                    int first=flight301Tries;
+                    flight301Tries=flight301Misses=0;
+                    for(int tries=first;tries<FolkCapacity*2&&present<folkTarget;tries++){
+                        if(tries>first&&Flight275High&&folkWatch.Elapsed.TotalMilliseconds>=1.5){
+                            flight301Tries=tries;flight301Misses=misses;
+                            folkPrefill=1;
+                            break;
+                        }
                         int was=folkAlive;
                         if(FolkSpawn(eye,true)){misses=0;present+=folkAlive-was;}
                         else if(++misses>=limit)break;
@@ -570,7 +600,13 @@ namespace Amherst
                 DistrictOf(eye)==Valley.District.Downtown)FolkSpawn(eye,false);
             FolkMark105(4);
             if(StreetLife&&folkPrefill==0){
+#if AMHERST_TESTS
+                long outfits301=Load13.Begin();
+#endif
                 if(Crowd71)CrowdOutfits99();
+#if AMHERST_TESTS
+                Load13.End(Load13.Flight301Outfits,outfits301);
+#endif
                 StreetTick(eye,dt,streetFill);streetFill=false;
             }
             folkSpawnMs=folkWatch.Elapsed.TotalMilliseconds;
