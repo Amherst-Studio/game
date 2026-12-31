@@ -621,7 +621,7 @@ namespace Amherst
             if(Valley.Has("-gore80Probe")){yield return ShotGuard(GoreProbe80());Application.Quit();yield break;}
             if(Valley.Has("-sit215Probe")){
                 Directory.CreateDirectory(TestFolder);
-                yield return ShotGuard(Sit215Probe());
+                yield return ShotGuard(Valley.Has("-seat280All")?Seat280Probe():Sit215Probe());
                 Application.Quit(sit215Passed?0:3);yield break;
             }
             if(Valley.Has("-blur129Probe")){
