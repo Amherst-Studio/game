@@ -310,6 +310,31 @@ namespace Amherst {
             return last;
         }
 
+        // Over a hump the straight line to the goal runs through the ground. Follow the ground instead of
+        // stopping there: the player would run on and leave the lens behind.
+        Vector3 Glide278(Vector3 start,Vector3 goal,float budget){
+            float length=Vector3.Distance(start,goal);
+            int count=Mathf.Max(1,Mathf.CeilToInt(length/.12f));
+            var last=start;
+            for(int i=1;i<=count;i++){
+                var point=Vector3.Lerp(start,goal,(float)i/count);
+                float floor=Floor278(point);
+                bool lifted=point.y<floor;
+                if(lifted)point.y=floor;
+                if(Wall278(point))return Sweep278(last,point);
+                if(lifted&&(point-start).sqrMagnitude>budget*budget){
+                    // Too steep for one step, such as the edge of a tall fern: gain height first.
+                    if(last==start){
+                        var up=start+Vector3.up*Mathf.Min(budget,floor-start.y);
+                        if(!Wall278(up))last=up;
+                    }
+                    break;
+                }
+                last=point;
+            }
+            return last;
+        }
+
         // A fall can put both the shoulder and lens behind the same face.
         Vector3 EscapeEye278(Vector3 start,Vector3 next,Vector3 pivot,float budget){
             next.y=Mathf.Max(next.y,Floor278(next));
@@ -369,12 +394,12 @@ namespace Amherst {
                 var start=boomEye278;
                 var next=Vector3.MoveTowards(start,goal,budget);
                 if(!Wall278(start)&&start.y>=Floor278(start)-.001f){
-                    var safe=Sweep278(start,next);
+                    var safe=Glide278(start,next,budget);
                     // Pull toward the shoulder to get around a jamb instead of sticking to its edge.
                     if(safe!=next){
                         float left=Mathf.Max(0,budget-Vector3.Distance(start,safe));
                         var slide=Vector3.MoveTowards(safe,pivot,left);
-                        safe=Sweep278(safe,slide);
+                        safe=Glide278(safe,slide,left);
                     }
                     goal=safe;
                 }else goal=EscapeEye278(start,next,pivot,budget);

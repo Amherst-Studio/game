@@ -716,7 +716,7 @@ namespace Amherst {
             string expensive=null;
             int late=0,gaps=0,frames=0,wetFrames=0,missing=0,swimFrame=0;
             bool descending=glide,missedPlunge=false,fine=false,landed=false;
-            float delta=float.NaN,peakHeight=0,physics=float.NaN;
+            float delta=float.NaN,peakHeight=0,physics=float.NaN,farthest=0;
             Vector2 first=default;
             Vector3 previous=target143+Vector3.up*(glide?90:0);
             double deadline=Time.realtimeSinceStartupAsDouble+16;
@@ -736,9 +736,13 @@ namespace Amherst {
                 }
                 yield return null;
                 yield return Switch30Frame;
-                if(glide&&!descending)ReleaseCamera();
+                if(glide&&!descending&&shotCamera){
+                    // In a real flight the player stands below and the shoulder is already there.
+                    ResetSlide();ReleaseCamera();
+                }
                 step=Mathf.Max(0,step-Time.unscaledDeltaTime*Switch30Up/Switch30DownTime);
                 peakHeight=Mathf.Max(peakHeight,lens.transform.position.y-target143.y);
+                if(!glide&&frames>10)farthest=Mathf.Max(farthest,(Move10Map(lens.transform.position)-player).magnitude);
                 frames++;
                 if(frames%20==1){
                     var seen=lens.transform.position;
@@ -787,6 +791,7 @@ namespace Amherst {
             bool route=glide?peakHeight>=90&&(open?swimFrame>0&&!missedPlunge:landed):
                 fastest>M10WalkSpeed&&wetAt>=19;
             Switch30Check(route&&wetFrames>0,"water143 "+label+" reached water");
+            if(!glide)Switch30Check(farthest<5,FormattableString.Invariant($"water143 {label} camera stays with the player, farthest {farthest:F1} m"));
             Switch30Check(seconds>0&&lead>0&&late==0&&gaps==0&&fine,"water143 "+label+" live before contact");
             Switch30Check(Mathf.Abs(delta)<=.121f,"water143 "+label+" within wave limit");
             Switch30Check(missing==0&&worst>0&&worst<=2&&worker>0,"water143 "+label+" WaterUpdate within 2 ms");
