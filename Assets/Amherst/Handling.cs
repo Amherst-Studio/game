@@ -10,7 +10,8 @@ namespace Amherst
         Rigidbody chassis;
         readonly WheelCollider[] tires=new WheelCollider[4];
         bool motoring,braking,serviceSteps;
-        float throttle,steerDegrees,reverseDelay;
+        float throttle,steerDegrees;
+        DrivePedals pedals;
         float rackDirection,rackAge,wheelbase,halfTrackRatio;
         const float Step=.01f;
         void CreateChassis(){
@@ -55,7 +56,7 @@ namespace Amherst
             }
             p1Gas.Clear();p1Turn.Clear();p1Hand.Clear();
             Drive10Rest();
-            motoring=braking=false;steerDegrees=steering=throttle=reverseDelay=0;
+            motoring=braking=false;steerDegrees=steering=throttle=0;pedals=default;
             pin18=shove18=0;
             P1ProbeDriving();
         }
@@ -265,7 +266,7 @@ namespace Amherst
         float p1MenuBrake;
         void P1MenuInput(bool play){
             p1Gas.Clear();p1Turn.Clear();p1Hand.Clear();
-            throttle=reverseDelay=0;
+            throttle=0;pedals=default;
             bool hand=Switch30Held(Cmd.JumpBrake)||Switch30Tap(Cmd.JumpBrake)||Actions.Held(Cmd.Handbrake);
             p1MenuBrake=Switch30Held(Cmd.ReverseDrop)||Switch30Tap(Cmd.ReverseDrop)?1:Actions.Axis(Cmd.Brake);
             if(p1MenuBrake<.06f)p1MenuBrake=0;
@@ -301,20 +302,20 @@ namespace Amherst
                 if(vehicleNative)drive10Wetness=Mathf.Clamp01(Mathf.Max(rain,Valley.Wet));
                 SteerRack(turn,v);
                 gas=Burnout20Gas(gas,u,handbrake);
-                bool opposite=gas*u<-.12f||p1MenuBrake>0;
-                if(opposite)reverseDelay=.21f;
-                else reverseDelay=Mathf.Max(0,reverseDelay-Step);
-                if(gas==0)reverseDelay=0;
-                braking=handbrake&&!tune18.Rally||opposite||reverseDelay>0;   // a rally car keeps its throttle on the handbrake
+                pedals.Sample(gas,u,p1MenuBrake,Step);
+                bool opposite=pedals.Service;
+                // Rally drivers can hold throttle on the handbrake.
+                braking=pedals.Brake>0||handbrake&&!tune18.Rally;
                 float input=braking?0:gas;
                 throttle=Mathf.MoveTowards(throttle,input,Step*(braking?22:tune18.ThrottleRate));
                 var row=tune18;
                 float torque=throttle*(throttle<0?row.ReverseTorque:row.Torque)*Mathf.Clamp01(1-v/(throttle<0?row.ReverseFade:row.Fade));
                 if(row.Power>0){float cap=row.Power*row.Radius[1]/(4*Mathf.Max(DrivenDrive21(v),1));torque=Mathf.Clamp(torque,-cap,cap);}
-                float brake=opposite||reverseDelay>0?row.Brake*(row.AnalogBrake?Mathf.Max(p1MenuBrake,Mathf.Abs(gas)):1):gas==0?(v<.5f?row.Hold:92):0;
+                float brake=pedals.Demand(u,row.Brake,row.AnalogBrake,row.Hold);
                 if(handbrake)brake=Mathf.Max(brake,row.HandAll);
                 TorqueHooks(gas,u,handbrake,ref torque,ref brake);
                 TorqueDrive21(handbrake,ref torque);
+                if(pedals.Coasting)torque=0;
                 var damage=Wreck31Current;
                 if(damage!=null){
                     torque*=damage.Power;
@@ -322,10 +323,12 @@ namespace Amherst
                 }
                 BrakeDrive21(opposite&&u>0,turn,ref brake);
                 if(torque>0&&row.Governor>0)torque*=Mathf.Clamp01((row.Governor-v)/.6f);
-                // Stability control. The two sports cars have none in town, where they may slide on the throttle; from 60 km/h on, and
-                // on loose ground, they have it like the others, or gas and a held key alone would swing the tail right out.
-                float calm=row.Stability>0?row.Stability:row.Rally?0:Mathf.Lerp(40,4,drive10Wheels[2].surface==Drive10Surface.Asphalt?(v-11)/6:1);
-                if(calm>0&&!handbrake)torque*=Mathf.Clamp01(1-(Mathf.Abs(Drive10Slide())-calm)/6);
+                // Preserve the per-car threshold. Zero stability must also disable the engine cut.
+                if(!handbrake&&(!vehicleNative||settingsForVehicle.stability>0)){
+                    float calm=row.Stability>0?row.Stability:row.Rally?0:
+                        Mathf.Lerp(40,4,drive10Wheels[2].surface==Drive10Surface.Asphalt?(v-11)/6:1);
+                    if(calm>0)torque*=Mathf.Clamp01(1-(Mathf.Abs(Drive10Slide())-calm)/6);
+                }
                 if(burnout20Mode==Burnout20Stand||burnout20Mode==Burnout20Slide){throttle=burnout20Go;braking=true;brake=0;}
                 // Leave the handbrake and final crawl/gear-change hold direct.
                 bool service=opposite&&!handbrake&&v>.65f;

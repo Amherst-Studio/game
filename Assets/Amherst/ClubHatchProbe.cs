@@ -362,7 +362,7 @@ namespace Amherst
         void ClubFreshStart(){
             Wreck31Forget(Wreck31Active);
             Wreck31Mend();
-            throttle=demand=reverseDelay=p1MenuBrake=footDrive21=travel78=0;
+            throttle=demand=p1MenuBrake=footDrive21=travel78=0;pedals=default;
             gear=1;
             shiftCut=0;
             braking=false;
