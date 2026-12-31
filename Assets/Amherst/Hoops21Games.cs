@@ -22,7 +22,7 @@ namespace Amherst
                 Hoops21Arm((CastRig)rig.held,ball+right*.1f,raise,ball-right*.1f,raise);
             }
         }
-        internal static float Hoops21PersonSize(Events16Rig rig)=>rig?.held is CastRig cast?cast.WorldSize:1;
+        internal static float Hoops21PersonSize(Events16Rig rig)=>rig!=null&&rig.root&&rig.held is CastRig cast?cast.WorldSize:1;
         internal static void Hoops21PersonDrop(Events16Rig rig)=>Events16CastDrop(rig);
     }
 
