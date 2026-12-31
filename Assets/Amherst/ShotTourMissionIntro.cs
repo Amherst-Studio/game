@@ -1,13 +1,5 @@
 using UnityEngine;
 using Amherst.Activities;
-#if AMHERST_TESTS
-using System.Collections;
-using System.Collections.Generic;
-using System.IO;
-using UnityEngine.InputSystem;
-using UnityEngine.InputSystem.LowLevel;
-#endif
-
 namespace Amherst
 {
     // After the pad (-200), before Homecoming samples controls and poses its camera.
@@ -21,19 +13,6 @@ namespace Amherst
         }
 
         Homecoming owner;
-#if AMHERST_TESTS
-        IEnumerator Start(){
-            if(!Valley.Testing||!Valley.Has("-talk32Film"))yield break;
-            float deadline=Time.realtimeSinceStartup+90;
-            while(!owner&&Time.realtimeSinceStartup<deadline)yield return null;
-            if(!owner){
-                Debug.LogError("AMHERST talk32 film done: game missing");
-                Application.Quit(3);
-                yield break;
-            }
-            yield return owner.StartTalk32();
-        }
-#endif
         void Update(){
             owner=Homecoming.Game;
             if(owner)owner.IntroShotTick();
@@ -44,15 +23,17 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         int introShotIndex=-1;
-        internal bool InTalk36=>introShotIndex>=0;
+        const int Question278=-2,Desk278=-3,Candido278=-4,Street278=-5;
+        bool Intro278=>introShotIndex!=-1;
+        internal bool InTalk36=>Intro278||Cine132Active;
         bool HoldNotices36=>InTalk36||Hud.GameOpacity36<1;
         // A first-person player needs a body once the camera has cleared the head.
         bool ShoulderVisible36=>(InTalk36||returningTalk32)&&Move10Map(lastTalk32.eye-walker.position).sqrMagnitude>.25f;
         bool introShotVisited;
         Vector2 introShotSite;
-        float introShotTime,introShotLength;
-        string introShotHeading;
-        const float easeTalk32=.6f,wideSecondsTalk32=1.5f;
+        float introShotTime;
+        const float easeTalk32=.78f,wideSecondsTalk32=1.5f;
+        const float travelLimit278=7.12f,turnLimit278=177;
         struct ViewTalk32 {
             public Vector3 eye;
             public Quaternion turn;
@@ -74,7 +55,7 @@ namespace Amherst
         CastRig speakerTalk32;
         Props32Dress.Scalp headTalk32;
 
-        bool AllowedTalk32=>walking&&!Bike29Riding&&!TriumphRiding&&!Lake27Mounted&&!aboard14&&!Coop16Runs&&!coop16ServerOn&&
+        bool AllowedTalk32=>(walking||!cruise&&Mathf.Abs(speed)<1.5f)&&!Coop16Riding&&!Bike29Riding&&!TriumphRiding&&!Lake27Mounted&&!aboard14&&!coop16ServerOn&&!Valley.Headless&&
             !guns27Aiming&&guns27AimW<=0&&!PondAiming&&!(Guns27Out&&(Actions.Held(Cmd.Aim)||Actions.Held(Cmd.PadAim)));
 
         // CameraRange includes parked footprints. Test thin trunks and moving traffic too.
@@ -118,6 +99,28 @@ namespace Amherst
             return light;
         }
 
+        // Test the live pose, since the player can lean away from the walking pivot.
+        bool Heads160Clear(in ViewTalk32 view,Vector3 face){
+            var ray=face-view.eye;
+            var local=Quaternion.Inverse(view.turn)*ray;
+            float half=local.z*Mathf.Tan(view.fov*Mathf.Deg2Rad*.5f);
+            if(local.z<=lens.nearClipPlane||Mathf.Abs(local.x)>=half*lens.aspect||Mathf.Abs(local.y)>=half)return false;
+            var rig=activePerson;
+            if(!walking||rig?.head==null||!rig.body.gameObject.activeInHierarchy)return true;
+            float size=PlayerSize;
+            var origin=view.eye;
+            float inv=1/Mathf.Max(.0001f,ray.sqrMagnitude);
+            bool Covers(Vector3 point,float radius){
+                var v=point-origin;
+                float t=Mathf.Clamp01(Vector3.Dot(v,ray)*inv);
+                return (v-ray*t).sqrMagnitude<radius*radius*size*size;
+            }
+            var head=rig.head.position+Vector3.up*(.075f*size);
+            var shoulder=(rig.left.upper.position+rig.right.upper.position)*.5f;
+            return !Covers(head,.19f)&&!Covers(shoulder,.25f)&&!Covers(rig.spine.position,.26f)&&
+                !Covers(rig.pelvis.position,.24f)&&!Covers(rig.left.upper.position,.14f)&&!Covers(rig.right.upper.position,.14f);
+        }
+
         // Set the size of the frame at the speaker, then solve the two sight lines.
         // The near head straddles the edge. The eyes on the far side sit on a third.
         ViewTalk32 ShoulderView36(Vector3 face,Vector3 hero,Vector3 side){
@@ -143,47 +146,59 @@ namespace Amherst
         }
 
         // A post behind the pair can split the picture even when both rays are clear.
-        int Posts36(ViewTalk32 view,Vector3 face,Vector3 hero){
+        int Posts36(ViewTalk32 view,Vector3 face,Vector3 hero,bool foreground=false){
             var local=Quaternion.Inverse(view.turn);
             Vector3 a=local*(face-view.eye),b=local*(hero-view.eye);
             float left=Mathf.Min(a.x/a.z,b.x/b.z),right=Mathf.Max(a.x/a.z,b.x/b.z);
             int count=0;
             foreach(var p in slidePosts){
                 var v=local*(new Vector3(p.x,face.y,-p.y)-view.eye);
+                if(foreground&&v.z>Mathf.Max(a.z,b.z)+p.z)continue;
                 if(v.z>0&&v.x+p.z>left*v.z&&v.x-p.z<right*v.z)count++;
             }
             return count;
         }
 
         // Prefer the lit side when the space between the faces is equally clear.
-        bool IntroShotPlace(Missions13Actor giver){
-            var rig=giver.body.rig;
+        bool IntroShotPlace(CastRig rig,Vector3 here){
             if(!lens||rig?.head==null)return false;
             town.NearObstacles(player,Outlook+4,slideWalls,slidePosts);
-            var here=giver.body.root.transform.position;
-            var toward=walker.position-here;
+            var toward=(walking?walker.position:data.World(player,0))-here;
             toward.y=0;
             float span=toward.magnitude;
-            if(span<.65f||span>6)return false;
+            if(span<.65f||span>11)return false;
             toward/=span;
             var side=Vector3.Cross(Vector3.up,toward);
             var face=EyesTalk32(rig);
-            var hero=activePerson?.head!=null&&walker.gameObject.activeInHierarchy?
+            var hero=!walking?data.World(player,1.2f):activePerson?.head!=null&&walker.gameObject.activeInHierarchy?
                 activePerson.head.position+Vector3.up*.075f:walker.position+Vector3.up*(1.62f*PlayerSize);
             if(Move10Map(hero-face).sqrMagnitude<.16f)return false;
             if(Vector3.Dot(side,LightTalk32(face))<0)side=-side;
-            startTalk32=lastTalk32=new ViewTalk32(lens);
+            var from278=new ViewTalk32(lens);
             int best=int.MaxValue;
             for(int i=0;i<2&&best>0;i++,side=-side){
                 var wide=ShoulderView36(face,hero,side);
                 var close=here+toward*Mathf.Min(span*.65f,1.35f)+side*.82f+Vector3.up*1.54f;
-                if(!ClearTalk32(face,wide.eye)||!ClearTalk32(hero,wide.eye)||!ClearTalk32(face,close)||
-                   !ClearTalk32(startTalk32.eye,wide.eye)||!ClearTalk32(wide.eye,close)||!ClearTalk32(close,startTalk32.eye))continue;
-                int posts=Posts36(wide,face,hero);
+                var portrait=new ViewTalk32(close,Quaternion.LookRotation(face-close)*Quaternion.Euler(5,0,0),32);
+                bool shoulder=walking&&span<=6&&Heads160Clear(wide,face)&&ClearTalk32(face,wide.eye)&&ClearTalk32(hero,wide.eye)&&
+                    ClearTalk32(from278.eye,wide.eye);
+                bool tight=Heads160Clear(portrait,face)&&ClearTalk32(face,close)&&ClearTalk32(from278.eye,close);
+                if(!shoulder&&!tight)continue;
+                // A porch may leave room for only one angle.
+                if(!shoulder)wide=portrait;
+                else if(!tight||!ClearTalk32(wide.eye,close))portrait=wide;
+                int posts=Posts36(wide,face,hero)+(wide.eye==portrait.eye?8:0);
+                // Stay on the open shoulder through the approach.
+                for(int step=1;step<6;step++){
+                    var approach=from278.Blend(wide,step/6f);
+                    if(!Heads160Clear(approach,face)||!ClearTalk32(face,approach.eye))posts+=4;
+                }
+                if(Passing278(wide.eye,face,.45f))posts+=6;
+                if(!Heads160Clear(wide.Blend(portrait,.5f),face))posts+=3;
                 if(posts>=best)continue;
                 best=posts;
                 wideTalk32=wide;
-                closeTalk32=new ViewTalk32(close,Quaternion.LookRotation(face-close)*Quaternion.Euler(5,0,0),32);
+                closeTalk32=portrait;
                 keyTurn36=Vector3.Dot(Vector3.Cross(Vector3.up,toward),side)>0?38:-38;
             }
             if(best==int.MaxValue)return false;
@@ -228,9 +243,9 @@ namespace Amherst
         }
 
         bool IntroShotFree()=>!QuestOn84&&ready&&walking&&valleyOn&&On(Valley.Sys.Missions)&&missions13!=null&&
-            missions13.State==State.Idle&&!Coop16Runs&&!coop16ServerOn&&!RaceBusy23&&
+            missions13.State==State.Idle&&!coop16ServerOn&&!Valley.Headless&&!RaceBusy23&&
             page==0&&!typing&&!cleanFrame&&!window16&&!inspecting&&!Talk16PhoneUp&&!aboard14&&
-            !TriumphRiding&&!Move10Busy&&!Swim21Swimming&&!Talk16OutcomeActive&&!CandidoTalking&&
+            !TriumphRiding&&!Move10Busy&&!Swim21Swimming&&!Talk16OutcomeActive&&!candidoAsk278&&!CandidoTalking&&
             missions13Offer<0&&missions13Later<0&&!missions13DoneUp&&!Actions.Blocked;
 
         // Attention already posed the player. Replace its glance without adding a second turn.
@@ -257,56 +272,244 @@ namespace Amherst
             rig.left.Blink(0,look);rig.right.Blink(0,look);
         }
 
-        // Keep one late frame or a stalled capture from turning an ease into a cut.
-        bool StepTalk32(ViewTalk32 goal){
-            var eye=Vector3.MoveTowards(lastTalk32.eye,goal.eye,.495f);
-            if(!ClearTalk32(lastTalk32.eye,eye))return false;
-            lastTalk32=new ViewTalk32(eye,Quaternion.RotateTowards(lastTalk32.turn,goal.turn,9.9f),
-                Mathf.MoveTowards(lastTalk32.fov,goal.fov,5));
+        float blendTime278;
+        ViewTalk32 rendered278,prior278;
+        Vector3 travel278,spin278;
+        float zoom278,sampleDt278;
+
+        // Match the outgoing velocity even if an answer interrupts the approach.
+        void Sample278(float dt){
+            if(!lens||dt<=0)return;
+            prior278=rendered278;rendered278=new ViewTalk32(lens);
+            sampleDt278=dt;
+        }
+
+        void Tangent278(){
+            travel278=spin278=default;zoom278=0;
+            if(sampleDt278<=0||prior278.fov<=0||cine134CutFrame>=Time.frameCount-1)return;
+            travel278=Vector3.ClampMagnitude((rendered278.eye-prior278.eye)/sampleDt278,7);
+            var delta=rendered278.turn*Quaternion.Inverse(prior278.turn);
+            delta.ToAngleAxis(out float angle,out var axis);
+            if(angle>.001f&&angle<359.999f)
+                spin278=axis*Mathf.Clamp(Mathf.DeltaAngle(0,angle)/sampleDt278,-175,175);
+            zoom278=Mathf.Clamp((rendered278.fov-prior278.fov)/sampleDt278,-100,100);
+        }
+
+        ViewTalk32 Blend278(ViewTalk32 from,ViewTalk32 to,float seconds){
+            float t=Mathf.Clamp01(seconds/easeTalk32);
+            var view=from.Blend(to,t);
+            float carry=seconds*(1-t)*(1-t);
+            view.eye+=travel278*carry;
+            view.fov+=zoom278*carry;
+            if(spin278.sqrMagnitude>.001f)view.turn=Quaternion.AngleAxis(spin278.magnitude*carry,spin278)*view.turn;
+            return view;
+        }
+        Vector2 look278,swipe278,origin278;
+        float swipeStart278,quiet278;
+        int swipeSamples278,freedJob278=-1;
+        bool handoff278;
+        float handoffUntil278;
+
+        void StartBlend278(){
+            Tangent278();
+            startTalk32=lastTalk32=returningTalk32?lastTalk32:new ViewTalk32(lens);
+            blendTime278=0;returningTalk32=false;
+            look278=swipe278=default;swipeSamples278=0;
+            origin278=player;aside278=default;
+        }
+
+        void Exit278(){
+            ReleaseCamera();
+            FocusTalk32(0,0);
+            Tangent278();
+            outTalk32=lastTalk32;exitTalk32=0;returningTalk32=true;
+        }
+
+        // Use the same speed, dead zone, curve and handedness as free look.
+        bool Escape278(float dt){
+            var pad=Pad16.Host;
+            bool swap=pad!=null&&pad.pad16Southpaw;
+            var stick=Actions.Talk278Vector(swap?Cmd.Move:Cmd.Look);
+            var walk=Actions.Talk278Vector(swap?Cmd.Look:Cmd.Move);
+            var mouse=Actions.Talk278Vector(Cmd.Motion);
+            var pointer=AnswerPointer278();
+            // Moving down from the captured center to an answer can span a full look gesture.
+            bool choosing=Answers278&&(Row278(pointer,Count278)>=0||
+                mouse.y<0&&pointer.y<=Screen.height*.5f&&Mathf.Abs(pointer.x-Screen.width*.5f)<290*Hud.Scale);
+            if(pad!=null){
+                stick=pad.Pad16Stick(stick);
+                stick.x*=pad.pad16LookX;
+                stick.y*=pad.pad16LookY*(pad.pad16Invert?-1:1);
+            }else stick=default;
+            if(choosing||Actions.Listening)mouse=default;
+            if(Pad16.On&&pad.pad16Wheel){mouse=default;stick=default;}
+            var delta=(new Vector2(mouse.x*.005f,mouse.y*.003f)+stick*dt)*Mathf.Rad2Deg;
+            bool moving=walking&&(Actions.Cine132Held(Cmd.Forward)!=null||Actions.Cine132Held(Cmd.ReverseDrop)!=null||
+                Actions.Cine132Held(Cmd.Left)!=null||Actions.Cine132Held(Cmd.Right)!=null||
+                walk.sqrMagnitude>.36f&&(!Answers278||Mathf.Abs(walk.x)>Mathf.Abs(walk.y)));
+            if(!Gesture278(delta,dt)){
+                if(Cine132Active)return moving;
+                // Finishing the step that triggered the greeting is not walking away.
+                return (player-origin278).sqrMagnitude>1||moving&&introShotTime>.3f;
+            }
+            var view=lastTalk32.turn.eulerAngles;
+            float bearing=(view.y+swipe278.x-look278.x)*Mathf.Deg2Rad;
+            if(walking){heading=yaw=bearing;gaze=0;}
+            else{gaze=Angle(heading,bearing);look32=1.2f;}
+            float down=Mathf.DeltaAngle(0,view.x)-swipe278.y+look278.y;
+            if(!walking){
+                pitch=Mathf.Clamp(hood?-down/12:Mathf.Tan(Mathf.Clamp(down,-40,40)*Mathf.Deg2Rad)*
+                    (6.32f*ChaseRange33+6)-ChaseLift33(2.18f)+ChaseAim33,hood?-.86f:-4,4);
+                return true;
+            }
+            pitch=Mathf.Clamp(onFootView?(3-down)/12:
+                Mathf.Tan(Mathf.Clamp(down,-40,40)*Mathf.Deg2Rad)*(3.12f*StrollRange33+2.34f)-
+                (StrollLift33-StrollAim33)*PlayerSize,-4,4);
             return true;
         }
 
-        // The player can move during the return. Blend to this frame's walking camera
-        // before streaming and culling see it, without holding controls for the blend.
-        void ReturnTalk32(float dt,ref Vector3 eye,ref Vector3 aim,ref float fov,ref bool handled){
-            if(!AllowedTalk32||Switch30Flying||inspecting){StopTalk32();return;}
-            var live=new ViewTalk32(eye,Quaternion.LookRotation(aim-eye),fov);
+        bool Gesture278(Vector2 delta,float dt){
+            look278=Vector2.ClampMagnitude(look278*Mathf.Exp(-dt*6)+delta*.5f,6);
+            quiet278+=dt;
+            if(delta.sqrMagnitude<.01f)return false;
+            if(quiet278>.14f||Time.unscaledTime-swipeStart278>.6f||
+                Vector2.Dot(delta.normalized,swipe278.normalized)<.65f){
+                swipe278=default;swipeSamples278=0;swipeStart278=Time.unscaledTime;
+            }
+            quiet278=0;
+            swipe278+=Vector2.ClampMagnitude(delta,12);
+            return ++swipeSamples278>=3&&swipe278.sqrMagnitude>=625;
+        }
+
+        // Round a head instead of crossing it on a straight dolly.
+        static Vector3 AroundHead278(Vector3 from,Vector3 to,Vector3 head){
+            var path=to-from;
+            float t=Mathf.Clamp01(Vector3.Dot(head-from,path)/Mathf.Max(.00001f,path.sqrMagnitude));
+            var away=from+path*t-head;
+            if(away.sqrMagnitude>=.34f*.34f||t<=0)return to;
+            if(away.sqrMagnitude<.0001f)away=Vector3.up;
+            return head+away.normalized*.38f;
+        }
+
+        // Leave space for the next step, including the lean of the near shoulder.
+        bool Passing278(Vector3 eye,Vector3 face,float lead){
+            if(!folkReady)return false;
+            var start=Move10Map(eye);
+            var line=Move10Map(face)-start;
+            float inv=1/Mathf.Max(.001f,line.sqrMagnitude);
+            foreach(var person in folks){
+                if(!person.alive)continue;
+                var v=person.map+person.vel*lead-start;
+                float t=Vector2.Dot(v,line)*inv;
+                if(t<0||t>1||(v-line*t).sqrMagnitude>.41f*.41f)continue;
+                if(Mathf.Lerp(eye.y,face.y,t)<data.Height(person.map)+2.05f)return true;
+            }
+            return false;
+        }
+
+        Vector3 aside278;
+        ViewTalk32 ClearApproach278(ViewTalk32 goal,Vector3 face,float dt){
+            var ray=face-goal.eye;
+            var side=Vector3.Cross(Vector3.up,ray).normalized;
+            var wish=Vector3.zero;
+            if(walking&&activePerson?.head!=null&&walker.gameObject.activeInHierarchy&&!onFootView){
+                var head=activePerson.head.position+Vector3.up*(.075f*PlayerSize);
+                float along=Vector3.Dot(head-goal.eye,ray)/Mathf.Max(.001f,ray.sqrMagnitude);
+                if(along>0&&along<.94f){
+                    var gap=goal.eye+ray*along-head;
+                    float lateral=Vector3.Dot(gap,side);
+                    float sign=Vector3.Dot(lastTalk32.eye-head,side)<0?-1:1;
+                    float need=.28f*PlayerSize-lateral*sign;
+                    if(need>0&&Mathf.Abs(gap.y)<.3f)wish=side*(sign*Mathf.Min(.8f,need/(1-along)));
+                }
+            }
+            var at=goal.eye+wish;
+            if(Passing278(at,face,.38f)||Passing278(at,face,0)||!ClearTalk32(face,at)){
+                // Keep the chosen side until the passer has cleared the original line.
+                if(Vector3.Dot(aside278,side)<0)side=-side;
+                for(int i=0;i<6;i++){
+                    var offset=side*((i%2==0?1:-1)*(.42f+i/2*.38f));
+                    var eye=at+offset;
+                    if(Passing278(eye,face,.38f)||Passing278(eye,face,0)||!ClearTalk32(face,eye)||
+                        !ClearTalk32(lastTalk32.eye,eye))continue;
+                    var trial=goal;trial.eye=eye;
+                    trial.turn=Quaternion.FromToRotation(ray,face-eye)*goal.turn;
+                    if(!Heads160Clear(trial,face))continue;
+                    wish+=offset;break;
+                }
+            }
+            aside278=Vector3.MoveTowards(aside278,wish,dt*(wish==Vector3.zero?.85f:3.2f));
+            if(aside278.sqrMagnitude>0){
+                goal.eye+=aside278;
+                goal.turn=Quaternion.FromToRotation(ray,face-goal.eye)*goal.turn;
+            }
+            return goal;
+        }
+
+        // Both ends ease against the live view. A stalled frame cannot skip a wall.
+        bool StepTalk32(ViewTalk32 goal,float dt){
+            var from=lastTalk32.eye;
+            var next=goal.eye;
+            if(walking&&walker.gameObject.activeSelf&&activePerson?.head!=null&&(!onFootView||ShoulderVisible36))
+                next=AroundHead278(from,next,activePerson.head.position+Vector3.up*.075f);
+            var speaker=Cine132Active?cine132Body.rig:speakerTalk32;
+            if(speaker?.head!=null)next=AroundHead278(from,next,EyesTalk32(speaker));
+            float step=Mathf.Min(dt,.05f);
+            var eye=Vector3.MoveTowards(from,next,step*travelLimit278);
+            if(!ClearTalk32(from,eye))return false;
+            if(!returningTalk32&&speaker?.head!=null&&!ClearTalk32(EyesTalk32(speaker),eye))return false;
+            // HoldCamera levels the horizon. Keep the return on that same horizon.
+            var turn=Quaternion.RotateTowards(lastTalk32.turn,Quaternion.LookRotation(goal.turn*Vector3.forward),step*turnLimit278);
+            lastTalk32=new ViewTalk32(eye,Quaternion.LookRotation(turn*Vector3.forward),
+                Mathf.MoveTowards(lastTalk32.fov,goal.fov,step*110));
+            return true;
+        }
+
+        bool Scene278(ViewTalk32 view,float dt){
+            blendTime278=Mathf.Min(easeTalk32,blendTime278+dt);
+            view.turn*=Quaternion.Euler(-look278.y,look278.x,0);
+            var goal=Blend278(startTalk32,view,blendTime278);
+            if(Intro278&&speakerTalk32?.head!=null)
+                goal=ClearApproach278(goal,EyesTalk32(speakerTalk32),dt);
+            if(!StepTalk32(goal,dt))return false;
+            HoldCamera(lastTalk32.eye,lastTalk32.eye+lastTalk32.turn*Vector3.forward*10,lastTalk32.fov);
+            return true;
+        }
+
+        void ReturnTalk32(float dt){
+            if(Switch30Flying||inspecting||shotCamera){StopTalk32();return;}
+            var live=new ViewTalk32(lens);
             exitTalk32=Mathf.Min(easeTalk32,exitTalk32+dt);
-            var goal=outTalk32.Blend(live,exitTalk32/easeTalk32);
-            if(!StepTalk32(goal)){
-                // If the player rounded a corner, follow a clear leg toward the new boom.
-                var shoulder=walker.position+Vector3.up*1.7f+walker.right*.45f;
-                if(ClearTalk32(lastTalk32.eye,shoulder))goal.eye=shoulder;
-                else if(ClearTalk32(lastTalk32.eye,wideTalk32.eye))goal.eye=wideTalk32.eye;
-                else goal.eye=startTalk32.eye;
-                StepTalk32(goal);
+            var goal=Blend278(outTalk32,live,exitTalk32);
+            if(!StepTalk32(goal,dt)){
+                // Retract toward the pivot when the player has rounded a corner.
+                goal.eye=walking?walker.position+Vector3.up*1.95f:startTalk32.eye;
+                if(!StepTalk32(goal,dt)){
+                    goal.eye=startTalk32.eye;
+                    StepTalk32(goal,dt);
+                }
             }
-            if(exitTalk32>=easeTalk32&&lastTalk32.eye==eye&&lastTalk32.turn==live.turn&&lastTalk32.fov==fov){
-                KeyOff36();
-                returningTalk32=false;
-                speakerTalk32=null;
-                return;
+            if(exitTalk32>=easeTalk32&&lastTalk32.eye==live.eye&&Quaternion.Angle(lastTalk32.turn,live.turn)<.1f&&Mathf.Abs(lastTalk32.fov-live.fov)<.001f){
+                KeyOff36();returningTalk32=false;speakerTalk32=null;return;
             }
-            eye=lastTalk32.eye;
-            aim=eye+lastTalk32.turn*Vector3.forward*10;
-            fov=lastTalk32.fov;
-            handled=true;
+            lens.transform.SetPositionAndRotation(lastTalk32.eye,lastTalk32.turn);
+            lens.fieldOfView=lastTalk32.fov;
         }
 
         void FrameTalk32(float dt){
-            if(!AllowedTalk32||!lens||Switch30Flying||returningTalk32&&shotCamera){
+            if(!lens||Switch30Flying||returningTalk32&&shotCamera){
                 StopTalk32();
                 return;
             }
-            if(speakerTalk32?.head==null||!speakerTalk32.body.gameObject.activeInHierarchy){
+            if(handoff278||speakerTalk32?.head==null||!speakerTalk32.body.gameObject.activeInHierarchy){
                 KeyOff36();
-                if(!returningTalk32)IntroShotEnd();
+                if(!returningTalk32&&!handoff278&&introShotIndex!=Question278)IntroShotEnd();
                 return;
             }
             if(dt<=0)return;
             FaceLight36(EyesTalk32(speakerTalk32));
             float weight=returningTalk32?Mathf.SmoothStep(1,0,exitTalk32/.35f):1;
-            if(weight>0&&activePerson?.head!=null){
+            if(walking&&weight>0&&activePerson?.head!=null){
                 var hero=walker.gameObject.activeInHierarchy;
                 LookTalk32(speakerTalk32,hero?EyesTalk32(activePerson):walker.position+Vector3.up*(1.62f*PlayerSize),false,weight);
                 if(hero)LookTalk32(activePerson,EyesTalk32(speakerTalk32),true,weight);
@@ -323,288 +526,96 @@ namespace Amherst
         }
 
         internal void IntroShotEnd(){
-            if(introShotIndex<0)return;
-            introShotIndex=-1;
-            ReleaseCamera();
-            FocusTalk32(0,0);
-            outTalk32=lastTalk32;
-            exitTalk32=0;
-            returningTalk32=true;
-            // A new phone message or an ending line may already own the caption.
-            if(missions13Heading1==introShotHeading){
-                missions13SaidLeft=0;
-                missions13Speaker=missions13Heading1=missions13Said1="";
-            }
+            if(!Intro278)return;
+            introShotIndex=-1;handoff278=false;
+            Exit278();
+        }
+
+        bool Open278(int index,CastRig rig,Vector3 here){
+            if(!AllowedTalk32||page!=0||inspecting||up14||shotCamera||Switch30Flying||Move10Limp||
+                rooms19Room!=null)return false;
+            if(index==Question278&&rig==null){
+                var target=here+Vector3.up*1.1f;
+                var from=lens.transform.position;
+                var eye=Vector3.MoveTowards(from,target,Mathf.Clamp(Vector3.Distance(from,target)-2,0,3));
+                if((target-eye).sqrMagnitude<.16f||!ClearTalk32(from,target))return false;
+                wideTalk32=closeTalk32=new ViewTalk32(eye,Quaternion.LookRotation(target-eye),42);
+                speakerTalk32=null;
+            }else if(!IntroShotPlace(rig,here))return false;
+            introShotIndex=index;
+            introShotTime=cine132Held=0;cine132Button=null;
+            introShotSite=Move10Map(here);introShotVisited=true;
+            StartBlend278();
+            HoldCamera(lastTalk32.eye,lastTalk32.eye+lastTalk32.turn*Vector3.forward*10,lastTalk32.fov);
+            return true;
+        }
+
+        void Silence278(){
+            if(missions13SaidLeft<=0)return;
+            Voice76.Hush76(200000+Caller76(missions13Speaker));
+            missions13SaidLeft=0;
         }
 
         internal void IntroShotTick(){
+            if(Cine132Active)return;
             if(introShotVisited&&(player-introShotSite).sqrMagnitude>64)introShotVisited=false;
-            if((InTalk36||returningTalk32)&&(!ready||!valleyOn||!On(Valley.Sys.Play)||page!=0||typing)){
-                StopTalk32();
+            if(!ready||!valleyOn||!On(Valley.Sys.Play)||!lens||coop16ServerOn||Valley.Headless){
+                if(Intro278||returningTalk32)StopTalk32();
                 return;
             }
             if(returningTalk32)return;
-            if(!IntroShotFree()){IntroShotEnd();return;}
-            if(!AllowedTalk32||Switch30Flying||!On(Valley.Sys.Play)){StopTalk32();return;}
-            if(introShotIndex<0){
+            if(!Intro278){
+                if(missions13==null||StreetView278())return;
+                if(!IntroShotFree()||!AllowedTalk32||shotCamera||missions13SaidLeft>0||introShotVisited)return;
                 int i=missions13Near;
-                if(i<0||introShotVisited||shotCamera||missions13SaidLeft>0||missions13Givers==null||
-                   Missions13Turned(i)||!Missions13Waiting(i)||!missions13.CanStart(i))return;
-                var giver=missions13Givers[i];
-                if(giver?.body?.root==null||!giver.body.root.activeInHierarchy||
-                   (missions13Starts[i]-player).sqrMagnitude>3.6f*3.6f||!IntroShotPlace(giver))return;
-                var def=missions13Book.Activities[i];
-                var line=def.Texts[def.Message];
-                introShotIndex=i;
-                introShotSite=missions13Starts[i];
-                introShotVisited=true;
-                introShotTime=0;
-                introShotLength=Engine.Reading(line);
-                Missions13Said(giver.name,line,introShotLength+.25f);
-                string key=Pad16.UsingPad?Pad16.Text("{Talk}"):Pad16.Text("{Select}");
-                missions13Heading1=introShotHeading=giver.name+"     /     "+key+"   Skip";
-            }
-            int index=introShotIndex;
-            if(missions13Heading1!=introShotHeading||missions13Near!=index||
-               (player-introShotSite).sqrMagnitude>4.5f*4.5f||missions13Givers[index]==null||
-               !Missions13Waiting(index)||!missions13.CanStart(index)){
-                IntroShotEnd();
+                if(i<0||coop16On||Heard278(i)||Missions13Turned(i)||missions13Givers==null||
+                    !Missions13Waiting(i)||!coop16Client&&!missions13.CanStart(i)||
+                    (missions13Starts[i]-player).sqrMagnitude>3.6f*3.6f)return;
+                if(OfferView278(i))Missions13Ask(i);
                 return;
             }
-            introShotTime+=Mathf.Min(.066f,Time.deltaTime);
-            bool skip=Actions.Tap(Cmd.Select)||Actions.Tap(Cmd.Talk)||Actions.Tap(Cmd.Interact);
-            if(introShotTime>=introShotLength||skip){
-                // Don't let a digit pressed before the choices appeared answer them.
-                if(Missions13Digit(0)||Missions13Digit(1))return;
-                IntroShotEnd();
-                // The normal offer owns the decision. Never start, pay or advance here.
-                Missions13Ask(index);
+            if(!AllowedTalk32||page!=0||typing||window16||up14||Switch30Flying||inspecting||street13Outcome!=0||
+                (introShotIndex==Street278?StreetCount278==0:introShotIndex==Candido278?!candidoAsk278:
+                introShotIndex==Desk278?!Organizer30Open:introShotIndex==Question278?missions13.Question==null:
+                handoff278?Time.unscaledTime>handoffUntil278:missions13Offer!=introShotIndex)){
+                IntroShotEnd();return;
+            }
+            float dt=Mathf.Min(.05f,Time.deltaTime);
+            introShotTime+=dt;
+            var button=Actions.Cine132Held(Cmd.Cancel)??Actions.Cine132Held(Cmd.Phone);
+            if(button!=cine132Button){cine132Button=button;cine132Held=0;}
+            if(button!=null)cine132Held+=Time.unscaledDeltaTime;
+            bool skip=cine132Held>=.8f||introShotIndex>=0&&introShotTime>.22f&&
+                (Actions.Tap(Cmd.Talk)||Actions.Tap(Cmd.Interact));
+            if(skip||Escape278(dt)){
+                if(skip){
+                    if(button!=null)StartCoroutine(Cine132Release(button));
+                    if(introShotIndex!=Street278)Silence278();
+                }
+                if(introShotIndex>=0)freedJob278=introShotIndex;
+                if(introShotIndex==Candido278)freeCandido278=true;
+                IntroShotEnd();return;
+            }
+            if(handoff278)return;
+            if(introShotIndex==Question278&&speakerTalk32==null){
+                if(!Scene278(wideTalk32,dt))IntroShotEnd();
                 return;
             }
-            var goal=introShotTime<wideSecondsTalk32?startTalk32.Blend(wideTalk32,introShotTime/easeTalk32):
-                wideTalk32.Blend(closeTalk32,(introShotTime-wideSecondsTalk32)/.4f);
-            // One slow push along the lens axis, with no bob or change of aim.
-            float held=introShotTime-wideSecondsTalk32-.4f;
-            if(held>0){
-                float duration=Mathf.Max(.1f,introShotLength-wideSecondsTalk32-.4f);
-                goal.eye+=goal.turn*Vector3.forward*(.045f*Mathf.SmoothStep(0,1,held/duration));
-            }
-            if(!StepTalk32(goal)){IntroShotEnd();return;}
-            HoldCamera(lastTalk32.eye,lastTalk32.eye+lastTalk32.turn*Vector3.forward,lastTalk32.fov);
+            if(speakerTalk32?.head==null){IntroShotEnd();return;}
+            var goal=wideTalk32.Blend(closeTalk32,(introShotTime-wideSecondsTalk32)/.78f);
+            var eyes=EyesTalk32(speakerTalk32);
+            if(!Scene278(goal,dt)){IntroShotEnd();return;}
+            if(blendTime278>=easeTalk32&&Quaternion.Angle(lastTalk32.turn,goal.turn)<7&&
+                !Heads160Clear(lastTalk32,eyes))IntroShotEnd();
         }
 
-#if AMHERST_TESTS
-        internal IEnumerator StartTalk32(){
-            float deadline=Time.realtimeSinceStartup+90;
-            while(!ready&&Time.realtimeSinceStartup<deadline)yield return null;
-            if(!ready){
-                Debug.LogError("AMHERST talk32 film done: game did not become ready");
-                Application.Quit(3);
-                yield break;
+        bool OfferView278(int i){
+            var giver=missions13Givers[i];
+            if(giver==null)foreach(var other in missions13Givers){
+                if(other!=null&&(other.at-missions13Starts[i]).sqrMagnitude<4){giver=other;break;}
             }
-            yield return ShotGuard(FilmTalk32());
+            return giver?.body?.root!=null&&giver.body.root.activeInHierarchy&&
+                Open278(i,giver.body.rig,giver.body.root.transform.position);
         }
-
-        // Measure the front of the posed skin, excluding hair, hats and the neck.
-        float FaceTalk32(CastRig rig,Mesh mesh,List<Vector3> points){
-            var skin=rig.person.skin;
-            skin.BakeMesh(mesh);
-            mesh.GetVertices(points);
-            var world=skin.transform.localToWorldMatrix;
-            var eyes=EyesTalk32(rig);
-            var inverse=Quaternion.Inverse(rig.body.rotation);
-            float low=1,high=0;
-            foreach(var point in points){
-                var p=world.MultiplyPoint3x4(point);
-                var d=inverse*(p-eyes);
-                if(Mathf.Abs(d.x)>.065f||d.z<-.045f||d.z>.075f||d.y<-.14f||d.y>.1f)continue;
-                var uv=lens.WorldToViewportPoint(p);
-                if(uv.z<=0||uv.x<0||uv.x>1)continue;
-                low=Mathf.Min(low,uv.y);
-                high=Mathf.Max(high,uv.y);
-            }
-            return Mathf.Max(0,Mathf.Min(1,high)-Mathf.Max(0,low));
-        }
-
-        // Sample the captured cheeks and nose in display values. Stay inside the jaw and below the hair.
-        static float FaceMean36(Texture2D image,Vector3 eyes,float height){
-            int x=Mathf.RoundToInt(eyes.x*image.width);
-            int y=Mathf.RoundToInt((eyes.y-height*.16f)*image.height);
-            int radius=Mathf.RoundToInt(height*image.height*.27f);
-            if(radius<2||x-radius<0||x+radius>=image.width||y-radius<0||y+radius>=image.height)return 0;
-            float sum=0;
-            int count=0;
-            for(int j=-radius;j<=radius;j+=2)for(int i=-radius;i<=radius;i+=2){
-                if(i*i+j*j>radius*radius)continue;
-                Color32 c=image.GetPixel(x+i,y+j);
-                sum+=.2126f*c.r+.7152f*c.g+.0722f*c.b;
-                count++;
-            }
-            return sum/count;
-        }
-
-        float HeroTalk32(Mesh mesh,List<Vector3> points){
-            if(!activePerson.body.gameObject.activeInHierarchy)return 0;
-            float left=1,right=0;
-            foreach(var skin in activePerson.body.GetComponentsInChildren<SkinnedMeshRenderer>()){
-                if(!skin.enabled)continue;
-                skin.BakeMesh(mesh);
-                mesh.GetVertices(points);
-                var world=skin.transform.localToWorldMatrix;
-                foreach(var point in points){
-                    var uv=lens.WorldToViewportPoint(world.MultiplyPoint3x4(point));
-                    if(uv.z<=0||uv.y<0||uv.y>1)continue;
-                    left=Mathf.Min(left,uv.x);
-                    right=Mathf.Max(right,uv.x);
-                }
-            }
-            return Mathf.Max(0,Mathf.Min(1,right)-Mathf.Max(0,left));
-        }
-
-        IEnumerator FilmTalk32(){
-            int failures=0,visits=0;
-            void Check(bool pass,string text){
-                if(!pass)failures++;
-                Debug.Log($"PROBE {(pass?"PASS":"FAIL")} talk32 {text}");
-            }
-            var folder=System.Environment.GetEnvironmentVariable("AMHERST_SHOTS_DIR")??TestFolder;
-            Directory.CreateDirectory(folder);
-            void Picture(string name,Vector3 face=default,float height=-1){
-                var image=CaptureView();
-                if(height>=0){
-                    float mean=FaceMean36(image,face,height);
-                    Check(mean>=50,$"{name} night face mean {mean:F1}/255 (minimum 50)");
-                }
-                File.WriteAllBytes(Path.Combine(folder,"talk32-"+name+".png"),image.EncodeToPNG());
-                Destroy(image);
-            }
-            var end=new WaitForEndOfFrame();
-            var mesh=new Mesh();
-            var points=new List<Vector3>(60000);
-            var columns=new List<MeshRenderer>(32);
-            var keys=InputSystem.AddDevice<Keyboard>();
-            try{
-                mute=true;page=0;
-                Require(missions13!=null,"talk32 needs missions");
-                // Keep phone offers from interrupting the visits in this disposable test session.
-                System.Array.Fill(missions13.Offered,true);
-                yield return Settle(20);
-                foreach(string id in new[]{"slice","railtrail","professor","change_ticket","change_hattie"}){
-                    int i=missions13Book.Find(id);
-                    if(i<0||!missions13HasStart[i]){Check(false,id+" missing");continue;}
-                    Missions13Unlock(i);
-                    missions13.Times[i]=0;
-                    var site=missions13Starts[i];
-                    Place(site,0);
-                    yield return Settle(10);
-                    for(float t=0;t<3&&missions13Givers[i]==null;t+=Time.unscaledDeltaTime)yield return null;
-                    var giver=missions13Givers[i];
-                    if(giver?.body?.rig==null){Check(false,id+" missing giver");continue;}
-                    for(int pass=0;pass<2;pass++){
-                        string tag=id+(pass==0?"-day":"-night");
-                        Valley.RequestHour(pass==0?13:22,true);
-                        missions13Declined.Remove(i);
-                        missions13Offer=-1;
-                        introShotSite=site;introShotVisited=true;
-                        bool placed=false;
-                        for(int k=0;k<8&&!placed;k++){
-                            var ahead=WorldData.Direction(k*Mathf.PI/4);
-                            var stand=giver.at-ahead*2;
-                            if(!Missions13Free(stand)||(stand-site).sqrMagnitude>3.5f*3.5f)continue;
-                            Place(stand,WorldData.Heading(ahead));
-                            ParkAside(stand-ahead*14,ahead);
-                            walking=true;SetView33(0);Pose(1);
-                            yield return Settle(10);
-                            placed=missions13Near==i&&IntroShotPlace(giver);
-                        }
-                        if(!placed){Check(false,tag+" clear approach");continue;}
-                        yield return new WaitForSecondsRealtime(1.1f);
-                        yield return end;
-                        var previous=new ViewTalk32(lens);
-                        float step=0,turn=0;
-                        bool wide=false,close=false,back=false;
-                        int skip=-1;
-                        introShotVisited=false;
-                        for(float elapsed=0;elapsed<12;elapsed+=Time.unscaledDeltaTime){
-                            yield return end;
-                            var now=new ViewTalk32(lens);
-                            step=Mathf.Max(step,Vector3.Distance(previous.eye,now.eye));
-                            turn=Mathf.Max(turn,Quaternion.Angle(previous.turn,now.turn));
-                            previous=now;
-                            if(skip>=0){
-                                int since=Time.frameCount-skip;
-                                if(since==1){
-                                    InputSystem.QueueStateEvent(keys,new KeyboardState());
-                                    Picture(tag+"-skip");
-                                    back=GameOwnsInput&&walking&&!shotCamera&&introShotIndex<0&&missions13Offer==i;
-                                    Check(!focusTalk32||!focusTalk32.active,tag+" focus off on skip");
-                                    castTaps.Add(missions13Digits[1]);
-                                }else if(since==2){
-                                    castTaps.Remove(missions13Digits[1]);
-                                    Check(back&&Missions13Turned(i)&&missions13Offer<0,tag+" controls on next frame");
-                                }else if(since>2&&!returningTalk32)break;
-                                continue;
-                            }
-                            if(introShotIndex!=i)continue;
-                            bool first=!wide&&introShotTime>=1&&introShotTime<wideSecondsTalk32;
-                            if(!first&&introShotTime<2.15f)continue;
-                            string shot=tag+(first?"-wide":"-close");
-                            var face=lens.WorldToViewportPoint(EyesTalk32(giver.body.rig));
-                            var hero=lens.WorldToViewportPoint(EyesTalk32(activePerson));
-                            float height=FaceTalk32(giver.body.rig,mesh,points);
-                            Picture(shot,face,pass==1?height:-1);
-                            string layers=Hud.VisibleLayers36(out bool words,introShotHeading,missions13Said1);
-                            int beams=0;
-                            if(missions13Shown){
-                                missions13Shown.GetComponentsInChildren(columns);
-                                foreach(var column in columns)if(column.enabled)beams++;
-                            }
-                            bool pagesHidden=Switch30PagesHidden();
-                            Check(layers=="caption36"&&words&&pagesHidden&&Hud.GameOpacity36==0&&beams==0,
-                                $"{shot} visible layers {layers}, speaker and skip {words}, other pages hidden {pagesHidden}, columns {beams}");
-                            Check((key36&&key36.enabled)==(pass==1),shot+" night key only");
-                            bool left=face.x<.5f;
-                            float third=left?1f/3:2f/3;
-                            float near=left?hero.x:1-hero.x;
-                            bool framed=face.z>0&&face.y>.43f&&face.y<.83f;
-                            if(first)framed&=Mathf.Abs(face.x-third)<.075f&&hero.z>0&&hero.z<face.z&&
-                                near>=.79f&&near<=1.08f&&hero.y>.28f&&hero.y<.93f;
-                            else framed&=Mathf.Abs(face.x-.5f)<.15f&&(hero.z<=0||hero.x<0||hero.x>1);
-                            Check(framed,$"{shot} heads speaker ({face.x:F3},{face.y:F3}) hero ({hero.x:F3},{hero.y:F3})");
-                            Check(height>=.12f,shot+" face "+height.ToString("P1"));
-                            Check(Mathf.Abs(now.fov-(first?wideTalk32.fov:32))<.1f&&Valley.DayAt(Valley.Hour)==(pass==0),
-                                $"{shot} lens {now.fov:F1} and hour");
-                            bool focused=focusTalk32&&focusTalk32.active;
-                            float distance=Vector3.Distance(now.eye,EyesTalk32(giver.body.rig));
-                            Check(focused==(gfx15.preset>0)&&(!focused||Mathf.Abs(focusTalk32.focusDistance.value-distance)<.01f),
-                                shot+" face focus for preset");
-                            if(first){
-                                float width=HeroTalk32(mesh,points);
-                                Check(width>=.08f&&width<=1f/3,shot+" hero width "+width.ToString("P1"));
-                                wide=true;
-                                continue;
-                            }
-                            close=true;skip=Time.frameCount;
-                            InputSystem.QueueStateEvent(keys,new KeyboardState(Actions.Legacy(Cmd.Select)));
-                        }
-                        string restored=Hud.VisibleLayers36(out _,"","");
-                        Check(Hud.GameOpacity36==1&&restored.Contains("town")&&restored.Contains("radar31")&&
-                            !restored.Contains("caption36")&&(!key36||!key36.enabled),tag+" light off and layers back "+restored);
-                        Check(wide&&close&&back&&!returningTalk32,tag+" wide, close, skip and return");
-                        Check(wide&&close&&step<=.5f&&turn<=10,$"{tag} largest step {step:F3} m, {turn:F2} degrees");
-                        if(wide&&close&&back)visits++;
-                        StopTalk32();
-                    }
-                }
-            }finally{
-                castTaps.Remove(missions13Digits[1]);
-                InputSystem.RemoveDevice(keys);
-                Destroy(mesh);
-            }
-            Check(visits==10,$"{visits}/10 visits");
-            Debug.Log($"AMHERST talk32 film done: {failures} failed");
-            Application.Quit(failures==0?0:3);
-        }
-#endif
     }
 }

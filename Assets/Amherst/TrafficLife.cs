@@ -1314,6 +1314,7 @@ namespace Amherst
             else if(desired<.2f&&car.manners22.cap<.2f&&pace>=.2f&&car.waitUid62==0)car.waitReason62="maneuver";
             else if(car.duty22!=Duty22.None&&pace<.2f&&car.waitReason62=="driver")car.waitReason62="service";
             SolidWaiting(car,signal,dt);
+            if(Cine132Brake(lane,dir,BodyLength(car)*.5f+6+car.speed*car.speed*.07f)){wait=true;desired=0;}
             car.braking=desired<car.speed-.31f||desired<.1f||pace<car.speed-.005f;
             if(damage!=null)desired*=damage.Power*(damage.Flats==0?1:.45f);
             Accelerate71(car,desired,wait,dt);
