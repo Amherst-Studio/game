@@ -93,7 +93,7 @@ namespace Amherst
         // Sample each input alone at its two actual play times on an identical avatar.
         sealed class Film308 {
             readonly Transform[] joints,reference;
-            readonly Quaternion[] previous,from;
+            readonly Quaternion[] previous,from,turned;    // turned: what each joint turned in the frame before
             readonly float[] natural;                    // each joint's own largest step in the source clips
             readonly Folk9Pose prior=new(),single=new();
             readonly Folk9Body actor;
@@ -108,7 +108,9 @@ namespace Amherst
             internal float camera,added,jump;
             internal Transform worst;
             internal int worstFrame;
-            internal float gameStep,sourceStep;
+            internal float gameStep,sourceStep,snap;     // snap: the largest change of a joint's speed from one frame to the next
+            internal Transform snapJoint;
+            internal int snapFrame,snaps;
             internal string Hold {
                 get {
                     bool useLeft=right.samples==0||left.samples>0&&left.worst>=right.worst;
@@ -122,7 +124,7 @@ namespace Amherst
             internal Film308(Folk9Body source,Folk9Body actor){
                 this.actor=actor;joints=source.joints;
                 reference=new Transform[joints.Length];
-                previous=new Quaternion[joints.Length];from=new Quaternion[joints.Length];natural=new float[joints.Length];
+                previous=new Quaternion[joints.Length];from=new Quaternion[joints.Length];turned=new Quaternion[joints.Length];natural=new float[joints.Length];
                 for(int i=0;i<joints.Length;i++){
                     foreach(var bone in actor.joints)if(joints[i].name==bone.name){reference[i]=bone;break;}
                     if(!reference[i])throw new System.InvalidOperationException(joints[i].name);
@@ -179,6 +181,14 @@ namespace Amherst
                         float step=Quaternion.Angle(previous[i],q);
                         peak=Mathf.Max(peak,step);
                         if(step-natural[i]>over){over=step-natural[i];moved=step;own=natural[i];joint=joints[i];}
+                        // A fast leg turns as far in each frame. A jerk turns far in one and not in its neighbor.
+                        var turn=q*Quaternion.Inverse(previous[i]);
+                        float hit=frames>1?Quaternion.Angle(turned[i],turn):0;
+                        turned[i]=turn;
+                        if(hit>6&&!joints[i].name.EndsWith("_Eye",System.StringComparison.Ordinal)){
+                            snaps++;
+                            if(hit>snap){snap=hit;snapJoint=joints[i];snapFrame=frames;}
+                        }
                     }
                     previous[i]=q;
                 }
@@ -430,7 +440,7 @@ namespace Amherst
                     "climb" or "low-climb"=>measure.Saw("own_climb"),"vault" or "low-vault"=>measure.Saw("own_vault"),_=>false
                 };
                 Move10Line(expected&&action&&clean&&measure.samples>=frames-1&&measure.changes>0&&measure.Holds>0&&measure.Slide<=.02f&&measure.added<=4&&measure.camera==0,
-                    Move10F($"play308 {name} expected={expected} action={action} clean={clean} jpg={count} samples={measure.samples} holds={measure.Holds} slide={100*measure.Slide:F3}cm hold={measure.Hold} extra={measure.added:F2}deg {measure.worst?.name} frame={measure.worstFrame} game={measure.gameStep:F2} source={measure.sourceStep:F2} changes={measure.changes} jump={measure.jump:F2}deg camera={measure.camera*1000:F3}mm"));
+                    Move10F($"play308 {name} expected={expected} action={action} clean={clean} jpg={count} samples={measure.samples} holds={measure.Holds} slide={100*measure.Slide:F3}cm hold={measure.Hold} extra={measure.added:F2}deg {measure.worst?.name} frame={measure.worstFrame} game={measure.gameStep:F2} source={measure.sourceStep:F2} snap={measure.snap:F1}deg {measure.snapJoint?.name} frame={measure.snapFrame} snaps={measure.snaps} changes={measure.changes} jump={measure.jump:F2}deg camera={measure.camera*1000:F3}mm"));
                 if(take!=null){
                     string path=Path.Combine(TestFolder,"play308",name);
                     Directory.CreateDirectory(path);
