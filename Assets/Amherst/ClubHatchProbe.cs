@@ -336,8 +336,13 @@ namespace Amherst
             upgrades20Fitted=record;
             if(!Upgrades20.On||tune18Key!=key||tune18==upgrades20From||Upgrades20Current!=record)
                 throw new InvalidOperationException(parts.Label+" did not receive its own garage tune.");
+            GarageApplyOptions(parts,record);
+        }
+
+        // Also used by the workshop when rebuilding a test car with a new part.
+        void GarageApplyOptions(ClubHatchParts parts,Car20 record){
             parts.FitParts(tune18,record);
-            chassis.name=(key==Cars18.Hatchback?"Club hatch":parts.Label)+" · Test Drive";
+            chassis.name=(parts.Key==Cars18.Hatchback?"Club hatch":parts.Label)+" · Test Drive";
             chassis.mass=tune18.Mass;
             for(int i=0;i<4;i++)tires[i].mass=tune18.WheelMass[i>>1];
             if(parts.engine!=ClubHatchParts.Engine.Standard){
