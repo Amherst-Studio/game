@@ -124,6 +124,7 @@ namespace Amherst
         {
             internal CastRig rig;
             internal int speaker,seat,identity,scene;
+            internal Missions13Actor mission;
             internal string group;
             internal float hold,aside;
             internal Transform partner;
@@ -146,10 +147,10 @@ namespace Amherst
             if(i==Face315Turns.Length)return;
             ref var t=ref Face315Turns[i];
             int identity=rig.Face315Folk?.id??0;
-            if(i==Face315Count||identity!=t.identity||rig.Face315Event!=t.scene){
+            if(i==Face315Count||identity!=t.identity||rig.Face315Event!=t.scene||rig.Face315Mission!=t.mission){
                 if(!partner&&seat<0)return;
                 if(i==Face315Count)Face315Count++;
-                t=new Face315Turn{rig=rig,identity=identity,scene=rig.Face315Event,seat=seat};
+                t=new Face315Turn{rig=rig,identity=identity,scene=rig.Face315Event,mission=rig.Face315Mission,seat=seat};
             }
             if(seat>=0)t.seat=seat;
             t.partner=partner;t.speaker=speaker;t.group=group;t.aside=aside;
@@ -214,7 +215,7 @@ namespace Amherst
         bool Face315Advance(ref Face315Turn t,float dt){
             var rig=t.rig;
             if(!rig.head||rig==activePerson||!rig.body.gameObject.activeInHierarchy||
-                (rig.Face315Folk?.id??0)!=t.identity||rig.Face315Event!=t.scene)return false;
+                (rig.Face315Folk?.id??0)!=t.identity||rig.Face315Event!=t.scene||rig.Face315Mission!=t.mission)return false;
             var reason=Face315Job(rig,t.speaker,t.group);
             if(reason!=Face315Reason.Address&&reason!=Face315Reason.Seated)return false;
             Vector3 target=default;
