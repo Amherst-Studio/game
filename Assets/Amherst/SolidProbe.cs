@@ -191,21 +191,22 @@ namespace Amherst
             }
             return -1;
         }
+        static string SolidShape444(Solid8Shape s,float ground)=>FormattableString.Invariant(
+            $"{s.source} at ({s.c.x:F4},{s.c.y:F4}) axis ({s.axis.x:F6},{s.axis.y:F6}) half ({s.hx:F4},{s.hz:F4}) r {s.r:F4} y {s.y0-ground:F3}..{s.y1-ground:F3} walk {s.walk:F2} break {s.strength:F0}");
         void Solid8Explain((string kind,Vector2 p,float r,Vector2 normal) o){
             var say=new StringBuilder($"AMHERST solid probe near miss {o.kind}");
             float g=data.Height(o.p);
             say.Append(FormattableString.Invariant($" feet {Solid8Feet(o.p)-g:F2}:"));
             int n=solid8.Query(o.p,o.r+.8f,solid8Found);
-            for(int i=0;i<n&&i<40;i++){
+            for(int i=0;i<n;i++){
                 var s=solid8Found[i];float d=s.Distance(o.p,out _);
-                if(d<o.r+.3f)say.Append(FormattableString.Invariant($" [{s.source} d {d:F2} y {s.y0-g:F2}..{s.y1-g:F2} {(s.circle?s.r:s.hx):F2}x{s.hz:F2} walk {s.walk:F2} break {s.strength:F0}]"));
+                if(d<o.r+.3f)say.Append(FormattableString.Invariant($" [{SolidShape444(s,g)} d {d:F5}]"));
             }
             Debug.Log(say.ToString());
         }
         bool Solid8Low(Vector2 p){
-            float feet=Solid8Feet(p);
-            int n=solid8.Query(p,.5f,solid8Found);
-            for(int i=0;i<n;i++)if(solid8Found[i].Distance(p,out _)<.1f&&solid8Found[i].y1>=feet+.4f)return false;
+            int n=Solid8Around(p,.5f);
+            for(int i=0;i<n;i++)if(solid8Close[i].Distance(p,out _)<.1f)return false;
             return true;
         }
         bool Solid8Alone(Func<bool> test){solid8Ignore=true;bool ok=test();solid8Ignore=false;return ok;}
@@ -362,7 +363,44 @@ namespace Amherst
                 }
                 return false;
             }
-            internal bool Boulders(string name){
+            bool Approach(int d,out Vector2 p){
+                var dir=Aim(d);
+                p=center+dir*Outside;
+                for(int j=1;j<=10&&!Free(p);j++)p=center+dir*(Outside+j*.1f);
+                return Free(p);
+            }
+            internal bool StartsFree(){
+                for(int d=0;d<16;d++)if(!Approach(d,out _))return false;
+                return true;
+            }
+            // Start just inside the old downhill failure, as after a load or a throw.
+            bool PondExit(){
+                var p=new Vector2(-192.481f,-2876.403f);
+                int n=game.Solid8Around(p,1);
+                for(int i=0;i<n;i++){
+                    var s=game.solid8Close[i];
+                    float depth=s.Distance(p,out var normal);
+                    if(s.source!=Solid8Source.Mesh||depth>=0)continue;
+                    Restore(default);
+                    var into=game.Solid8Walk(p,-normal);
+                    bool ok=s.Distance(into,out _)>=depth;
+                    Restore(default);
+                    var q=p;
+                    for(int k=0;k<5;k++){
+                        var next=game.Solid8Walk(q,normal);
+                        if(s.Distance(next,out _)<=s.Distance(q,out _))ok=false;
+                        q=next;
+                    }
+                    ok&=Free(q);
+                    Debug.Log($"AMHERST solid pocket pond exit {Point(p)} direction {Point(normal)} inward {Point(into)} outward {Point(q)} {(ok?"PASS":"FAIL")}");
+                    if(!ok)game.Solid8Explain(("pond exit",p,.3f,default));
+                    return ok;
+                }
+                game.Solid8Explain(("pond exit missing solid FAIL",p,.3f,default));
+                return false;
+            }
+            internal bool Boulders(string name,out int twitches){
+                twitches=0;
                 var saved=Save(default,-1);
                 try{
                     game.Solid8Rebuild(center,Vector2.up);
@@ -371,36 +409,41 @@ namespace Amherst
                         InsideSolid(new Vector2(-193.38f,-2877.50f),true);
                         InsideSolid(new Vector2(-193.41f,-2877.44f),true);
                     }
+                    bool exitOk=!pond||PondExit();
                     bool filled=Filled();
                     if(!filled)game.Solid8Explain(("missing boulders "+name,center,.3f,default));
-                    int starts=0,returned=0;
+                    int starts=0,returned=0,inside=0;
                     for(int d=0;d<16;d++){
-                        var dir=Aim(d);
-                        var p=center+dir*Outside;
-                        for(int j=1;j<=10&&!Free(p);j++)p=center+dir*(Outside+j*.1f);
-                        if(!Free(p)){
+                        if(!Approach(d,out var p)){
                             game.Solid8Explain(($"boulders {name} blocked start {d} {Point(p)}",p,.3f,default));
                             continue;
                         }
                         starts++;
                         Restore(default);
-                        int still=0;
-                        // Aim at the middle after each slide. Fail if the walker keeps circling.
-                        for(int k=0;k<240&&still<6&&(p-center).sqrMagnitude>Inside*Inside;k++){
-                            var next=game.Solid8Walk(p,(center-p).normalized);
-                            still=(next-p).sqrMagnitude<.001f*.001f?still+1:0;
+                        var start=p;var aim=(center-p).normalized;
+                        Vector2 tail=p;float travel=0;
+                        for(int k=0;k<240&&(p-center).sqrMagnitude>Inside*Inside;k++){
+                            if(k==180)tail=p;
+                            aim=(center-p).normalized;
+                            var next=game.Solid8Walk(p,aim);
+                            if(k>=180)travel+=(next-p).magnitude;
                             p=next;
                         }
                         var stop=Save(p,-1);
-                        bool stopped=still==6||(p-center).sqrMagnitude<=Inside*Inside;
+                        float headway=(tail-center).magnitude-(p-center).magnitude;
+                        bool twitch=travel-(p-tail).magnitude>.02f&&headway<.02f;
+                        bool penetrated=InsideSolid(p);
                         bool free=Free(p);
-                        bool back=stopped&&!InsideSolid(p)&&(Rays(stop)||Search(stop));
-                        if(pond||!back)Debug.Log($"AMHERST solid probe boulders {name} approach {d} stop {Point(p)} free {free} returned {back}");
+                        bool back=Rays(stop)||Search(stop);
+                        if(twitch)twitches++;
+                        if(penetrated)inside++;
                         if(back)returned++;
-                        else game.Solid8Explain(($"boulders {name} {(stopped?"trapped":"still moving")} {d} {Point(p)}",p,.3f,default));
+                        if(pond||!back||penetrated||twitch)Debug.Log(FormattableString.Invariant(
+                            $"AMHERST solid probe boulders {name} approach {d} from {Point(start)} stop {Point(p)} direction {Point(aim)} free {free} inside {penetrated} returned {back} twitch {twitch} travel {travel:F4} headway {headway:F4}"));
+                        if(!back||penetrated||twitch)game.Solid8Explain(($"boulders {name} approach {d} {Point(p)} direction {Point(aim)}",p,.3f,default));
                     }
-                    bool ok=filled&&starts==16&&returned==16;
-                    Debug.Log($"AMHERST solid probe boulders {name}: starts free {starts}/16, returned {returned}/16 {(ok?"PASS":"FAIL")}");
+                    bool ok=exitOk&&filled&&starts==16&&returned==16&&inside==0;
+                    Debug.Log($"AMHERST solid probe boulders {name}: starts free {starts}/16, returned {returned}/16, inside {inside}, twitch {twitches}, center {Point(center)} {(ok&&twitches==0?"PASS":"FAIL")}");
                     return ok;
                 }finally{Restore(saved);}
             }
@@ -432,7 +475,13 @@ namespace Amherst
                     string route="-";
                     foreach(int id in reached){
                         var start=entry[id];start.parent=-1;
-                        int kind=InsideSolid(start.p)?3:Rays(start)?1:Search(start)?2:3;
+                        bool inside=InsideSolid(start.p);
+                        int kind=Rays(start)?1:Search(start)?2:3;
+                        if(inside||kind==3){
+                            var dir=(start.p-entry[entry[id].parent].p).normalized;
+                            game.Solid8Explain(($"trap {Point(start.p)} direction {Point(dir)} inside {inside} returned {kind!=3}",start.p,.3f,default));
+                            kind=3;
+                        }
                         if(kind<=worst)continue;
                         worst=kind;
                         route=Route(entry,id);
@@ -447,6 +496,18 @@ namespace Amherst
                 }finally{Restore(saved);}
             }
         }
+        // Rank the streamed map boxes by rise per meter across opposite edges and corners.
+        // The other mesh walls are thin strips or combined posts with a different walk radius.
+        void SolidSlopes444(List<(Vector2 center,float grade,Vector2 site)> slopes,Vector2 site){
+            foreach(var cell in solid8.cells.Values)foreach(var s in cell.shapes){
+                if(s.dead||s.source!=Solid8Source.Mesh||s.circle||s.walk!=.14f||s.hz<.1f||s.hx<.35f)continue;
+                if((s.c-site).sqrMagnitude>110*110)continue;
+                var u=s.axis*s.hx;var v=new Vector2(-s.axis.y,s.axis.x)*s.hz;
+                float Grade(Vector2 d)=>Mathf.Abs(data.Height(s.c+d)-data.Height(s.c-d))/(2*d.magnitude);
+                float grade=Mathf.Max(Mathf.Max(Grade(u),Grade(v)),Mathf.Max(Grade(u+v),Grade(u-v)));
+                if(grade>0)slopes.Add((s.c,grade,site));
+            }
+        }
         IEnumerator SolidProbe(){
             while(!ready||Valley.Frame<30||solid8==null)yield return null;
             Physics.SyncTransforms();
@@ -458,6 +519,13 @@ namespace Amherst
                 ("pine-woods",new Vector2(-560,-2320),1),("pond",new Vector2(-175,-2900),1),("north-pleasant",new Vector2(-398,1100),1),("south-east",new Vector2(-330,1850),1)
             };
             var random=new System.Random(8128);
+            const int laneSeed=444;
+            var laneRandom=new System.Random(laneSeed);
+            const float halfLong=2.045f,halfWide=.99f;
+            ulong laneHash=14695981039346656037UL;
+            void Mix(int word)=>laneHash=unchecked((laneHash^(uint)word)*1099511628211UL);
+            void MixPoint(Vector2 p){Mix(BitConverter.SingleToInt32Bits(p.x));Mix(BitConverter.SingleToInt32Bits(p.y));}
+            MixPoint(new Vector2(halfLong,halfWide));
             float R()=>(float)random.NextDouble();
             var objects=new List<(string kind,Vector2 p,float r,Vector2 normal)>(4096);
             var done=new HashSet<long>();
@@ -467,26 +535,34 @@ namespace Amherst
             var laneBy=new Dictionary<Solid8Source,int>();var walkBy=new Dictionary<Solid8Source,int>();
             var notes=new StringBuilder();int noted=0,failNoted=0;
             bool only=Valley.Has("-solidQuick");
-            for(int si=0;si<sites.Length;si++){
-                var site=sites[si];
-                bool selected=(!only||si==0||si==6||si==10||si==12)&&Walk12Site(si);
-                if(!selected&&site.name!="pond"&&site.name!="eastman")continue;
-                Teleport(site.at,0);
+            var groups=new List<Vector2>();
+            var slopes=new List<(Vector2 center,float grade,Vector2 site)>();
+            int twitchCount=0,approaches=0;
+            void CheckGroup(string name,Vector2 center){
+                groups.Add(center);
+                trapTries++;approaches+=16;
+                if(!new Pocket444(this,center).Boulders(name,out int twitch))traps++;
+                twitchCount+=twitch;
+            }
+            IEnumerator LoadSite(Vector2 at){
+                Teleport(at,0);
                 float began=Time.realtimeSinceStartup;
                 yield return new WaitForSecondsRealtime(2.5f);
                 while((town.Queued>0||kerbside!=null&&!kerbside.Idle(player))&&Time.realtimeSinceStartup-began<45)yield return null;
                 yield return new WaitForSecondsRealtime(1);
-                void CheckGroup(string name,float x,float y){
-                    trapTries++;
-                    if(!new Pocket444(this,new Vector2(x,y)).Boulders(name))traps++;
-                }
-                if(site.name=="pond")CheckGroup("pond",-193.395f,-2877.47f);
-                // Centers of separate 20-face boulder clusters in world.bin.
+            }
+            for(int si=0;si<sites.Length;si++){
+                var site=sites[si];
+                bool selected=(!only||si==0||si==6||si==10||si==12)&&Walk12Site(si);
+                if(!selected&&site.name!="pond"&&site.name!="eastman")continue;
+                yield return LoadSite(site.at);
+                if(site.name=="pond")CheckGroup("pond",new Vector2(-193.395f,-2877.47f));
                 if(site.name=="eastman"){
-                    CheckGroup("eastman-north",-33.54f,-999.30f);
-                    CheckGroup("eastman-middle",-35.54f,-970.95f);
-                    CheckGroup("eastman-south",-24f,-872.35f);
+                    CheckGroup("eastman-north",new Vector2(-33.54f,-999.30f));
+                    CheckGroup("eastman-middle",new Vector2(-35.54f,-970.95f));
+                    CheckGroup("eastman-south",new Vector2(-24f,-872.35f));
                 }
+                if(site.name=="pond"||site.name=="eastman")SolidSlopes444(slopes,site.at);
                 if(!selected)continue;
                 // Every cell gathered right here, one after another in the live world, against each gathered by itself.
                 foreach(var key in new List<Vector2Int>(solid8.cells.Keys))solid8.Drop(key);
@@ -538,6 +614,37 @@ namespace Amherst
                     Debug.Log($"AMHERST walk12 totals so far: walker the player has {walk12Real}/{walk12Tries} past, old walker {walk12OldWalker}/{walk12Tries}; counting only fair walks, held: player {walk12RealHeld}/{walk12Fair}, old {walk12OldHeld}/{walk12Fair}; player held although a way past exists {walk12PathHeld}");
                     Debug.Log($"AMHERST solid slides site {site.name}: {fine}/{all-own} past, {own} held by the old world alone");
                     yield return null;continue;
+                }
+                // Sample lanes before the car tests can knock down any posts.
+                int lanes=0,tries=0;
+                var ids=new List<int>();
+                for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++){
+                    var t=town.Tile(site.at+new Vector2(x,y)*WorldData.Size*.6f);
+                    if(t?.roadIds!=null)foreach(int id in t.roadIds)if(data.roads[id].points.Length>1&&!ids.Contains(id))ids.Add(id);
+                }
+                while(lanes<130&&ids.Count>0&&tries++<8000){
+                    int id=ids[laneRandom.Next(ids.Count)];
+                    var road=data.roads[id];
+                    int i=1+laneRandom.Next(road.points.Length-1);
+                    var a=road.points[i-1];var b=road.points[i];
+                    if((b-a).sqrMagnitude<.25f)continue;
+                    var dir=(b-a).normalized;if(laneRandom.NextDouble()<.5)dir=-dir;
+                    var p=data.LanePoint(id,Vector2.Lerp(a,b,(float)laneRandom.NextDouble()),dir);
+                    if((p-site.at).sqrMagnitude>65*65||data.spans.At(p)!=null)continue;
+                    if(town.Blocked(p,.91f))continue;          // the game already stops a car here
+                    lanes++;lanePoints++;
+                    Mix(si);Mix(id);Mix(i);MixPoint(p);MixPoint(dir);
+                    int n=solid8.Query(p,3,solid8Found);
+                    float ground=data.Height(p);
+                    for(int k=0;k<n;k++){
+                        var s=solid8Found[k];
+                        if(s.y1<ground+.3f||s.y0>ground+1.05f||!Solid8RectHit(s,p,dir,halfLong,halfWide))continue;
+                        laneBlocked++;
+                        laneBy.TryGetValue(s.source,out int c);laneBy[s.source]=c+1;
+                        Debug.Log(FormattableString.Invariant(
+                            $"AMHERST solid probe lane block {SolidShape444(s,ground)} cell {WorldData.Cell(s.c)} lane ({p.x:F4},{p.y:F4}) cell {WorldData.Cell(p)} direction ({dir.x:F6},{dir.y:F6}) half length {halfLong:F3} width {halfWide:F3} road {id} {road.name} type {road.type}"));
+                        break;
+                    }
                 }
                 // Shuffle, then take a share of every kind.
                 for(int i=objects.Count-1;i>0;i--){int j=random.Next(i+1);(objects[i],objects[j])=(objects[j],objects[i]);}
@@ -613,36 +720,8 @@ namespace Amherst
                     }
                     if(++count%25==0)yield return null;
                 }
-                // False blocks on lanes and walks.
                 Solid8Ensure(site.at,75);
-                var tile=town.Tile(site.at);
-                int lanes=0,walks=0,tries=0;
-                var ids=new List<int>();
-                for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++){
-                    var t=town.Tile(site.at+new Vector2(x,y)*WorldData.Size*.6f);
-                    if(t?.roadIds!=null)foreach(int id in t.roadIds)if(data.roads[id].points.Length>1&&!ids.Contains(id))ids.Add(id);
-                }
-                while(lanes<130&&ids.Count>0&&tries++<8000){
-                    var road=data.roads[ids[random.Next(ids.Count)]];
-                    int i=1+random.Next(road.points.Length-1);
-                    var a=road.points[i-1];var b=road.points[i];
-                    if((b-a).sqrMagnitude<.25f)continue;
-                    var dir=(b-a).normalized;if(R()<.5f)dir=-dir;
-                    var p=data.LanePoint((int)Array.IndexOf(data.roads,road),Vector2.Lerp(a,b,R()),dir);
-                    if((p-site.at).sqrMagnitude>65*65||data.spans.At(p)!=null)continue;
-                    if(town.Blocked(p,.91f))continue;          // the game already stops a car here
-                    lanes++;lanePoints++;
-                    int n=solid8.Query(p,3,solid8Found);
-                    float ground=data.Height(p);
-                    for(int k=0;k<n;k++){
-                        var s=solid8Found[k];
-                        if(s.y1<ground+.3f||s.y0>ground+1.05f||!Solid8RectHit(s,p,dir,2.045f,.99f))continue;
-                        laneBlocked++;
-                        laneBy.TryGetValue(s.source,out int c);laneBy[s.source]=c+1;
-                        if(laneBlocked<=12)Debug.Log(FormattableString.Invariant($"AMHERST solid probe lane block {s.source} at ({s.c.x:F2},{s.c.y:F2}) cell {WorldData.Cell(s.c)} lane ({p.x:F2},{p.y:F2}) cell {WorldData.Cell(p)} half ({s.hx:F2},{s.hz:F2}) r {s.r:F2} road {road.name} type {road.type}"));
-                        break;
-                    }
-                }
+                int walks=0;
                 tries=0;
                 while(walks<130&&tries++<30000){
                     var p=site.at+new Vector2(R()*2-1,R()*2-1)*65;
@@ -662,6 +741,30 @@ namespace Amherst
                 Debug.Log($"AMHERST solid probe site {site.name}: objects listed {objects.Count} tested {count}, lanes {lanes}, walks {walks}, shapes built {solid8.builds}");
                 yield return null;
             }
+            slopes.Sort((a,b)=>{
+                int order=b.grade.CompareTo(a.grade);
+                if(order==0)order=a.center.x.CompareTo(b.center.x);
+                return order!=0?order:a.center.y.CompareTo(b.center.y);
+            });
+            int picked=0;
+            foreach(var candidate in slopes){
+                var center=candidate.center;
+                bool known=false;
+                foreach(var p in groups)if((p-center).sqrMagnitude<2.6f*2.6f)known=true;
+                if(known)continue;
+                // Leave the parked car at the original site, clear of the approaches.
+                if((candidate.site-parked).sqrMagnitude>1)yield return LoadSite(candidate.site);
+                Solid8Rebuild(center,Vector2.up);
+                // A group needs room to launch all 16 walks. Never select by the outcome.
+                if(!new Pocket444(this,center).StartsFree()){
+                    Debug.Log($"AMHERST solid probe slope at {center} grade {candidate.grade:F3} lacks 16 clear starts");
+                    continue;
+                }
+                CheckGroup($"slope-{++picked} grade {candidate.grade:F3}",center);
+                if(picked==4)break;
+            }
+            Debug.Log($"AMHERST solid probe slope groups {picked}/4 {(picked==4?"PASS":"FAIL")}");
+            Debug.Log($"AMHERST solid probe twitch {twitchCount}/{approaches} {(twitchCount==0?"PASS":"FAIL")}");
             // ---- the table
             Debug.Log(FormattableString.Invariant($"AMHERST solid probe cell builds {solid8.builds}, mean {solid8.buildTotal/Math.Max(1,solid8.builds):F2} ms, worst {solid8.worstBuild:F2} ms"));
             Debug.Log(FormattableString.Invariant($"AMHERST solid probe wall faces on the streaming worker: {Solid8Mesh.WorkerCells} cells, mean {Solid8Mesh.WorkerTotal/Math.Max(1,Solid8Mesh.WorkerCells):F2} ms, worst {Solid8Mesh.WorkerWorst:F2} ms"));
@@ -677,6 +780,7 @@ namespace Amherst
             Debug.Log($"AMHERST solid probe car stops {carOk}/{carOk+carFail} = {Pct(carOk,carOk+carFail)} {Mark(carOk>.98f*(carOk+carFail))} (objects {tried})");
             Debug.Log($"AMHERST solid probe walker stops {walkOk}/{walkOk+walkFail} = {Pct(walkOk,walkOk+walkFail)} {Mark(walkOk>.98f*(walkOk+walkFail))}");
             var by=new StringBuilder();foreach(var p in laneBy)by.Append($" {p.Key} {p.Value}");
+            Debug.Log($"AMHERST solid probe lane samples {lanePoints} seed {laneSeed} hash {laneHash:X16}");
             Debug.Log($"AMHERST solid probe lane blocks {laneBlocked}/{lanePoints} = {Pct(laneBlocked,lanePoints)} {Mark(laneBlocked<.002f*lanePoints)}:{by}");
             by.Clear();foreach(var p in walkBy)by.Append($" {p.Key} {p.Value}");
             Debug.Log($"AMHERST solid probe walk and path points touching a shape {walkBlocked}/{walkPoints} = {Pct(walkBlocked,walkPoints)} by source:{by}");
