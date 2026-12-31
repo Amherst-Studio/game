@@ -537,67 +537,25 @@ namespace Amherst
         // Seconds the eye has waited behind a wall, and seconds the arc has run over its time.
         float fall263Stuck,fall263Late;
         void Fall263Recover(float dt){
-            var view=lens.transform;
-            var target=view.position;
-            // Carry the last visible eye around the walker, even when they stand facing back.
-            var from=Move10Map(m10CamEye)-player;
-            var to=Move10Map(target)-player;
-            float left=Mathf.Max(0,m10CamBlend-dt*1.4f);
-            float t=left==0?1:1-Mathf.SmoothStep(0,1,left)/Mathf.SmoothStep(0,1,m10CamBlend);
-            float bearing=Bearing(from),range=Mathf.Lerp(from.magnitude,to.magnitude,t);
-            float turn=Way(bearing,Bearing(to),range,out _);
-            var back=Toward(bearing+turn*t);
-            var at=player+back*Room(player,back,range);
-            var next=left==0?target:new Vector3(at.x,Mathf.Lerp(m10CamEye.y,target.y,t),-at.y);
-            var eye=Fall263Step(next,dt,false);
-            // Finish the arc before releasing the lens on a long turn.
-            // The walking camera moves on, so a few centimeters are close enough, and it never waits long.
-            if(left==0&&fall263Late<.5f&&(eye-target).sqrMagnitude>.0025f&&Fall263Clear(target)){fall263Late+=dt;left=m10CamBlend;}
-            // A point on the walking sight line gives the exact walking rotation at the end.
-            var focus=target+view.forward*Mathf.Max(1,to.magnitude);
-            m10CamLook=Vector3.Lerp(m10CamLook,focus,t);
-            view.SetPositionAndRotation(eye,Quaternion.LookRotation(m10CamLook-eye));
-            lens.fieldOfView=Mathf.Lerp(lens.fieldOfView,58,Mathf.SmoothStep(0,1,left));
-            m10CamBlend=left;
+            // The same anchor follows the hips and the feet through recovery.
+            m10CamBlend=0;
         }
         Vector3 Fall263Step(Vector3 goal,float dt,bool shot){
-            // The hillside under an intermediate eye can be higher than either endpoint.
-            float travel=Mathf.Min((shot?18:14)*dt,.7f);
-            var eye=Vector3.MoveTowards(m10CamEye,goal,travel);
-            for(int i=0;i<6;i++){
-                var at=Move10Map(eye);
-                eye.y=Mathf.Max(eye.y,data.Height(at)+.26f);
-                if((eye-m10CamEye).sqrMagnitude<=travel*travel+.00001f&&Fall263Clear(eye)){
-                    if((eye-goal).sqrMagnitude<(m10CamEye-goal).sqrMagnitude-.0001f||(eye-goal).sqrMagnitude<.25f)fall263Stuck=0;
-                    else fall263Stuck+=dt;
-                    if(fall263Stuck<.4f)return m10CamEye=eye;
-                    break;
+            // Pose already followed the hips. Only the nearby solids can shorten its boom.
+            var view=lens.transform;
+            var eye=view.position;
+            town.NearObstacles(anchorMap278,7,slideWalls,slidePosts);
+            if(!Fall263Clear(eye)){
+                var pivot=anchor278+Vector3.up*1.7f;
+                for(int i=1;i<=24;i++){
+                    var next=Vector3.Lerp(view.position,pivot,i/24f);
+                    if(!Fall263Clear(next))continue;
+                    eye=next;break;
                 }
-                if(i==2){
-                    // Retract around a corner instead of waiting against the wall.
-                    eye=Vector3.MoveTowards(m10CamEye,new Vector3(player.x,m10CamEye.y,-player.y),travel);
-                }else eye=Vector3.Lerp(m10CamEye,eye,.5f);
+                if(!Fall263Clear(eye)&&Fall263Clear(m10CamEye))eye=m10CamEye;
             }
-            if(Fall263Clear(m10CamEye)){
-                // A wall between the eye and the player: cut to the free side instead of staying behind.
-                if((fall263Stuck+=dt)<.4f||!Fall263Clear(goal))return m10CamEye;
-                fall263Stuck=0;
-                return m10CamEye=goal;
-            }
-            // A moving obstacle may have covered the previous eye.
-            var center=new Vector3(player.x,m10CamLook.y+.5f,-player.y);
-            for(int i=0;i<=24;i++){
-                eye=Vector3.Lerp(m10CamEye,center,i/24f);
-                var at=Move10Map(eye);
-                eye.y=Mathf.Max(eye.y,data.Height(at)+.26f);
-                if(!Move10EyeFree(eye))continue;
-                for(int j=0;j<m10Count;j++){
-                    var s=m10Near[j];
-                    if(s.Distance(at,out _)<.02f)eye.y=Mathf.Max(eye.y,Move10Height(s,at)+.05f);
-                }
-                return m10CamEye=eye;
-            }
-            return m10CamEye=Fall263Clear(goal)?goal:m10CamEye;
+            m10CamLook=eye+view.forward*4;
+            return m10CamEye=eye;
         }
         bool Fall263Clear(Vector3 eye){
             if(!Move10EyeFree(eye))return false;

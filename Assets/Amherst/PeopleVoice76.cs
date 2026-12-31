@@ -64,6 +64,12 @@ namespace Amherst
         internal const int Voice133Channel=1271100;
         float Voice133Line(string who,string words,float seconds,Transform head=null){
             if(Valley.Headless||coop16ServerOn)return seconds;
+#if AMHERST_TESTS
+            if(voices278!=null){
+                voices278.TryGetValue(words,out int count278);
+                voices278[words]=count278+1;
+            }
+#endif
             var take=Voice76.Find76(words,Caller76(who));
             var source=take==null?null:Voice76.Source76(Voice133Channel,take,out _);
             if(!source||!source.isPlaying){

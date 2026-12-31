@@ -22,8 +22,8 @@ namespace Amherst {
             slideTurn=slideSide=slideLift=goalSide=0;slid=seeded=false;slideHidden=boxedIn=false;floorLift=0;steady=false;
         }
         bool ShoulderOpen32(Vector2 step,Vector2 back,float range,float straight){
-            return ShoulderFree(player+step)&&ShoulderFree(player+step*.5f)
-                &&Room(player+step,back,range)>=straight-.15f;
+            return ShoulderFree(anchorMap278+step)&&ShoulderFree(anchorMap278+step*.5f)
+                &&Room(anchorMap278+step,back,range)>=straight-.15f;
         }
         float ShoulderWish32(float dt,Vector2 lateral,Vector2 back,float range,float straight){
             float step=.42f*(stroll33==ViewClose?.8f:stroll33==ViewFar?1.2f:1);
@@ -52,7 +52,7 @@ namespace Amherst {
         // Footprints stop short of shop fronts, bays and pilasters. A choice whose line of sight passes
         // that close to a building is likely to have it standing in front of the traveler.
         bool Cornered(Vector2 camera){
-            var to=player-camera;
+            var to=anchorMap278-camera;
             float len=to.magnitude;
             for(float d=0;d<len-.9f;d+=.2f){
                 var at=camera+to*(d/len);
@@ -80,7 +80,7 @@ namespace Amherst {
         float Passage(float from,float turn,float range){
             float least=range;
             int n=Mathf.Max(1,Mathf.CeilToInt(Mathf.Abs(turn)/.25f));
-            for(int i=1;i<=n;i++)least=Mathf.Min(least,Room(player,Toward(from+turn*i/n),range));
+            for(int i=1;i<=n;i++)least=Mathf.Min(least,Room(anchorMap278,Toward(from+turn*i/n),range));
             return least;
         }
         // The way round to a bearing: the short one unless it runs through a wall and the long one does not.
@@ -97,14 +97,14 @@ namespace Amherst {
         // drag the lens through the wall beside them; it follows again once the way back is clear.
         void SlideCamera(float dt,float range,bool onFoot,ref Vector2 pivot,ref Vector2 offset,out float tight){
             tight=0;
-            town.NearObstacles(player,Mathf.Max(range+1.6f,Outlook+1),slideWalls,slidePosts);
+            town.NearObstacles(anchorMap278,Mathf.Max(range+1.6f,Outlook+1),slideWalls,slidePosts);
             float behind=Bearing(-offset);
             bool jump=dt>=.5f;
             if(!slid||jump)heldBearing=jump||!seeded?behind:lastBehind;
             lastBehind=behind;seeded=true;
-            float straight=Room(player,Toward(behind),range);
+            float straight=Room(anchorMap278,Toward(behind),range);
             float wanted=Mathf.Min(range,slid?Comfort+.25f:Comfort);
-            bool clear=straight>=wanted&&!Screened(player,Toward(behind),straight);
+            bool clear=straight>=wanted&&!Screened(anchorMap278,Toward(behind),straight);
             float goal=behind,path=range;
             if(clear&&slid&&!jump)Way(heldBearing,behind,range,out path);
             if(clear&&path>=Mathf.Min(1.1f,straight)){goalSide=0;boxedIn=false;}
@@ -119,14 +119,14 @@ namespace Amherst {
                     var dir=Toward(behind+turn);
                     var across=new Vector2(-dir.y,dir.x);
                     float way=0;
-                    if(k>=0&&!jump&&Room(player,dir,range)>.7f){
+                    if(k>=0&&!jump&&Room(anchorMap278,dir,range)>.7f){
                         Way(heldBearing,behind+turn,range,out float least);
                         if(least<.9f)way=-1.8f;
                     }
-                    float open=Room(player,-dir,Outlook)/Outlook;
+                    float open=Room(anchorMap278,-dir,Outlook)/Outlook;
                     foreach(float side in slideSides){
-                        var at=player+across*side;
-                        if(side!=0&&(!ShoulderFree(at)||!ShoulderFree(player+across*(side*.5f))))continue;
+                        var at=anchorMap278+across*side;
+                        if(side!=0&&(!ShoulderFree(at)||!ShoulderFree(anchorMap278+across*(side*.5f))))continue;
                         float room=Room(at,dir,range);
                         freest=Mathf.Max(freest,room);
                         float score=Mathf.Min(room,Comfort)/Comfort*3.4f+way
@@ -164,9 +164,9 @@ namespace Amherst {
             if(!free){blocked32=clear32=0;preferLeft32=false;}
             shoulder32=jump?wish:Mathf.MoveTowards(shoulder32,wish,dt*1.2f);
             float reach=slideSide+(free?shoulder32:0);
-            for(int i=0;i<3&&reach!=0&&!ShoulderFree(player+lateral*reach);i++)reach*=.5f;
-            if(reach!=0&&!ShoulderFree(player+lateral*reach))reach=0;
-            pivot=player+lateral*reach;
+            for(int i=0;i<3&&reach!=0&&!ShoulderFree(anchorMap278+lateral*reach);i++)reach*=.5f;
+            if(reach!=0&&!ShoulderFree(anchorMap278+lateral*reach))reach=0;
+            pivot=anchorMap278+lateral*reach;
             float left=Mathf.Min(footDistance,Room(pivot,-offset,range));
             float want=Mathf.Clamp01((Comfort-.1f-left)/1.3f);
             slideLift=jump?want:Mathf.Lerp(slideLift,want,1-Mathf.Exp(-dt*7));
@@ -175,13 +175,13 @@ namespace Amherst {
         }
         // Rise over the shoulder, and keep at least 1.1 m between lens and head where height allows it.
         void OverShoulder(float dt,float range,float tight,ref Vector3 eye){
-            float head=walker.position.y+(1.62f*PlayerSize);
+            float head=anchor278.y+(1.62f*PlayerSize);
             float lift=tight*.66f;
-            float flat=Vector2.Distance(new Vector2(eye.x,-eye.z),player);
+            float flat=Vector2.Distance(new Vector2(eye.x,-eye.z),anchorMap278);
             // Standing off to one side must not make the arm longer than the walls and porches allow.
             if(flat>range&&range>.1f){
                 float k=range/flat;
-                eye.x=player.x+(eye.x-player.x)*k;eye.z=-player.y+(eye.z+player.y)*k;flat=range;
+                eye.x=anchorMap278.x+(eye.x-anchorMap278.x)*k;eye.z=-anchorMap278.y+(eye.z+anchorMap278.y)*k;flat=range;
             }
             if(flat<1.1f){
                 float need=head+Mathf.Sqrt(1.21f-flat*flat)-eye.y;
@@ -191,30 +191,67 @@ namespace Amherst {
             if(town.FabricFloor(new Vector2(eye.x,-eye.z),float.MinValue)>float.MinValue)lift=Mathf.Min(lift,.35f);
             eye.y+=Mathf.Max(0,lift);
         }
-        bool steady,steadyWas;
-        float steadyTurn,steadyRadius,steadyHeight;
-        Vector2 steadyPlayer;
-        float steadyFeet;
-        // Whatever the walls ask for, the lens travels there: at most 14 m/s, round the traveler and never
-        // through their head. Only a cut (a teleport, leaving the car, the eye view) moves it at once.
-        void SteadyCamera(float dt,ref Vector3 eye){
-            var centre=walker.position;
-            float x=eye.x-centre.x,z=eye.z-centre.z;
-            float turn=Mathf.Atan2(z,x),radius=Mathf.Sqrt(x*x+z*z),height=eye.y-centre.y;
-            float moved=new Vector3(player.x-steadyPlayer.x,centre.y-steadyFeet,player.y-steadyPlayer.y).magnitude;
-            steadyPlayer=player;steadyFeet=centre.y;
-            if(steadyWas&&dt<.5f&&moved<1){
-                float swing=Around(turn-steadyTurn),out_=radius-steadyRadius,up=height-steadyHeight;
-                float arc=swing*Mathf.Max(radius,steadyRadius);
-                float want=Mathf.Sqrt(arc*arc+out_*out_+up*up);
-                float most=Mathf.Max(.05f,.235f*(Move10Active&&m10CamSlow>0?.5f:1)*Mathf.Max(1,dt*60)-moved);
-                if(want>most){
-                    float k=most/want;
-                    turn=steadyTurn+swing*k;radius=steadyRadius+out_*k;height=steadyHeight+up*k;
-                    eye=centre+new Vector3(Mathf.Cos(turn)*radius,height,Mathf.Sin(turn)*radius);
-                }
+        bool steady;
+        Vector3 anchor278,previousFeet278;
+        Vector2 flatSpeed278;
+        float riseSpeed278;
+        Vector2 anchorMap278=>Move10Map(anchor278);
+
+        // Track world travel separately from the animated skeleton and the boom.
+        void SteadyCamera(float dt,ref Vector3 feet){
+            var target=Move10Map(feet);
+            if(!steady&&m10CamBlend<=0||dt>=.5f||(feet-previousFeet278).sqrMagnitude>9){
+                anchor278=feet;
+                flatSpeed278=default;riseSpeed278=0;
+                seeded=slid=false;
+            }else if(dt>0){
+                var at=Vector2.SmoothDamp(anchorMap278,target,ref flatSpeed278,.12f,Mathf.Infinity,dt);
+                at=target+Vector2.ClampMagnitude(at-target,.35f);
+                float y=Mathf.SmoothDamp(anchor278.y,feet.y,ref riseSpeed278,.25f,Mathf.Infinity,dt);
+                anchor278=new Vector3(at.x,y,-at.y);
             }
-            steady=true;steadyTurn=turn;steadyRadius=radius;steadyHeight=height;
+            previousFeet278=feet;steady=true;feet=anchor278;
+        }
+
+        // A lagging shoulder can round a corner later than the feet.
+        Vector3 SafeEye278(Vector3 eye){
+            var at=Move10Map(eye);
+            Vector2 delta=at-player;
+            float length=delta.magnitude;
+            if(length<.001f)return eye;
+            var dir=delta/length;
+            float limit=town.CameraRange(player,dir,length,true);
+            limit=Store30.CameraRange(player,dir,limit);
+            limit=GalleryRange(player,dir,length,limit);
+            limit=Neighborhood.RidgeRange(player,dir,length,limit);
+            limit=Neighborhood.EastRange(player,dir,length,limit);
+            if(limit<length){
+                at=player+dir*Mathf.Max(0,limit);
+                eye.x=at.x;eye.z=-at.y;
+            }
+            return eye;
+        }
+
+        // Keep the room's doorway and ceiling tests authoritative.
+        void RoomEye278(float dt){
+            var feet=walker.position;
+            SteadyCamera(dt,ref feet);
+            var live=rooms19Room;
+            var room=live.room;
+            var view=lens.transform;
+            // Use the full boom's angle even when a wall shortens the room view.
+            if(walker.gameObject.activeSelf){
+                float down=Mathf.Atan2(.7f+pitch*.28f,3)*Mathf.Rad2Deg;
+                view.rotation=Quaternion.Euler(down,yaw*Mathf.Rad2Deg,0);
+            }
+            var start=view.position;
+            var end=start+(feet-walker.position);
+            for(int i=1;i<=8;i++){
+                var point=Vector3.Lerp(start,end,i*.125f);
+                var at=room.Local(Move10Map(point));
+                if(!room.Airy(at.x,at.y,point.y-live.floorY))break;
+                view.position=point;
+            }
         }
         // For the sweep test: the lens stands inside a building footprint.
         internal bool LensInWall(){

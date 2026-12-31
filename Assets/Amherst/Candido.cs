@@ -100,6 +100,7 @@ namespace Amherst
         void CandidoSay(string text,string who="Candido Vega")=>candidoLines.Enqueue((who,text));
         const string Cine132CandidoHello="Finally. Candido Vega. Twelve years in Los Angeles. You've heard of me or you're lying.";
         const string Cine132CandidoEnd="New plan. You drive now. Your car. I'll call you. You're welcome.";
+        bool candidoAsk278,freeCandido278;
         bool CandidoTalking=>candidoLines.Count>0||candidoLineLeft>0;
         Missions13Actor CandidoThing(string model,Vector2 at,float facing){
             return new Missions13Actor{id=40,kind=A13.Stuff.Thing,here=true,at=at,target=at,facing=facing,body=Missions13Thing(model)};
@@ -127,6 +128,7 @@ namespace Amherst
             if(candidoMan!=null)Missions13Destroy(candidoMan.body);
             if(candidoBag!=null)Missions13Destroy(candidoBag.body);
             for(int i=0;i<candidoCarts.Length;i++){if(candidoCarts[i]!=null)Missions13Destroy(candidoCarts[i].body);candidoCarts[i]=null;}
+            candidoAsk278=false;
             candidoMan=candidoRide=candidoBag=null;
             candidoBeat=CandidoBeat.Waiting;candidoLines.Clear();candidoLineLeft=0;
             missions13Fires.RemoveAll(f=>f.on=="");
@@ -209,23 +211,43 @@ namespace Amherst
             if(candidoBeat==CandidoBeat.Waiting){
                 var v=player-man.at;
                 if(v.sqrMagnitude<64)man.facing+=Mathf.Clamp(Angle(man.facing,WorldData.Heading(v)),-3*dt,3*dt);
-                if(v.sqrMagnitude<14*14&&candidoNag>9&&!CandidoTalking){candidoNag=0;CandidoSay("HEY. You. Yeah, you with the legs. Get over here, this is a fashion emergency.");}
-                if(!CandidoTurn||!e)return;
-                candidoLines.Clear();candidoLineLeft=0;
+                if(!candidoAsk278&&candidoDay278!=Day278&&v.sqrMagnitude<14*14&&candidoNag>9&&!CandidoTalking){candidoNag=0;CandidoSay("HEY. You. Yeah, you with the legs. Get over here, this is a fashion emergency.");}
+                bool accepting278=candidoAsk278;
+                if(!candidoAsk278){
+                    if(!CandidoTurn||!e||missions13Offer>=0)return;
+                }else{
+                    int answer=Pick278(2);
+                    if(answer<0&&v.sqrMagnitude<=64)return;
+                    candidoAsk278=false;
+                    if(answer!=0){
+                        if(missions13Said1==Cine132CandidoHello)Silence278();
+                        IntroShotEnd();return;
+                    }
+                }
+                if(!accepting278){candidoLines.Clear();candidoLineLeft=0;}
                 if(CandidoBoxed()){
                     candidoNag=0;
                     CandidoSay("Whose car is that? In front of the shop? That is HER spot. Move it, then we talk.");
                     return;
                 }
+                if(!accepting278){
+                    freeCandido278=false;candidoAsk278=true;marked278=stick278=0;
+                    Open278(Candido278,man.body.rig,man.body.root.transform.position);
+                    if(candidoDay278!=Day278){
+                        candidoDay278=Day278;
+                        Missions13Said(man.name,Cine132CandidoHello,A13.Engine.Reading(Cine132CandidoHello));
+                        missions13Heading1=man.name;candidoLineLeft=missions13SaidLeft;
+                    }
+                    return;
+                }
                 var south=WorldData.Heading(Vector2.up);
                 candidoRide=new Missions13Actor{id=41,kind=A13.Stuff.Vehicle,here=true,at=CandidoKerb,target=CandidoKerb,facing=south,shape=0,paint=9};
                 for(int i=0;i<3;i++)candidoCarts[i]=CandidoThing("cart",CandidoKerb+(i==0?new Vector2(-2.2f,-1.2f):i==1?new Vector2(-2.2f,1.3f):new Vector2(-.3f,3.4f)),south+i*.7f);
-                CandidoSay(Cine132CandidoHello);
                 CandidoSay("See that? Vintage. A collector's piece. Some animal boxed her in with shopping carts.");
                 CandidoSay("I'd move 'em myself, but this suit is dry clean only and so are my hands.");
                 CandidoSay("Carts. Off. Go. Gently near the paint, she's older than your mom.");
                 CandidoNext(CandidoBeat.Hello);
-                Cine132Queue(Cine132Find("cvs"),false,man.at);
+                if(!freeCandido278)Cine132Queue(Cine132Find("cvs"),false,man.at);
                 return;
             }
             // He follows, at the pace of a man who will not crease.
@@ -365,7 +387,7 @@ namespace Amherst
                 Text("THE VINTAGE",42,94,306,20,12,Mint,bold);
                 Text(goal,42,114,304,40,15,Milk,bold,TextAnchor.UpperLeft,true);
             }
-            if(CandidoTurn){
+            if(CandidoTurn&&!candidoAsk278){
                 Fill(W*.5f-150,H-160,300,30,missions13Shade);
                 Center(Pad16.Text("{Use}   Talk to Candido"),W*.5f-150,H-160,300,30,15,Gold,bold);
             }

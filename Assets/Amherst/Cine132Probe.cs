@@ -171,7 +171,7 @@ namespace Amherst
                     if(!placed){Cine132Check(false,name+" no clear pair");continue;}
                     scenes++;
                     yield return new WaitForEndOfFrame();
-                    Cine132Check(cine134CutFrame==Time.frameCount&&Blur129.cut&&!gfx15Blur.active&&
+                    Cine132Check(cine134CutFrame!=Time.frameCount&&
                         Hud.GameOpacity36==0&&Hud.VisibleLayers36(out _,"","")=="caption36",name+" first frame");
                     if(a==null){
                         Missions13Said(cine132Who,end?Cine132CandidoEnd:Cine132CandidoHello,5);
@@ -183,6 +183,9 @@ namespace Amherst
                                 text=text.Replace("{"+pick.Id+"."+(n+1)+"}",missions13Book.Places[pick.From[n]].Label);
                         Missions13Said(cine132Who,text,A13.Engine.Reading(text));
                     }
+                    for(int n=0;n<150&&Cine132Active&&
+                        (blendTime278<easeTalk32||Vector3.Distance(lastTalk32.eye,cine132Shots[0].view.eye)>.01f);n++)
+                        yield return null;
                     var saved=parked;
                     int weapon=arms29Held,count=cine132Count;
                     float health=street13Health;
@@ -195,8 +198,8 @@ namespace Amherst
                         yield return null;
                         yield return new WaitForEndOfFrame();
                         if(!Cine132Active||cine132Cut!=cut){Cine132Check(false,name+" missed cut "+cut);break;}
-                        Cine132Check(Hud.GameOpacity36==0&&Blur129.cut&&!gfx15Blur.active&&
-                            Time.frameCount-cine134CutFrame<=(cut==0?1:0),name+" HUD and shutter "+cut);
+                        Cine132Check(Hud.GameOpacity36==0&&(cut==0||Blur129.cut&&!gfx15Blur.active&&
+                            Time.frameCount==cine134CutFrame),name+" HUD and shutter "+cut);
                         var uv=lens.WorldToViewportPoint(EyesTalk32(cine132Body.rig));
                         string file=name+"-"+cut+"-"+cine132Shots[cut].angle+".png";
                         Cine132Check(uv.z>0&&uv.x>.04f&&uv.x<.96f&&uv.y>.09f&&uv.y<.91f&&
