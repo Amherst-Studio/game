@@ -40,6 +40,7 @@ namespace Amherst
         struct Face127Line
         {
             internal int speaker,start,end;
+            internal Speaker428? owner;
             internal Transform head,follow;
             internal Vector3 at,mood;
             internal string text;
@@ -90,7 +91,6 @@ namespace Amherst
                     face127Lines[i].duration=0;
         }
 
-        // A reliable line can arrive before the rig. A pool slot can also change hands mid-sentence.
         void Face127Refresh(){
             int frame=Time.frameCount;
             if(face127LineFrame==frame)return;
@@ -99,15 +99,35 @@ namespace Amherst
                 ref var line=ref face127Lines[i];
                 if(line.secondsPerSample>0
                     ? !line.source||line.source.clip!=line.clip||!line.source.isPlaying&&!AudioListener.pause
-                    : Valley.Time-line.began>=line.duration){
-                    Face127Remove(i);
-                    continue;
-                }
-                int id=line.speaker;
-                // The complement of a folk ID cannot collide with a police, guest or event number.
-                if(!line.head||id<0||id==1||id is >=1000 and <2100 or >=3000 and <3100 or >=300000 and <300100)
-                    line.head=Face127Head(id,line.follow,line.at);
+                    : Valley.Time-line.began>=line.duration)Face127Remove(i);
             }
+        }
+
+        // Resolve after the cast has its final pose, before both turns and mouth sampling.
+        CastRig Resolve428(ref Face127Line line){
+            int id=line.speaker;
+            Transform head=line.head;
+            if(line.owner is Speaker428 owner){
+                if(owner.folk is int folk)head=Face127Head(~folk,null,default);
+                else if(owner.place>0)head=Face127EventRig(owner.place-1)??head;
+                else if(owner.Actor?.body?.rig is CastRig body)head=body.head;
+                else if(id==1||id is >=1000 and <2100 or >=3000 and <3100 or >=300000 and <300100)
+                    head=Face127Head(id,null,line.at);
+            }else if(!head)head=Face127Head(id,line.follow,line.at);
+
+            line.head=head;
+            if(!head||!Face315Rigs.TryGetValue(head,out var rig)){
+                if(line.owner.HasValue)line.head=null;
+                return null;
+            }
+            bool wrong=line.owner is Speaker428 bound ? !bound.Matches(rig) : id<0&&rig.Face315Folk?.id!=~id;
+            if(wrong){
+                line.head=null;
+                return null;
+            }
+            line.owner??=new Speaker428(rig);
+            line.follow=null;
+            return rig;
         }
 
         // The double's copied voice is already in memory. Only its short envelope survives this call.
@@ -133,21 +153,25 @@ namespace Amherst
             AudioSource source=null,float duration=0,Voice76.Line76 take=null,float[] echo=null,int Face315Seat=-1){
             if(Valley.Headless||echo==null&&string.IsNullOrEmpty(text)||!source&&duration<=0)return;
             Face127Refresh();
-            Transform head=Face127Head(speaker,follow,at);
+            var next=new Face127Line{
+                speaker=speaker,follow=follow,at=at,text=text,mood=Face127Tone(group,text),
+                Face315Group=group,Face315Seat=Face315Seat==-1?Face315Listener(speaker):Face315Seat,
+                source=source,began=Valley.Time,duration=duration
+            };
+            var rig=Resolve428(ref next);
+            var head=next.head;
             for(int i=face127LineCount-1;i>=0;i--){
                 ref var prior=ref face127Lines[i];
+                if(head&&head==prior.head)Resolve428(ref prior);
                 if((!head||head!=prior.head)&&(speaker==0||speaker!=prior.speaker)&&(!source||prior.source!=source))continue;
                 // A caption can arrive just after the recording it describes.
-                if(!source&&prior.source&&prior.source.isPlaying&&prior.source.clip==prior.clip)return;
+                if(!source&&prior.source&&prior.source.isPlaying&&prior.source.clip==prior.clip&&
+                    (rig==null||!prior.owner.HasValue||prior.owner.Value.Matches(rig)))return;
                 Face127Remove(i);
             }
             if(face127LineCount==face127Lines.Length)return;
             ref var line=ref face127Lines[face127LineCount++];
-            line=new Face127Line{
-                Face315Group=group,Face315Seat=Face315Seat==-1?Face315Listener(speaker):Face315Seat,
-                speaker=speaker,head=head,follow=follow,at=at,text=text,mood=Face127Tone(group,text),
-                source=source,began=Valley.Time,duration=duration
-            };
+            line=next;
             if(!source){
                 // A guest can receive the actor after the caption has started.
                 if(speaker==Voice133Channel&&text==missions13Said1&&missions13SaidLeft>0)

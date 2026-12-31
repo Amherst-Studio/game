@@ -46,18 +46,24 @@ namespace Amherst
             return at==default?null:Face127Nearest(at,.72f);
         }
 
+        // A guest may have the body before the cast has assigned it to this actor.
+        static Transform MissionHead428(Missions13Actor actor){
+            var rig=actor.body?.rig;
+            return rig?.Face315Mission==actor?rig.head:null;
+        }
+
         Transform Face127MissionHead(){
             if(missions13==null||string.IsNullOrEmpty(missions13Speaker))return null;
             if(Cine132Active&&missions13Speaker==cine132Who)return cine132Body.rig.head;
             if(candidoMan!=null&&candidoMan.name==missions13Speaker&&candidoLineLeft>0)
-                return candidoMan.body?.rig?.head;
+                return MissionHead428(candidoMan);
             if(introShotIndex>=0&&missions13Givers!=null){
                 var giver=missions13Givers[introShotIndex];
-                if(giver!=null&&giver.name==missions13Speaker)return giver.body?.rig?.head;
+                if(giver!=null&&giver.name==missions13Speaker)return MissionHead428(giver);
             }
             for(int k=0;k<missions13.CastCount;k++){
                 var a=missions13Actors[k];
-                if(a!=null&&a.here&&!a.down&&a.name==missions13Speaker)return a.body?.rig?.head;
+                if(a!=null&&a.here&&!a.down&&a.name==missions13Speaker)return MissionHead428(a);
             }
             return null;
         }

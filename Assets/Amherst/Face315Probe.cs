@@ -183,6 +183,110 @@ namespace Amherst
             one.pose.Restore(rig);two.pose.Restore(other);
         }
 
+        void Handoff428(CastRig first,CastRig next){
+            var lines=(Face127Line[])face127Lines.Clone();
+            var turns=(Face315Turn[])Face315Turns.Clone();
+            var counts=(face127LineCount,face127LineFrame,Face315Count);
+            var crowd=(folks[0],folkPool[0],folkPoolUser[0],folkNearCount,folkNearPick[0],events16Cast);
+            var mission=(candidoMan,candidoLineLeft,missions13Speaker,missions13Said1,missions13SaidLeft,
+                voice133Duration,face127MissionPending,Face315MissionSeat);
+            const string words="Can you hear me over there?";
+            void Reset(){
+                Array.Clear(face127Lines,0,face127Lines.Length);
+                Array.Clear(Face315Turns,0,Face315Turns.Length);
+                face127LineCount=Face315Count=0;
+            }
+            void Say(int key,int seat=1){
+                Face127Say(key,first.head,first.head.position,words,"calm",duration:3,Face315Seat:seat);
+                Face315Line(ref face127Lines[0]);
+            }
+            bool Bound(CastRig rig,int seat)=>face127LineCount==1&&Face127Speaking(rig.head)&&
+                Face315Count==1&&Face315Turns[0].rig==rig&&Face315Turns[0].seat==seat&&
+                Face315Turns[0].owner.Matches(rig)&&Face315Turns[0].hold>1;
+            void Reject(string label){
+                Face315Turns[0].hold=.25f;
+                Face315Line(ref face127Lines[0]);
+                Face315Check(face127LineCount==1&&!Face127Speaking(first.head)&&Face315Count==1&&
+                    Face315Turns[0].hold==.25f&&!Face315Advance(ref Face315Turns[0],1f/60),label+" rejects active line");
+                Face315Count=0;
+            }
+            try{
+                Reset();
+                var a=new Missions13Actor{name="A",here=true,at=Move10Map(first.body.position)};
+                var b=new Missions13Actor{name="B",here=true,at=a.at};
+                first.Face315Mission=a;
+                Face315Address(first,1,Voice133Channel);
+                first.Face315Mission=b;
+                Face315Check(Face315Count==1&&!Face315Advance(ref Face315Turns[0],1f/60),"mission drops hold alone");
+
+                Reset();
+                first.Face315Mission=a;
+                a.body=new Missions13Body{rig=first};
+                Say(Voice133Channel);
+                Face315Check(Bound(first,1),"mission A addresses seat 1");
+                first.Face315Mission=b;
+                Reject("mission B");
+                next.Face315Mission=a;
+                a.body=new Missions13Body{rig=next};
+                Face315Line(ref face127Lines[0]);
+                Face315Check(Bound(next,1)&&!Face127Speaking(first.head),"mission A keeps listener in new body");
+                Face315Count=0;
+                Say(Voice133Channel,0);
+                Face315Check(Bound(first,0),"mission B starts its own line");
+
+                Reset();
+                // The guest has the caption and listener before the actor picture.
+                candidoMan=a;a.body=null;candidoLineLeft=3;
+                missions13Speaker=a.name;missions13Said1=words;missions13SaidLeft=2;voice133Duration=3;
+                Face315MissionSeat=1;face127MissionPending=true;
+                Face127MissionLine();
+                Face315Check(face127MissionPending&&face127LineCount==0,"guest waits for mission actor");
+                a.body=new Missions13Body{rig=next};
+                next.Face315Mission=b;
+                Face127MissionLine();
+                Face315Check(face127MissionPending&&face127LineCount==0,"guest ignores previous occupant");
+                next.Face315Mission=a;
+                Face127MissionLine();
+                Face315Line(ref face127Lines[0]);
+                Face315Check(!face127MissionPending&&Bound(next,1)&&Valley.Time-face127Lines[0].began>.9f,
+                    "late guest snapshot keeps seat and elapsed speech");
+                first.Face315Mission=next.Face315Mission=null;
+
+                Reset();
+                var f=folks[0]=new Folk{alive=true,near=0,id=428,state=FolkState.Standing};
+                first.Face315Folk=f;folkPool[0]=first;folkPoolUser[0]=0;folkNearCount=1;folkNearPick[0]=0;
+                Say(~f.id);
+                Face315Check(Bound(first,1),"crowd A addresses seat 1");
+                f.id++;
+                Reject("crowd B");
+                first.Face315Folk=null;
+                f.id--;next.Face315Folk=f;folkPool[0]=next;
+                Face315Line(ref face127Lines[0]);
+                Face315Check(Bound(next,1),"crowd A keeps listener in new body");
+                next.Face315Folk=null;
+
+                Reset();
+                var slot=new Events16Rig{folk=0,held=first,root=first.body.gameObject};
+                events16Cast=new[]{slot};
+                first.Face315Event=1;
+                Say(1271000);
+                Face315Check(Bound(first,1),"event A addresses seat 1");
+                first.Face315Event=2;slot.folk=1;
+                Reject("event B");
+                next.Face315Event=1;slot.folk=0;slot.held=next;slot.root=next.body.gameObject;
+                Face315Line(ref face127Lines[0]);
+                Face315Check(Bound(next,1),"event A keeps listener in new body");
+            }finally{
+                first.Face315Mission=next.Face315Mission=null;
+                first.Face315Folk=next.Face315Folk=null;first.Face315Event=next.Face315Event=0;
+                (candidoMan,candidoLineLeft,missions13Speaker,missions13Said1,missions13SaidLeft,
+                    voice133Duration,face127MissionPending,Face315MissionSeat)=mission;
+                (folks[0],folkPool[0],folkPoolUser[0],folkNearCount,folkNearPick[0],events16Cast)=crowd;
+                lines.CopyTo(face127Lines,0);turns.CopyTo(Face315Turns,0);
+                (face127LineCount,face127LineFrame,Face315Count)=counts;
+            }
+        }
+
         IEnumerator Face315Probe(){
             Face315Errors=0;Face315Passed=false;
             if(!Face315Check(!Valley.Headless,"graphics available"))yield break;
@@ -267,6 +371,7 @@ namespace Amherst
                 }
                 actors[0].body.gameObject.SetActive(true);actors[1].body.gameObject.SetActive(true);
                 Face315Exceptions(actors[0],actors[1]);
+                Handoff428(actors[0],actors[1]);
                 actors[0].body.gameObject.SetActive(false);actors[1].body.gameObject.SetActive(false);
                 int[] keys={Voice133Channel,1271000,124046,124043,200320};
                 for(int i=0;i<actors.Length;i++){

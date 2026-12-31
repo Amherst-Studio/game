@@ -13,6 +13,13 @@ namespace Amherst
             internal Folk Face315Folk;
             internal int Face315Event;
             internal Missions13Actor Face315Mission;
+            System.WeakReference<Missions13Actor> mission428;
+            internal System.WeakReference<Missions13Actor> Mission428(){
+                if(Face315Mission==null)return null;
+                if(mission428==null||!mission428.TryGetTarget(out var actor)||actor!=Face315Mission)
+                    mission428=new System.WeakReference<Missions13Actor>(Face315Mission);
+                return mission428;
+            }
         }
         internal sealed partial class Face127Actor
         {
@@ -120,11 +127,30 @@ namespace Amherst
             return best;
         }
 
+        // Mission slots can be reused, and a body can disappear between snapshots.
+        readonly struct Speaker428
+        {
+            internal readonly int? folk;
+            internal readonly int place;
+            readonly System.WeakReference<Missions13Actor> mission;
+            readonly string name;
+
+            internal Speaker428(CastRig rig){
+                folk=rig.Face315Folk?.id;
+                place=rig.Face315Event;
+                mission=rig.Mission428();
+                name=rig.Face315Mission?.name;
+            }
+            internal Missions13Actor Actor=>mission!=null&&mission.TryGetTarget(out var a)&&a.name==name?a:null;
+            internal bool Matches(CastRig rig)=>folk==rig.Face315Folk?.id&&place==rig.Face315Event&&
+                (mission==null?rig.Face315Mission==null:rig.Face315Mission!=null&&Actor==rig.Face315Mission);
+        }
+
         struct Face315Turn
         {
             internal CastRig rig;
-            internal int speaker,seat,identity,scene;
-            internal Missions13Actor mission;
+            internal int speaker,seat;
+            internal Speaker428 owner;
             internal string group;
             internal float hold,aside;
             internal Transform partner;
@@ -146,11 +172,10 @@ namespace Amherst
             while(i<Face315Count&&Face315Turns[i].rig!=rig)i++;
             if(i==Face315Turns.Length)return;
             ref var t=ref Face315Turns[i];
-            int identity=rig.Face315Folk?.id??0;
-            if(i==Face315Count||identity!=t.identity||rig.Face315Event!=t.scene||rig.Face315Mission!=t.mission){
+            if(i==Face315Count||!t.owner.Matches(rig)){
                 if(!partner&&seat<0)return;
                 if(i==Face315Count)Face315Count++;
-                t=new Face315Turn{rig=rig,identity=identity,scene=rig.Face315Event,mission=rig.Face315Mission,seat=seat};
+                t=new Face315Turn{rig=rig,owner=new Speaker428(rig),seat=seat};
             }
             if(seat>=0)t.seat=seat;
             t.partner=partner;t.speaker=speaker;t.group=group;t.aside=aside;
@@ -164,10 +189,10 @@ namespace Amherst
         }
 
         void Face315Line(ref Face127Line line){
-            if(!line.head||!Face315Rigs.TryGetValue(line.head,out var rig)||rig==activePerson)return;
+            var rig=Resolve428(ref line);
+            if(rig==null||rig==activePerson)return;
             int key=line.speaker;
             if(key==0||key==1||key is >=2000 and <3100 or >=300000 and <300100)return;
-            if(key<0&&rig.Face315Folk?.id!=~key)return;
             int seat=line.Face315Seat;
             if(seat==-2){
                 // A new exchange with someone else ends the old listener's hold.
@@ -215,7 +240,7 @@ namespace Amherst
         bool Face315Advance(ref Face315Turn t,float dt){
             var rig=t.rig;
             if(!rig.head||rig==activePerson||!rig.body.gameObject.activeInHierarchy||
-                (rig.Face315Folk?.id??0)!=t.identity||rig.Face315Event!=t.scene||rig.Face315Mission!=t.mission)return false;
+                !t.owner.Matches(rig))return false;
             var reason=Face315Job(rig,t.speaker,t.group);
             if(reason!=Face315Reason.Address&&reason!=Face315Reason.Seated)return false;
             Vector3 target=default;
