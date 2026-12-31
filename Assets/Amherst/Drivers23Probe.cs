@@ -142,6 +142,39 @@ namespace Amherst
                 $"negative control at gaps: 1 cm outside a seam {beyond}, 4 cm hole {wide}, hits from different neighbors {mixed} (all must be False)");
         }
 
+        // A stand-in seat on an empty cache, before its donor was fitted: a correction has to reach that very seat.
+        void Drivers339Cold(Figure23[] people){
+            var fits=(Vector2[])fit23.Clone();var known=(bool[])fitted23.Clone();
+            for(int type=0;type<Types23;type++){
+                int donor=Cars18.Have21(type);
+                if(donor==type)continue;
+                for(int s=0;s<3;s++){
+                    var seat=(Seat23)s;
+                    int tried=0,moved=0,settled=0,leaked=0;
+                    for(int body=0;body<folk9Bodies;body++){
+                        System.Array.Clear(fit23,0,fit23.Length);System.Array.Clear(fitted23,0,fitted23.Length);
+                        if(!Drivers23Seat(type,seat,body,out var before,out _))continue;
+                        tried++;
+                        int slot=(type*3+s)*Police28Bodies+body,other=(donor*3+s)*Police28Bodies+body;
+                        fitting23=slot;fit23[slot].x=.035f;
+                        Drivers23Seat(type,seat,body,out var after,out _);
+                        if(Mathf.Abs(after.z-before.z-.035f)<.0001f)moved++;
+                        fitting23=-1;fit23[slot]=default;
+                        var g=people[body];
+                        g.root.gameObject.SetActive(true);
+                        Drivers23Pose(g,type,seat);
+                        g.root.gameObject.SetActive(false);
+                        if(fitted23[slot])settled++;
+                        if(fitted23[other]||fit23[other]!=default)leaked++;
+                    }
+                    if(tried==0)continue;
+                    Drivers23Line(moved==tried&&settled==tried&&leaked==0,
+                        $"cold fit stand-in {type}->{donor} {seat}: bodies {tried}, correction applied {moved}, settled {settled}, written to the donor {leaked}");
+                }
+            }
+            fits.CopyTo(fit23,0);known.CopyTo(fitted23,0);
+        }
+
         void Drivers23Fit(){
             Drivers232Controls();
             var store=new GameObject("Drivers23 fit").transform;
@@ -152,9 +185,10 @@ namespace Amherst
                 people[body]=new Figure23{root=go.transform,body=body,rig=new CastRig(folk9Prefabs[body],go.transform,body)};
                 people[body].rig.body.gameObject.SetActive(true);
             }
+            Drivers339Cold(people);
             for(int type=0;type<Types23;type++){
                 var c=Cars18.Body(type);
-                town.Rival18(type,out var panes,out _);
+                town.Rival18(Cars18.Have21(type),out var panes,out _);
                 var shell=town.Street13Shell(type);
                 var upward=new Grid23(1,shell,panes);var sideways=new Grid23(0,shell,panes);
                 for(int s=0;s<3;s++){
