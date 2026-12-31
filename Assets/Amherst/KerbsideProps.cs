@@ -472,15 +472,15 @@ namespace Amherst
             for(int i=0;i<posts.Count;i++)if((posts[i]-p).sqrMagnitude<(round+1.3f)*(round+1.3f))return Reject(Why.Blocked);
             if(town.KerbsideTrunk(p,round+.3f))return Reject(Why.Blocked);
             if(town.KerbsideDriveway(p)||data.spans.At(p)!=null)return Reject(Why.Blocked);
-            // Spacing against everything already standing, this cell and its neighbours.
-            var at=WorldData.Cell(p);
-            for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++){
-                if(!cells.TryGetValue(new Vector2Int(at.x+x,at.y+y),out var c))continue;
-                for(int i=0;i<c.placed.Count;i++){
-                    var other=c.placed[i];
-                    float gap=round+KerbsideKit.Info[(int)other.kind].radius+.08f;
-                    if((other.position-p).sqrMagnitude<gap*gap)return Reject(Why.Blocked);
-                }
+            // Props of the next cells must not matter: the order cells load in differs from visit to visit and from
+            // player to player. So everything stays clear of its own cell's edge.
+            var inner=p-WorldData.Origin(key);
+            float rim=round+.04f;
+            if(inner.x<rim||inner.y<rim||inner.x>144-rim||inner.y>144-rim)return Reject(Why.Blocked);
+            for(int i=0;i<cell.placed.Count;i++){
+                var other=cell.placed[i];
+                float gap=round+KerbsideKit.Info[(int)other.kind].radius+.08f;
+                if((other.position-p).sqrMagnitude<gap*gap)return Reject(Why.Blocked);
             }
             float lift=urban?Lift(p):town.WalkLift(p);
             if(lift>.8f||lift<-.2f)return Reject(Why.Blocked);
