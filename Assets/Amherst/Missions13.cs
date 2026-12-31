@@ -393,6 +393,8 @@ namespace Amherst
         bool OfferLine278=>missions13Offer>=0&&missions13Speaker==missions13OfferWho&&
             missions13Said1==missions13Book.Activities[missions13Offer].Texts[missions13Book.Activities[missions13Offer].Message];
         internal bool Answers278=>Count278>0;
+        // A call on screen must not disarm the player. Only a press on an answer belongs to the card.
+        bool AnswerPress278=>InTalk36||Answers278&&Row278(AnswerPointer278(),Count278)>=0;
         int Count278=>missions13==null?0:missions13.State==A13.State.Stopped?2:
             missions13.Question!=null?Mathf.Min(4,missions13.Question.Options.Length):
             missions13Offer>=0&&missions13.State==A13.State.Idle||candidoAsk278?2:Organizer30Open?4:StreetCount278;
