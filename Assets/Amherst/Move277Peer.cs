@@ -63,11 +63,14 @@ namespace Amherst
                     }
                     stride=lastStride321;
                 }else lastStride321=stride;
-                if(pose.pose==11&&g.steer>.4f&&g.steer<3.3f&&(g.pose.pose!=11||pose.phase<g.pose.phase)){
+                if(pose.pose==11&&(g.pose.pose!=11||pose.phase<g.pose.phase)){
+                    // A lip too low for the hands must not leave them on the last one.
+                    height277=g.steer>.4f&&g.steer<3.3f?g.steer:0;
                     forward277=Hit132World(Direction(g.heading));
                     edge277=at+forward277*Mathf.Clamp(g.pitch,-1,1.2f)+Vector3.up*Mathf.Clamp(g.roll,-.3f,3.3f);
-                    height277=g.steer;
                 }
+                // Those channels carried the lip, not the lean of the body.
+                if(pose.pose==11&&feet)g.pitch=g.roll=g.steer=0;
                 int flags=pose.pose==0&&pose.aim==90&&(pose.phase&128)!=0?pose.phase:
                     pose.pose==28&&pose.aim is >=1 and <=64?7:
                     speed<.04f?0:pose.pose is 5 or 6 or 7?8:speed>3.7f?3:speed>1.7f?2:1;

@@ -24,6 +24,7 @@ namespace Amherst
             public Folk9Clip idle;
             public float clock;
             public int user=-1;
+            internal Move277Transfer move221Rise;
             public readonly Folk9Fade fade48=new Folk9Fade();
             public Vector3 at48;
             public Quaternion facing48;
@@ -170,6 +171,7 @@ namespace Amherst
         }
         void Folk9Assign(int slot,Folk f){
             var s=folk9States[slot];
+            s.move221Rise?.Move221Cut();
             s.user=f.id;s.clock=f.look2;
             s.Clear48();
             s.gait.Reset48(f.vel.magnitude,f.phase);
