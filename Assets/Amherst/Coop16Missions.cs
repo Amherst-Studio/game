@@ -525,11 +525,22 @@ namespace Amherst
         void Coop28Sign(int to,string line){
             var o=Coop16Begin16(C16Event);o.Byte(C16Answered);Coop16Text(o,line);coop16.Send(to,o.Data,o.Length,true);
         }
+        bool Server130JobOwner(int from){
+            // A restored job may have no starter until its first guest arrives.
+            if(coop16ServerOn&&(coop29Starter<=0||!Coop29Present(coop29Starter)))coop29Starter=Coop16ServerFirst();
+            return from==coop29Starter;
+        }
         void Coop16HearAct(int from,Net16Reader r){
             if(missions13==null)return;
             int what=r.Byte();
             var g=coop16Guests[from];
             if(!g.heard)return;
+            // Photo samples can arrive every frame. Menu decisions cannot.
+            if(what!=C16Shot&&what!=C16Air&&what!=C16Paid&&!g.server130Mission.Take(Coop16Now))return;
+            if((what==C16Retry||what==C16Quit)&&r.Byte()!=0){r.Ok=false;return;}
+            if((what==C16Retry||what==C16Quit)&&!Server130JobOwner(from)){
+                Coop28Sign(from,"Only the player who started the job can end or retry it.");return;
+            }
             switch(what){
                 case C16Talk:{
                     int k=r.Byte();
