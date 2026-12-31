@@ -29,7 +29,7 @@ namespace Amherst
                 glare173Head=shape==Shape.Head;
                 glare173Centers=new List<Vector3>();
                 int queue=ink.renderQueue;
-                ink.shader=Resources.Load<Shader>("Fx/Glare173");
+                ink.shader=Resources.Load<Shader>("Fx/Glare254");
                 ink.renderQueue=queue;
                 ink.SetFloat("_Profile",glare173Head?2:shape==Shape.Halo?1:0);
                 return;
