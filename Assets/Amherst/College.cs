@@ -393,7 +393,8 @@ namespace Amherst
         void DrawGarageParking(Vector3 eye){
             bool show=eye.y>=-26&&Mathf.Abs(eye.x-GarageCenter.x)<=550&&Mathf.Abs(eye.z+GarageCenter.y)<=550;
             if(deckCars316!=null&&deckCars316.Alive){
-                bool stand=show&&fleet.car10Level<0;
+                bool stand=show&&fleet.car10Level<0
+                    &&Inside(standPlanes344,GarageCenter.x,-18.2f,-GarageCenter.y,deckCars316.root.activeSelf?49f:43f);
                 if(deckCars316.root.activeSelf!=stand)deckCars316.root.SetActive(stand);
                 if(!show)return;
                 int start=fleet.car10Level>=0?0:deckCars316.Made;

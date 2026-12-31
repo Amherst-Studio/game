@@ -545,6 +545,8 @@ namespace Amherst {
             // without MaterialPropertyBlock or per-car material copies.
             readonly Dictionary<int,Material> standBodyMat316=new Dictionary<int,Material>(128);
             readonly Dictionary<int,Material[]> standShellMats316=new Dictionary<int,Material[]>(128);
+            readonly Material[] standTrimMat344=new Material[Shapes];
+            readonly Material[] standCabinMat344=new Material[3];
             readonly Material[] standWheelMat316=new Material[Shapes];
             readonly Material[] standGlassMat316=new Material[Shapes];
             static readonly List<Renderer> standLodA316=new List<Renderer>(8),standLodB316=new List<Renderer>(8),
@@ -558,10 +560,24 @@ namespace Amherst {
                 mat.SetVector(Paint133.State,new Vector4(.19f,.5f,Paint133.Cowl[id],0));
                 return standBodyMat316[key]=mat;
             }
+            // Separate trim and cabin copies keep standing cars isolated from instanced and open-door draws.
+            Material StandTrimMat344(int id){
+                var mat=standTrimMat344[id];
+                if(mat)return mat;
+                mat=Keep(new Material(trims[0]){enableInstancing=true});
+                mat.SetVector(Paint133.Shape,Paint133.Dimensions(id));
+                mat.SetVector(Paint133.State,new Vector4(.19f,.5f,Paint133.Cowl[id],0));
+                return standTrimMat344[id]=mat;
+            }
+            Material StandCabinMat344(int fabric){
+                var mat=standCabinMat344[fabric];
+                if(mat)return mat;
+                return standCabinMat344[fabric]=Keep(new Material(upholstery64[fabric]){enableInstancing=true});
+            }
             Material[] StandShellMats316(int id,int finish){
                 int key=(id<<16)|finish;
                 if(standShellMats316.TryGetValue(key,out var mats))return mats;
-                return standShellMats316[key]=new[]{StandBodyMat316(id,finish),trims[0]};
+                return standShellMats316[key]=new[]{StandBodyMat316(id,finish),StandTrimMat344(id)};
             }
             Material StandWheelMat316(int id){
                 var mat=standWheelMat316[id];
@@ -604,7 +620,8 @@ namespace Amherst {
             // Build one standing parked car with shared meshes, shared materials and a LODGroup matching today's distances.
             public GameObject StandCar316(Transform home,int id,in Matrix4x4 pose,int color){
                 float adjust=Mathf.Repeat(color*3.73f,8);
-                return StandCar316(home,id,in pose,color,34+adjust,89+adjust,520);
+                // Drop wheels and glass past 250 m on street, map, curb and garage cars just like lot cars.
+                return StandCar316(home,id,in pose,color,34+adjust,89+adjust,520,250f);
             }
             public GameObject StandCar316(Transform home,int id,in Matrix4x4 pose,int color,
                 float closeTo,float midTo,float farTo,float wheelFarTo=0){
@@ -643,7 +660,7 @@ namespace Amherst {
                 standLodD316.Add(shell2);standLodE316.Add(shell2);
                 if(HasGlass316(q2.windows)){
                     var g2=CarChild316(root,"Glass2",q2.windows,glassMat,ShadowCastingMode.Off,Vector3.zero,Quaternion.identity,Vector3.one);
-                    standLodD316.Add(g2);standLodE316.Add(g2);
+                    standLodD316.Add(g2);
                 }
 
                 for(int w=0;w<4;w++){
@@ -652,7 +669,8 @@ namespace Amherst {
                     var turn=right?Quaternion.identity:Quaternion.Euler(0,180,0);
                     var w0=CarChild316(root,"Wheel0",q0.tire,wheelMat,ShadowCastingMode.On,center,turn,Vector3.one);
                     standLodA316.Add(w0);standLodB316.Add(w0);
-                    standLodC316.Add(CarChild316(root,"Wheel1",q1.tire,wheelMat,ShadowCastingMode.On,center,turn,Vector3.one));
+                    // Only the shell casts shadows at LOD1; contact shade and shell cover wheel shadows at mid range.
+                    standLodC316.Add(CarChild316(root,"Wheel1",q1.tire,wheelMat,ShadowCastingMode.Off,center,turn,Vector3.one));
                     standLodD316.Add(CarChild316(root,"Wheel2",q2.tire,wheelMat,ShadowCastingMode.Off,center,turn,Vector3.one));
                 }
 
@@ -662,7 +680,7 @@ namespace Amherst {
                 if(hasCabin){
                     int key128=Homecoming.Cars128Park(new Vector2(pose.m03,-pose.m23));
                     int fabric=(int)((Cars128Kit.Style(key128)>>12)%3);
-                    standLodA316.Add(CarChild316(root,"Cabin",cabinMesh,upholstery64[fabric],ShadowCastingMode.Off,Vector3.zero,Quaternion.identity,Vector3.one));
+                    standLodA316.Add(CarChild316(root,"Cabin",cabinMesh,StandCabinMat344(fabric),ShadowCastingMode.Off,Vector3.zero,Quaternion.identity,Vector3.one));
                 }
 
                 var group=shell0.gameObject.AddComponent<LODGroup>();
@@ -751,7 +769,7 @@ namespace Amherst {
             public Matrix4x4 pose;
             public Vector3 pos;
             public byte flatMask316;
-            public bool dynamic316,alwaysDynamic316,shown316;
+            public bool dynamic316,alwaysDynamic316,shown316,culled344;
             public int serial316;
         }
         struct KerbShown316 {
@@ -788,7 +806,9 @@ namespace Amherst {
                 var c=cars[i];
                 if(c.alwaysDynamic316)return null;
                 var go=fleet.StandCar316(home,c.type,c.pose,c.paint);
-                if(go&&(c.dynamic316||c.flatMask316!=0||fleet.car10Level>=0))go.SetActive(false);
+                bool inView=StandInView344(c.pos,false);
+                if(!inView){c.culled344=true;cars[i]=c;}
+                if(go&&(!inView||c.dynamic316||c.flatMask316!=0||fleet.car10Level>=0))go.SetActive(false);
                 return go;
             });
         }
@@ -824,15 +844,16 @@ namespace Amherst {
             var part=block.fleet316;
             var cars=block.fleetCars316;
             if(part==null||cars==null)return;
+            if(part.Alive&&!part.root.activeSelf)part.root.SetActive(true);
             int made=part.Made,count=cars.Count;
             // Cars not yet built by Solid18 fall back to instanced drawing so nothing pops in late.
             for(int i=made;i<count;i++){
                 var c=cars[i];
                 fleet.Add(c.type,c.pose,c.paint,false,false,0,eye,planes,flat:c.flatMask316);
             }
+            if(made==0)return;
             bool checkTrim=block.bounds.SqrDistance(eye)<48f*48f;
             bool checkState=forceDynamic||hasWrecks||hasOpen||block.fleetDynamic316>0;
-            if(!checkTrim&&!checkState)return;
             var game=Homecoming.Game;
             for(int i=0;i<made;i++){
                 var c=cars[i];
@@ -840,16 +861,19 @@ namespace Amherst {
                     fleet.Add(c.type,c.pose,c.paint,false,false,0,eye,planes,flat:c.flatMask316);
                     continue;
                 }
-                bool wantDynamic=forceDynamic||c.flatMask316!=0
+                bool wantDynamic=checkState&&(forceDynamic||c.flatMask316!=0
                     ||(hasWrecks&&game.Wreck31Finish(c.pos)!=null)
-                    ||(hasOpen&&OpenAt52(c.pos)!=null);
-                if(wantDynamic!=c.dynamic316){
-                    c.dynamic316=wantDynamic;cars[i]=c;
-                    block.fleetDynamic316+=wantDynamic?1:-1;
-                    var go=part[i];if(go)go.SetActive(!wantDynamic);
+                    ||(hasOpen&&OpenAt52(c.pos)!=null));
+                bool wantCulled=!wantDynamic&&!StandInView344(c.pos,c.culled344);
+                if(wantDynamic!=c.dynamic316||wantCulled!=c.culled344){
+                    if(wantDynamic!=c.dynamic316)block.fleetDynamic316+=wantDynamic?1:-1;
+                    c.dynamic316=wantDynamic;c.culled344=wantCulled;cars[i]=c;
+                    var go=part[i];
+                    bool show=!wantDynamic&&!wantCulled;
+                    if(go&&go.activeSelf!=show)go.SetActive(show);
                 }
                 if(wantDynamic)fleet.Add(c.type,c.pose,c.paint,false,false,0,eye,planes,flat:c.flatMask316);
-                else if(checkTrim)fleet.StandTrim316(c.type,c.pose,c.pos,eye,planes);
+                else if(checkTrim&&!wantCulled)fleet.StandTrim316(c.type,c.pose,c.pos,eye,planes);
             }
         }
 
@@ -898,11 +922,13 @@ namespace Amherst {
                 c.serial316=kerbSerial316;
                 if(!c.shown316){
                     c.shown316=true;
+                    // Let DrawKerb316 activate with the final frustum so off-screen kerb cars never flash active.
+                    c.culled344=true;
                     kerbShown316.Add(new KerbShown316{block=b,index=i});
                 }
                 cars[i]=c;
                 var go=b.kerb316[i];
-                if(go&&!c.dynamic316&&!go.activeSelf)go.SetActive(true);
+                if(go&&!c.dynamic316&&!c.culled344&&!go.activeSelf)go.SetActive(true);
                 return true;
             }
             return false;
@@ -919,7 +945,7 @@ namespace Amherst {
                 var c=cars[entry.index];
                 if(c.serial316==kerbSerial316)continue;
                 if(c.dynamic316){c.dynamic316=false;kerbDynamicCount316--;}
-                c.shown316=false;cars[entry.index]=c;
+                c.shown316=false;c.culled344=false;cars[entry.index]=c;
                 if(b.kerb316!=null&&entry.index<b.kerb316.Made){
                     var go=b.kerb316[entry.index];if(go&&go.activeSelf)go.SetActive(false);
                 }
@@ -932,7 +958,7 @@ namespace Amherst {
                 var b=entry.block;
                 if(b.kerbCars316==null||entry.index>=b.kerbCars316.Count)continue;
                 var c=b.kerbCars316[entry.index];
-                c.shown316=false;c.dynamic316=false;b.kerbCars316[entry.index]=c;
+                c.shown316=false;c.dynamic316=false;c.culled344=false;b.kerbCars316[entry.index]=c;
                 if(b.kerb316!=null&&entry.index<b.kerb316.Made){
                     var go=b.kerb316[entry.index];if(go&&go.activeSelf)go.SetActive(false);
                 }
@@ -978,7 +1004,7 @@ namespace Amherst {
                 if(cars[i].key316!=key)continue;
                 var c=cars[i];
                 if(c.dynamic316){c.dynamic316=false;kerbDynamicCount316--;}
-                c.shown316=false;c.serial316=0;cars[i]=c;
+                c.shown316=false;c.serial316=0;c.culled344=false;cars[i]=c;
                 if(i<b.kerb316.Made){var go=b.kerb316[i];if(go&&go.activeSelf)go.SetActive(false);}
                 for(int j=kerbShown316.Count-1;j>=0;j--)
                     if(kerbShown316[j].block==b&&kerbShown316[j].index==i){
@@ -1017,22 +1043,84 @@ namespace Amherst {
                 var part=b.kerb316;
                 if(cars==null||part==null||entry.index>=cars.Count||entry.index>=part.Made)continue;
                 var c=cars[entry.index];
-                if(checkState){
-                    bool wantDynamic=forceDynamic||c.flatMask316!=0
-                        ||(hasWrecks&&game.Wreck31Finish(c.pos)!=null)
-                        ||(hasOpen&&OpenAt52(c.pos)!=null);
-                    if(wantDynamic!=c.dynamic316){
-                        c.dynamic316=wantDynamic;cars[entry.index]=c;
-                        kerbDynamicCount316+=wantDynamic?1:-1;
-                        var go=part[entry.index];if(go)go.SetActive(!wantDynamic);
-                    }
-                    if(wantDynamic){
-                        fleet.Add(c.type,c.pose,c.paint,false,false,0,eye,planes,flat:c.flatMask316);
-                        continue;
-                    }
+                bool wantDynamic=checkState&&(forceDynamic||c.flatMask316!=0
+                    ||(hasWrecks&&game.Wreck31Finish(c.pos)!=null)
+                    ||(hasOpen&&OpenAt52(c.pos)!=null));
+                bool wantCulled=!wantDynamic&&!StandInView344(c.pos,c.culled344);
+                if(wantDynamic!=c.dynamic316||wantCulled!=c.culled344){
+                    if(wantDynamic!=c.dynamic316)kerbDynamicCount316+=wantDynamic?1:-1;
+                    c.dynamic316=wantDynamic;c.culled344=wantCulled;cars[entry.index]=c;
+                    var go=part[entry.index];
+                    bool show=!wantDynamic&&!wantCulled;
+                    if(go&&go.activeSelf!=show)go.SetActive(show);
                 }
-                if((c.pos-eye).sqrMagnitude<48f*48f)fleet.StandTrim316(c.type,c.pose,c.pos,eye,planes);
+                if(wantDynamic){
+                    fleet.Add(c.type,c.pose,c.paint,false,false,0,eye,planes,flat:c.flatMask316);
+                    continue;
+                }
+                if(!wantCulled&&(c.pos-eye).sqrMagnitude<48f*48f)fleet.StandTrim316(c.type,c.pose,c.pos,eye,planes);
             }
         }
+#if AMHERST_TESTS
+        // Count standing cars and active LOD triangles on the requested timing frame only.
+        internal void LogStand344(Camera cam){
+            if(!cam)return;
+            var eye=cam.transform.position;
+            float fovScale=QualitySettings.lodBias/(2f*Mathf.Tan(cam.fieldOfView*.5f*Mathf.Deg2Rad));
+            int cars=0,renderers=0,casting=0,lod0=0,lod1=0,lod2=0,farWheels=0;
+            long triangles=0;
+            void CountPart(Solid18.Part part){
+                if(part==null||!part.Alive||!part.root.activeInHierarchy)return;
+                int made=part.Made;
+                for(int i=0;i<made;i++){
+                    var go=part[i];
+                    if(!go||!go.activeInHierarchy)continue;
+                    cars++;
+                    var group=go.TryGetComponent<LODGroup>(out var g)?g:go.GetComponentInChildren<LODGroup>(false);
+                    if(!group)continue;
+                    var t=group.transform;
+                    var s=t.lossyScale;
+                    float maxScale=Mathf.Max(1e-4f,Mathf.Max(Mathf.Abs(s.x),Mathf.Max(Mathf.Abs(s.y),Mathf.Abs(s.z))));
+                    float dist=Mathf.Max(1e-4f,Vector3.Distance(eye,t.TransformPoint(group.localReferencePoint)));
+                    float h=group.size*maxScale*fovScale/dist;
+                    var lods=group.GetLODs();
+                    int chosen=-1;
+                    for(int k=0;k<lods.Length;k++)if(h>=lods[k].screenRelativeTransitionHeight){chosen=k;break;}
+                    if(chosen<0)continue;
+                    var list=lods[chosen].renderers;
+                    if(list==null)continue;
+                    int tier=-1;
+                    for(int r=0;r<list.Length;r++){
+                        var mr=list[r];
+                        if(!mr||!mr.enabled)continue;
+                        renderers++;
+                        if(mr.shadowCastingMode!=ShadowCastingMode.Off)casting++;
+                        string n=mr.name;
+                        if(tier<0){
+                            if(n=="Car")tier=0;
+                            else if(n=="Shell1")tier=1;
+                            else if(n=="Shell2")tier=2;
+                        }
+                        if(n=="Wheel2")farWheels++;
+                        if(mr.TryGetComponent<MeshFilter>(out var mf)&&mf.sharedMesh){
+                            var mesh=mf.sharedMesh;
+                            for(int sub=0;sub<mesh.subMeshCount;sub++)triangles+=mesh.GetIndexCount(sub)/3;
+                        }
+                    }
+                    if(tier==0)lod0++;
+                    else if(tier==1)lod1++;
+                    else if(tier==2)lod2++;
+                }
+            }
+            foreach(var b in active.Values){
+                CountPart(b.fleet316);
+                CountPart(b.kerb316);
+            }
+            if(lots10!=null)foreach(var tile in lots10.built.Values)CountPart(tile.cars316);
+            CountPart(deckCars316);
+            Debug.Log(FormattableString.Invariant(
+                $"AMHERST stand344 cars={cars} renderers={renderers} casting={casting} lod0={lod0} lod1={lod1} lod2={lod2} farWheels={farWheels} triangles={triangles}"));
+        }
+#endif
     }
 }

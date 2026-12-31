@@ -1228,6 +1228,8 @@ namespace Amherst
         readonly Vector4[] canopyPlanes=new Vector4[6];
         readonly Vector4[] shadePlanes=new Vector4[6];
         readonly Vector4[] objectPlanes=new Vector4[6];
+        readonly Vector4[] standPlanes344=new Vector4[6];
+        bool standPlanes344Ready;
         Bounds[] localBoxes;
         void PrepareGrove(){
             // The late afternoon sun can project a shadow far in front
@@ -1236,6 +1238,8 @@ namespace Amherst
             var sun=RenderSettings.sun;
             var ray=sun==null?Vector3.down:sun.transform.forward;
             var sweep=ray*(45f/Mathf.Max(.1f,-ray.y));
+            // Sweep only car height so nearby off-screen casters keep their shadow without keeping cars far behind the camera.
+            var carSweep=sun==null||sun.shadows==LightShadows.None||ray.y>=-.05f?Vector3.zero:ray*(3.2f/Mathf.Max(.15f,-ray.y));
             Flora13Clear();
             for(int i=0;i<6;i++){
                 Vector3 v=planes[i].normal;
@@ -1244,8 +1248,14 @@ namespace Amherst
                 float cast=Mathf.Max(0,Vector3.Dot(v,sweep))+2;
                 shadePlanes[i]=new Vector4(v.x,v.y,v.z,w+cast);
                 objectPlanes[i]=new Vector4(v.x,v.y,v.z,planes[i].distance+cast);
+                float carCast=Mathf.Max(0,Vector3.Dot(v,carSweep))+4.2f;
+                standPlanes344[i]=new Vector4(v.x,v.y,v.z,planes[i].distance+carCast);
             }
+            standPlanes344Ready=true;
         }
+        // Hysteresis keeps standing cars near the frustum edge from toggling as the camera sways.
+        bool StandInView344(Vector3 pos,bool wasCulled)=>
+            !standPlanes344Ready||Inside(standPlanes344,pos.x,pos.y+.85f,pos.z,wasCulled?1.5f:7.5f);
         static bool Inside(Vector4[] clip,float x,float y,float z,float radius=0){
             for(int i=0;i<6;i++){
                 ref var p=ref clip[i];
@@ -1333,7 +1343,12 @@ namespace Amherst
             bool hasOpen316=Player18.on||peers52.Count>0;
             Lots10Draw(eye);Load13.Next(Load13.DrawLots,ref t21);
             foreach(var kv in active){
-                if(!GeometryUtility.TestPlanesAABB(planes,kv.Value.bounds))continue;
+                if(!GeometryUtility.TestPlanesAABB(planes,kv.Value.bounds)){
+                    // Deactivate standing map cars in off-screen blocks so they cannot cast into shadow cascades.
+                    if(kv.Value.fleet316!=null&&kv.Value.fleet316.Alive&&kv.Value.fleet316.root.activeSelf)
+                        kv.Value.fleet316.root.SetActive(false);
+                    continue;
+                }
                 if(!jobs21&&!testHideTrees)GatherGrove(kv.Value.grove,eye);Load13.Next(Load13.DrawGrove,ref t21);
                 foreach(var post in kv.Value.indicators)DrawWalk(post);
                 Load13.Next(Load13.DrawWayside,ref t21);
@@ -1414,7 +1429,7 @@ namespace Amherst
             foreach(var mesh in strollMeshes)Destroy(mesh);
             foreach(var mesh in eastPaving)if(mesh)Destroy(mesh);
             Destroy(hearthGlass);ReleaseSiding();
-            Destroy(enamel);Destroy(swatches);Destroy(walls);kerbShown316.Clear();lots10Active316.Clear();lots10Trim316.Clear();fleet?.Release();
+            Destroy(enamel);Destroy(swatches);Destroy(walls);kerbShown316.Clear();lots10Active316.Clear();lots10Trim316.Clear();lots10Tiles344.Clear();fleet?.Release();
         }
     }
 }

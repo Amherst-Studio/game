@@ -21,6 +21,9 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         readonly List<float> gfx15Frame=new List<float>(16384),gfx15Cpu=new List<float>(16384),gfx15Gpu=new List<float>(16384),gfx15Thread=new List<float>(16384);
+        int stand344Frame;
+        // -stand344 lists the standing cars now and then. It allocates, so never in a timed run.
+        static readonly bool stand344=Array.IndexOf(Environment.GetCommandLineArgs(),"-stand344")>=0;
         void Gfx15Uncap(){QualitySettings.vSyncCount=0;Application.targetFrameRate=-1;}
         void Gfx15Target(){
             var size=(Gfx15Word("-gfxSize")??"2560x1440").Split('x');
@@ -120,6 +123,7 @@ namespace Amherst
         void Gfx15Sample(Measure33 counters=null){
             if(counters!=null&&gfx15Frame.Count==gfx15Frame.Capacity)throw new InvalidOperationException("Frame sample buffer full");
             if(Time.unscaledDeltaTime<=0)return;
+            if(stand344&&++stand344Frame>=300){stand344Frame=0;town?.LogStand344(lens);}
             counters?.Sample();
             gfx15Frame.Add(Time.unscaledDeltaTime*1000);
             FrameTimingManager.CaptureFrameTimings();

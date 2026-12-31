@@ -29,7 +29,7 @@ namespace Amherst
             public Matrix4x4[] wheels;
             public GameObject stand316;
             public byte flatMask316;
-            public bool flat316,dynamic316;
+            public bool flat316,dynamic316,culled344;
         }
         public sealed class Tile{
             public Vector2Int key;
@@ -37,6 +37,7 @@ namespace Amherst
             public bool full;           // far tiles carry cars, poles and plain island slabs only
             public GameObject root;     // its renderers; Unity's LODGroup shows them by distance
             public Solid18.Part cars316;
+            public int culled344;
             public Mesh paint,detail,poles,slab,soil,turf;
             public float paintFar;
             public readonly List<Car> cars=new List<Car>();
@@ -349,6 +350,7 @@ namespace Amherst
         readonly List<Matrix4x4> lots10Contact=new List<Matrix4x4>(256);
         internal readonly List<Lots10.Car> lots10Near=new List<Lots10.Car>(256);
         readonly List<Lots10.Car> lots10Active316=new List<Lots10.Car>(512),lots10Trim316=new List<Lots10.Car>(128);
+        readonly List<Lots10.Tile> lots10Tiles344=new List<Lots10.Tile>(32);
         int lots10Pending316,lots10Dynamic316;
         Vector2 lots10From=new Vector2(1e9f,1e9f),lots10Seen=new Vector2(1e9f,1e9f);
         float lots10Share=-1,lots10Hour=-99,lots10Sweep;
@@ -389,11 +391,13 @@ namespace Amherst
             if(!car.dynamic316){car.dynamic316=true;lots10Dynamic316++;}
             if(car.stand316&&car.stand316.activeSelf)car.stand316.SetActive(false);
         }
-        void Lots10SyncCar316(Lots10.Car car){
+        void Lots10SyncCar316(Lots10.Car car,bool inRange){
             if(car==null||!car.stand316)return;
-            bool show=!car.gone&&!car.flat316&&!car.dynamic316&&car.roll<=lots10Share&&fleet.car10Level<0;
+            bool show=inRange&&!car.gone&&!car.flat316&&!car.dynamic316&&!car.culled344&&car.roll<=lots10Share&&fleet.car10Level<0;
             if(car.stand316.activeSelf!=show)car.stand316.SetActive(show);
         }
+        void Lots10SyncCar316(Lots10.Car car)=>
+            Lots10SyncCar316(car,car!=null&&(car.map-lots10From).sqrMagnitude<=car.far*car.far);
         internal Lots10 RareLots78=>Lots10Data();
         Lots10 Lots10Data(){
             if(!lots10Tried){
@@ -636,30 +640,41 @@ namespace Amherst
         void Lots10Gather(Vector2 eye){
             long began=Stopwatch.GetTimestamp();
             lots10Near.Clear();lots10Contact.Clear();lots10Far=0;lots10FarCars.Clear();
-            lots10Active316.Clear();lots10Trim316.Clear();lots10Pending316=0;lots10Dynamic316=0;
+            lots10Active316.Clear();lots10Trim316.Clear();lots10Tiles344.Clear();lots10Pending316=0;lots10Dynamic316=0;
             bool stand=Solid18.New;
             if(!stand)foreach(var b in lots10Batches){foreach(var list in b.paint.Values)list.Clear();b.panes.Clear();b.wheels.Clear();}
-            var centre=Lots10.At(eye);
-            int reach=Mathf.CeilToInt(Lots10.CarFar/Lots10.Span);
-            for(int i=-reach;i<=reach;i++)for(int j=-reach;j<=reach;j++){
-                if(!lots10.built.TryGetValue(centre+new Vector2Int(i,j),out var tile))continue;
-                if(stand&&tile.cars.Count>0&&tile.cars316==null&&tile.root!=null){
-                    var list=tile.cars;
-                    tile.cars316=Solid18.Load(tile.root.transform,"Lot cars",list.Count,(home,idx)=>{
-                        var c=list[idx];
-                        if(c.gone)return null;
-                        var go=fleet.StandCar316(home,c.type,c.pose,c.paint,Lots10.CarNear,Lots10.CarMiddle,c.far,250f);
-                        c.stand316=go;
-                        bool show=!c.gone&&!c.flat316&&!c.dynamic316&&c.roll<=lots10Share&&fleet.car10Level<0;
-                        if(go&&!show)go.SetActive(false);
-                        return go;
-                    });
+            const float tileCut=(Lots10.CarFar+34f)*(Lots10.CarFar+34f);
+            foreach(var tile in lots10.built.Values){
+                if(tile.cars.Count==0)continue;
+                float tdx=tile.centre.x-eye.x,tdy=-tile.centre.z-eye.y;
+                if(tdx*tdx+tdy*tdy>tileCut){
+                    // Disable lot car roots once the whole tile is past CarFar so cars do not stay active until sweep.
+                    if(stand&&tile.cars316!=null&&tile.cars316.Alive&&tile.cars316.root.activeSelf)
+                        tile.cars316.root.SetActive(false);
+                    continue;
+                }
+                if(stand){
+                    lots10Tiles344.Add(tile);
+                    if(tile.cars316==null&&tile.root!=null){
+                        var list=tile.cars;
+                        tile.cars316=Solid18.Load(tile.root.transform,"Lot cars",list.Count,(home,idx)=>{
+                            var c=list[idx];
+                            if(c.gone)return null;
+                            var go=fleet.StandCar316(home,c.type,c.pose,c.paint,Lots10.CarNear,Lots10.CarMiddle,c.far,250f);
+                            c.stand316=go;
+                            c.culled344=false;
+                            bool show=!c.gone&&!c.flat316&&!c.dynamic316&&c.roll<=lots10Share&&fleet.car10Level<0
+                                &&(c.map-lots10From).sqrMagnitude<=c.far*c.far;
+                            if(go&&!show)go.SetActive(false);
+                            return go;
+                        });
+                    }
                 }
                 foreach(var car in tile.cars){
-                    if(stand)Lots10SyncCar316(car);
-                    if(car.gone||car.roll>lots10Share)continue;
                     float d=(car.map-eye).sqrMagnitude;
-                    if(d>car.far*car.far)continue;
+                    bool inRange=d<=car.far*car.far;
+                    if(stand)Lots10SyncCar316(car,inRange);
+                    if(!inRange||car.gone||car.roll>lots10Share)continue;
                     if(stand){
                         if(d<Lots10.CarNear*Lots10.CarNear)lots10Near.Add(car);
                         else lots10Far++;
@@ -753,15 +768,37 @@ namespace Amherst
                         if(wantDynamic!=car.dynamic316){
                             car.dynamic316=wantDynamic;
                             lots10Dynamic316+=wantDynamic?1:-1;
-                            car.stand316.SetActive(!wantDynamic);
+                            Lots10SyncCar316(car);
                         }
                         if(wantDynamic)fleet.Add(car.type,car.pose,car.paint,false,false,0,eye,planes,flat:car.flatMask316);
                     }
                     lots10Pending316=stillPending;
                 }
+                // Cull off-screen lot tiles and nearby behind-camera casters so they stay out of shadow cascades.
+                for(int t=0;t<lots10Tiles344.Count;t++){
+                    var tile=lots10Tiles344[t];
+                    var part=tile.cars316;
+                    if(part==null||!part.Alive)continue;
+                    bool tileInView=Inside(standPlanes344,tile.centre.x,tile.centre.y,tile.centre.z,part.root.activeSelf?44f:38f);
+                    if(part.root.activeSelf!=tileInView)part.root.SetActive(tileInView);
+                    if(!tileInView)continue;
+                    bool nearTile=(tile.centre-eye).sqrMagnitude<105f*105f;
+                    if(!nearTile&&tile.culled344==0)continue;
+                    int culledCount=0;
+                    for(int c=0;c<tile.cars.Count;c++){
+                        var car=tile.cars[c];
+                        if(!car.stand316)continue;
+                        bool wantCulled=nearTile&&!car.dynamic316&&!StandInView344(car.pose.GetPosition(),car.culled344);
+                        if(wantCulled)culledCount++;
+                        if(wantCulled==car.culled344)continue;
+                        car.culled344=wantCulled;
+                        Lots10SyncCar316(car);
+                    }
+                    tile.culled344=culledCount;
+                }
                 for(int k=0;k<lots10Trim316.Count;k++){
                     var car=lots10Trim316[k];
-                    if(!car.gone&&car.stand316&&!car.dynamic316)
+                    if(!car.gone&&car.stand316&&!car.dynamic316&&!car.culled344)
                         fleet.StandTrim316(car.type,car.pose,car.pose.GetPosition(),eye,planes,car.wheels);
                 }
                 lots10Shown=lots10Far;
@@ -796,10 +833,10 @@ namespace Amherst
                     float sqr=dx*dx+dz*dz;
                     if(sqr>Lots10.Keep*Lots10.Keep){drop=tile;break;}
                     if(tile.cars316!=null&&sqr>560f*560f){
-                        tile.cars316.Release();tile.cars316=null;
+                        tile.cars316.Release();tile.cars316=null;tile.culled344=0;
                         foreach(var c in tile.cars){
                             if(c.dynamic316)lots10Dynamic316=Math.Max(0,lots10Dynamic316-1);
-                            c.stand316=null;c.dynamic316=false;
+                            c.stand316=null;c.dynamic316=false;c.culled344=false;
                         }
                     }
                 }
