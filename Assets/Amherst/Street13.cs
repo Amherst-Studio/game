@@ -247,7 +247,7 @@ namespace Amherst
             if(street13Health<before&&!coop16ServerOn)
                 Coop29Felt(new Coop29Hurt{amount=amount,yaw=bearing,by=255,seat=Coop16Me,how=how76});
         }
-        bool Street13Hit36=>Move10Active&&hit132Mine!=null&&hit132Mine.age<.26f&&hit132Mine.Weight134Wound;
+        bool Street13Hit36=>Move10Active&&hit132Mine!=null&&hit132Mine.age<.26f&&hit132Mine.Move277Wound;
         void Street13Damage(float dt){
             // Hard crashes, at the wheel.
             if(Crash8On){

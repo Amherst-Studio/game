@@ -113,7 +113,11 @@ namespace Amherst
         public Folk9Body(Folk9Library library,int gender,Transform body,Dictionary<string,Transform> named){
             this.gender=gender;
             rig=body.GetComponentInChildren<People20Rig>(true);
-            joints=new Transform[named.Count];named.Values.CopyTo(joints,0);
+            // Include intermediate spine and neck joints lost by the short name map.
+            var chain=new HashSet<Transform>();
+            foreach(var bone in named.Values)
+                for(var t=bone;t&&t!=body&&chain.Add(t);t=t.parent){}
+            joints=new Transform[chain.Count];chain.CopyTo(joints);
             pelvis=named["Bip01 Pelvis"];
             ratio=Mathf.Clamp(rig.animator.avatar.isHuman?rig.animator.humanScale/library.source.humanScale:1,.8f,1.2f)*Stature27.Worn(rig);
         }
@@ -226,7 +230,7 @@ namespace Amherst
         }
         // metres: distance covered this frame; size: body hip ratio times scale; own: a clip of their own, for the hurt.
         // Returns the metres in a stride of this body now.
-        public float Step(Folk9Library.Set set,Folk9Clip own,float actual,float metres,float size,float dt){
+        public float Step(Folk9Library.Set set,Folk9Clip own,float actual,float metres,float size,float dt,float cycle277=0){
             speed=Mathf.MoveTowards(speed,actual,dt*7);
             // The body moves off at once, so the legs must be quick to follow.
             move=Mathf.MoveTowards(move,Mathf.Clamp01(actual/.45f),dt*(actual>.05f?9f:3.2f));
@@ -245,7 +249,7 @@ namespace Amherst
             }
             for(int i=0;i<gaits.Length;i++)mix[i]/=sum;
             cycle=own!=null?own.cycle:cycle/sum;
-            cycle=Mathf.Max(.3f,cycle*size);
+            cycle=Mathf.Max(.3f,own==null&&cycle277>0?cycle277:cycle*size);
             if(metres>0)phase=Mathf.Repeat(phase+metres/cycle,60);
             anim128Lead=own??gaits[lead];
             if(move<.35f&&actual<.3f)contact=3;
@@ -312,20 +316,6 @@ namespace Amherst
         Vector3 anchor,offset,from,ankleWas,toeWas;   // the last two: where both were put last time
         float anim128Yaw,anim128Twist,anim128Lip;
         internal Vector3 Step131Ankle=>ankleWas;
-        internal Vector3 Weight134Toe=>toeWas;
-        internal void Weight134Contact(in Weight134Shoe shoe,float y){
-            // Keep the contact read by steps, sound and the slip meter identical to the visible shoe.
-            locked=shoe.Planted&&!shoe.Slipping;
-            heel=!shoe.Toe;
-            air=locked?0:1;
-            step=shoe.Planted?0:Mathf.Clamp(shoe.Swing,.001f,.999f);
-            lift=shoe.Arc;
-            anim124Height=y;
-            anim124Placed=true;
-            anim128Loaded=false;
-            anim124Rate=turn=0;
-            offset=default;
-        }
         internal Quaternion Step131Rotation {get;set;}
         internal Quaternion Foot124Turn(Quaternion target,float dt,float degrees=690){
             // A pivot can unwind in the same direction as the incoming stride.

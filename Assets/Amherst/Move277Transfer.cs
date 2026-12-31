@@ -6,7 +6,7 @@ namespace Amherst
     {
         // A parent change can move a hand without rotating any of the arm bones.
         // Save the full chain, including the intermediate spine and finger joints.
-        sealed class Weight134Transfer
+        sealed class Move277Transfer
         {
             struct Joint
             {
@@ -26,7 +26,7 @@ namespace Amherst
             Quaternion facing;
             bool pending;
 
-            internal Weight134Transfer(CastRig rig){
+            internal Move277Transfer(CastRig rig){
                 root=rig.body;
                 ends=new[]{rig.left.wrist,rig.right.wrist,rig.left.toe,rig.right.toe};
                 int capacity=0;
