@@ -7,7 +7,7 @@ namespace Amherst {
     // 2025 library photo survey (plates 16, 24-26). The public road ends
     // at the sidewalk. Retain the original height grid and its collider.
     internal static partial class BackLane {
-        internal static bool Tile(Vector2 origin)=>origin.x>=-576&&origin.x<=-288&&origin.y>=1296&&origin.y<=1728;
+        internal static bool Tile(Vector2 origin)=>origin.x>=-720&&origin.x<=-288&&origin.y>=1296&&origin.y<=1728;
 
         // Append after decoding. Existing car IDs and all occupancy,
         // interaction, collision and streaming rules stay with Lots10.
