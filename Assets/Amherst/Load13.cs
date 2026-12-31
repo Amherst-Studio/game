@@ -54,8 +54,8 @@ namespace Amherst {
             Flight301Solid=189,Flight301Take=190,Flight301Beds=191,Flight301Fronts=192,
             Flight301Walks=193,Flight301Park=194,Flight301Lots=195,Flight301Gather=196,
             Flight301Litter=197,Flight301Cover=198,Flight301Routine=199,Flight301Outfits=200,
-            Begin312=201,Input312=202,Advance312=203,Menus312=204,Track312=205,Survey312=206,
-            Clear312=207,Trace312=208,Stream312=209,Sites312=210,Spawn312=211,Publish312=212,Place312=213,Count=214;
+            Begin312=201,Input312=202,Advance312=203,Menus312=204,Track312=205,Survey312=206,Props325=207,
+            Clear312=208,Trace312=209,Stream312=210,Sites312=211,Spawn312=212,Publish312=213,Place312=214,Count=215;
 #else
             Count=181;
 #endif
@@ -88,7 +88,7 @@ namespace Amherst {
             "Step162Aprons-scan","Switch30Run-MoveNext",
             "flight-solid","nature-take","nature-beds","yard-fronts","yard-walks","folk-park","lots-stream","lots-gather",
             "nature-litter","nature-cover","folk-routine","folk-outfits",
-            "controls-begin","switch-input","switch-advance","menus-input","track-traffic","flight-road-survey",
+            "controls-begin","switch-input","switch-advance","menus-input","track-traffic","flight-road-survey","flight-props",
             "traffic-clear","traffic-trace","traffic-stream-fill","traffic-sites","traffic-spawn","traffic-publish","traffic-place"
 #endif
         };
@@ -99,7 +99,7 @@ namespace Amherst {
             if(k==FlightArrive||k==FlightReset)return 0;
             if(k==Input312)ms-=parts[offset+FlightStart];
             if(k==Advance312){
-                ms-=parts[offset+FlightArrive]+parts[offset+Flight301Solid]+parts[offset+Survey312];
+                ms-=parts[offset+FlightArrive]+parts[offset+Flight301Solid]+parts[offset+Survey312]+parts[offset+Props325];
                 if(parts[offset+FlightStart]==0)ms-=parts[offset+FlightFloor];
             }
             if(k==ResetTraffic44)

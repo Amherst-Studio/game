@@ -173,7 +173,7 @@ namespace Amherst {
             }
         }
         void ReleaseStream(){
-            if(flight259Points.IsCreated)flight259Points.Dispose();
+            Flight259Release();
             Intro32Release();
             foreach(var item in u2Pending)item.job.Complete();
             u2Pending.Clear();

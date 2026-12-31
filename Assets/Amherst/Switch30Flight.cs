@@ -24,10 +24,23 @@ namespace Amherst {
         // The valley mesh leaves a hole where the live cells belong, and a flight moves the cells. Until the ring
         // stands again, a coarse ground 3 m under the real one lies along the whole way, so no cell shows without.
         const float Switch30Step=24,Switch30Half=816;
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+        struct Flight259Vertex {
+            public Vector3 point,normal;
+            public Vector2 uv;
+        }
+        static readonly VertexAttributeDescriptor[] flight259Layout={
+            new VertexAttributeDescriptor(VertexAttribute.Position,VertexAttributeFormat.Float32,3),
+            new VertexAttributeDescriptor(VertexAttribute.Normal,VertexAttributeFormat.Float32,3),
+            new VertexAttributeDescriptor(VertexAttribute.TexCoord0,VertexAttributeFormat.Float32,2)
+        };
         GameObject switch30Floor;
         Vector2 switch30Start,switch30End,switch30Along;
-        NativeArray<Vector3> flight259Points;
-        int flight259Wide,flight259Rows,flight259Done;
+        NativeArray<Flight259Vertex> flight259Verts;
+        NativeArray<int> flight259Indices;
+        Mesh flight259Mesh;
+        Vector3 flight259Min,flight259Max;
+        int flight259Wide,flight259Rows,flight259Done,flight259Stage,flight259Hold;
         internal void Switch30Floor(Vector2 from,Vector2 to,bool woods41,bool stage=false){
             Switch30FloorDrop();
             if(woods41)StartWoods41(from,to);
@@ -36,46 +49,113 @@ namespace Amherst {
             switch30Along=length>1?(to-from)/length:Vector2.up;
             flight259Wide=(int)(Switch30Half*2/Switch30Step)+1;
             flight259Rows=Mathf.CeilToInt((length+Switch30Half*2)/Switch30Step)+1;
-            flight259Points=new NativeArray<Vector3>(flight259Wide*flight259Rows,Allocator.Persistent,NativeArrayOptions.UninitializedMemory);
-            flight259Done=0;
-            if(stage)Flight259Sample(flight259Rows*3/5);
+            flight259Verts=new NativeArray<Flight259Vertex>(flight259Wide*flight259Rows,Allocator.Persistent,NativeArrayOptions.UninitializedMemory);
+            flight259Min=Vector3.positiveInfinity;flight259Max=Vector3.negativeInfinity;
+            flight259Done=0;flight259Hold=0;flight259Stage=1;
+            if(stage)Flight259SampleSlice(.0009);
             else Flight259Finish();
         }
-        void Flight259Sample(int end){
+        void Flight259SampleSlice(double budget){
+            double until=Time.realtimeSinceStartupAsDouble+budget;
             var along=switch30Along;
             var across=new Vector2(along.y,-along.x);
             float south=Data.lake27==null?-9300:Lake27Data.Y0;
-            for(int j=flight259Done;j<end;j++)for(int i=0;i<flight259Wide;i++){
-                var p=switch30Start+along*(j*Switch30Step-Switch30Half)+across*(i*Switch30Step-Switch30Half);
-                p=new Vector2(Mathf.Clamp(p.x,-10800,22188),Mathf.Clamp(p.y,south,14088));
-                flight259Points[j*flight259Wide+i]=new Vector3(p.x,Switch30FloorHeight(p),-p.y);
+            var verts=flight259Verts;
+            int wide=flight259Wide,end=flight259Rows,j=flight259Done;
+            var min=flight259Min;var max=flight259Max;
+            while(j<end){
+                int row=j*wide;
+                for(int i=0;i<wide;i++){
+                    var p=switch30Start+along*(j*Switch30Step-Switch30Half)+across*(i*Switch30Step-Switch30Half);
+                    p=new Vector2(Mathf.Clamp(p.x,-10800,22188),Mathf.Clamp(p.y,south,14088));
+                    var pt=new Vector3(p.x,Switch30FloorHeight(p),-p.y);
+                    min=Vector3.Min(min,pt);max=Vector3.Max(max,pt);
+                    verts[row+i]=new Flight259Vertex{point=pt,normal=Vector3.up,uv=ValleyUV(p)};
+                }
+                j++;
+                if(budget>0&&j<end&&(j&3)==0&&Time.realtimeSinceStartupAsDouble>=until)break;
             }
-            flight259Done=end;
+            flight259Min=min;flight259Max=max;
+            flight259Done=j;
+            if(flight259Done>=end)flight259Stage=2;
         }
-        internal void Flight259Finish(){
-            if(!flight259Points.IsCreated)return;
+        // Central differences on the regular grid avoid Unity's RecalculateNormals cost.
+        void Flight259NormalsAndIndices(){
             int wide=flight259Wide,rows=flight259Rows;
-            Flight259Sample(rows);
-            using var pointBuffer=flight259Points;
-            flight259Points=default;
-            using var uvBuffer=new NativeArray<Vector2>(pointBuffer.Length,Allocator.TempJob,NativeArrayOptions.UninitializedMemory);
-            using var indexBuffer=new NativeArray<int>(6*(wide-1)*(rows-1),Allocator.TempJob,NativeArrayOptions.UninitializedMemory);
-            // The using declarations own the storage. Write through mutable views.
-            var points=pointBuffer;var uv=uvBuffer;var order=indexBuffer;
-            for(int j=0,n=0;j<rows;j++)for(int i=0;i<wide;i++){
-                int k=j*wide+i;
-                var p=points[k];
-                uv[k]=ValleyUV(new Vector2(p.x,-p.z));
-                if(i==wide-1||j==rows-1)continue;
-                order[n++]=k;order[n++]=k+1;order[n++]=k+wide;
-                order[n++]=k+wide;order[n++]=k+1;order[n++]=k+wide+1;
+            flight259Indices=new NativeArray<int>(6*(wide-1)*(rows-1),Allocator.Persistent,NativeArrayOptions.UninitializedMemory);
+            var verts=flight259Verts;
+            var order=flight259Indices;
+            for(int j=0,n=0;j<rows;j++){
+                int j0=j>0?j-1:j,j1=j+1<rows?j+1:j;
+                int row=j*wide,row0=j0*wide,row1=j1*wide;
+                for(int i=0;i<wide;i++){
+                    int i0=i>0?i-1:i,i1=i+1<wide?i+1:i;
+                    int k=row+i;
+                    var v=verts[k];
+                    var normal=Vector3.Cross(verts[row+i1].point-verts[row+i0].point,verts[row1+i].point-verts[row0+i].point);
+                    v.normal=normal.sqrMagnitude>1e-6f?normal.normalized:Vector3.up;
+                    verts[k]=v;
+                    if(i==wide-1||j==rows-1)continue;
+                    order[n++]=k;order[n++]=k+1;order[n++]=k+wide;
+                    order[n++]=k+wide;order[n++]=k+1;order[n++]=k+wide+1;
+                }
             }
+        }
+        void Flight259BuildMesh(){
+            int vertexCount=flight259Verts.Length,indexCount=flight259Indices.Length;
+            const MeshUpdateFlags quick=MeshUpdateFlags.DontRecalculateBounds|MeshUpdateFlags.DontValidateIndices;
+            var bounds=new Bounds();
+            bounds.SetMinMax(flight259Min,flight259Max);
             var mesh=new Mesh{name="Switch30 ground",indexFormat=IndexFormat.UInt32};
-            mesh.SetVertices(points);mesh.SetUVs(0,uv);mesh.SetIndices(order,MeshTopology.Triangles,0,false);
-            mesh.RecalculateNormals();mesh.RecalculateBounds();
+            mesh.SetVertexBufferParams(vertexCount,flight259Layout);
+            mesh.SetVertexBufferData(flight259Verts,0,0,vertexCount,0,quick);
+            mesh.SetIndexBufferParams(indexCount,IndexFormat.UInt32);
+            mesh.SetIndexBufferData(flight259Indices,0,0,indexCount,quick);
+            mesh.subMeshCount=1;
+            mesh.SetSubMesh(0,new SubMeshDescriptor(0,indexCount){bounds=bounds,vertexCount=vertexCount},quick);
+            mesh.bounds=bounds;
+            mesh.UploadMeshData(true);
+            flight259Verts.Dispose();flight259Verts=default;
+            flight259Indices.Dispose();flight259Indices=default;
+            flight259Mesh=mesh;
+        }
+        void Flight259Attach(){
+            var mesh=flight259Mesh;
+            flight259Mesh=null;
+            if(!mesh)return;
             switch30Floor=Make(transform,"Switch30 ground",mesh,ground41?ground41:slope);
             var view=switch30Floor.GetComponent<MeshRenderer>().Unbounced();
             view.shadowCastingMode=ShadowCastingMode.Off;
+        }
+        internal bool Flight259Step(bool slice=true){
+            switch(flight259Stage){
+                case 0:return true;
+                case 1:
+                    // Cap row sampling at three hold frames so the whole sequence finishes within six.
+                    Flight259SampleSlice(slice&&++flight259Hold<3?.001:0);
+                    return false;
+                case 2:
+                    Flight259NormalsAndIndices();
+                    flight259Stage=3;
+                    return false;
+                case 3:
+                    Flight259BuildMesh();
+                    flight259Stage=4;
+                    return false;
+                default:
+                    Flight259Attach();
+                    flight259Stage=0;
+                    return true;
+            }
+        }
+        internal void Flight259Finish(){
+            while(flight259Stage!=0&&!Flight259Step(false)){}
+        }
+        void Flight259Release(){
+            if(flight259Verts.IsCreated){flight259Verts.Dispose();flight259Verts=default;}
+            if(flight259Indices.IsCreated){flight259Indices.Dispose();flight259Indices=default;}
+            if(flight259Mesh){Destroy(flight259Mesh);flight259Mesh=null;}
+            flight259Stage=flight259Done=flight259Hold=0;
         }
         // Its points are 24 m apart: from a high bank it would cut across a pond above the bed and show through the
         // water. Around the two ponds it stays well under their surface.
@@ -86,7 +166,7 @@ namespace Amherst {
             return puffers||campus?Mathf.Min(y,Swim21PondLevel(campus)-8):y;
         }
         internal void Switch30FloorDrop(){
-            if(flight259Points.IsCreated)flight259Points.Dispose();
+            Flight259Release();
             StopWoods41();
             if(!switch30Floor)return;
             Destroy(switch30Floor.GetComponent<MeshFilter>().sharedMesh);
@@ -224,7 +304,7 @@ namespace Amherst {
                 town.Switch30Floor(player,next.map,flightPeak41==180,flight259Pending);
                 Load13.End(Load13.FlightFloor,floor31);
                 Hud.Paint-=Switch30Caption;Hud.Paint+=Switch30Caption;
-            }
+            }else town.Switch30FloorDrop();
             Switch30Cross=Switch30Travel(range);
             if(Switch30Near)Switch30Arrive();
             else Switch30Weight=1;
@@ -326,41 +406,61 @@ namespace Amherst {
         }
         void Switch30Advance(float dt){
             Switch30Fade(dt);
-            if(!Switch30Flying){if(town.Queued==0)town.Switch30FloorDrop();return;}
+            if(!Switch30Flying){
+                if(flight259Pending){flight259Pending=false;flight259Elapsed=0;town.Switch30FloorDrop();}
+                else if(town.Queued==0)town.Switch30FloorDrop();
+                return;
+            }
+            // Drop woods immediately on menu or peer changes, even during the strip hold.
+            if(!Switch30Near&&(page!=0||window16||flightPeers41!=(Coop16Runs?coop16.Count:0)))
+                town.StopWoods41();
             // Hold the shoulder until the strip covers both rings. Keep the original landing time.
             if(flight259Pending){
                 if(Time.frameCount==flight259Release){flight259Elapsed=dt;return;}
+                double start=Time.realtimeSinceStartupAsDouble;
                 long floor=Load13.Begin();
-                town.Flight259Finish();
+                bool done=town.Flight259Step();
                 Load13.End(Load13.FlightFloor,floor);
+                Flight301Charge(start);
+                if(!done){flight259Elapsed+=dt;return;}
                 flight259Pending=false;
                 dt+=flight259Elapsed;
+                flight259Elapsed=0;
             }
-            if(!Switch30Near&&(page!=0||window16||flightPeers41!=(Coop16Runs?coop16.Count:0)))
-                town.StopWoods41();
             if(!Switch30Near&&Switch30Clock>=1&&!Switch30Skipped&&Switch30Any())Switch30Skipped=true;
             float rate=Switch30Skipped?Mathf.Max(1,(Switch30End-1.45f)/.68f):1;
             float t=Switch30Clock+dt*(Switch30Clock<Switch30End-.5f?rate:1);
             // A hiding place at the landing otherwise loads its meshes during the traffic reset.
-            if(!flight259Scanned&&Flying44&&Switch30Clock>=.38f&&t<Switch30Up){
-                flight259Scanned=true;
-                foreach(var site in arms29Sites){
-                    if((site.point-Switch30Stream).sqrMagnitude>250*250)continue;
-                    string support=Flight259Support(site.id);
-                    if(support==null)continue;
-                    if(!props32Meshes.ContainsKey(support))flight259Heavy=Time.frameCount;
-                    Props32Load(support);
-                    break;
-                }
-            }
-            if(Switch30Landing31&&Flight301Solo&&trafficLive&&flight312Stage<2&&Switch30Clock>=.65f&&t<Switch30Up&&!Flight259Cut){
+            if(Flying44&&(!flight259Scanned&&Switch30Clock>=.38f&&t<Switch30Up||Props32AsyncPending)){
                 double start=Time.realtimeSinceStartupAsDouble;
 #if AMHERST_TESTS
-            long part312=Load13.Begin();
+                long part325=Load13.Begin();
+#endif
+                if(!flight259Scanned&&Switch30Clock>=.38f&&t<Switch30Up){
+                    flight259Scanned=true;
+                    foreach(var site in arms29Sites){
+                        if((site.point-Switch30Stream).sqrMagnitude>250*250)continue;
+                        string support=Flight259Support(site.id);
+                        if(support==null)continue;
+                        Props32BeginAsync(support);
+                        break;
+                    }
+                }
+                if(Props32AsyncPending)Props32PollAsync();
+#if AMHERST_TESTS
+                Load13.End(Load13.Props325,part325);
+#endif
+                Flight301Charge(start);
+            }
+            if(Switch30Landing31&&Flight301Solo&&trafficLive&&flight312Stage<Flight312Done&&Switch30Clock>=.65f&&
+                (t<Switch30Up||Switch30Wait<4&&!town.Switch30Ground(Switch30Stream))&&!Flight259Cut){
+                double start=Time.realtimeSinceStartupAsDouble;
+#if AMHERST_TESTS
+                long part312=Load13.Begin();
 #endif
                 Flight312Survey(Switch30Stream);
 #if AMHERST_TESTS
-            Load13.End(Load13.Survey312,part312);
+                Load13.End(Load13.Survey312,part312);
 #endif
                 Flight301Charge(start);
             }
