@@ -112,7 +112,6 @@ namespace Amherst
             float t=Mathf.Clamp01(m10Time/Mathf.Max(.05f,m10Length));
             var clip=Air308(set,folk9Me,fade308,ref player308,m10State,t,m10Time,m10Leapt,leap308,move277TakeLeft,dt,m10TopY-m10FromY);
             folk9Me.Apply(body);
-            player308.Lead(rig,fade308,dt);
 #if AMHERST_TESTS
             Play308Raw();
 #endif

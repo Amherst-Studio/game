@@ -35,31 +35,6 @@ namespace Amherst
                 return (byte)(Contact308(pose,1,down,ref leftPlant)|Contact308(pose,2,down,ref rightPlant));
             }
 
-            struct Lead321 {
-                Quaternion upper,lower,thigh,knee,ankle;
-                bool ready,catching;
-                static bool Ease(Transform bone,ref Quaternion last,float limit){
-                    var sample=bone.localRotation;
-                    if(limit>=180||Quaternion.Angle(last,sample)<=limit){last=sample;return false;}
-                    bone.localRotation=last=Quaternion.RotateTowards(last,sample,limit);
-                    return true;
-                }
-                internal void Sample(BodySide leg,bool blend,float rate,float dt){
-                    float limit=ready&&(blend||catching)&&dt>0?rate*dt:180;
-                    // Sample every joint even when the first one still has ground to cover.
-                    catching=Ease(leg.upper,ref upper,limit)|Ease(leg.lower,ref lower,limit)|
-                        Ease(leg.thigh,ref thigh,limit)|Ease(leg.knee,ref knee,limit)|Ease(leg.ankle,ref ankle,limit);
-                    ready=true;
-                }
-            }
-            Lead321 leftLead,rightLead;
-            internal void Lead(CastRig rig,Folk9Fade fade,float dt){
-                // Only bound the lead-in. Give a running stride room to swing at speed.
-                float rate=Mathf.Lerp(290,1020,Mathf.InverseLerp(0,M10SprintSpeed,previousSpeed));
-                leftLead.Sample(rig.left,fade.Blending48,rate,dt);
-                rightLead.Sample(rig.right,fade.Blending48,rate,dt);
-            }
-
             internal void Land(Folk9Library.Set set,float fall){
                 land=set.clips[fall>1.15f?"own_land_hard":"own_land"];
                 landing=rest=0;idleB=false;landingEnd=land.length;

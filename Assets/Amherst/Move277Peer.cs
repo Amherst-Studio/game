@@ -107,7 +107,6 @@ namespace Amherst
                     M10 state=action switch{9=>M10.Air,10=>M10.Vault,11=>M10.Mantle,_=>M10.Stagger};
                     var clip=Air308(set,pose,s.fade48,ref player,state,t,action==9?airTime:t,jumped,leap,left,dt,height277);
                     pose.Apply(rig.person);
-                    player.Lead(rig,s.fade48,dt);
                     s.gait.contact=0;
                     if(action==11&&height277>.4f&&(edge277-g.at).sqrMagnitude<30)
                         game.Edge308(rig,clip,t,edge277,forward277,true,edge277.y-height277,true,false,dt:dt,guest:true,down:player.Support(pose));
@@ -135,7 +134,6 @@ namespace Amherst
                     player.Ground(game,rig,root,set,pose,s.fade48,ref s.gait,actual,distance,rig.stepSize48,g.idle,
                         dt,delta,moving,actual>2.4f||peer?.fast==true,peer?.low??0,peer,false);
                     pose.Apply(rig.person);
-                    player.Lead(rig,s.fade48,dt);
                     if(action is 12 or 13 or 27 or Coop29PronePose)s.soles.Clear();
                     else game.PlantFeet(rig,dt,true);
                 }

@@ -50,7 +50,6 @@ namespace Amherst
             gaitBlend=step20==Step20.Rest?0:step20==Step20.Stop?Mathf.Clamp01(actual):1;
             landingSide=0;landingLift=0;
             folk9Me.Apply(body);
-            player308.Lead(rig,fade308,folk9Dt);
 #if AMHERST_TESTS
             Play308Raw();
 #endif
