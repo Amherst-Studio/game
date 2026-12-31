@@ -373,9 +373,12 @@ namespace Amherst {
             float far=line.magnitude;
             if(far<.0001f||u<.001f||v<.001f)return goal;
             float flex=Mathf.Acos(Mathf.Clamp((far*far-u*u-v*v)/(2*u*v),-1,1))*Mathf.Rad2Deg;
-            float held=Mathf.Clamp(flex,foot.flex321-foot.change347,foot.flex321+foot.change347);
+            float held=Mathf.Clamp(flex,Mathf.Max(5,foot.flex321-foot.change347),foot.flex321+foot.change347);
             if(held==flex)return goal;
-            return hip+line*(Mathf.Sqrt(Mathf.Max(0,u*u+v*v+2*u*v*Mathf.Cos(held*Mathf.Deg2Rad)))/far);
+            var eased=hip+line*(Mathf.Sqrt(Mathf.Max(0,u*u+v*v+2*u*v*Mathf.Cos(held*Mathf.Deg2Rad)))/far);
+            // Enough for a straight knee, too little to press the shoe into the ground.
+            eased.y=Mathf.Max(eased.y,goal.y-.015f);
+            return eased;
         }
         static void Pin308(BodySide leg,ref Folk9Foot foot,Vector3 goal,Quaternion rotation,Vector3 forward,float dt){
             bool free=!foot.Planted&&foot.sampled321&&dt>0;
