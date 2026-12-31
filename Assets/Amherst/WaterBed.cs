@@ -6,26 +6,17 @@ namespace Amherst
 {
     public sealed partial class Neighborhood
     {
-        Texture2D waterSediment;
-        // Sample other mapped channels on the same three-metre terrain grid.
-        // Include a fringe only where a corner actually lies below the surface.
-        void AtlasBed(Block block){
-            const int count=WorldData.Size/3;
-            var start=block.tile.cell*count;
-            var cells=new List<Vector2Int>();
-            for(int j=0;j<count;j++)for(int i=0;i<count;i++){
-                var k=start+new Vector2Int(i,j);
-                var p=new Vector2(k.x*3,k.y*3);
-                if(RiverWetRoot(p)||RiverWetRoot(p+Vector2.right*3)||
-                   RiverWetRoot(p+Vector2.up*3)||RiverWetRoot(p+Vector2.one*3))cells.Add(k);
-            }
-            if(cells.Count==0)return;
-            WaterBed(block,cells,true);
-            FortGravel(block,cells,true);
+        internal sealed class Flight275Bed {
+            internal List<Vector3> points,normals;
+            internal List<Vector2> uv;
+            internal List<int> sand,silt;
         }
 
-        void WaterBed(Block block,List<Vector2Int> cells,bool atlas=false){
-            if(Valley.Headless || cells.Count==0)return;
+        void WaterBed(Block block,List<Vector2Int> cells){
+            if(!Valley.Headless&&cells.Count!=0)Flight275UploadBed(block,Flight275BuildBed(cells,0,cells.Count,false));
+        }
+
+        Flight275Bed Flight275BuildBed(List<Vector2Int> cells,int first,int end,bool atlas){
             var points=new List<Vector3>();
             var normals=new List<Vector3>();
             var uv=new List<Vector2>();
@@ -101,12 +92,21 @@ namespace Amherst
                 Fan(deep,m,silt);
                 Fan(shelf,r,sand);
             }
-            foreach(var key in cells){
+            for(int i=first;i<end;i++){
+                var key=cells[i];
                 int a=Node(key),b=Node(key+Vector2Int.right);
                 int c=Node(key+Vector2Int.up),d=Node(key+Vector2Int.one);
                 Face(a,b,c);Face(b,d,c);
             }
-            if(sand.Count+silt.Count==0)return;
+            if(sand.Count+silt.Count==0)return null;
+            return new Flight275Bed{points=points,normals=normals,uv=uv,sand=sand,silt=silt};
+        }
+
+        MaterialPropertyBlock flight275Props;
+        void Flight275UploadBed(Block block,Flight275Bed bed){
+            if(bed==null)return;
+            var points=bed.points;var normals=bed.normals;var uv=bed.uv;
+            var sand=bed.sand;var silt=bed.silt;
             bool both=sand.Count>0 && silt.Count>0;
             var mesh=new Mesh{name="Riverbed",vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
             if(points.Count>=65535)mesh.indexFormat=IndexFormat.UInt32;
@@ -120,9 +120,10 @@ namespace Amherst
             var view=Make(block.root.transform,mesh.name,mesh,granite).GetComponent<MeshRenderer>();
             if(both)view.sharedMaterials=new[]{granite,granite};
             view.shadowCastingMode=ShadowCastingMode.Off;
-            if(!waterSediment)waterSediment=Resources.Load<Texture2D>("forest_ground_04");
-            var props=new MaterialPropertyBlock();
-            if(waterSediment)props.SetTexture("_BaseMap",waterSediment);
+            // Ground already owns the sediment texture.
+            var props=flight275Props??=new MaterialPropertyBlock();
+            props.Clear();
+            if(groundSoil)props.SetTexture("_BaseMap",groundSoil);
             void Tint(int slot,Color color){
                 props.SetColor("_BaseColor",color);
                 view.SetPropertyBlock(props,slot);

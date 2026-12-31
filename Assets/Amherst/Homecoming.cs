@@ -736,12 +736,24 @@ namespace Amherst
             float dt=Mathf.Min(.066f,fixedCapture?Time.deltaTime:Pace19Even(elapsed)*Time.timeScale);ride19Dt=dt;
             if(live80&&dt>0)Tick80(dt);
             if(dt>0)WarmCuts80();
+#if AMHERST_TESTS
+            Load13.Hitch131Step(Load13.Hitch131Control,Load13.Begin312);
+#endif
             BeginHooks(dt,elapsed);
             Coop16Pre(dt);
             DealerTick78(dt);
+#if AMHERST_TESTS
+            Load13.Hitch131Step(Load13.Begin312,Load13.Input312);
+#endif
             Switch30ResumeTick(dt);
             Switch30Input();
+#if AMHERST_TESTS
+            Load13.Hitch131Step(Load13.Input312,Load13.Advance312);
+#endif
             Switch30Advance(elapsed);
+#if AMHERST_TESTS
+            Load13.Hitch131Step(Load13.Advance312,Load13.Menus312);
+#endif
             if(notices36.Count>0&&!HoldNotices36&&page==0&&Time.unscaledTime>=toastUntil){
                 var note=notices36.Dequeue();
                 Tell(note.message,note.seconds,note.literal);
@@ -846,6 +858,9 @@ namespace Amherst
             if(!GameOwnsInput)P1MenuInput(play);
             else p1MenuBrake=0;
             if(play){
+#if AMHERST_TESTS
+            Load13.Hitch131Step(Load13.Menus312,Load13.Track312);
+#endif
                 Track();UpdateTraffic();long k13=Load13.Begin();TickHooks(dt);Swim21Tick(dt);Load13.End(Load13.Tick,k13);P1Draw(dt);Street13OtherSubmit(dt);SubmitOwn78(dt);Move10After(dt);Board18Camera();Bike29Draw();
                 if(Time.time>nextSave&&!Switch30Flying){Save();nextSave=Time.time+12;}
             }
