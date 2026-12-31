@@ -241,6 +241,12 @@ namespace Amherst
                 }
                 return true;
             }
+            // Both lines count, to the speaker and to the player. A walker needs room to come up to either.
+            float Away(Vector2 p){
+                float near=float.MaxValue;
+                for(int z=0;z<cine351Count;z++)near=Mathf.Min(near,Cine351ZoneDist2(in cine351Zones[z],p,out _));
+                return Mathf.Sqrt(near);
+            }
             bool readyWide=false;
             int wideCut=-1;
             float wideFraction=.16f,farHeading=0;
@@ -296,9 +302,9 @@ namespace Amherst
                         var mid=Vector2.Lerp(eyeMap,faceMap,u);
                         foreach(float ang in new[]{0f,.32f,-.32f}){
                             var dir=WorldData.Direction(perpYaw+ang);
-                            foreach(float span in new[]{2.6f,2.2f,3f}){
+                            foreach(float span in new[]{3f,3.6f,2.6f,4.2f,4.8f}){
                                 var pA=mid-dir*span;var pB=mid+dir*span;
-                                if(Cine351Inside(pA)||Cine351Inside(pB)||!ClearWalkLine(pA,pB))continue;
+                                if(Away(pA)<1.9f||Away(pB)<1.9f||!ClearWalkLine(pA,pB))continue;
                                 leftAt=pA;rightAt=pB;foundCross=true;break;
                             }
                             if(foundCross)break;
@@ -328,6 +334,7 @@ namespace Amherst
                 }
             }
             if(!readyWide){Cine132Check(false,"wide351 setup clear wide shot");Cine132Stop();yield break;}
+            Debug.Log($"AMHERST wide351 start {Away(leftAt):F2} and {Away(rightAt):F2} m from the line");
             // Clear nearby ambient walkers so test walkers are blocked only by the conversation strip.
             var farEnd=farAt+WorldData.Direction(farHeading)*10f;
             int freed=0;
