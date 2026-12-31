@@ -87,7 +87,7 @@ namespace Amherst
                     bool run=chosen&&!stopped&&(!red||bar.Aspect(town.RoadTime)==0&&bar.RedAge440(town.RoadTime)<1.65f);
                     if(right)counts.rights++;
                     else if(run)counts.breakers++;
-                    else if(red&&bar.Aspect(town.RoadTime)==0){counts.wrongRed++;wrong=true;}
+                    else if(red&&bar.Aspect(town.RoadTime)==0&&!(c.driver.yellow71>0&&bar.RedAge440(town.RoadTime)<.95f)){counts.wrongRed++;wrong=true;}
                     else if(!red&&!stopped)wrong=true;
                 }
                 if(crossed&&c.speed<.05f&&gap<0){

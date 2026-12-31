@@ -308,6 +308,8 @@ namespace Amherst
                             yellow71=1.6f;
                             return float.PositiveInfinity;
                         }
+                        // Too close to stop when it turned yellow: go on. The other street waits one second more.
+                        if(aspect==0&&yellow71>0&&age<.9f&&speed>1)return float.PositiveInfinity;
                         yellow71=0;
                         if(aspect==0&&age<1.65f&&risk&&speed>1&&!stopped440&&gap440<speed*(1.65f-age)+.5f){
                             run440=true;return float.PositiveInfinity;

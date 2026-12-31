@@ -141,8 +141,11 @@ namespace Amherst
         int ExitBody440(Neighbor c,Vector2 p,Vector2 f,float length,float width){
             foreach(var o in traffic){
                 if(o==c||o.deck!=c.deck||o.speed>=1.5f||(o.lane-p).sqrMagnitude>144)continue;
+                // A wreck or a delivery stays. Go and pass it instead of waiting for good.
+                if(c.stuck>(o.gone||o.crash8!=0||Unloading22(o)?6:40))continue;
                 if(Overlap(p,f,length,width,o.lane,o.Facing,2*Nose440(o),BodyWidth(o)))return o.uid;
             }
+            if(c.stuck>15)return 0;
             if(!coop16ServerOn&&!aboard14&&!Coop16Riding&&(walking?parkFloor:floor)==c.deck&&
                (walking||Mathf.Abs(speed)<1.5f)&&Overlap(p,f,length,width,walking?parkedMap:player,
                Direction(walking?parkedHeading:heading),shellLength,shellWidth))return OwnUid16;
