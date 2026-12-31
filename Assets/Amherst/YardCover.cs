@@ -612,7 +612,8 @@ namespace Amherst {
             PlantCells(eyeMap);
             // Make the missing patches, nearest first, within a time budget.
             yardClock.Restart();
-            float budget=yardHurry>0?5f:.45f;
+            // The descent gives nearby patches several frames to fill in, nearest first.
+            float budget=yardHurry==0?.45f:host!=null&&host.Flying44?1.5f:5f;
             bool workers=patches21&&yardHurry==0&&(yardCrew21==null||yardCrew21.missed<3);
             if(yardHurry>0)yardHurry--;
             int rings=Mathf.CeilToInt(litterFar/4);

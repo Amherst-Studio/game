@@ -45,12 +45,14 @@ namespace Amherst {
             Hitch130Backlog=157,Hitch130Covered=158,Hitch130Uncovered=159,
             Hitch131Early=160,Hitch131Control=161,Hitch131Car=162,Hitch131Walker=163,Hitch131View=164,
             Hitch131After=165,Hitch131Roads=166,Hitch131HudBefore=167,Hitch131HudAfter=168,
-            Hitch131Front=169,Hitch131Upload=170,Hitch131Posts=171,Hitch131Garage=172,Hitch131Soles=173,
+            Hitch131Front=169,Hitch131Upload=170,Hitch131Garage=171,Hitch131Soles=172,
+            Steps268Trim=173,Steps268Posts=174,Steps268Wayside=175,Steps268Roots=176,
+            Steps268Yard=177,Steps268Lots=178,Steps268River=179,Steps268Footprints=180,
 #if AMHERST_TESTS
-            Flight259ToStream=174,Flight259Apron=175,Flight259Gather=176,Flight259Publish=177,
-            Flight259Paving=178,Flight259Renderer=179,Flight259Scan=180,Flight259Resume=181,Count=182;
+            Flight259ToStream=181,Flight259Apron=182,Flight259Gather=183,Flight259Publish=184,
+            Flight259Paving=185,Flight259Renderer=186,Flight259Scan=187,Flight259Resume=188,Count=189;
 #else
-            Count=174;
+            Count=181;
 #endif
         internal static readonly string[] Names={"ring","retire","attach","ground-page","horizon","night-cell","folk-cell","traffic-cell",
             "kerbside-cell","roadwear-cell","nature-cell","errands-cell","cell-hooks","fabric-stream","fabric-publish","fabric-kitmesh",
@@ -73,7 +75,9 @@ namespace Amherst {
             "uploadOther","newBuffer","newSmall","queued","coldKit","pending","backlog","farCovered","uncovered",
             "before-controls","controls-to-tick","vehicle-pose","walker-door-start","finish-walk-camera",
             "camera-to-late","street-roads","late-to-gear-hud","late-after-gear-hud",
-            "pit-shop-fronts","landmark-upload","stand-posts","garage-ground","footing-to-aim"
+            "pit-shop-fronts","landmark-upload","garage-ground","footing-to-aim",
+            "attach-trim","attach-posts","attach-wayside","attach-roots",
+            "attach-yard","attach-lots","attach-river","attach-footprints"
 #if AMHERST_TESTS
             ,"late-to-stream","door-apron","solid-gather","solid-publish","paving-buffers","paving-renderer",
             "Step162Aprons-scan","Switch30Run-MoveNext"
@@ -163,6 +167,14 @@ namespace Amherst {
         internal static void Next(int k,ref long from){
             if(from==0)return;
             End(k,from);from=Begin();
+        }
+        // Charge the same interval to the page total and its individual step.
+        internal static void Steps268Page(int k,ref long from){
+            if(from==0)return;
+            double before=Ms[AttachPages];
+            Next(AttachPages,ref from);
+            Ms[k]+=Ms[AttachPages]-before;
+            Calls[k]++;
         }
         internal static void End(int k,long from){
             if(from==0)return;

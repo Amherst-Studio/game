@@ -357,7 +357,7 @@ namespace Amherst {
                 if(i==Load13.SolidFrame)ms-=Part(Load13.SolidCell);
                 if(i==Load13.SolidCell)ms-=Part(Load13.Flight259Gather)+Part(Load13.Flight259Publish)+Part(Load13.SolidFaces);
                 if(i==Load13.AttachMesh)ms-=Part(Load13.Hitch131Front)+Part(Load13.Hitch131Upload);
-                if(i==Load13.AttachPages)ms-=Part(Load13.Hitch131Posts);
+                if(i==Load13.AttachPages)ms-=Sum(Load13.Steps268Trim,Load13.Steps268Footprints);
                 if(i==Load13.AttachGround)ms-=Part(Load13.Hitch131Garage);
                 if(i==Load13.Hitch130Grass)ms-=Part(Load13.Hitch130GrassTake);
                 if(i==Load13.Hitch130Under)ms-=Part(Load13.Hitch130UnderTake);

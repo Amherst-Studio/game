@@ -692,7 +692,8 @@ namespace Amherst {
                 double part=parts[k];
                 if(k==Load13.FlightStart)part-=parts[Load13.FlightFloor];
                 if(k==Load13.AttachMesh)part-=parts[Load13.Hitch131Front]+parts[Load13.Hitch131Upload];
-                if(k==Load13.AttachPages)part-=parts[Load13.Hitch131Posts];
+                if(k==Load13.AttachPages)
+                    for(int j=Load13.Steps268Trim;j<=Load13.Steps268Footprints;j++)part-=parts[j];
                 if(k==Load13.AttachGround)part-=parts[Load13.Hitch131Garage];
                 if(k==Load13.AttachBlit)part-=parts[Load13.GroundMesh]+parts[Load13.GroundMaps];
                 if(k==Load13.GroundMesh)part-=parts[Load13.Flight259Paving]+parts[Load13.Flight259Renderer];

@@ -97,7 +97,12 @@ namespace Amherst
             Debug.Log($"AMHERST traffic ready: {roadNodes.Length} road nodes, {junctions} junctions, {traffic.Count} cars, target {trafficTarget}");
             if(Valley.Probe("-trafficProbe"))Debug.Log("AMHERST traffic probe armed");
         }
-        partial void TrafficReset(){ if(Living){SolidClear(coop16On);FillStreets();SolidPlace();} }
+        int steps268TrafficFilled=-1;
+        partial void TrafficReset(){
+            if(!Living)return;
+            SolidClear(coop16On);FillStreets();SolidPlace();
+            if(Flying44&&!Coop16Runs&&Flight259Cut)steps268TrafficFilled=Time.frameCount;
+        }
         partial void TrafficDispose(){ Valley.CarsOwned=false;Valley.CarCount=0;SolidDispose(); }
 
         void BuildRoadGraph(){
@@ -767,6 +772,8 @@ namespace Amherst
 
         // ------------------------------------------------------------ the step
         partial void TrafficTick(float dt){
+            // FillStreets already published the new cars. Start driving next frame.
+            if(steps268TrafficFilled==Time.frameCount)return;
             if(StreetLife&&Living)ParkedStep(dt);
             if(!trafficLive)return;
             if(coop16Client){Coop16MirrorCars(dt);return;}

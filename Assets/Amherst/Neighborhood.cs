@@ -833,20 +833,16 @@ namespace Amherst
                         Load13.Next(Load13.AttachMesh,ref t21);break;
                     case 5:Things49(block,origin,ref t21);break;
                     case 6:Trees49(block,origin,ref t21);break;
-                    case 7:TrimRightOfWay(block);StandSignals18(block);Load13.Next(Load13.AttachPages,ref t21);break;
-                    case 8:
-                        Load13.Hitch130Begin(Load13.Hitch131Posts);
-                        Posts30Stand(block);
-                        Load13.Hitch130End(Load13.Hitch131Posts);
-                        Load13.Next(Load13.AttachPages,ref t21);break;
-                    case 9:PlaceWayside(block);Load13.Next(Load13.AttachPages,ref t21);break;
-                    case 10:Pages261Roots(block,origin);Load13.Next(Load13.AttachPages,ref t21);break;
+                    case 7:TrimRightOfWay(block);StandSignals18(block);Load13.Steps268Page(Load13.Steps268Trim,ref t21);break;
+                    case 8:Posts30Stand(block);Load13.Steps268Page(Load13.Steps268Posts,ref t21);break;
+                    case 9:PlaceWayside(block);Load13.Steps268Page(Load13.Steps268Wayside,ref t21);break;
+                    case 10:Pages261Roots(block,origin);Load13.Steps268Page(Load13.Steps268Roots,ref t21);break;
                     case 11:
                         if(!YardRules(block,slice,until))phase49=11;
-                        Load13.Next(Load13.AttachPages,ref t21);break;
-                    case 12:Lots10Trees(block);FortCrossing(block);Load13.Next(Load13.AttachPages,ref t21);break;
-                    case 13:RiverAtlasTile(block);Load13.Next(Load13.AttachPages,ref t21);break;
-                    case 14:Pages261Footprints(block,origin);Load13.Next(Load13.AttachPages,ref t21);break;
+                        Load13.Steps268Page(Load13.Steps268Yard,ref t21);break;
+                    case 12:Lots10Trees(block);FortCrossing(block);Load13.Steps268Page(Load13.Steps268Lots,ref t21);break;
+                    case 13:RiverAtlasTile(block);Load13.Steps268Page(Load13.Steps268River,ref t21);break;
+                    case 14:Pages261Footprints(block,origin);Load13.Steps268Page(Load13.Steps268Footprints,ref t21);break;
                     default:
                         building49=null;
                         if(!block.root.activeSelf)block.root.SetActive(true);
