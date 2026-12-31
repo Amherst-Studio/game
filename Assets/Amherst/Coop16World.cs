@@ -63,6 +63,7 @@ namespace Amherst
         }
         // A guest's mirrored streets are thrown away and filled again by the game itself.
         void Coop16WorldEnd(bool guest){
+            Rage27Reset();
             Array.Clear(stops94,0,stops94.Length);
             if(guest&&bus30Seat!=null)Bus30Leave(false);
             waiting85=false;

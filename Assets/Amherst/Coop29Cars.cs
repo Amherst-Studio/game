@@ -151,6 +151,7 @@ namespace Amherst
                 if((c.uid&65535)!=bump.uid||c.ride14||(c.lane-g.map).sqrMagnitude>144||c.crash8!=0)continue;
                 var v=Vector3.ClampMagnitude(new Vector3(bump.x,0,bump.z),Mathf.Min(18,Mathf.Abs(g.speed)*.7f+2));
                 if(v.sqrMagnitude<.15f||!Crash8Wake(c))return;
+                Rage27Hit(c,Mathf.Abs(g.speed)-c.speed*Vector2.Dot(c.Facing,Direction(g.heading)),Mathf.Abs(g.speed),from);
                 PatrolImpact76(from,false);
                 var rb=crash8Cars[c.crash8-1].body;
                 rb.AddForceAtPosition(v,rb.ClosestPointOnBounds(data.World(g.map,.6f)),ForceMode.VelocityChange);
@@ -297,6 +298,7 @@ namespace Amherst
                 if(traffic.Count>=PoolCars)traffic.RemoveAt(traffic.Count-1);
                 int slot=traffic.Count;traffic.Add(rideCar14);
                 rideCar14.startSpeed=rideCar14.speed;Trace14(rideCar14,slot);
+                rideCar14.exitBlock99=ExitBlocker99(rideCar14);
                 if(!Crash8Drive(rideCar14,dt)&&!Wreck31Dead(Wreck31Traffic(rideCar14)))Drive14(rideCar14,slot,dt);
                 Facing18(rideCar14,dt);
             }

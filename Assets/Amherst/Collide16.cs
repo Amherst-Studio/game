@@ -585,6 +585,8 @@ namespace Amherst
                     if(a.kind==Collide16IsTraffic&&gap<=Rage27Contact&&
                         (b.kind==Collide16IsPlayer||b.kind==Collide16IsOther&&b.index>0))
                         Rage27Hit(a.car,Vector2.Dot(a.velocity-b.velocity,normal),Vector2.Dot(b.velocity,-normal),b.index);
+                    if(gap<=Rage27Contact&&a.kind==Collide16IsTraffic&&b.car!=null)
+                        NpcHit440(a.car,b.car,a.velocity,b.velocity,normal);
                     if(gap>-.07f)continue;
                     if(a.kind==Collide16IsTraffic&&b.kind==Collide16IsTraffic&&gap<-.25f&&Vector2.Dot(a.velocity-b.velocity,normal)>Collide16Hard
                             &&a.car.crash8==0&&b.car.crash8==0){

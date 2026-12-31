@@ -434,6 +434,10 @@ namespace Amherst
             while(junction14<track14.junctions.Count&&track14.junctions[junction14].s<s14-1)junction14++;
             if(junction14<track14.junctions.Count&&track14.junctions[junction14].s<s14+45&&track14.junctions[junction14].s<stop14){
                 car.planNode=track14.junctions[junction14].node;car.planDistance=Mathf.Max(0,track14.junctions[junction14].s-s14);
+                car.nodePoint=roadNodes[car.planNode].point;
+                int after=Mathf.Min(PathSteps-1,Mathf.CeilToInt((car.planDistance+6)/PathStep));
+                var dir=pathDir[at+after];
+                car.turnKind=Vector2.Dot(car.forward,dir)>.79f?0:Vector2.Dot(Right22(car.forward),dir)>0?2:1;
             }else{car.planNode=-1;car.planDistance=99;}
         }
         // A kerb where the car may stand at s along its line; side is the shift to the right.
@@ -641,14 +645,14 @@ namespace Amherst
                 following=Mathf.Min(following,Mathf.Sqrt(6*Mathf.Max(0,gap-4.6f)));
                 if(gap<car.speed*car.speed/14+3.2f)wait=true;
             }
-            float signal=back||car.speed<3.3f&&track14.Cap(s14)<3.3f?float.PositiveInfinity:
-                car.driver.Limit(data.controls,lane,dir,car.speed,town.RoadTime,dt,!aboard14&&walking&&level==floor?(Vector2?)player:null);
+            if(back){car.driver.Reset();car.limit440=float.PositiveInfinity;}
+            float signal=back?float.PositiveInfinity:Signal440(car,slot,dt);
             var road=data.roads[track14.legs[leg].road];
             int mph=data.controls.Speed(road.id,lane,dir);
             float free=(mph>0?Mathf.Min(mph>=35?17.5f:13.4f,mph*.44704f):road.type>=2?10:7)*car.factor*(Valley.Rain>.4f?.9f:1);
             following=Mathf.Min(following,GiveWay14(car,level,dt));
             float pace=Mathf.Min(following,track14.Cap(s14));
-            pace=Mathf.Min(pace,Junction(car,slot,signal,dt));
+            pace=Mathf.Min(pace,Junction(car,slot,dt));
             // Off the kerb only when nobody is coming up from behind.
             if(sideFrom14>1&&s14-depart14<.5f&&pullOut14<7&&Behind14(car)){pullOut14+=dt;pace=0;}
             float stop=roam14?float.PositiveInfinity:Mathf.Sqrt(2*body14.comfort*Mathf.Max(0,left-.05f));
@@ -665,7 +669,7 @@ namespace Amherst
             SolidWaiting(car,signal,dt);
             car.braking=desired<car.speed-.31f||desired<.1f||stop<free&&car.speed>.2f;
             car.speed=Mathf.MoveTowards(car.speed,desired,dt*(wait?14:desired<car.speed?signal<stop||firm?6:3.4f:1.9f+.8f*Mathf.Clamp01(1-car.speed/8)));
-            float meters=car.speed*dt;halt14="";Neighbor beside=null;
+            float meters=ClampStep440(car,car.speed*dt);halt14="";Neighbor beside=null;
             if(retreat14>0)BackUp14(car,dir,level,dt);
             if(meters>0){
                 var next=lane+dir*(meters+.15f);

@@ -235,8 +235,14 @@ namespace Amherst
                 return;
             }
             if(Rage27Driving(car))return;
+            var beforePose440=car.at18;var beforeDir440=car.facing18;var beforeSteer440=car.steer79;
             float before=car.steer79.travel79;
             car.steer79.Lane79(ref car.at18,ref car.facing18,car.lane,car.forward,meters,car.type,dt,this,car.duty22==Duty22.Bus,car.Service79);
+            // The steering target can still be behind the stripe when the outside corner crosses it.
+            if(meters>0&&car.driver.held440&&car.driver.waiting.Gap440(car.at18,car.facing18,Nose440(car),BodyWidth(car)*.5f)<0){
+                car.at18=beforePose440;car.facing18=beforeDir440;car.steer79=beforeSteer440;
+                car.speed=0;car.braking=true;
+            }
             car.traveled=car.odo79=car.traveled-meters+(car.steer79.travel79-before);
             if(car.crash8Past!=0&&meters>=0)
                 car.offset86=car.crash8Swerve+Vector2.Dot(car.at18-car.lane,new Vector2(-car.forward.y,car.forward.x));
@@ -259,7 +265,8 @@ namespace Amherst
                 c.steer79.Start79(f.x*c.forward.y-f.y*c.forward.x,Vector2.Angle(f,c.forward)*Mathf.Deg2Rad);
             var old=c.steer79;
             c.steer79.Drive79(ref at,ref f,ref c.speed,lane+c.forward*7,3,c.type,dt,this,Wreck31At(Wreck31Traffic(c)));
-            if(at!=c.lane&&(Obstacle22(c,at,f)||ParkedHitsCar(at,f,BodyLength(c),BodyWidth(c))||
+            if(at!=c.lane&&(c.driver.held440&&c.driver.waiting.Gap440(at,f,Nose440(c),BodyWidth(c)*.5f)<0||
+                Obstacle22(c,at,f)||ParkedHitsCar(at,f,BodyLength(c),BodyWidth(c))||
                 town.InBuilding(at+f*(Mathf.Sign(c.speed)*BodyLength(c)*.5f))||SolidBlocks(c,at,f,c.deck))){
                 bool front=Vector2.Dot(at-c.lane,c.Facing)>=0;
                 c.steer79=old;c.speed=0;c.braking=true;

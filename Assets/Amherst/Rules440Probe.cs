@@ -1,0 +1,258 @@
+#if AMHERST_TESTS
+using System.Collections;
+using UnityEngine;
+using static Amherst.WorldData;
+
+namespace Amherst
+{
+    public sealed partial class Homecoming
+    {
+        static bool boost440;
+        bool passed440;
+        Response440? force440;
+        struct Counts440 {
+            internal int red,sign,stoppedRed,stoppedSign,rights,breakers,wrongRed,bad,box,crashes,late;
+            internal float worst;
+        }
+
+        // The last inbound segment identifies the stripe independently of the driver.
+        Streets.Approach Stripe440(int id,int to,int step){
+            var road=data.roads[id];var node=road.points[to];
+            var dir=(node-road.points[to-step]).normalized;
+            var key=Cell(node);
+            Streets.Approach first=null;float best=20;
+            for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++){
+                var area=data.controls.Get(key+new Vector2Int(x,y));
+                if(area==null)continue;
+                foreach(var b in area.bars){
+                    float d=Vector2.Dot(node-b.point,dir);
+                    if(b.road!=id||Vector2.Dot(dir,b.forward)<.96f||d<2||d>=best)continue;
+                    best=d;first=b;
+                }
+            }
+            return first;
+        }
+
+        Neighbor Approach440(Streets.Approach b,int to,int step,int exit,int way,float back,float velocity){
+            var road=data.roads[b.road];var node=road.points[to];
+            var f=(node-road.points[to-step]).normalized;
+            var start=node-f*(Vector2.Dot(node-b.point,f)+back);
+            var c=Life21TestCar(road,to,step,start,velocity,1);
+            c.type=Cars18.Sedan;c.manners22.cap=c.manners22.contour=float.PositiveInfinity;
+            PlanWay(c);
+            if(c.planAt!=to||c.planNode<0)return null;
+            var r=data.roads[exit];
+            int at=System.Array.IndexOf(r.points,node);
+            if(at<0||(uint)(at+way)>=r.points.Length)return null;
+            c.exit=r;c.exitTo=at;c.exitStep=way;
+            var dir=(r.points[at+way]-node).normalized;
+            c.turnKind=Vector2.Dot(dir,f)>.79f?0:Vector2.Dot(dir,Right22(f))>0?2:1;
+            return c;
+        }
+
+        bool Free440(){
+            if(rage27Car!=null||target440!=null||rage27Count!=0||firstActor440>=0||secondActor440>=0)return false;
+            foreach(var c in carPool)if(c.life21==Rage27Held||c.life21==TargetHeld440)return false;
+            return true;
+        }
+
+        void Measure440(ref Counts440 counts,Streets.Approach bar,int to,int step,int exit,int way,int sample){
+            ProbeQuiet();
+            var c=Approach440(bar,to,step,exit,way,sample==2?4:12,7);
+            if(c==null){counts.bad++;return;}
+            bool red=bar.kind==3;
+            if(red){
+                counts.red++;
+                float phase=town.RoadTime+bar.group*4.71f-bar.phase*19;
+                town.TickRoads(Mathf.Repeat((sample==1?18.02f:22)-phase,38));
+                if(bar.Aspect(town.RoadTime)!=0){counts.bad++;return;}
+            }else counts.sign++;
+            if(sample==2)c.manners22.job=Job22.Delivery;
+            if(sample==3){c.type=Cars18.BoxTruck;c.duty22=Duty22.Bus;}
+            if(sample==4)c.manners22.job=Job22.Tractor;
+            if(sample==5)c.type=Cars18.Police;
+            bool chosen=Break440(c,bar);
+            bool stopped=false,crossed=false,wrong=false,standing=false,hit=false;
+            float past=0,inside=0;
+            const float dt=.05f;
+            for(int tick=0;tick<220;tick++){
+                trafficClock+=dt;town.TickRoads(dt);
+                StepCars440(dt);
+                float gap=bar.Gap440(c.lane,c.Facing,Nose440(c),BodyWidth(c)*.5f);
+                hit|=c.crash8!=0;
+                if(!crossed&&gap>=0&&gap<1.2f&&c.speed<.02f)stopped=true;
+                if(!crossed&&gap<0){
+                    crossed=true;
+                    bool right=red&&stopped&&c.turnKind==2&&bar.Aspect(town.RoadTime)==0;
+                    bool run=chosen&&!stopped&&(!red||bar.Aspect(town.RoadTime)==0&&bar.RedAge440(town.RoadTime)<1.65f);
+                    if(right)counts.rights++;
+                    else if(run)counts.breakers++;
+                    else if(red&&bar.Aspect(town.RoadTime)==0){counts.wrongRed++;wrong=true;}
+                    else if(!red&&!stopped)wrong=true;
+                }
+                if(crossed&&c.speed<.05f&&gap<0){
+                    if(wrong||!stopped&&!chosen)past=Mathf.Max(past,-gap);
+                    if(red&&bar.Aspect(town.RoadTime)==0&&(c.lane-data.roads[bar.road].points[to]).sqrMagnitude<36)
+                        inside+=dt;
+                    standing|=inside>.75f;
+                }
+                if(crossed&&gap< -10||c.gone)break;
+                if(red&&stopped&&!crossed&&tick==100){
+                    // Release the queue on the real next green.
+                    town.TickRoads(Mathf.Repeat(-town.RoadTime-bar.group*4.71f+bar.phase*19,38)+.05f);
+                }
+            }
+            if(stopped){if(red)counts.stoppedRed++;else counts.stoppedSign++;}
+            if(hit)counts.crashes++;
+            if(standing)counts.box++;
+            if(past>0){counts.late++;counts.worst=Mathf.Max(counts.worst,past);}
+            if(!crossed||wrong||standing||past>0||!stopped&&!chosen||!Free440()){
+                counts.bad++;
+                Debug.Log($"AMHERST rules440 missed road={bar.road} sample={sample} crossed={crossed} stop={stopped} late={past:F2} reason={c.waitReason62}");
+            }
+        }
+
+        bool Queue440(){
+            ProbeQuiet();
+            var b=Stripe440(557,6,1);
+            if(b==null)return false;
+            ProbeMove(b.point+Right22(b.forward)*45,0);Pose(1);SolidShell();
+            var lead=Approach440(b,6,1,557,1,10,6);
+            var tail=Approach440(b,6,1,557,1,24,8);
+            if(lead==null||tail==null)return false;
+            lead.type=tail.type=Cars18.Police;
+            var road=lead.road;var node=road.points[6];
+            var block=Life21TestCar(road,7,1,node+(road.points[7]-node).normalized*8,0,1);
+            block.holdFor=20;
+            town.TickRoads(Mathf.Repeat(22-town.RoadTime-b.group*4.71f+b.phase*19,38));
+            for(int i=0;i<180;i++){
+                if(i==100)town.TickRoads(Mathf.Repeat(.2f-town.RoadTime-b.group*4.71f+b.phase*19,38));
+                trafficClock+=.05f;town.TickRoads(.05f);StepCars440(.05f);
+                if(b.Gap440(lead.lane,lead.Facing,Nose440(lead),BodyWidth(lead)*.5f)<0||
+                   Vector2.Dot(lead.lane-tail.lane,b.forward)<5)return false;
+            }
+            bool waited=lead.speed<.1f&&tail.speed<.1f&&lead.exitBlock99==block.uid;
+            traffic.Remove(block);
+            for(int i=0;i<100;i++){trafficClock+=.05f;town.TickRoads(.05f);StepCars440(.05f);}
+            return waited&&Vector2.Dot(lead.lane-b.point,b.forward)>0&&tail.traveled>14;
+        }
+
+        bool Order440(){
+            ProbeQuiet();
+            var a=Stripe440(525,15,1);var b=Stripe440(594,29,1);
+            if(a==null||b==null||!a.allWay||!b.allWay)return false;
+            ProbeMove(a.point+Right22(a.forward)*45,0);Pose(1);SolidShell();
+            // Put the second arrival first in the list.
+            var second=Approach440(b,29,1,594,1,11,5);
+            var first=Approach440(a,15,1,525,1,5,3);
+            if(first==null||second==null)return false;
+            first.type=second.type=Cars18.Police;
+            bool stopA=false,stopB=false,left=false;
+            for(int i=0;i<320;i++){
+                trafficClock+=.05f;town.TickRoads(.05f);StepCars440(.05f);
+                stopA|=first.driver.stopped440;stopB|=second.driver.stopped440;
+                if(a.Gap440(first.lane,first.Facing,Nose440(first),BodyWidth(first)*.5f)<0)left=true;
+                if(b.Gap440(second.lane,second.Facing,Nose440(second),BodyWidth(second)*.5f)<0)
+                    return left&&stopA&&stopB;
+            }
+            return false;
+        }
+
+        bool Hits440(){
+            var r=data.roads[857];var dir=(r.points[5]-r.points[4]).normalized;
+            var start=r.points[4]+dir*36;
+            bool ok=true;
+            foreach(var response in new[]{Response440.Calm,Response440.Horn,Response440.Chase}){
+                ProbeQuiet();rage27Ready=0;force440=response;
+                var c=Life21TestCar(r,5,1,start,0,1);
+                ProbeMove(c.lane-dir*7,Heading(dir));Pose(1);SolidShell();
+                player=lastPose=c.lane-dir*((shellLength+BodyLength(c))*.5f+shellShift+Rage27Contact*.5f);
+                speed=4;Engage();
+                int before=solidHorns;
+                Collide16Part(0);ParkPhysics();speed=0;
+                bool hit=rage27Count==1&&rage27Hits[0].car==c;
+                bool honk=solidHorns>before;
+                ProbeMove(c.lane+dir*32,Heading(dir));
+                Rage27Tick(.05f);Rage27Tick(.05f);
+                bool chase=rage27Car==c&&c.life21==Rage27Held;
+                ProbeMove(c.lane+dir*240,Heading(dir));Rage27Tick(.05f);
+                bool pass=hit&&honk==(response!=Response440.Calm)&&chase==(response==Response440.Chase)&&Free440();
+                Debug.Log($"AMHERST rules440 hit={response} contact={hit} horn={honk} chase={chase} released={Free440()}");
+                ok&=pass;
+                if(!pass)Rage27Reset();
+            }
+            return ok;
+        }
+
+        bool Pair440(){
+            ProbeQuiet();rage27Ready=0;force440=Response440.Chase;collide16Stamp=-1;
+            var bar=Stripe440(702,15,-1);
+            ProbeMove(bar.point+Right22(bar.forward)*40,0);Pose(1);SolidShell();
+            var runner=Approach440(bar,15,-1,702,-1,3,8);
+            if(runner==null)return false;
+            for(int i=0;i<64&&!Break440(runner,bar);i++)runner.uid=++carSerial;
+            var road=data.roads[857];var node=road.points[5];var dir=(node-road.points[4]).normalized;
+            var angry=Life21TestCar(road,5,1,node-dir*13,9,2);
+            angry.manners22.cap=angry.manners22.contour=float.PositiveInfinity;
+            bool ran=false,follow=false;float moved=0;
+            const float dt=.05f;
+            int before=solidHorns;
+            for(int tick=0;tick<660;tick++){
+                trafficClock+=dt;town.TickRoads(dt);
+                collide16Stamp=-1;StepCars440(dt);Rage27Tick(dt);
+                ran|=bar.Gap440(runner.lane,runner.Facing,Nose440(runner),BodyWidth(runner)*.5f)<0;
+                if(target440==runner&&rage27Car==angry){
+                    follow=true;moved=Mathf.Max(moved,rage27Pilot.travel);
+                }else if(follow||tick>60)break;
+            }
+            Debug.Log($"AMHERST rules440 NPC sign={ran} followed={follow} travel={moved:F1} released={Free440()}");
+            return ran&&follow&&moved>2&&solidHorns>before&&Free440();
+        }
+
+        IEnumerator Rules440Probe(){
+            double deadline=Time.realtimeSinceStartupAsDouble+225;
+            while(!ready&&Time.realtimeSinceStartupAsDouble<deadline)yield return null;
+            if(!ready||!Living||!Valley.Has("-detail")||coop16On){
+                Debug.LogError("AMHERST rules440 FAIL needs -detail and solo traffic");yield break;
+            }
+            page=0;mute=true;testThrottle=false;castHeld.Clear();castTaps.Clear();
+            StreetSetStars(0);street13Health=Street13MaxHealth;
+            var sites=new (int id,int to,int step,int exit,int way)[]{
+                (2851,7,1,941,-1),(557,6,1,557,1),(3480,4,1,2534,1),
+                (1952,2,1,209,1),(255,51,-1,255,-1),(5134,0,-1,4835,-1),
+                (631,8,1,631,1),(857,12,1,857,1),(702,15,-1,702,-1),
+                (525,15,1,525,1),(635,0,-1,93,1),(447,0,-1,970,-1)
+            };
+            Counts440 counts=default;
+            bool hits=false,pair=false,queue=false,order=false;
+            try{
+                crash8Scripted=true;boost440=true;walking=false;
+                foreach(var site in sites){
+                    if(Time.realtimeSinceStartupAsDouble>=deadline)break;
+                    var b=Stripe440(site.id,site.to,site.step);
+                    if(b==null){counts.bad++;continue;}
+                    ProbeMove(b.point+Right22(b.forward)*45,Heading(b.forward));Pose(1);SolidShell();
+                    for(int sample=0;sample<6;sample++)
+                        Measure440(ref counts,b,site.to,site.step,site.exit,site.way,sample);
+                    ProbeQuiet();yield return null;
+                }
+                queue=Queue440();order=Order440();
+                ProbeQuiet();
+                Teleport(data.roads[857].points[5],0);
+                for(int i=0;(i<30||town.Queued>0)&&Time.realtimeSinceStartupAsDouble<deadline;i++)yield return null;
+                if(Time.realtimeSinceStartupAsDouble>=deadline){
+                    Debug.LogError("AMHERST rules440 FAIL timeout");yield break;
+                }
+                walking=false;
+                hits=Hits440();pair=Pair440();
+                int total=counts.red+counts.sign;
+                passed440=counts.red==36&&counts.sign==36&&counts.bad*100<=total*3&&counts.breakers>0&&
+                    counts.wrongRed==0&&hits&&pair&&queue&&order&&Free440()&&Time.realtimeSinceStartupAsDouble<deadline;
+                Debug.Log($"AMHERST rules440 {(passed440?"PASS":"FAIL")} red={counts.red} stoppedRed={counts.stoppedRed} signs={counts.sign} stoppedSigns={counts.stoppedSign} rights={counts.rights} breakers={counts.breakers} wrongRed={counts.wrongRed} late={counts.late} worstMeters={counts.worst:F2} box={counts.box} crashes={counts.crashes} correct={total-counts.bad}/{total} queue={queue} order={order} hits={hits} pair={pair} released={Free440()}");
+            }finally{
+                boost440=false;force440=null;crash8Scripted=false;Rage27Reset();
+            }
+        }
+    }
+}
+#endif

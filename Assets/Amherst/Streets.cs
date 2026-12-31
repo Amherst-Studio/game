@@ -50,6 +50,15 @@ namespace Amherst
             public float width,span,reach;
             public bool allWay;
             public Cycle cycle;
+            internal float Gap440(Vector2 p,Vector2 f,float half,float width){
+                float nose=half*Mathf.Abs(Vector2.Dot(f,forward))+width*Mathf.Abs(f.x*forward.y-f.y*forward.x);
+                return Vector2.Dot(point-p,forward)-nose;
+            }
+            // Negative during yellow. A walk interval has no permissive turns.
+            internal float RedAge440(float clock){
+                if(cycle!=null&&cycle.Hold(ref clock))return float.PositiveInfinity;
+                return Mathf.Repeat(clock+group*4.71f-phase*19,38)-18;
+            }
             public int Aspect(float clock){
                 if(kind!=3||cycle!=null&&cycle.Hold(ref clock))return 0;
                 float elapsed=Mathf.Repeat(clock+group*4.71f-phase*19,38);
@@ -207,10 +216,49 @@ namespace Amherst
             PaintClean.Apply(rungs,buffer,area.offset,area.length);
             return buffer.AsSpan(0,area.length);
         }
+        // Test the lane at the stripe. The car can still be around a bend.
+        internal Approach Ahead440(Vector2 p,Vector2 f,float half,float width,int road=-1,
+                                   Vector2[] path=null,int at=0,int count=0,Approach previous=null){
+            var key=Cell(p);
+            Approach first=null;float best=52;
+            for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++){
+                var area=Get(key+new Vector2Int(x,y));
+                if(area==null)continue;
+                foreach(var b in area.bars){
+                    var delta=b.point-p;
+                    if(delta.sqrMagnitude>55*55)continue;
+                    float along=Vector2.Dot(delta,b.forward);
+                    if(along<=0||b.Gap440(p,f,half,width)<0)continue;
+                    var side=new Vector2(-b.forward.y,b.forward.x);
+                    float span=b.width+width;
+                    float dot=Vector2.Dot(f,b.forward);
+                    float distance=float.PositiveInfinity;
+                    if((path==null||road==b.road||along<half+2)&&dot>.68f&&Mathf.Abs(Vector2.Dot(side,delta-f*(along/dot)))<=span)
+                        distance=along/dot;
+                    if(b==previous&&along<half+4&&dot>.15f&&Mathf.Abs(Vector2.Dot(side,delta))<span+1)
+                        distance=along;
+                    if(path!=null&&dot>.32f&&along<36){
+                        for(int k=1;k<count;k++){
+                            var a=path[at+k-1];var d=path[at+k]-a;
+                            float run=Vector2.Dot(d,b.forward);
+                            if(run<=.5f||run*run<.4f*d.sqrMagnitude)continue;
+                            float t=Vector2.Dot(b.point-a,b.forward)/run;
+                            if(t<0||t>1||Mathf.Abs(Vector2.Dot(side,b.point-a-d*t))>span)continue;
+                            distance=(k-1+t)*3;
+                            break;
+                        }
+                    }
+                    if(distance<best){best=distance;first=b;}
+                }
+            }
+            return first;
+        }
         // A queue belongs to one driver. Consumption of a stop cannot give a
         // following car permission to move. Signal phase is shared globally.
         public sealed class Driver {
-            Approach passed,waiting;
+            internal Approach waiting;
+            internal float gap440,arrival440;
+            internal bool held440,run440,right440,rolled440,stopped440;
 #if AMHERST_TESTS
             internal string Light86(float clock)=>waiting?.kind==3?
                 waiting.Aspect(clock) switch{2=>"green",1=>"yellow",_=>"red"}:"none";
@@ -219,50 +267,58 @@ namespace Amherst
             internal float reaction71,green71,yellow71;
             internal bool rolls71;
             internal void Fresh71(){reaction71=0;rolls71=false;Reset();}
-            public void Reset(){passed=waiting=null;dwell=green71=yellow71=0;}
+            public void Reset(){
+                waiting=null;dwell=green71=yellow71=arrival440=0;
+                held440=right440=run440=rolled440=stopped440=false;
+                gap440=float.PositiveInfinity;
+            }
             public float Limit(Streets network,Vector2 p,Vector2 f,float speed,float clock,float dt,Vector2? walker=null){
-                yellow71=Mathf.Max(0,yellow71-dt);
-                if(passed!=null&&(passed.point-p).sqrMagnitude>24*24)passed=null;
-                // Recheck just after release only while the car can still
-                // brake before the line, with 2.55 m reserved for its nose.
-                if(passed!=null&&walker.HasValue&&passed.Occupied(walker.Value)&&
-                   Vector2.Dot(passed.point-p,passed.forward)>2.55f+speed*speed/14f){
-                    passed=null;dwell=0;
-                    return 0;
-                }
-                var k=Cell(p);Approach first=null;float ahead=52;
-                for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
-                    var area=network.Get(k+new Vector2Int(i,j));if(area==null)continue;
-                    foreach(var b in area.bars){
-                        if(b==passed||Vector2.Dot(f,b.forward)<.72f)continue;
-                        Vector2 d=b.point-p;
-                        float dist=Vector2.Dot(d,b.forward);
-                        if(dist<.25f||dist>=ahead||Mathf.Abs(d.x*b.forward.y-d.y*b.forward.x)>b.width+.4f)continue;
-                        first=b;ahead=dist;
-                    }
-                }
-                if(first!=waiting){waiting=first;dwell=green71=0;}
-                if(first==null)return float.PositiveInfinity;
-                var aspect=first.Aspect(clock);
-                if(aspect==2){
+                var bar=network.Ahead440(p,f,2.55f,1);
+                return Limit440(bar,p,f,2.55f,1,speed,clock,dt,walker.HasValue&&bar?.Occupied(walker.Value)==true,false,false);
+            }
+            internal float Limit440(Approach bar,Vector2 p,Vector2 f,float half,float width,float speed,
+                                    float clock,float dt,bool occupied,bool right,bool risk){
+                if(bar!=waiting){Reset();waiting=bar;}
+                held440=right440=run440=false;
+                if(bar==null)return float.PositiveInfinity;
+                gap440=bar.Gap440(p,f,half,width);
+                int aspect=bar.Aspect(clock);
+                if(!occupied&&aspect==2){
                     if(green71<0)green71=-green71;
-                    if(green71>0&&(green71-=dt)>0)return 0;
+                    if(green71>0&&(green71-=dt)>0){held440=true;return 0;}
                     green71=0;
                     return float.PositiveInfinity;
                 }
-                // Only the stopped front car has to notice the light change.
-                if(first.kind==3&&ahead<6&&speed<.25f)green71=-reaction71;
-                if(aspect==1&&ahead<3+speed*speed/10){passed=first;yellow71=1.6f;return float.PositiveInfinity;}
-                if(first.kind==2)return 4.3f;
-                if(first.kind==1&&ahead<4.2f&&speed<(rolls71?1.35f:.4f)){
-                    // Keep the approach stopped until the crossing and
-                    // its lips clear. Never arrest a committed vehicle.
-                    if(walker.HasValue&&first.Occupied(walker.Value)){dwell=0;return 0;}
-                    if(rolls71&&ahead<=3.3f){passed=first;return float.PositiveInfinity;}
-                    dwell+=dt;
-                    if(dwell>1.45f){passed=first;return float.PositiveInfinity;}
+                if(bar.kind==2&&!occupied)return 4.3f;
+                if(!stopped440&&gap440<1.1f&&speed<.02f){
+                    stopped440=true;arrival440=clock;
                 }
-                return Mathf.Sqrt(7.4f*Mathf.Max(0,ahead-3.05f));
+                if(stopped440)dwell+=dt;
+                if(bar.kind==3&&gap440<2&&speed<.25f)green71=-reaction71;
+                if(!occupied){
+                    if(bar.kind==1){
+                        if(risk&&!stopped440){run440=true;return float.PositiveInfinity;}
+                        if(rolls71&&gap440<1&&speed<1.35f&&!stopped440)rolled440=true;
+                        if(rolled440)return 1.3f;
+                        if(dwell>=1.45f)return float.PositiveInfinity;
+                    }else if(bar.kind==3){
+                        // A queue can use up the entire yellow. Check again until the nose crosses.
+                        float age=bar.RedAge440(clock);
+                        if(aspect==1&&speed>1&&(gap440<.6f+speed*speed/10||risk&&gap440<speed*(1.65f-age))){
+                            yellow71=1.6f;
+                            return float.PositiveInfinity;
+                        }
+                        yellow71=0;
+                        if(aspect==0&&age<1.65f&&risk&&speed>1&&!stopped440&&gap440<speed*(1.65f-age)+.5f){
+                            run440=true;return float.PositiveInfinity;
+                        }
+                        if(aspect==0&&right&&dwell>=1&&age<float.PositiveInfinity){
+                            right440=true;return float.PositiveInfinity;
+                        }
+                    }
+                }
+                held440=true;
+                return Mathf.Sqrt(7.4f*Mathf.Max(0,gap440-.55f));
             }
         }
     }
