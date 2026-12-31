@@ -286,10 +286,11 @@ namespace Amherst
             paint=h.shops15Painted?(h.shops15Paint+1)|(h.shops15Finish<<8)|(h.shops15Glass<<16)|(h.shops15Wheel<<24):0;
             return true;
         }
-        internal static bool Pad16MenuUp=>shops15Live!=null&&(shops15Live.shops15Open||shops15Live.shops15Game!=null&&shops15Live.shops15Game.DealerUp78);
+        internal static bool Pad16MenuUp=>shops15Live!=null&&(shops15Live.shops15Open||shops15Live.shops15Game!=null&&(shops15Live.shops15Game.DealerUp78||shops15Live.shops15Game.MechanicOpen));
         internal static void Pad16CloseMenu(){
             if(shops15Live==null)return;
-            if(shops15Live.shops15Game!=null&&shops15Live.shops15Game.DealerUp78)shops15Live.shops15Game.CloseDealer78();
+            if(shops15Live.shops15Game!=null&&shops15Live.shops15Game.MechanicOpen)shops15Live.shops15Game.MechanicClose();
+            else if(shops15Live.shops15Game!=null&&shops15Live.shops15Game.DealerUp78)shops15Live.shops15Game.CloseDealer78();
             else shops15Live.Shops15Close();
         }
 
