@@ -132,13 +132,14 @@ namespace Amherst
             if(wreck31Live.Count==0){Wreck31Quiet();return;}
             Wreck31Mobile();
             int fx=0;
+            Summon127Index();
             for(int i=wreck31Live.Count-1;i>=0;i--){
                 var r=wreck31Live[i];var d=r.damage;
                 bool present=wreck31Moving.TryGetValue(r.car.key,out var pose);
                 if(present){r.car=pose;r.missing=0;if(pose.key>0)r.looseParked=true;}
                 else r.missing+=dt;
                 if(r.stored){
-                    if(!present)continue;
+                    if(!present&&(d.Dead||!Summon127InTransit(r.car.key)))continue;
                     r.stored=false;Wreck31Send(r);
                 }
                 if(!coop16Client&&r.car.key<=-1000&&!d.Burning&&!d.exploded&&r.missing>3){Wreck31Forget(r.car.key);continue;}

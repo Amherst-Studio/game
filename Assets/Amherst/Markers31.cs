@@ -171,7 +171,8 @@ namespace Amherst
             Add31(Kind31.Game,new Vector2(-370,-3014),"North Beach","Skip stones across the pond.","Record",80,done:RecordAt(skipRecords,1)>=5);
             Rooms19Host.Live?.Markers31(this);
             Shops15Host.Markers31(this);
-            Add31(Kind31.Shop,DealerPin78,DealerName78,"398 Northampton Rd   /   9 AM to 6 PM",DealerOpen78?"Open":"Closed",110);
+            foreach(var shop in dealers124)
+                Add31(Kind31.Shop,shop.Pin,shop.name,shop.Sport?"398 Northampton Rd   /   9 AM to 6 PM":"Car sales   /   9 AM to 6 PM",DealerOpen78?"Open":"Closed",110);
             JoinedPlaces31();
             MatchQuest74();
             // Preserve every choice in the Journal, but draw one numbered symbol per giver location.

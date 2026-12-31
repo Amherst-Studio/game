@@ -38,7 +38,7 @@ namespace Amherst
         }
         sealed partial class StreetFleet
         {
-            readonly List<(int id,int finish,int state,Matrix4x4 pose,Pieces18 parts,Open18 open)> opened18=new List<(int,int,int,Matrix4x4,Pieces18,Open18)>();
+            readonly List<(int id,int finish,int state,Matrix4x4 pose,Pieces18 parts,Open18 open,int fabric128)> opened18=new List<(int,int,int,Matrix4x4,Pieces18,Open18,int)>();
             readonly List<Pieces18> pieces18=new List<Pieces18>();
             // The near car once more, as objects: the body, and each piece about its own pins.
             sealed class Pieces18
@@ -158,7 +158,7 @@ namespace Amherst
 #if AMHERST_TESTS
                     long begin64=System.Diagnostics.Stopwatch.GetTimestamp();
 #endif
-                    int fabric=Fabric64(car.id,car.finish);
+                    int fabric=car.fabric128;
                     bool shadow=open==Player18;
                     bool apart=open.Wide>0;
                     if(made.fabric64!=fabric||made.shadow64!=shadow||made.apart64!=apart){
@@ -292,7 +292,7 @@ namespace Amherst
                     if(shown.type==street13Type&&(shown.pose.GetPosition()-board18At).sqrMagnitude<.09f)return;
                 foreach(var slot in street13Left){
                     if(slot.bus30||slot.type!=street13Type||(slot.pose.GetPosition()-board18At).sqrMagnitude>=.09f)continue;
-                    town.passing.Add(new Neighborhood.PassingCar{type=slot.type,paint=slot.paint,pose=slot.pose,
+                    town.passing.Add(new Neighborhood.PassingCar{type=slot.type,paint=slot.paint,pose=slot.pose,cars128Id=slot.cars128Id,
                         parked=true,flat=Knife20Flats(slot.map,slot.pose),lift=Upgrades20Parked(in slot)});
                     break;
                 }

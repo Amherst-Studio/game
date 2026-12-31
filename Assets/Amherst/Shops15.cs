@@ -33,7 +33,6 @@ namespace Amherst
         internal bool Shops15Searching=>street13Searching;
         internal Vector2 Shops15Parked{get=>parked;set=>parked=value;}
         internal bool Shops15CanRepair=>Wreck31Current==null||!Wreck31Current.Burning&&!Wreck31Current.exploded;
-        internal void Shops15Repair()=>Wreck31Repair();
         internal void Shops15SaveGame()=>Save();
         internal void Shops15Tell(string message)=>Tell(message);
         internal Material Shops15BodyPaint()
@@ -466,12 +465,12 @@ namespace Amherst
             Shops15Store();
         }
 
-        internal bool Shops15Pay(int dollars,string why)
+        internal bool Shops15Pay(int dollars,string why,bool store=true)
         {
             if(dollars<=0)return false;
             if(!shops15Wallet.TrySpend(dollars,why)){shops15Game.Shops15Tell("Not enough cash");return false;}
             Homecoming.LifeFx82("fx.coins",shops15Game.StandingPoint(shops15Game.Shops15Player,1),.19f);
-            Shops15Store();
+            if(store)Shops15Store();
             return true;
         }
 
@@ -493,6 +492,7 @@ namespace Amherst
         void SaveCoat78(){
             if(coatSlot78<0)return;
             shops15Game.spray78=shops15Paint+1;
+            shops15Game.Street13StageCash();
             shops15Game.Upgrades20Own(coatSlot78).coat78=shops15Game.spray78|(shops15Finish<<8)|(shops15Glass<<16)|(shops15Wheel<<24);
             shops15Game.Upgrades20Save();
         }

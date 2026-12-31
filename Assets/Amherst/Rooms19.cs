@@ -157,7 +157,8 @@ namespace Amherst
                 float near=float.MaxValue;
                 foreach(var d in doors[i])near=Mathf.Min(near,(d-at).sqrMagnitude);
                 if(live[i]==null){
-                    if(near<LoadAt*LoadAt&&game.Rooms19Resident(doors[i][0]))Load(i);
+                    // Nobody walks in during a character switch flight: the room waits for the landing.
+                    if(near<LoadAt*LoadAt&&!game.Flying44&&game.Rooms19Resident(doors[i][0]))Load(i);
                 }else if(near>DropAt*DropAt&&live[i]!=inside&&!HasVisitor(live[i])){
                     Drop(i);
                 }

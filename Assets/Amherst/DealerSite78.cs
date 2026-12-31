@@ -7,9 +7,20 @@ namespace Amherst
     {
         internal static readonly Vector2 Center78=new(-1641,2737.5f);
         // Leave the two forecourt bays and the path from the door clear.
-        internal static bool Reserved78(Vector2 p)=>Mathf.Abs(p.x+1641)<8.6f&&Mathf.Abs(p.y-2727.5f)<3.4f;
+        internal static bool Reserved78(Vector2 p)=>Homecoming.Reserve124(p)||Mathf.Abs(p.x+1641)<8.6f&&Mathf.Abs(p.y-2727.5f)<3.4f;
+        internal static bool NearPlants124(Vector2 center,float radius){
+            float reach=radius+30;
+            if((center-Center78).sqrMagnitude<reach*reach)return true;
+            foreach(var shop in Homecoming.dealers124)
+                if((shop.center-center).sqrMagnitude<reach*reach)return true;
+            return false;
+        }
+        // The clerk can face any clear side of the desk. Leave room for the customer too.
+        internal static bool ClearPlants124(Vector2 p)=>Homecoming.Reserve124(p,5f)||
+            Mathf.Abs(p.x-Center78.x)<11&&Mathf.Abs(p.y-(Center78.y-3.5f))<12;
         internal static bool Inside78(Vector2 p)=>Mathf.Abs(p.x+1641)<8.6f&&Mathf.Abs(p.y-2737.5f)<6.6f;
         internal static bool Blocked78(Vector2 p,float margin,bool leaving){
+            if(Homecoming.Block124(p,margin))return true;
             if((p-Center78).sqrMagnitude>225)return false;
             if(!leaving&&!Homecoming.DealerOpen78&&Mathf.Abs(p.x+1643.6f)<1.2f+margin&&Mathf.Abs(p.y-2730.9f)<.1f+margin)return true;
             for(int i=0;i<(Homecoming.DealerOpen78?3:2);i++){
@@ -29,7 +40,6 @@ namespace Amherst
             Wall78(-8.5f,0,.2f,13.2f);Wall78(8.5f,0,.2f,13.2f);
             Wall78(0,-6.5f,17.2f,.2f);Wall78(3,0,.16f,13);
             Wall78(-6.2f,6.5f,4.8f,.2f);Wall78(3.6f,6.5f,10,.2f);
-            Wall78(-2.6f,-3.2f,3,.85f,true);
             Wall78(5.8f,0,4,7);
         }
     }
@@ -82,7 +92,7 @@ namespace Amherst
         internal static bool DealerOpen78=>Valley.Hour>=9&&Valley.Hour<18;
         internal static readonly Vector2 Desk78=new(-1643.6f,2740.7f),Delivery78=new(-1647,2727);
         internal static Vector2 DisplayAt78(int i)=>i==0?new(-1646.7f,2736.1f):i==1?new(-1640.5f,2736.1f):new(-1635,2727);
-        internal Transform DisplayBody78(int i)=>show78[i];
+        internal Transform DisplayBody78(int i)=>Original124(i)?show78[i]:OfferAt124(i).body;
         readonly Transform[] show78=new Transform[3];
         readonly Material[] coats78=new Material[2];
         readonly bool[] charred78=new bool[2];
@@ -172,14 +182,33 @@ namespace Amherst
             t.gameObject.AddComponent<MeshRenderer>().sharedMaterial=material?material:atlas78;
             return t;
         }
-        void Board78(Transform parent,int i,Vector3 at){
-            var shape=new Live23.Shape();
-            shape.Box(new(0,.45f,0),new(.045f,.9f,.045f),Live23.Ink.Grey);
-            shape.Box(new(0,.02f,0),new(.44f,.04f,.34f),Live23.Ink.Black);
-            shape.Box(new(0,.96f,0),new(1.32f,.55f,.055f),Live23.Ink.Black);
-            shape.Words(Models78[i],new(0,1.065f,-.031f),1.19f,.115f,Live23.Ink.White);
-            shape.Words($"${Prices78[i]/1000}K",new(0,.86f,-.031f),1.1f,.15f,Live23.Ink.White);
-            var t=Surface78(shape,"Price",parent);t.localPosition=at;t.localRotation=Quaternion.Euler(0,180,0);
+        void Dealer126Showroom(Lot124 lot,int step){
+            var center=DealerLot78.Center78;
+            Vector3 Floor(float x,float z)=>new(center.x+x,town.Floor78+.003f,-center.y+z);
+            Vector3 Apron(float x,float z)=>data.World(new Vector2(center.x+x,center.y-z));
+            Transform prop;
+            switch(step){
+                case 0:prop=Props124.Place(Props124.Kind.Lamp,Apron(-8.32f,12.47f),180);break;
+                case 1:prop=Props124.Place(Props124.Kind.Lamp,Apron(3.68f,12.47f),180);break;
+                case 2:
+                    var left=Apron(-8.32f,12.47f);
+                    var right=Apron(3.68f,12.47f);
+                    var rope=prop=Props124.Place(Props124.Kind.Flags,(left+right)*.5f+Vector3.up*6,0);
+                    rope.rotation=Quaternion.FromToRotation(Vector3.right,(right-left).normalized);
+                    rope.localScale=new Vector3((right-left).magnitude/12,1,1);
+                    break;
+                case 3:prop=Props124.Place(Props124.Kind.Dancer,Apron(-5.94f,7.26f),180);break;
+                case 4:prop=Props124.Place(Props124.Kind.Feather,Apron(-8.08f,7.24f),180);break;
+                case 5:prop=Props124.Place(Props124.Kind.Brochures,Floor(-.65f,-3.39f),180);break;
+                case 6:prop=Props124.Place(Props124.Kind.Chair,Floor(-7.84f,-4.15f),-90);break;
+                case 7:prop=Props124.Place(Props124.Kind.Chair,Floor(-7.84f,-5.04f),-90);break;
+                case 8:prop=Props124.Place(Props124.Kind.KeyBox,Floor(-2.6f,-6.29f)+Vector3.up*1.53f,180);break;
+                case 9:prop=Props124.Place(Props124.Kind.Tires,Floor(7.73f,4.67f),0);break;
+                case 10:prop=Props124.Place(Props124.Kind.Bucket,Floor(3.74f,4.96f),180);break;
+                case 11:prop=Props124.Place(Props124.Kind.Used,Apron(-.62f,7.32f),181);break;
+                default:prop=Props124.Place(Props124.Kind.Desk,Floor(-2.6f,-3.2f),180);break;
+            }
+            lot.dealer126Props.Add(prop);
         }
         void Shop78(){
             const Live23.Ink grey=Live23.Ink.Grey,white=Live23.Ink.White,red=Live23.Ink.Red,black=Live23.Ink.Black;
@@ -213,11 +242,6 @@ namespace Amherst
                 Box78(x,1.63f,6.5f,.105f,3.26f,.19f,black);
             Box78(-2.7f,2.77f,6.5f,11.6f,.07f,.15f,black);
             Box78(-2.6f,3.02f,6.5f,2.4f,.45f,.12f,black);
-            Box78(-2.6f,.47f,-3.2f,2.92f,.94f,.73f,Live23.Ink.Wood);
-            Box78(-2.6f,.97f,-3.2f,3.06f,.065f,.86f,black);
-            Box78(-2.6f,.76f,-2.822f,2.92f,.06f,.035f,red);
-            Box78(-3.53f,1.12f,-3.2f,.06f,.28f,.05f,grey);
-            Box78(-3.53f,1.32f,-3.2f,.58f,.35f,.046f,black);
             // The two-post lift stands behind the service door.
             foreach(int side in new[]{-1,1}){
                 float x=5.8f+side*1.6f;
@@ -265,11 +289,9 @@ namespace Amherst
             }
             var lit=Valley.NewMaterial("LitEmissive");ownedSite78.Add(lit);
             LitGlow.Set(lit,new Color(3500,3400,3150));Surface78(lamps,"Strip lights",site78,lit);
-            Board78(site78,0,new(-7.34f,0,3.32f));Board78(site78,1,new(2.05f,0,3.32f));
             lot78=Node78(site78,"Forecourt",Vector3.zero);
             show78[2]=Node78(lot78,"Pioneer V8",Vector3.zero);
             show78[2].position=data.World(DisplayAt78(2),0);Collider78(show78[2],1.96f,4.86f);
-            Board78(show78[2],2,new(-1.68f,0,1.42f));
             Neighborhood.peers52.Add(openV878);
             town.lotPaint78=stockPaint78[2];
             sales78=Node78(site78,"Sales desk",Vector3.zero);
@@ -288,6 +310,7 @@ namespace Amherst
             light.intensity=LampLight(power);
         }
         void DealerSiteTick78(){
+            LotsTick124();
             if(town==null||!town.DealerFound78)return;
             bool open=DealerOpen78;
             if(!coop16Client&&(resetDay78!=missions13Day||open&&!wasOpen78)){
@@ -334,6 +357,7 @@ namespace Amherst
             }
         }
         void DealerSiteDispose78(){
+            foreach(var lot in lots124)if(lot?.root)Destroy(lot.root.gameObject);
             swing78.Stop();Neighborhood.peers52.Remove(openV878);
             if(site78)Destroy(site78.gameObject);
             foreach(var resource in ownedSite78)if(resource)Destroy(resource);

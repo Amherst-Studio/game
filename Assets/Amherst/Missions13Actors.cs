@@ -715,7 +715,7 @@ namespace Amherst
             }
             foreach(var a in missions13Leaving)if(a.kind==A13.Stuff.Vehicle)Missions13Car(a);
             if(missions13LoanActor>=0&&!MissionBus56&&car!=null)
-                list.Add(new Neighborhood.PassingCar{type=missions13LoanShape,paint=12000+3,parked=true,
+                list.Add(new Neighborhood.PassingCar{type=missions13LoanShape,cars128Id=21000+missions13LoanActor,paint=12000+3,parked=true,
                     pose=LoanPose58()});
         }
         // The lent vehicle is where the own car would be: under the player, or waiting while they drive a street car.
@@ -724,7 +724,7 @@ namespace Amherst
             :Matrix4x4.TRS(car.position,car.rotation,Vector3.one);
         void Missions13Car(Missions13Actor a){
             if(a.model=="bus"||(a.at-player).sqrMagnitude>500*500)return;
-            town.passing.Add(new Neighborhood.PassingCar{type=a.shape,paint=12000+a.paint,parked=Mathf.Abs(a.speed)<.01f,travel=a.travel,
+            town.passing.Add(new Neighborhood.PassingCar{type=a.shape,cars128Id=21000+a.id,paint=12000+a.paint,parked=Mathf.Abs(a.speed)<.01f,travel=a.travel,
                 reverse79=a.speed<0,rack79=a.steer79.wheel79,
                 pose=Matrix4x4.TRS(data.World(a.at,-.012f),Quaternion.Euler(0,a.facing*Mathf.Rad2Deg,0),Vector3.one)});
         }
@@ -825,7 +825,7 @@ namespace Amherst
             if(missions13LoanActor<0)return;
             Missions13StepOut();
             var a=missions13Actors[missions13LoanActor];
-            var left=new Missions13Actor{kind=A13.Stuff.Vehicle,model=a.model,at=parked,facing=parkedHeading,shape=a.shape,paint=a.paint,travel=a.travel};
+            var left=new Missions13Actor{id=a.id,kind=A13.Stuff.Vehicle,model=a.model,at=parked,facing=parkedHeading,shape=a.shape,paint=a.paint,travel=a.travel};
             a.here=false;
             if(!Wreck31Dead(Wreck31Job(missions13LoanActor)))missions13Leaving.Add(left);
             Missions13DropLoan();

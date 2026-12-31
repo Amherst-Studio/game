@@ -50,9 +50,9 @@ namespace Amherst
         }
         // The other players, to the host's cars.
         void Coop16Obstacles(Neighbor car,Vector2 lane,Vector2 dir,Overpasses.Deck level,ref float following,ref bool wait){
-            for(int id=1;id<coop16Guests.Length;id++){
+            for(int id=coop16Client?0:1;id<coop16Guests.Length;id++){
                 var g=coop16Guests[id];
-                if(!g.here||!g.heard||(g.flags&(F16Walking|F16Riding))!=F16Walking||Coop29Phone(g))continue;
+                if(id==Coop16Me||!g.here||!g.heard||(g.flags&(F16Walking|F16Riding))!=F16Walking||Coop29Phone(g))continue;
                 var rel=g.map-lane;
                 float ahead=Vector2.Dot(rel,dir);
                 if(ahead>0&&ahead<30&&Mathf.Abs(rel.x*dir.y-rel.y*dir.x)<1.85f){
@@ -129,6 +129,7 @@ namespace Amherst
                 var m=coop29Mounts[i];var p=Coop29At(m);
                 Coop29Box(data.World(p,0),data.Orientation(p,m.yaw),-1,-1,0,true);
             }
+            Summon124Boxes();
             for(int i=coop29SolidCount;i<was;i++)if(coop29Solids[i].collider)coop29Solids[i].collider.enabled=false;
         }
         readonly double[] coop29Bumped=new double[PoolCars];
@@ -169,11 +170,12 @@ namespace Amherst
             for(int i=0;i<traffic.Count&&n<Coop16CarsMost&&w.Length+n<1060;i++){
                 var car=traffic[i];
                 if((car.bus30Leg>=0)!=(pass==0))continue;
-                if(car.ride14&&aboard14)continue;
+                if(car.ride14&&(aboard14||summon124Active))continue;
                 if((car.lane-map).sqrMagnitude>Coop16CarReach*Coop16CarReach)continue;
                 bool thrown=car.crash8!=0&&!Life21Rests(car);
                 int paint=car.color<0?3:car.color%12;      // a friend's car has a paint of its own, which the wire cannot say
-                w.U16(car.uid&0xffff);w.Byte(car.type*16+paint);w.Byte((car.braking?1:0)|(thrown?2:0)|Flags22(car));
+                int look=Cars124Code(car.type,paint);
+                w.U16(car.uid&0xffff);w.Byte((look>>4)|((look&15)<<4));w.Byte((car.braking?1:0)|(thrown?2:0)|Flags22(car));
                 // After the records: the round (bits 0-3), the horn, an empty seat and the moving door.
                 float swing=Swing38(car);
                 carRoles22[n]=(byte)((roles?(int)car.duty22|(car.flash22?8:0):0)|(car.horn23.Active23(Valley.Time)?16:0)|(DriverOut23(car)?32:0)|(swing<0?64:swing>0?128:0));
@@ -194,15 +196,18 @@ namespace Amherst
             coop16.Send(id,w.Data,w.Length,false);
         }
 
+        // A cut batch must leave the last picture and all its tracks intact.
+        readonly Coop16Car[] traffic128Scratch=new Coop16Car[Coop16CarsMost];
         void Coop16HearCars(Net16Reader r){
             int stamp=r.I32(),n=r.Byte();
-            if(n>Coop16CarsMost){r.Ok=false;return;}
-            if(Coop16Overtaken(ref coop16CarsNewest,stamp))return;
-            double now=Coop16Now;
-            int count=0;
-            for(int i=0;i<n&&r.Ok;i++){
+            if(!r.Ok||stamp<0||n>Coop16CarsMost){r.Ok=false;return;}
+            if(coop16CarsNewest>=0&&!Coop16Newer(stamp,coop16CarsNewest))return;
+            int needed=0;
+            for(int i=0;i<n;i++){
                 var c=new Coop16Car();
-                c.uid=r.U16();int look=r.Byte();c.type=look/16;c.color=look%16;c.flags=r.Byte();
+                c.uid=r.U16();int look=r.Byte();
+                int pair=Cars124Appearance((look>>4)|((look&15)<<4));
+                c.type=pair&255;c.color=pair>>8;c.flags=r.Byte();
                 c.road=r.U16();c.road|=r.Byte()<<16;
                 if((c.flags&2)!=0){
                     c.at=new Vector3(r.Fixed32(100,Coop16Edge),r.Fixed32(100,Coop16Edge),r.Fixed32(100,Coop16Edge));
@@ -213,23 +218,29 @@ namespace Amherst
                     c.at=new Vector3(x,0,y);c.yaw=r.Fixed16(10000);c.speed=r.Byte()*.1f;
                 }
                 if(!r.Ok||c.type>=Cars18.Loaded||c.color>=12||c.road>=data.roads.Length||data.roads[c.road].points.Length<2){r.Ok=false;return;}
+                if((c.flags&2)==0&&!coop16CarTracks.ContainsKey(c.uid))needed++;
+                traffic128Scratch[i]=c;
+            }
+            if(needed>coop16Spare.Count||r.Left!=0&&r.Left!=n){r.Ok=false;return;}
+            if(r.Left==n)for(int i=0;i<n;i++)traffic128Scratch[i].duty=r.Byte();
+
+            double now=Coop16Now;
+            for(int i=0;i<n;i++){
+                var c=traffic128Scratch[i];
                 if((c.flags&2)==0){
                     if(!coop16CarTracks.TryGetValue(c.uid,out var track)){
-                        if(coop16Spare.Count==0){r.Ok=false;return;}
                         coop16CarTracks[c.uid]=track=coop16Spare.Pop();
                     }
                     track.Add(stamp,now,c.at,c.yaw,arc79:1);
                 }else if(coop16CarTracks.TryGetValue(c.uid,out var loose79))loose79.Clear();
-                coop16Cars[count++]=c;
+                coop16Cars[i]=c;
             }
-            if(!r.Ok)return;
-            if(r.Left==count)for(int i=0;i<count;i++)coop16Cars[i].duty=r.Byte();
-            coop16CarCount=count;coop16CarStamp=stamp;coop16CarsHeard=true;
-            if(coop16CarTracks.Count>count+24){
+            coop16CarCount=n;coop16CarsNewest=coop16CarStamp=stamp;coop16CarsHeard=true;
+            if(coop16CarTracks.Count>n+24){
                 coop16Gone.Clear();
                 foreach(var pair in coop16CarTracks){
                     bool kept=false;
-                    for(int i=0;i<count&&!kept;i++)kept=coop16Cars[i].uid==pair.Key;
+                    for(int i=0;i<n&&!kept;i++)kept=coop16Cars[i].uid==pair.Key;
                     if(!kept)coop16Gone.Add(pair.Key);
                 }
                 foreach(int uid in coop16Gone){var t=coop16CarTracks[uid];t.Clear();coop16Spare.Push(t);coop16CarTracks.Remove(uid);}
@@ -294,7 +305,7 @@ namespace Amherst
             for(int i=0;i<coop16CarCount;i++){
                 var s=coop16Cars[i];
                 if(LooseService22(s.flags)||LooseCoach22(s))continue;
-                if((s.flags&2)!=0)town.passing.Add(new Neighborhood.PassingCar{type=s.type,paint=s.color,pose=Matrix4x4.TRS(s.at,s.turn,Vector3.one)});
+                if((s.flags&2)!=0)town.passing.Add(new Neighborhood.PassingCar{type=s.type,paint=s.color,cars128Id=Cars128Traffic(s.uid),pose=Matrix4x4.TRS(s.at,s.turn,Vector3.one)});
             }
             SolidStep(dt);
         }
@@ -319,11 +330,13 @@ namespace Amherst
             if(!yes){Tell("It got away",2);return;}
             for(int i=traffic.Count-1;i>=0;i--)if((traffic[i].uid&0xffff)==uid)Coop16RemoveCar(i);
             for(int i=0;i<coop16CarCount;i++)if(coop16Cars[i].uid==uid){coop16Cars[i]=coop16Cars[--coop16CarCount];break;}
-            if(!Feet13||Move10Limp||street13Outcome!=0||Coop16Riding||aboard14){
+            if(!Feet13||Move10Limp||Move10Busy||street13Outcome!=0||Coop16Riding||aboard14||rooms19Room!=null||
+               Lake27Mounted||Bike29Riding||TriumphRiding||bus30Seat!=null||Board18Busy||bailRoll70||
+               (player-coop16AskedAt).sqrMagnitude>64){
                 Coop29ReturnCar(coop16AskedAt,coop16AskedFacing,Coop29Paint(coop16AskedType,coop16AskedPaint,bus30GuestTaken));return;
             }
             var at=coop16AskedAt;var side=Direction(coop16AskedFacing+Mathf.PI*.5f);
-            Street13Enter(at,coop16AskedFacing,coop16AskedDeck,coop16AskedType,coop16AskedPaint);
+            Street13Enter(at,coop16AskedFacing,coop16AskedDeck,coop16AskedType,coop16AskedPaint,Cars128Traffic(uid));
             bus30Taken=bus30GuestTaken;
             if(Life21Mirroring)street13LastDriver=-1;else{Street13Driver(at-side*1.9f,at,coop16AskedType==Cars18.Muscle);Drivers23Match(uid);}
             Street13Crime(Street13HeatTake,1,street13LastDriver);
@@ -346,6 +359,7 @@ namespace Amherst
                 var side=Direction(Heading(car.forward)+Mathf.PI*.5f)*1.9f;
                 if(car.speed>Street13TakeSpeed+3||coop29HeldCar[from]!=0||Bus30Occupied(car)||Wreck31Dead(Wreck31Traffic(car)))break;
                 Wreck31Move(Wreck31Traffic(car),Wreck31Taken(from));
+                coop29Loans[from].cars128Id=Cars128Traffic(uid);
                 coop29HeldCar[from]=Coop29Paint(car.type,car.color<0?3:car.color,car.manners22.job==Job22.Bus)+1;
                 bool own21=Life21Owner(car,true);
                 Coop16RemoveCar(i);

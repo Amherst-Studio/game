@@ -90,6 +90,7 @@ namespace Amherst
             }
             if(input.BaseStream.Position!=input.BaseStream.Length)throw new InvalidDataException("River atlas trailing data");
             if(Valley.Headless)return;
+            for(int i=0;i<flight275Order.Length;i++)flight275Order[i]=i;
             riverFinish[0]=stream18;
             riverFinish[1]=lake;
             void Texture(int kind,string texture,float gloss,Color color){
@@ -129,9 +130,25 @@ namespace Amherst
 
         bool RiverWetRoot(Vector2 p)=>RiverAtlasLevel(p,out float h)&&Data.Height(p)<h;
 
-        void RiverShrubs(Block block,Vector3[] banks)
+        internal sealed class Flight275River {
+            internal List<Flight275Bed> beds;
+            internal List<(int shape,Matrix4x4[] poses)> shingle;
+            internal List<Vector4> stones;
+            internal readonly List<Tree> shrubs=new();
+            internal int scan,keep,stage,bed,batch,offset;
+        }
+
+        void Flight275PrepareRiver(WorldData.Tile tile,ReadBuffers packet){
+            if(!riverTiles.TryGetValue(tile.cell,out var batches))return;
+            var river=packet.flight275River=new Flight275River();
+            if(batches.Exists(static b=>b.kind==0))Flight275PrepareBed(tile,packet,river);
+            foreach(var batch in batches)
+                if(batch.kind==2)RiverShrubs(tile,river.shrubs,batch.points);
+        }
+
+        void RiverShrubs(WorldData.Tile tile,List<Tree> shrubs,Vector3[] banks)
         {
-            var cell=block.tile.cell;
+            var cell=tile.cell;
             var rng=new System.Random(unchecked(cell.x*15731+cell.y*81227));
             float R()=>(float)rng.NextDouble();
             // Break up the stone apron in clusters. Stay off paved shoulders
@@ -140,7 +157,7 @@ namespace Amherst
                 if(R()>.57f)continue;
                 var a=(banks[i]+banks[i+1]+banks[i+2])/3;
                 var p=new Vector2(a.x,-a.z);
-                if(Data.Nearest(block.tile,p).distance<10 || FabricOccupies(cell,p,1.5f))continue;
+                if(Data.Nearest(tile,p).distance<10 || FabricOccupies(cell,p,1.5f))continue;
                 int count=2+rng.Next(4);
                 for(int j=0;j<count;j++){
                     var q=p+new Vector2(3*R()-1.5f,3*R()-1.5f);
@@ -150,54 +167,94 @@ namespace Amherst
                     var scale=new Vector3(1.9f*size,size,1.55f*size);
                     int id=rng.Next(3);
                     var root=Data.World(q,-.11f);
-                    block.grove.Add(new Tree(24+id,Matrix4x4.TRS(root,rot,scale),shrub:id==0?Evergreen13:Rhodo13));
+                    shrubs.Add(new Tree(24+id,Matrix4x4.TRS(root,rot,scale),shrub:id==0?Evergreen13:Rhodo13));
                     if(j==0 && R()<.18f){
                         float h=.54f+R()*.45f;
-                        block.grove.Add(new Tree(6+rng.Next(9),Matrix4x4.TRS(root,rot,new Vector3(h*1.15f,h,h))));
+                        shrubs.Add(new Tree(6+rng.Next(9),Matrix4x4.TRS(root,rot,new Vector3(h*1.15f,h,h))));
                     }
                 }
             }
         }
 
-        void RiverAtlasTile(Block block)
-        {
-            if(Valley.Headless || !riverTiles.TryGetValue(block.tile.cell,out var batches))return;
-            block.grove.RemoveAll(tree=>RiverWetRoot(new Vector2(tree.pose.m03,-tree.pose.m23)));
-            if(batches.Exists(b=>b.kind==0))AtlasBed(block);
-            foreach(var batch in batches){
-                int kind=batch.kind;
-                var points=batch.points;
-                if(kind==2)RiverShrubs(block,points);
-                var mesh=new Mesh{name="Amherst waterway",vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
-                var order=new int[points.Length];
-                for(int i=0;i<order.Length;i++)order[i]=i;
-                mesh.vertices=points;mesh.triangles=order;
-                if(kind<2)WaterFrame(mesh,points);
-                else{
-                    mesh.RecalculateNormals();
-                    var uv=new Vector2[points.Length];
-                    var normals=mesh.normals;
-                    for(int i=0;i<points.Length;i++){
-                        var p=points[i];var n=normals[i];
-                        uv[i]=.34f*(Mathf.Abs(n.y)>.55f?new Vector2(p.x,p.z):
-                            new Vector2(Mathf.Abs(n.x)>Mathf.Abs(n.z)?p.z:p.x,p.y));
+        // Each atlas triangle owns its vertices. Bound the work of Unity's tangent pass.
+        const int Flight275Vertices=3072;
+        readonly int[] flight275Order=new int[Flight275Vertices];
+        readonly List<Vector3> flight275Normals=new(Flight275Vertices);
+        readonly Vector2[] flight275UV=new Vector2[Flight275Vertices];
+
+        bool RiverAtlasTile(Block block,double until){
+            var river=block.tile.scratch.flight275River;
+            if(river==null)return true;
+            var batches=riverTiles[block.tile.cell];
+            var grove=block.grove;
+            do{
+                if(river.stage==0){
+                    // Compact in place without changing the order of the surviving trees.
+                    int end=Mathf.Min(grove.Count,river.scan+128);
+                    while(river.scan<end){
+                        var tree=grove[river.scan++];
+                        if(!RiverWetRoot(new Vector2(tree.pose.m03,-tree.pose.m23)))grove[river.keep++]=tree;
                     }
-                    mesh.uv=uv;mesh.RecalculateTangents();
+                    if(river.scan<grove.Count)continue;
+                    grove.RemoveRange(river.keep,grove.Count-river.keep);
+                    grove.AddRange(river.shrubs);
+                    river.stage++;
+                }else if(river.stage==1){
+                    if(river.beds!=null&&river.bed<river.beds.Count){
+                        Flight275UploadBed(block,river.beds[river.bed++]);
+                        continue;
+                    }
+                    river.stage++;
+                }else if(river.stage==2){
+                    if(block.waterStones==null)block.waterStones=river.stones;
+                    else if(river.stones!=null)block.waterStones.AddRange(river.stones);
+                    Flight275StandGravel(block,river.shingle);
+                    river.stage++;
+                }else{
+                    var batch=batches[river.batch];
+                    int count=Mathf.Min(Flight275Vertices,batch.points.Length-river.offset);
+                    Flight275Upload(block,batch,river.offset,count);
+                    river.offset+=count;
+                    if(river.offset==batch.points.Length){
+                        river.offset=0;
+                        if(++river.batch==batches.Count)return true;
+                    }
                 }
-                mesh.RecalculateBounds();mesh.UploadMeshData(kind>=2);
-                (block.bridgeMeshes??=new List<Mesh>()).Add(mesh);
-                var go=Make(block.root.transform,mesh.name,mesh,riverFinish[kind]);
-                if(kind>=2)continue;
-                WaterRegister(go,kind==0?new Vector2(batch.velocity.x,-batch.velocity.y):Vector2.zero);
-                var view=go.GetComponent<MeshRenderer>();
-                view.Unbounced();view.shadowCastingMode=ShadowCastingMode.Off;
-                if(kind==0){
-                    var flow=Vector2.ClampMagnitude(-batch.velocity,1.8f)/6;
-                    var props=new MaterialPropertyBlock();
-                    props.SetVector("_FlowA",flow);
-                    props.SetVector("_FlowB",flow*1.45f+new Vector2(.008f,-.006f));
-                    view.SetPropertyBlock(props);
+            }while(Time.realtimeSinceStartupAsDouble<until);
+            return false;
+        }
+
+        void Flight275Upload(Block block,RiverBatch batch,int start,int count){
+            int kind=batch.kind;
+            var points=batch.points;
+            var mesh=new Mesh{name="Amherst waterway",vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
+            mesh.SetVertices(points,start,count);
+            mesh.SetTriangles(flight275Order,0,count,0);
+            if(kind<2)WaterFrame(mesh,new System.ArraySegment<Vector3>(points,start,count));
+            else{
+                mesh.RecalculateNormals();
+                mesh.GetNormals(flight275Normals);
+                for(int i=0;i<count;i++){
+                    var p=points[start+i];var n=flight275Normals[i];
+                    flight275UV[i]=.34f*(Mathf.Abs(n.y)>.55f?new Vector2(p.x,p.z):
+                        new Vector2(Mathf.Abs(n.x)>Mathf.Abs(n.z)?p.z:p.x,p.y));
                 }
+                mesh.SetUVs(0,flight275UV,0,count);mesh.RecalculateTangents();
+            }
+            mesh.UploadMeshData(kind>=2);
+            (block.bridgeMeshes??=new List<Mesh>()).Add(mesh);
+            var go=Make(block.root.transform,mesh.name,mesh,riverFinish[kind]);
+            if(kind>=2)return;
+            WaterRegister(go,kind==0?new Vector2(batch.velocity.x,-batch.velocity.y):Vector2.zero);
+            var view=go.GetComponent<MeshRenderer>();
+            view.Unbounced();view.shadowCastingMode=ShadowCastingMode.Off;
+            if(kind==0){
+                var flow=Vector2.ClampMagnitude(-batch.velocity,1.8f)/6;
+                var props=flight275Props??=new MaterialPropertyBlock();
+                props.Clear();
+                props.SetVector("_FlowA",flow);
+                props.SetVector("_FlowB",flow*1.45f+new Vector2(.008f,-.006f));
+                view.SetPropertyBlock(props);
             }
         }
     }

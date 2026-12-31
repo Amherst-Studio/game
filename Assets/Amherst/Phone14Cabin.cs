@@ -303,7 +303,7 @@ namespace Amherst
         // ------------------------------------------------------------ at the wheel
         void Driver14(float dt){
             var c=rideCar14;
-            bool show=c!=null&&!Wreck31Dead(Wreck31Traffic(c))&&friend14!=null&&(aboard14||(c.lane-player).sqrMagnitude<48*48&&Valley.Visible(data.spans.Position(c.lane,c.deck,.9f),3));
+            bool show=!summon124Active&&c!=null&&!Wreck31Dead(Wreck31Traffic(c))&&friend14!=null&&(aboard14||(c.lane-player).sqrMagnitude<48*48&&Valley.Visible(data.spans.Position(c.lane,c.deck,.9f),3));
             if(!show){if(driverSeat14!=null&&driverSeat14.gameObject.activeSelf)driverSeat14.gameObject.SetActive(false);return;}
             int want=friend14.drives.driver;
             bool danny=Danny27Friend(friend14);

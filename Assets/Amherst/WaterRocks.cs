@@ -74,12 +74,14 @@ namespace Amherst
             }
         }
 
-        void WaterStones(Block block){
-            if(block.shingle==null)return;
-            foreach(var group in block.shingle)foreach(var m in group.poses){
+        void WaterStones(Block block)=>Flight275Stones(block.shingle,ref block.waterStones);
+
+        static void Flight275Stones(List<(int shape,Matrix4x4[] poses)> shingle,ref List<Vector4> stones){
+            if(shingle==null)return;
+            foreach(var group in shingle)foreach(var m in group.poses){
                 float size=Mathf.Max(m.GetColumn(0).magnitude,m.GetColumn(2).magnitude);
                 if(size<.19f)continue;
-                (block.waterStones??=new List<Vector4>()).Add(new Vector4(m.m03,-m.m23,m.m13+.465f*m.m11,size*.43f));
+                (stones??=new List<Vector4>()).Add(new Vector4(m.m03,-m.m23,m.m13+.465f*m.m11,size*.43f));
             }
         }
 

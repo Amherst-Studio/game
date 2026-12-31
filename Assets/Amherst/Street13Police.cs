@@ -278,7 +278,7 @@ namespace Amherst
                 c.motion.lean=Homecoming.Lean20Shape(Street13PoliceType);c.motion.Step(in pose,axles.z-axles.w,Valley.Dt);
                 c.motion.steer=c.steer79.wheel79*Mathf.Rad2Deg;
                 Neighborhood.Motion18Give(in pose,in c.motion);
-                town.passing.Add(new Neighborhood.PassingCar{type=Street13PoliceType,paint=0,travel=c.travel,pose=pose,reverse79=c.speed<0});
+                town.passing.Add(new Neighborhood.PassingCar{type=Street13PoliceType,paint=0,cars128Id=20000+i,travel=c.travel,pose=pose,reverse79=c.speed<0});
             }
         }
         // Changing seats on the authority never starts a new chase.
