@@ -55,9 +55,9 @@ namespace Amherst {
             Flight301Walks=193,Flight301Park=194,Flight301Lots=195,Flight301Gather=196,
             Flight301Litter=197,Flight301Cover=198,Flight301Routine=199,Flight301Outfits=200,
             Begin312=201,Input312=202,Advance312=203,Menus312=204,Track312=205,Survey312=206,Props325=207,
-            Clear312=208,Trace312=209,Stream312=210,Sites312=211,Spawn312=212,Publish312=213,Place312=214,Count=215;
+            Clear312=208,Trace312=209,Stream312=210,Sites312=211,Spawn312=212,Publish312=213,Place312=214,Hud419=215,Measure419=216,Count=217;
 #else
-            Count=181;
+            Hud419=0,Measure419=0,Count=181;             // timed in test builds only
 #endif
         internal static readonly string[] Names={"ring","retire","attach","ground-page","horizon","night-cell","folk-cell","traffic-cell",
             "kerbside-cell","roadwear-cell","nature-cell","errands-cell","cell-hooks","fabric-stream","fabric-publish","fabric-kitmesh",
@@ -89,7 +89,7 @@ namespace Amherst {
             "flight-solid","nature-take","nature-beds","yard-fronts","yard-walks","folk-park","lots-stream","lots-gather",
             "nature-litter","nature-cover","folk-routine","folk-outfits",
             "controls-begin","switch-input","switch-advance","menus-input","track-traffic","flight-road-survey","flight-props",
-            "traffic-clear","traffic-trace","traffic-stream-fill","traffic-sites","traffic-spawn","traffic-publish","traffic-place"
+            "traffic-clear","traffic-trace","traffic-stream-fill","traffic-sites","traffic-spawn","traffic-publish","traffic-place","hud","hud-measure"
 #endif
         };
 #if AMHERST_TESTS

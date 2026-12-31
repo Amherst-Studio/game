@@ -67,7 +67,35 @@ namespace Amherst
         internal static Vector2 Measure(string text,float size,bool heavy=false){
             var label=heavy?heavyRuler:ruler;
             if(label.style.fontSize.value.value!=size)label.style.fontSize=size;
-            return label.MeasureTextSize(text,0,VisualElement.MeasureMode.Undefined,0,VisualElement.MeasureMode.Undefined);
+            Load13.Hitch130Begin(Load13.Measure419);
+            var taken=label.MeasureTextSize(text,0,VisualElement.MeasureMode.Undefined,0,VisualElement.MeasureMode.Undefined);
+            Load13.Hitch130End(Load13.Measure419);
+            return taken;
+        }
+
+        // A font file has no letters ready: Unity draws each one the first time a text shows it, in the middle of that
+        // frame. Do it once for all of them behind the black loading screen.
+        bool letters419;
+        void Letters419(){
+            if(letters419||!ruler.resolvedStyle.unityFont||!heavyRuler.resolvedStyle.unityFont)return;
+            letters419=true;
+#if AMHERST_TESTS
+            if(Valley.Has("-coldLetters419"))return;
+            long began=System.Diagnostics.Stopwatch.GetTimestamp();
+#endif
+            const string more="\u2018\u2019\u201c\u201d\u2013\u2014\u2026\u2022\u00b7\u00d7\u00b0\u00e1\u00e9\u00ed\u00f1\u00f3\u00fa\u00fc";
+            int count=0;
+            foreach(var label in new[]{ruler,heavyRuler}){
+                var font=label.resolvedStyle.unityFont;
+                var all=new System.Text.StringBuilder();
+                for(char c='!';c<='~';c++)all.Append(c);
+                foreach(char c in more)if(font.HasCharacter(c))all.Append(c);
+                count+=all.Length;
+                label.MeasureTextSize(all.ToString(),0,VisualElement.MeasureMode.Undefined,0,VisualElement.MeasureMode.Undefined);
+            }
+#if AMHERST_TESTS
+            Debug.Log(FormattableString.Invariant($"AMHERST letters419 {count} letters ready in {(System.Diagnostics.Stopwatch.GetTimestamp()-began)*1000.0/System.Diagnostics.Stopwatch.Frequency:F1} ms, frame {Time.frameCount}"));
+#endif
         }
 
         void Awake(){
@@ -100,6 +128,8 @@ namespace Amherst
             heavyRuler=root.Q<Label>("heavy-ruler");
         }
         void LateUpdate(){
+            Letters419();
+            Load13.Hitch130Begin(Load13.Hud419);
             var game=Homecoming.Game;
             float next=game&&game.Cine132Active?0:
                 Mathf.MoveTowards(GameOpacity36,game&&(game.InTalk36||game.InDefeat36)?0:1,Time.unscaledDeltaTime/.2f);
@@ -114,6 +144,7 @@ namespace Amherst
             finally{
                 foreach(var layer in layers.Values)layer.End();
                 if(game)game.FadePages36(fade*next);
+                Load13.Hitch130End(Load13.Hud419);
             }
         }
     }
