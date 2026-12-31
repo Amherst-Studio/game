@@ -352,6 +352,7 @@ namespace Amherst
             s.fade48.Blend(pose,special!=null?-action:stride128?0:s.key48,fade59,dt);
             s.gait.contact=s.fade48.Anim124Contact(pose,s.gait.contact);
             if(gang!=null&&Life21On)Life21Over(gang,set,pose);
+            if(rig.person.patrol)rig.person.patrol.Pose(s.gait,s.brake48,dt);
             pose.Apply(rig.person);
             if(speech59){
                 float under59=1-s.gait.Walking;
