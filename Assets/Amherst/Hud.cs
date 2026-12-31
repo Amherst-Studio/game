@@ -140,7 +140,20 @@ namespace Amherst
             document.sortingOrder=Pad16.Lost?10:-10;      // "Controller disconnected" covers any menu
             Scale=Mathf.Min(Screen.width/1280f,Screen.height/720f);
             foreach(var layer in layers.Values)layer.Begin();
+#if AMHERST_TESTS
+            try{
+                // Name the part of the display that makes a frame long.
+                if(!Load13.Hitch130Active||Paint==null)Paint?.Invoke();
+                else foreach(Action part in Paint.GetInvocationList()){
+                    long began=System.Diagnostics.Stopwatch.GetTimestamp();
+                    part();
+                    double ms=(System.Diagnostics.Stopwatch.GetTimestamp()-began)*1000.0/System.Diagnostics.Stopwatch.Frequency;
+                    if(ms>1)Debug.Log(FormattableString.Invariant($"AMHERST hud419 {part.Method.DeclaringType?.Name}.{part.Method.Name} {ms:F2} ms, frame {Time.frameCount}"));
+                }
+            }
+#else
             try{Paint?.Invoke();}
+#endif
             finally{
                 foreach(var layer in layers.Values)layer.End();
                 if(game)game.FadePages36(fade*next);

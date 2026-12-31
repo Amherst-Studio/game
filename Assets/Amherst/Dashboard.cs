@@ -50,7 +50,19 @@ namespace Amherst
         }
         string DistanceText(float meters)=>meters<152?Mathf.RoundToInt(meters*3.28084f)+" ft":(meters/1609.344f).ToString(meters>16000?"0.0":"0.00")+" mi";
         // Everything drawn goes to one named layer of the display.
+#if AMHERST_TESTS
+        long i4At;int i4Frame;string i4Was;
+        void I4On(string layer){
+            // What was drawn since the last change of layer, when it took more than a millisecond.
+            long now=System.Diagnostics.Stopwatch.GetTimestamp();
+            double ms=(now-i4At)*1000.0/System.Diagnostics.Stopwatch.Frequency;
+            if(Load13.Hitch130Active&&i4Frame==Time.frameCount&&ms>1)Debug.Log(System.FormattableString.Invariant($"AMHERST hud419 layer {i4Was} {ms:F2} ms, frame {i4Frame}"));
+            i4At=now;i4Frame=Time.frameCount;i4Was=layer;
+            i4Layer=Hud.Layer(layer);
+        }
+#else
         void I4On(string layer)=>i4Layer=Hud.Layer(layer);
+#endif
         void Fill(float x,float y,float w,float h,Color c,Texture2D texture=null)=>i4Layer.Block(x,y,w,h,0,c,texture);
         void Circle(Vector2 p,float r,Color c,Texture2D texture)=>i4Layer.Block(p.x-r,p.y-r,r*2,r*2,0,c,texture);
         void Text(string s,float x,float y,float w,float h,int size,Color color,Font font=null,TextAnchor align=TextAnchor.MiddleLeft,bool wrap=false)=>
