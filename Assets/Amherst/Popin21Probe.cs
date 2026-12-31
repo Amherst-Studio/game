@@ -327,7 +327,9 @@ namespace Amherst {
                     int n=0;
                     float nextStrip=s;
                     hitch?.Begin(names[leg],player,speedMs);
+                    using var jobs287=town130&&Valley.Has("-jobs287")?new Jobs287():null;
                     while(s<stop){
+                        jobs287?.Tick();
                         float dt=Mathf.Min(Time.unscaledDeltaTime,.05f);
                         // Leg 4 follows the residential approach through the center, with one real door cycle.
                         float park130=marks[0]-125;
