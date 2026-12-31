@@ -147,7 +147,7 @@ namespace Amherst {
         }
 
         void Flight275Traffic(float dt){
-            if(steps268TrafficFilled==Time.frameCount)return;
+            if(steps268TrafficFilled==Time.frameCount){flight275Cars=town.passing.Count;return;}
             if(Flight275High&&flight275FolkTurn&&flight275Traffic==0&&dt<=.033f&&trafficLive){
                 flight275Traffic=dt;
                 // Missions and the player's cars append fresh poses after this hook.
