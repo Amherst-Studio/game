@@ -361,6 +361,7 @@ namespace Amherst
         internal float Level308=>level308;
         internal float Settle335=>settle335;
         internal Vector3 Ankle364=>ankleWas;
+        internal float Raw370=>raw328.y;
         // Transfer to the last solved tip, never to the incoming clip's raw tip.
         // sink: how far the hips are down. A free shoe rides on them, so it lands from there and not from the clip.
         internal Vector3 Hold(Vector3 ankle,Vector3 toe,bool onToe,float level,float sole,float sink,float dt,ref Quaternion rotation){
@@ -379,7 +380,8 @@ namespace Amherst
                 if(heel==onToe)anchor=onToe?toeWas:ankleWas;
                 float gap=sole-sink-level308;
                 // Follow the clip when it is already bringing the shoe to the surface, then ease any remainder.
-                if(settle335>0)settle335=Mathf.Min(settle335,Mathf.Max(0,gap));
+                // No faster than the clip itself moves the ankle: at the end of a climb the gap closes in one frame.
+                if(settle335>0)settle335=Mathf.Max(Mathf.Min(settle335,Mathf.Max(0,gap)),settle335-Mathf.Max(0,raw328.y-ankle.y)-dt*.35f);
                 else if(settle335<0)settle335=Mathf.Max(settle335,Mathf.Min(0,gap));
                 // Out of the ground quickly, down onto it gently.
                 settle335=Mathf.MoveTowards(settle335,0,dt*(settle335<0?.9f:.35f));

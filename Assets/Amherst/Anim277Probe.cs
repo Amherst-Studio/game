@@ -159,7 +159,7 @@ namespace Amherst
             float bodyY364,walkerY364,hips348,bodyFwd354,bodySide354,bodyYaw354;
             int told348;
             static string Leg348(in Folk9Foot f)=>
-                Move10F($"{(f.Planted?(f.OnToe?"down/toe":"down/heel"):f.Swing308?"swing":"free")}{(f.Missed308?"!":"")} raw={f.rawFlex321:F1} bend={f.flex321:F1} may={f.change347:F1} level={f.Level308:F3} settle={f.Settle335:F3} shoe={f.Ankle364.y:F3}");
+                Move10F($"{(f.Planted?(f.OnToe?"down/toe":"down/heel"):f.Swing308?"swing":"free")}{(f.Missed308?"!":"")} raw={f.rawFlex321:F1} bend={f.flex321:F1} may={f.change347:F1} level={f.Level308:F3} settle={f.Settle335:F3} shoe={f.Ankle364.y:F3} clip={f.Raw370:F3}");
             internal void Read(Homecoming game){
                 bool change=frames>0&&(key!=oldKey||lead!=last);
                 float peak=0;Transform joint=null;
