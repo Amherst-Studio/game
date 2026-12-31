@@ -474,7 +474,7 @@ namespace Amherst
             if(!backwards&&f.flee>0)Weight134PeopleStart(f,dt,true);
             var before=f.map;
             var next=before+move*dt;
-            if(move!=default&&!town.InBuilding(next))f.map=next;
+            if(move!=default&&!town.InBuilding(next)&&!(cine351Count>0&&!Cine351Inside(before)&&Cine351Inside(next)))f.map=next;
             if(f.Weight134Walk.elapsed>0)Weight134WalkStep(f);
             f.vel=(f.map-before)/dt;
             float moved=(f.map-before).magnitude;

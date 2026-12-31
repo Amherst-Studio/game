@@ -220,7 +220,183 @@ namespace Amherst
                 }
             }
             Cine132Check(scenes==(only==null?Cine132Book.Length*2:2)&&pictures>=2*scenes,"coverage");
+            yield return Cine351StripProbe(only);
             Debug.Log($"AMHERST cine132 done scenes={scenes} pictures={pictures} failures={cine132Failures} folder={folder}");
+        }
+        IEnumerator Cine351StripProbe(string only){
+            if(!folkReady){Cine132Check(false,"wide351 folk not ready");yield break;}
+            string[] candidates=only!=null?new[]{only,"leaves","overdue","slice"}:new[]{"leaves","overdue","slice","gourd"};
+            bool ClearWalkLine(Vector2 a,Vector2 b){
+                var d=b-a;float len=d.magnitude;
+                if(len<.5f)return false;
+                int steps=Mathf.CeilToInt(len/.35f);
+                var prev=a;
+                for(int k=0;k<=steps;k++){
+                    var p=Vector2.Lerp(a,b,k/(float)steps);
+                    if(folkWalks.Kind(p)==FolkWalks.None||ParkedAt(p,.35f)||town.Blocked(p,.25f))return false;
+                    if(k>0&&FolkBumps(prev,p))return false;
+                    prev=p;
+                }
+                return true;
+            }
+            bool readyWide=false;
+            int wideCut=-1;
+            float wideFraction=.16f,farHeading=0;
+            Vector2 leftAt=default,rightAt=default,farAt=default;
+            for(int c=0;c<candidates.Length&&!readyWide;c++){
+                int rowIdx=Cine132Find(candidates[c]);
+                if(rowIdx<0)continue;
+                var row=Cine132Book[rowIdx];
+                int job=missions13Book.Find(row.id);
+                var a=job<0?null:missions13Book.Activities[job];
+                var at=CandidoSpot;
+                if(a!=null){
+                    int place=missions13Book.FindPlace(row.start);
+                    if(place<0)continue;
+                    at=Missions13Kerb(missions13Book.Places[place]);
+                }
+                Cine132Stop();StopTalk32();
+                introShotVisited=true;introShotSite=at;
+                missions13Offer=missions13Later=-1;missions13SaidLeft=0;
+                Place(at,0);
+                yield return Settle(6);
+                for(int take=0;take<8&&!readyWide;take++){
+                    var look=WorldData.Direction(take*Mathf.PI/4);
+                    var stand=at-look*2.15f;
+                    if(!Missions13Free(stand)||ParkedAt(stand,.4f))continue;
+                    Place(stand,WorldData.Heading(look));
+                    ParkAside(stand-look*14,look);
+                    walking=true;SetView33(0);Pose(1);
+                    yield return Settle(5);
+                    if(cine132Seen!=null)cine132Seen[2*rowIdx]=0;
+                    Cine132Queue(rowIdx,false,at);
+                    yield return null;
+                    if(!Cine132Active){Cine132Stop();continue;}
+                    wideCut=-1;
+                    for(int k=0;k<cine132Count;k++)if(cine132Shots[k].angle==Cine132Angle.Wide){wideCut=k;break;}
+                    if(wideCut<0){Cine132Stop();continue;}
+                    wideFraction=wideCut==0?.16f:wideCut==cine132Count-1?1-1/cine132Length:.38f;
+                    for(int n=0;n<150&&Cine132Active&&(cine132Cut!=wideCut||blendTime278<easeTalk32||
+                        Vector3.Distance(lastTalk32.eye,cine132Shots[wideCut].view.eye)>.01f);n++){
+                        cine132Time=wideFraction*cine132Length;
+                        yield return null;
+                    }
+                    yield return null;
+                    if(!Cine132Active||cine132Cut!=wideCut||cine351Count==0){Cine132Stop();continue;}
+                    Vector2 eyeMap=Move10Map(cine132Shots[wideCut].view.eye),faceMap=Move10Map(cine132Face);
+                    var seg=faceMap-eyeMap;
+                    if(seg.sqrMagnitude<1){Cine132Stop();continue;}
+                    var segDir=seg.normalized;
+                    var perp=new Vector2(-segDir.y,segDir.x);
+                    float perpYaw=WorldData.Heading(perp);
+                    bool foundCross=false;
+                    foreach(float u in new[]{.5f,.35f,.65f,.25f,.75f}){
+                        var mid=Vector2.Lerp(eyeMap,faceMap,u);
+                        foreach(float ang in new[]{0f,.32f,-.32f}){
+                            var dir=WorldData.Direction(perpYaw+ang);
+                            foreach(float span in new[]{2.6f,2.2f,3f}){
+                                var pA=mid-dir*span;var pB=mid+dir*span;
+                                if(Cine351Inside(pA)||Cine351Inside(pB)||!ClearWalkLine(pA,pB))continue;
+                                leftAt=pA;rightAt=pB;foundCross=true;break;
+                            }
+                            if(foundCross)break;
+                        }
+                        if(foundCross)break;
+                    }
+                    bool foundFar=false;
+                    if(foundCross){
+                        var origin=(eyeMap+faceMap)*.5f;
+                        foreach(float radius in new[]{31f,34f,38f,42f}){
+                            for(int k=0;k<32&&!foundFar;k++){
+                                var p=origin+WorldData.Direction(k*Mathf.PI/16)*radius;
+                                if((p-eyeMap).sqrMagnitude<30*30||(p-faceMap).sqrMagnitude<30*30||(p-player).sqrMagnitude<30*30)continue;
+                                if(folkWalks.Kind(p)==FolkWalks.None)continue;
+                                for(int b=0;b<16;b++){
+                                    float bear=b*Mathf.PI/8;
+                                    var end=p+WorldData.Direction(bear)*10f;
+                                    if((end-origin).sqrMagnitude<30*30||!ClearWalkLine(p,end))continue;
+                                    farAt=p;farHeading=bear;foundFar=true;break;
+                                }
+                            }
+                            if(foundFar)break;
+                        }
+                    }
+                    if(foundCross&&foundFar)readyWide=true;
+                    else Cine132Stop();
+                }
+            }
+            if(!readyWide){Cine132Check(false,"wide351 setup clear wide shot");Cine132Stop();yield break;}
+            // Clear nearby ambient walkers so test walkers are blocked only by the conversation strip.
+            var farEnd=farAt+WorldData.Direction(farHeading)*10f;
+            int freed=0;
+            for(int i=0;i<folks.Length;i++){
+                var f=folks[i];
+                if(!f.alive||f.pinned||Factions28Member(f))continue;
+                bool nearTest=Cine351PointSeg2(f.map,leftAt,rightAt,out _)<16||
+                    Cine351PointSeg2(f.map,farAt,farEnd,out _)<16;
+                if(nearTest){FolkRemove(i);freed++;}
+            }
+            for(int i=0;i<folks.Length&&folkAlive>Mathf.Max(0,folkTarget-4)&&freed<4;i++){
+                var f=folks[i];
+                if(!f.alive||f.pinned||Factions28Member(f)||(f.map-player).sqrMagnitude<45*45)continue;
+                FolkRemove(i);freed++;
+            }
+            int slotA=FolkSlot();
+            var wA=slotA>=0?FolkMake(slotA,leftAt,WorldData.Heading(rightAt-leftAt)):null;
+            int slotB=FolkSlot();
+            var wB=slotB>=0?FolkMake(slotB,rightAt,WorldData.Heading(leftAt-rightAt)):null;
+            int slotFar=FolkSlot();
+            var wFar=slotFar>=0?FolkMake(slotFar,farAt,farHeading):null;
+            if(wA==null||wB==null||wFar==null){
+                if(slotA>=0&&folks[slotA].alive)FolkRemove(slotA);
+                if(slotB>=0&&folks[slotB].alive)FolkRemove(slotB);
+                if(slotFar>=0&&folks[slotFar].alive)FolkRemove(slotFar);
+                Cine132Check(false,"wide351 spawn walkers");Cine132Stop();yield break;
+            }
+            wA.jogger=wB.jogger=wFar.jogger=false;
+            wA.speed=wB.speed=1.4f;wFar.speed=1.35f;
+            wA.state=wB.state=wFar.state=FolkState.Walking;
+            wA.act=wB.act=wFar.act=Doing.None;
+            wA.lead=wB.lead=wFar.lead=wA.partner=wB.partner=wFar.partner=-1;
+            wA.pace=wB.pace=wFar.pace=1;
+            int idA=wA.id,idB=wB.id,idFar=wFar.id;
+            float headA=WorldData.Heading(rightAt-leftAt),headB=WorldData.Heading(leftAt-rightAt);
+            bool stripClear=true,farNeverStopped=true;
+            float elapsed=0,farMoved=0;
+            Vector2 farPrev=wFar.map;
+            while(elapsed<6f&&Cine132Active){
+                cine132Time=wideFraction*cine132Length;
+                if(!wA.alive||wA.id!=idA||!wB.alive||wB.id!=idB||!wFar.alive||wFar.id!=idFar){
+                    stripClear=false;farNeverStopped=false;break;
+                }
+                wA.want=headA;wA.think=.5f;
+                wB.want=headB;wB.think=.5f;
+                wFar.want=farHeading;wFar.think=.5f;
+                yield return null;
+                elapsed+=Valley.Dt;
+                if(Cine351Inside(wA.map)||Cine351Inside(wB.map))stripClear=false;
+                farMoved+=Vector2.Distance(wFar.map,farPrev);
+                farPrev=wFar.map;
+                if(elapsed>.3f&&(wFar.cine132Wait||wFar.pace<.3f))farNeverStopped=false;
+            }
+            Cine132Stop();
+            Vector2 stopA=wA.map,stopB=wB.map;
+            bool movedA=false,movedB=false;
+            float after=0;
+            while(after<4f&&(!movedA||!movedB)){
+                if(wA.alive&&wA.id==idA){wA.want=headA;wA.think=.5f;}
+                if(wB.alive&&wB.id==idB){wB.want=headB;wB.think=.5f;}
+                yield return null;
+                after+=Valley.Dt;
+                if(wA.alive&&wA.id==idA&&!wA.cine132Wait&&(wA.map-stopA).sqrMagnitude>.25f&&wA.pace>.3f)movedA=true;
+                if(wB.alive&&wB.id==idB&&!wB.cine132Wait&&(wB.map-stopB).sqrMagnitude>.25f&&wB.pace>.3f)movedB=true;
+            }
+            Cine132Check(elapsed>=6f&&stripClear,"wide351 strip clear for 6s");
+            Cine132Check(movedA&&movedB,"wide351 both walkers resume within 4s");
+            Cine132Check(farNeverStopped&&farMoved>4f,"wide351 walker 30m away never stops");
+            if(wA.alive&&wA.id==idA)FolkRemove(slotA);
+            if(wB.alive&&wB.id==idB)FolkRemove(slotB);
+            if(wFar.alive&&wFar.id==idFar)FolkRemove(slotFar);
         }
         IEnumerator Cine132SkipProbe(bool pad){
             InputDevice device=pad?InputSystem.AddDevice<Gamepad>():InputSystem.AddDevice<Keyboard>();

@@ -878,7 +878,8 @@ namespace Amherst
                     foreach (var other in folks)
                         if (other!=f && other.alive && (other.map-p).sqrMagnitude<.58f*.58f &&
                             (other.map-p).sqrMagnitude<(other.map-f.map).sqrMagnitude) { blocked=true; break; }
-                if (moving && (blocked || !Clear22(p,.22f) || Coop29RoundDistance(p)<.45f*.45f))
+                if (moving && (blocked || !Clear22(p,.22f) || Coop29RoundDistance(p)<.45f*.45f ||
+                    cine351Count>0 && !Cine351Inside(f.map) && Cine351Inside(p)))
                 {
                     move=default;
                     if ((r.pause+=dt)>2.5f) r.finished=true;

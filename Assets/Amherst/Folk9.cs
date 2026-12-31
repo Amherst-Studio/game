@@ -187,7 +187,7 @@ namespace Amherst
             if(Life21On&&Life21Clip(f) is string c21)return set[c21];
             bool odd=(f.id&1)==1;
             if(f.state==FolkState.Sitting)return set[((f.id+(int)(Valley.Time/17+f.id*.37f))%3) switch{0=>"sit_chair_idle_neutral_01",1=>"sit_chair_idle_relaxed_01",_=>"sit_chair_idle_look_around"}];
-            if(f.state==FolkState.Waiting)return set[odd?"idle_waiting_01":"idle_look_around_01"];
+            if(f.state==FolkState.Waiting||f.cine132Wait)return set[odd?"idle_waiting_01":"idle_look_around_01"];
             if(f.act==Doing.Phone)return set[(f.id%3)==0?"cell_phone_talk_01":"cell_phone_textmessage"];
             if(f.act==Doing.Talk)return Speaking(f)?set[odd?"gestic_talk_neutral_01":"gestic_talk_relaxed_01"]
                 :set[odd?"gestic_listen_neutral_01":"gestic_listen_accept_02"];
@@ -221,17 +221,18 @@ namespace Amherst
             }
         }
         void FolkHead48(Folk f,CastRig rig,float dt){
-            // Heads: look both ways at the kerb, glance at a companion or the player.
-            float yaw=f.state==FolkState.Waiting?Mathf.Sin(f.look2*1.7f)*42:0,weight=f.state==FolkState.Waiting?1:0;
+            // Heads: look both ways at the kerb or while waiting for a conversation shot, glance at a companion or the player.
+            bool waiting=f.state==FolkState.Waiting||f.cine132Wait;
+            float yaw=waiting?Mathf.Sin(f.look2*1.7f)*42:0,weight=waiting?1:0;
             if(f.lead>=0&&folks[f.lead].alive&&Mathf.Sin(f.look2*.6f+f.id)>.1f){
                 yaw=Mathf.Clamp(Angle(f.heading,Heading(folks[f.lead].map-f.map))*Mathf.Rad2Deg,-55,55);weight=1;}
-            else if(f.lead<0&&f.state==FolkState.Walking&&!f.jogger){
+            else if(f.lead<0&&f.state==FolkState.Walking&&!f.jogger&&!f.cine132Wait){
                 // Alone, people look at a window or across the street now and then.
                 float glance=Mathf.Sin(f.look2*.55f+f.id*1.7f);
                 yaw=Mathf.Sign(glance)*Mathf.SmoothStep(0,1,Mathf.InverseLerp(.72f,.95f,Mathf.Abs(glance)))*Mathf.Lerp(18,40,Valley.Hash01(f.id,62));weight=1;
             }
             Vector2 you=player-f.map;
-            if(walking&&you.sqrMagnitude<5*5&&f.state!=FolkState.Waiting&&f.act!=Doing.Phone){
+            if(walking&&you.sqrMagnitude<5*5&&!waiting&&f.act!=Doing.Phone){
                 float to=Angle(f.heading,Heading(you))*Mathf.Rad2Deg;
                 if(Mathf.Abs(to)<70){yaw=to*.7f;weight=1;}
             }

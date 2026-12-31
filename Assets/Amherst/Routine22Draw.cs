@@ -248,6 +248,7 @@ namespace Amherst
             // On a turn follow the walker's track first. If a post gets in
             // the way, try a small detour to either side before stopping.
             if (gap>1.4f*1.4f) goal=f.map-forward*.28f;
+            bool blockStrip=cine351Count>0&&!Cine351Inside(f.dog22);
             float pace=0;
             for (int i=0;i<4;i++)
             {
@@ -255,7 +256,8 @@ namespace Amherst
                 if (i>=2) aim+=RoutineRight22((f.map-f.dog22).normalized)*(i==2?.52f:-.52f);
                 var q=Vector2.MoveTowards(f.dog22,aim,dt*2.45f);
                 if (folkWalks.Kind(q)==FolkWalks.None || FolkOnRoad(q) || ParkedAt(q,.14f) ||
-                    FolkBumps(f.dog22,q) || town.KerbsideBarrier(q,.14f) || town.InBuilding(q)) continue;
+                    FolkBumps(f.dog22,q) || town.KerbsideBarrier(q,.14f) || town.InBuilding(q) ||
+                    blockStrip && Cine351Inside(q)) continue;
                 var delta=q-f.dog22;
                 if (delta.sqrMagnitude>.00001f)
                 {
