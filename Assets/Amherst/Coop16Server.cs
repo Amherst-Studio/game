@@ -97,7 +97,13 @@ namespace Amherst
             try{content=Coop16Hash();}
             catch(Exception){Coop16ServerFail("AMHERST server: missing or invalid build content",1);return;}
             coop16ServerSpawn=coop16ServerFilled=walking?parked:player;coop16ServerSpawnHeading=heading;
-            Coop16ServerLoad();
+            try{
+                Coop16ServerLoad();
+                world126Writable=true;
+            }catch(Exception e){
+                Coop16ServerFail("AMHERST server save unreadable, leaving world untouched: "+e.Message,1);
+                return;
+            }
             var args=Environment.GetCommandLineArgs();
             string Option(string name){
                 int i=Array.IndexOf(args,name);
