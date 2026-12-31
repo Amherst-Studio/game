@@ -140,6 +140,7 @@ namespace Amherst
             if(parkedCells.TryGetValue(key,out var list))
                 for(int i=list.Count-1;i>=0;i--)if(Coop16CarKey(list[i].map)==Coop16CarKey(slot.map))list.RemoveAt(i);
             for(int i=parkedNear.Count-1;i>=0;i--)if(Coop16CarKey(parkedNear[i].map)==Coop16CarKey(slot.map))parkedNear.RemoveAt(i);
+            town?.KerbRemove316(slot.map);
             Physics.SyncTransforms();
             return true;
         }

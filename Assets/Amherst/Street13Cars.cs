@@ -142,6 +142,7 @@ namespace Amherst
                 for(int i=list.Count-1;i>=0;i--)if(Gone(list[i]))list.RemoveAt(i);
             var houses=block.tile.houses;
             for(int i=houses.Count-1;i>=0;i--)if(houses[i].low&&Street13Gone(houses[i].center))houses.RemoveAt(i);
+            FleetCull316(block);
         }
     }
     public sealed partial class Homecoming
@@ -290,6 +291,7 @@ namespace Amherst
                 if(coop16On)return Coop29Claim(found,at,facing,type,paint);
                 Street13Unsolid(lot.map);
                 lot.gone=true;town.lots10.gone.Add(lot.id);
+                town.Lots10Hide316(lot);
             }
             var side=Direction(facing+Mathf.PI*.5f);
             bool resumeLoan=lent21>=0&&type==Rally21.Shown(lent21)&&wreckKey==Wreck31Park(loanAt21);
@@ -368,6 +370,7 @@ namespace Amherst
             if(parkedCells.TryGetValue(WorldData.Cell(at),out var list))
                 for(int i=list.Count-1;i>=0;i--)if(Coop16CarKey(list[i].map)==Coop16CarKey(at))list.RemoveAt(i);
             for(int i=parkedNear.Count-1;i>=0;i--)if(Coop16CarKey(parkedNear[i].map)==Coop16CarKey(at))parkedNear.RemoveAt(i);
+            town?.KerbRemove316(at);
         }
         // Its static box, as in Lots10Watch.
         void Street13Unsolid(Vector2 at){

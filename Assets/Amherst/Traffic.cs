@@ -26,6 +26,7 @@ namespace Amherst
             else for(int i=traffic.Count-1;i>=0;i--)
                 if(traffic[i].ride14||!Coop29Keeps(traffic[i].lane))traffic.RemoveAt(i);
             town.passing.Clear();
+            town.KerbClear316();
         }
         // Integrate a short length of the actual polyline on either side of
         // the axle. Work relative to the axle for precision far from the origin.
@@ -345,6 +346,7 @@ namespace Amherst
             if(Living)return;
             if(trafficLive){trafficLive=false;Valley.CarsOwned=false;Valley.CarCount=0;traffic.Clear();}
             town.passing.Clear();
+            town.KerbClear316();
         }
     }
 }

@@ -361,6 +361,7 @@ namespace Amherst
             Resources.UnloadAsset(asset);
             var garage=DecodeSurface(File.ReadAllBytes(Path.Combine(Application.streamingAssetsPath,"Amherst","garage.bin")),-3);
             collegeLayers[4]=MakeLandmark(transform,"Campus Center Parking Garage",garage,out collegeMeshes[4],out _);
+            StandDeckCars316();
             LoadCampus10();
         }
         // The roof is a closed exterior set. Submit parked car instances
@@ -369,6 +370,13 @@ namespace Amherst
         static readonly Vector2 GarageCenter=new Vector2(-1159.7f,-137.6f);
         const float GarageYaw=-.3f;
         readonly Matrix4x4[] deckCars=PlanGarageCars();
+        Solid18.Part deckCars316;
+        void StandDeckCars316(){
+            if(!Solid18.New||fleet==null||collegeLayers[4]==null||deckCars.Length==0)return;
+            // Roof cars never move or take damage; stand them under the garage landmark so they retire with it.
+            deckCars316=Solid18.Load(collegeLayers[4].transform,"Garage roof cars",deckCars.Length,(home,i)=>
+                fleet.StandCar316(home,Cars18.Stand(deckCars[i]),deckCars[i],Cars18.StandPaint((i*7+i/4)%12,deckCars[i])));
+        }
         static Matrix4x4[] PlanGarageCars(){
             var rows=new System.Collections.Generic.List<Matrix4x4>();
             var rng=new System.Random(1984);
@@ -383,7 +391,20 @@ namespace Amherst
             return rows.ToArray();
         }
         void DrawGarageParking(Vector3 eye){
-            if(eye.y< -26||Mathf.Abs(eye.x-GarageCenter.x)>550||Mathf.Abs(eye.z+GarageCenter.y)>550)return;
+            bool show=eye.y>=-26&&Mathf.Abs(eye.x-GarageCenter.x)<=550&&Mathf.Abs(eye.z+GarageCenter.y)<=550;
+            if(deckCars316!=null&&deckCars316.Alive){
+                bool stand=show&&fleet.car10Level<0;
+                if(deckCars316.root.activeSelf!=stand)deckCars316.root.SetActive(stand);
+                if(!show)return;
+                int start=fleet.car10Level>=0?0:deckCars316.Made;
+                for(int i=start;i<deckCars.Length;i++)Parked((i*7+i/4)%12,deckCars[i],eye);
+                if(stand&&Mathf.Abs(eye.x-GarageCenter.x)<85f&&Mathf.Abs(eye.z+GarageCenter.y)<85f){
+                    int made=deckCars316.Made;
+                    for(int i=0;i<made;i++)fleet.StandTrim316(Cars18.Stand(deckCars[i]),deckCars[i],deckCars[i].GetPosition(),eye,planes);
+                }
+                return;
+            }
+            if(!show)return;
             for(int i=0;i<deckCars.Length;i++)Parked((i*7+i/4)%12,deckCars[i],eye);
         }
         float GarageWalk(Vector2 p){

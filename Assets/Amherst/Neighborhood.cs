@@ -312,6 +312,10 @@ namespace Amherst
             internal List<(long key,WorldData.Footprint shape)> footings30;
             internal Solid18.Part wayside18;                 // poles, lamps and wires (Wayside.cs)
             internal Solid18.Part roadside300,grove300;      // shore plants (Roadside.cs) and legacy grove items (StandGrove300)
+            internal Solid18.Part fleet316,kerb316;          // standing parked cars (Fleet.cs)
+            internal List<FleetCar316> fleetCars316,kerbCars316;
+            internal int fleetDynamic316;
+            internal bool kerbBuilt316;
             // Allocated only on tiles carrying explicit parked paint.
             public List<(int type,Matrix4x4 pose,int paint)> fixedCars;
             // Once Attach is done a grove may only LOSE trees. Burst21Trees.cs and YardCover.cs keep copies and take an equal
@@ -1095,6 +1099,7 @@ namespace Amherst
             AttachHooks(block);
             StandRoadside300(block);
             StandGrove300(block);
+            StandFleet316(block);
 #if AMHERST_TESTS
             if(cell==millBridge)Debug.Log("AMHERST Mill Street attach "+((System.Diagnostics.Stopwatch.GetTimestamp()-attachClock49)*1000.0/System.Diagnostics.Stopwatch.Frequency).ToString("F1",System.Globalization.CultureInfo.InvariantCulture)+" ms");
 #endif
@@ -1228,10 +1233,14 @@ namespace Amherst
                 }
                 return true;
             }
+            if(!All(deckCars316))return false;
+            if(lots10!=null)foreach(var tile in lots10.built.Values)if(!All(tile.cars316))return false;
             foreach(var block in active.Values){
                 if(!All(block.wayside18))return false;
                 if(!All(block.roadside300))return false;
                 if(!All(block.grove300))return false;
+                if(!All(block.fleet316))return false;
+                if(!All(block.kerb316))return false;
                 if(block.solid18!=null)foreach(var part in block.solid18.Values)if(!All(part))return false;
             }
             return true;
@@ -1379,21 +1388,29 @@ namespace Amherst
             if(car10Feed!=null){passing.Clear();passing.AddRange(car10Feed);}
             foreach(var car in passing)if(car.own)fleet.Under14(car.pose,Body14.Named(model14.name));else fleet.Add(car.type,car.pose,car.paint,!car.parked,car.braking,car.travel,eye,planes,car.dent,car.flat,car.lift,car.rack79,car.cars128Id,seat124:car.seat124,loose129:car.blur129Loose);
             Load13.Next(Load13.DrawCars,ref t21);
+            bool forceDynamic316=fleet.car10Level>=0;
+            bool hasWrecks316=Homecoming.Game!=null&&Homecoming.Game.Wreck31Any316;
+            bool hasOpen316=Player18.on||peers52.Count>0;
             Lots10Draw(eye);Load13.Next(Load13.DrawLots,ref t21);
             foreach(var kv in active){
                 if(!GeometryUtility.TestPlanesAABB(planes,kv.Value.bounds))continue;
                 if(!jobs21&&!testHideTrees)GatherGrove(kv.Value.grove,eye);Load13.Next(Load13.DrawGrove,ref t21);
                 foreach(var post in kv.Value.indicators)DrawWalk(post);
                 Load13.Next(Load13.DrawWayside,ref t21);
-                if(kv.Value.fixedCars!=null)
-                    foreach(var car in kv.Value.fixedCars)
-                        fleet.Add(car.type,car.pose,car.paint,false,false,0,eye,planes);
-                // Parked cars are the fleet's; all else in elements stands as objects.
-                foreach(var batch in kv.Value.elements)
-                    if(batch.Key>=44&&batch.Key<50)
-                        foreach(var pose in batch.Value)Parked(batch.Key-44,pose,eye);
+                if(kv.Value.fleet316!=null){
+                    DrawStand316(kv.Value,eye,forceDynamic316,hasWrecks316,hasOpen316);
+                }else{
+                    if(kv.Value.fixedCars!=null)
+                        foreach(var car in kv.Value.fixedCars)
+                            fleet.Add(car.type,car.pose,car.paint,false,false,0,eye,planes);
+                    // Parked cars are the fleet's; all else in elements stands as objects.
+                    foreach(var batch in kv.Value.elements)
+                        if(batch.Key>=44&&batch.Key<50)
+                            foreach(var pose in batch.Value)Parked(batch.Key-44,pose,eye);
+                }
                 Load13.Next(Load13.DrawKit,ref t21);
             }
+            DrawKerb316(eye,forceDynamic316,hasWrecks316,hasOpen316);
             Zoom138Begin();
             FrontDraw22(cam);Zoom138Mark("fronts");
             fleet.Draw(Contact);Load13.Next(Load13.DrawFleet,ref t21);
@@ -1457,7 +1474,7 @@ namespace Amherst
             foreach(var mesh in strollMeshes)Destroy(mesh);
             foreach(var mesh in eastPaving)if(mesh)Destroy(mesh);
             Destroy(hearthGlass);ReleaseSiding();
-            Destroy(enamel);Destroy(swatches);Destroy(walls);fleet?.Release();
+            Destroy(enamel);Destroy(swatches);Destroy(walls);kerbShown316.Clear();lots10Active316.Clear();lots10Trim316.Clear();fleet?.Release();
         }
     }
 }

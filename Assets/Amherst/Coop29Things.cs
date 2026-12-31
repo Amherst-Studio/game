@@ -145,6 +145,7 @@ namespace Amherst
         }
         void Coop29Unpark(Vector2 at){
             for(int i=parkedNear.Count-1;i>=0;i--)if(Coop16CarKey(parkedNear[i].map)==Coop16CarKey(at))parkedNear.RemoveAt(i);
+            town?.KerbHide316(at);
             Street13Unsolid(at);
         }
         partial void Coop29SeenBegin(bool client){
