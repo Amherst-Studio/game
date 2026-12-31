@@ -23,7 +23,28 @@ namespace Amherst
             }
             Debug.Log($"PROBE seat280 stops={stops.Count}");
             var end=new WaitForEndOfFrame();
-            int bodies=0,bare=0,pictures=0,shown=0;
+            int bodies=0,bare=0,pictures=0,shown=0,blank=0;
+            // A renderer can be on, sized and in place while its mesh has nothing to draw. Only the picture tells.
+            yield return Move10Visit(stops[0]);
+            HoldCamera(new Vector3(0,900,0),new Vector3(0,900,10),50);
+            for(int k=0;k<(int)KerbsideKit.Kind.Count;k++){
+                var kind=(KerbsideKit.Kind)k;
+                foreach(var mesh in new[]{kerbside.field.Near(k),kerbside.field.Far280(k)}){
+                    var go=new GameObject("Seat280",typeof(MeshFilter),typeof(MeshRenderer));
+                    go.GetComponent<MeshFilter>().sharedMesh=mesh;go.GetComponent<MeshRenderer>().sharedMaterial=kerbside.field.Look(k);
+                    go.transform.SetPositionAndRotation(new Vector3(0,899.6f,3.2f),Quaternion.Euler(0,160,0));
+                    yield return null;yield return null;yield return end;
+                    var with=CaptureView();
+                    go.SetActive(false);
+                    yield return null;yield return null;yield return end;
+                    var without=CaptureView();
+                    float change=Seat280Change(with,without);
+                    Destroy(with);Destroy(without);Destroy(go);
+                    if(change<.002f)blank++;
+                    Debug.Log($"PROBE {(change<.002f?"FAIL":"PASS")} seat280 drawn {kind} {mesh.name} part of picture={change:F4}");
+                }
+            }
+            ReleaseCamera();
             foreach(var at in stops){
                 yield return Move10Visit(at);
                 for(int i=0;i<400&&(kerbside==null||!kerbside.Idle(at));i++)yield return null;
@@ -76,12 +97,14 @@ namespace Amherst
                             if(r.transform.IsChildOf(s.body.transform))continue;
                             held=r.name;break;
                         }
+                        // Drivers and indoor guests sit on parts of larger models: only a townsperson counts.
                         string who=s.body.transform.parent?s.body.transform.parent.name+"/"+s.body.name:s.body.name;
                         int slot=-1;
                         for(int i=0;i<folks.Length;i++)
                             if(folks[i].alive&&(data.World(folks[i].map,0)-new Vector3(s.hips.x,data.World(folks[i].map,0).y,s.hips.z)).sqrMagnitude<.5f)slot=i;
                         var g=slot<0?null:folks[slot];
                         string state=g==null?"no townsperson":$"{g.state} {g.act} faction={g.faction28} park={g.park100!=null} life={g.life21} bench={(g.sit215Bench!=null?g.sit215Bench.Ready:false)}";
+                        if(held==null&&g==null)continue;
                         if(held==null){
                             bare++;bad++;
                             Debug.LogError($"PROBE FAIL seat280 at=({s.hips.x:F1},{-s.hips.z:F1}) who={who} {state}");
@@ -98,8 +121,17 @@ namespace Amherst
                 ReleaseCamera();
                 Debug.Log($"PROBE seat280 stop=({at.x:F0},{at.y:F0}) sitting={here} bare={bad}");
             }
-            sit215Passed=bodies>0&&bare==0;
-            Debug.Log($"PROBE {(sit215Passed?"PASS":"FAIL")} seat280 stops={stops.Count} sitting={bodies} bare={bare}");
+            sit215Passed=bodies>0&&bare==0&&blank==0;
+            Debug.Log($"PROBE {(sit215Passed?"PASS":"FAIL")} seat280 stops={stops.Count} sitting={bodies} bare={bare} blank models={blank}");
+        }
+        static float Seat280Change(Texture2D a,Texture2D b){
+            int changed=0,all=0;
+            for(int y=0;y<a.height;y+=4)for(int x=0;x<a.width;x+=4){
+                all++;
+                var d=a.GetPixel(x,y)-b.GetPixel(x,y);
+                if(Mathf.Abs(d.r)+Mathf.Abs(d.g)+Mathf.Abs(d.b)>.06f)changed++;
+            }
+            return changed/(float)all;
         }
         static bool Seat280Bent(Animator a,HumanBodyBones upper,HumanBodyBones lower){
             var hip=a.GetBoneTransform(upper);var knee=a.GetBoneTransform(lower);
