@@ -195,6 +195,7 @@ namespace Amherst
             coop16Root=null;
         }
         void Coop16Forget(int id){
+            cine132Crew&=~(1<<id);
             var g=coop16Guests[id];if(g==null)return;
             if(coop16On)Coop29SceneLeft(id);
             if(coop16Seat==id)Coop16GetOut(false);

@@ -763,7 +763,7 @@ namespace Amherst
             if(page!=0||cleanFrame)inspecting=false;
             coop16Menu=Coop16Runs&&(page!=0||typing||window16);     // in a session menus and windows do not stop the world
             bool play=(page==0||Coop16Runs)&&!World16Frozen;
-            if(play&&!Switch30Mask){
+            if(play&&!Switch30Mask&&!Cine132Active){
                 InspectControls();
                 GarageControls();BoltwoodLift();
                 Local94(dt);Board18Tick(dt);BailTick70(dt);
@@ -789,7 +789,7 @@ namespace Amherst
                 if(chaseLook)Pad16.Look(this,dt);
                 else look32=0;
                 if(inspecting)OrbitInput(mouse,dt);
-                else if(mouse!=null&&(Actions.Held(Cmd.Primary)||Actions.Held(Cmd.Secondary))){
+                else if(!InTalk36&&mouse!=null&&(!Answers278||Row278(AnswerPointer278(),Count278)<0)&&(Actions.Held(Cmd.Primary)||Actions.Held(Cmd.Secondary))){
                     Vector2 d=Actions.Vector(Cmd.Motion);
                     if(chaseLook&&d.sqrMagnitude>0)look32=1.2f;
                     if(walking)heading+=d.x*.005f*Arms29LookScale;
@@ -845,6 +845,8 @@ namespace Amherst
                 if(Time.time>nextSave&&!Switch30Flying){Save();nextSave=Time.time+12;}
             }
             Switch30Neighbors(dt);
+            if(cine132Row>=0)Cine132Tick(dt);
+            if(returningTalk32&&play)ReturnTalk32(dt);
             Switch30Camera();
             DealerCamera78();
             if(active72){long gate72=Load13.Begin();Frame72();Load13.End(Load13.Arrival72,gate72);}
@@ -852,6 +854,7 @@ namespace Amherst
             Window16Watch();
             bool live=page==0||Coop16Runs;
             long l13=Load13.Begin();LateHooks(live&&!World16Frozen?dt:0);Load13.End(Load13.Late,l13);
+            Sample278(dt);
             Coop16Frame(dt);                             // the other players (Coop16.cs)
             Switch30ParkedCars();
             double startStream=Time.realtimeSinceStartupAsDouble;
