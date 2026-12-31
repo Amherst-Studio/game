@@ -17,6 +17,7 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 
 | Task | Assigned Agent | Locked Files | Status |
 | --- | --- | --- | --- |
+| workspace#507 downtown service access | Codex | `Assets/Amherst/BackLane.cs`, `Assets/Amherst/BackLane.cs.meta`, `Assets/Amherst/GroundPaving.cs`, `Assets/Amherst/KerbsideProps.cs`, `Assets/Amherst/Lots10.cs`, `Assets/Amherst/Neighborhood.cs`, `Assets/Amherst/SolidWorld.cs` | In progress |
 | #126 asphalt126 | Codex | `Assets/Amherst/GroundPaving.cs` | In progress |
 | #128 arcade128 | Codex | `Assets/Amherst/Fabric.cs` | In progress |
 | #128 arcade-low | Codex | `Assets/Amherst/SolidWorld.cs` | In progress |
