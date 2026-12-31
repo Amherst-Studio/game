@@ -42,7 +42,13 @@ namespace Amherst
                 Mathf.Lerp(2.592f,3.68f,Mathf.InverseLerp(M10JogSpeed,M10SprintSpeed,v)));
         }
 
-        void Move277Reset(){
+        void Move277Reset(bool respawn=false){
+            if(respawn){
+                Move277Reserves[traveler]=default;
+                move277LastEffort[traveler]=0;
+            }
+            Move277Escape=0;Move277Candidate=Move277Checked=default;
+            Move277CandidateY=m10SafeWait=move277Sign=move277VaultWait=Move277NextPass=0;
             move277Curve=default;
             move277Remainder=default;
             move277Angular=move277Recoil=Move277Lower=move277CutEnd=move277Blocked=0;
@@ -53,6 +59,7 @@ namespace Amherst
         }
 
         float Move277Turn(float goal,float dt,bool allowed){
+            if(dt<=0)return 1;
             bool expired=move277Turning&&move277CutEnd<=0;
             if(expired){
                 move277Turning=false;move277Angular=0;
@@ -68,12 +75,12 @@ namespace Amherst
             if(!expired&&!move277Turning&&move277Blocked<=0&&Mathf.Abs(off)>=65){
                 move277Pivot=m10Vel.sqrMagnitude<.04f;
                 move277From=bodyAngle*Mathf.Rad2Deg;
-                move277Angle=Mathf.Abs(off)>179.5f&&move277Sign!=0?move277Sign*180:off;
+                move277Angle=Mathf.Abs(180-Mathf.Abs(off))<=.5f&&move277Sign!=0?move277Sign*180:off;
                 move277Sign=Mathf.Sign(move277Angle);
                 move277TurnLength=Mathf.Lerp(.30f,.50f,Mathf.InverseLerp(65,180,Mathf.Abs(off)));
                 move277TurnTime=0;
                 move277Turning=true;
-                if(move277CutEnd<=0)move277CutEnd=.60f;
+                move277CutEnd=.60f;
             }
             float step,scale=1;
             if(move277Turning){
@@ -94,15 +101,7 @@ namespace Amherst
             return scale;
         }
 
-        Vector2 Move277Move(float dt,Vector2 input,bool pushing){
-            Move277Person=false;
-            move277VaultWait-=dt;
-            move277Blocked-=dt;
-            move277CutEnd-=dt;
-            move277Recoil-=dt;
-            if(move277Recoil<=0&&!Move277Bodies(dt)&&!Move277Door(Neighborhood.Player18))
-                foreach(var door in Neighborhood.peers52)if(Move277Door(door))break;
-            Door149Split("body and door contacts");
+        (float demand,bool strafe) Move277Pace(Vector2 input){
             float radius=move10Scripted?Mathf.Min(1,input.magnitude):Move277Stick;
             bool analog=move10Scripted?radius<.9999f:radius>0;
             float demand=m10InRun?M10SprintSpeed*Skills16.SprintBoost:m10InJog||analog?M10JogSpeed:M10WalkSpeed;
@@ -117,6 +116,25 @@ namespace Amherst
             demand=Mathf.Lerp(demand,Mathf.Min(1.14f,demand),Move277Lower);
             if(idle133ReachTime>0&&idle133Reach==Idle133Action.Pickup&&idle133Progress<.57f)demand=Mathf.Min(demand,.41f);
             demand=Hoops21Host.Hoops21Speed(demand*shelter28Pace)*Swim21Drag();
+            return (demand,strafe);
+        }
+
+        Vector2 Move277Move(float dt,Vector2 input,bool pushing){
+            Move277Person=false;
+            move277VaultWait-=dt;
+            move277Blocked-=dt;
+            move277CutEnd-=dt;
+            move277Recoil-=dt;
+            Door149Split("motor entry");
+            bool contact=move277Recoil>0||Move277Bodies(dt);
+            Door149Split("people and bikes");
+            if(!contact&&!Move277Door(Neighborhood.Player18))
+                foreach(var door in Neighborhood.peers52)if(Move277Door(door))break;
+            Door149Split("door contacts");
+            var pace277=Move277Pace(input);
+            float demand=pace277.demand;
+            bool strafe=pace277.strafe;
+            Door149Split("pace modifiers");
             ref var effort=ref Move277Reserves[traveler];
             float gap=Valley.Time-move277LastEffort[traveler];
             if(gap>dt*2)effort.Rest(gap-dt);
@@ -128,6 +146,7 @@ namespace Amherst
             Door149Split("pace and effort");
             float goal=pushing?Heading(input):Move277TurnGoal;
             float cut=Move277Turn(goal,dt,!strafe&&(pushing||Move277Look&&!Anim125Directed));
+            Door149Split("turn");
             Move277Look=false;
             float speed=m10Vel.magnitude;
             float next=move277Curve.Sample(speed,pushing?demand:0,dt)*cut;
@@ -142,6 +161,7 @@ namespace Amherst
             if(!move277Sound||(player-move277SoundAt).sqrMagnitude>.16f){
                 move277SoundAt=player;move277Sound=true;Move277Noise=Move277Under(player);
             }
+            Door149Split("shoe material");
             return target==default?default:target*dt+move277Remainder;
         }
 
@@ -154,7 +174,7 @@ namespace Amherst
                 move277Angular=0;
                 move277Blocked=.12f;
                 m10Vel=default;
-            }else m10Vel=actual/dt;
+            }else m10Vel=dt>0?actual/dt:default;
             move277Curve=default;
         }
     }

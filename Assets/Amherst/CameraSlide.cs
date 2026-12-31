@@ -319,7 +319,9 @@ namespace Amherst {
         }
 
         // All foot views share one world-space travel budget, after aiming and doorway adjustments.
+        bool move277BoomEscape;
         void FinishEye278(float dt){
+            move277BoomEscape=false;
             var view=lens.transform;
             var goal=view.position;
             var origin=anchorMap278;
@@ -355,7 +357,18 @@ namespace Amherst {
                     }
                     goal=safe;
                 }else goal=EscapeEye278(start,next,budget);
-                goal=Vector3.MoveTowards(start,goal,budget);
+                // A newly occupied lens must leave the solid before extension resumes.
+                if(Wall278(goal)){
+                    // The shoulder may be inside the stair rail too. Search inward along the boom.
+                    for(int i=1;i<=16;i++){
+                        var point=Vector3.Lerp(goal,pivot,i/16f);
+                        point.y=Mathf.Max(point.y,Floor278(point));
+                        if(Wall278(point))continue;
+                        goal=Sweep278(point,goal);
+                        move277BoomEscape=true;
+                        break;
+                    }
+                }
             }
             view.position=boomEye278=goal;
             footDistance=Vector2.Distance(origin,Move10Map(goal));

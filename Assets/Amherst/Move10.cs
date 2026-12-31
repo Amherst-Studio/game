@@ -79,7 +79,13 @@ namespace Amherst
             town.Move10Around(player);
             Door149Split("walk and floor grids");
             if(solid8!=null){
-                if(!solid8.cells.ContainsKey(WorldData.Cell(p)))Solid8Ensure(p,6);
+                // A ledge can belong to the next cell while our own cell is already live.
+                var corner=Vector2.one*reach;
+                var first=WorldData.Cell(p-corner);
+                var last=WorldData.Cell(p+corner);
+                if(!solid8.cells.ContainsKey(first)||first!=last&&(!solid8.cells.ContainsKey(last)||
+                    !solid8.cells.ContainsKey(new Vector2Int(first.x,last.y))||
+                    !solid8.cells.ContainsKey(new Vector2Int(last.x,first.y))))Solid8Ensure(p,reach);
                 Door149Split("solid cell lookup and ensure");
                 int found=solid8.Query(p,reach,solid8Found);
                 Door149Split("solid query");
@@ -355,7 +361,8 @@ namespace Amherst
             return covered;
         }
         // ---------------------------------------------------------------- state
-        void Move10Begin(){
+        void Move10Begin()=>Move10Begin(false);
+        void Move10Begin(bool respawn){
             if(m10Doll!=null)Move10LimpDrop();
             Move10Warm();
             move10Live=true;m10State=M10.Ground;m10AskCount=m10AskNext=0;Swim21Reset();swim21Leaving=0;
@@ -363,12 +370,11 @@ namespace Amherst
             Move10Gather(player,6);
             m10Y=Move10Top(player,Move10Base(player),Move10Base(player)+.3f,.05f);
             m10ViewY=m10CamY=m10Y;m10CamSpeed=0;m10Vy=0;m10Vel=default;m10Speed=0;
-            Move277Escape=0;m10SafeWait=0;
             Move277ClearOrder();
             move277HeightRate=0;
             m10Last=player;m10Safe=player;m10SafeY=m10Y;m10HasSafe=true;
             m10Time=m10Buffer=m10Coyote=m10Stuck=sprintSeconds76=0;m10Impact=0;
-            Move277Reset();
+            Move277Reset(respawn);
         }
         void Move10Restore(string why){
             m10Resets++;
@@ -596,7 +602,7 @@ namespace Amherst
             // Running at something low goes over it without asking.
             if(hit&&Move277Person&&move277Recoil<=0)Move277Meet(m10Vel,true);
             if(!BoltwoodBelow&&hit&&pushing&&m10InRun&&speed>2.4f&&move277VaultWait<=0&&move277CutEnd<=0&&move277Blocked<=0&&
-                !Move277Person&&Move10Reach(player+input.normalized*.38f,m10Y)>m10Y+M10Step){
+                !Move277Person){
                 move277VaultWait=.25f;
                 if(Move10Plan(input.normalized,false))return covered;
             }
@@ -780,7 +786,8 @@ namespace Amherst
         }
         float Move10Reach(Vector2 q,float y)=>Move10Top(q,y,y+3.2f,.04f);
         bool Move10Refuse(string why,bool ask){
-            if(ask){m10Refusals++;m10Refused=true;m10Why=why;}
+            m10Why=why;
+            if(ask){m10Refusals++;m10Refused=true;}
             return false;
         }
         string m10Why="";
@@ -806,7 +813,7 @@ namespace Amherst
         }
         bool Move10Plan1(Vector2 f,bool asked){
             m10Refused=false;
-            if(floor!=null)return false;
+            if(floor!=null&&data.spans.At(player)==floor)return Move10Refuse("on a bridge",false);
             f.Normalize();
             float y=m10Y,near=-1,last=0;
             for(float d=.06f;d<=1.0f;d+=.05f){
@@ -815,7 +822,7 @@ namespace Amherst
                 if(Move10Reach(q,y)>y+M10Step){near=d;break;}
                 last=d;
             }
-            if(near<0)return false;
+            if(near<0)return Move10Refuse("no raised surface within reach",false);
             float peak=y,car=0;
             for(float d=near;d<=near+.45f;d+=.05f){
                 var q=player+f*d;
@@ -848,10 +855,10 @@ namespace Amherst
             }
             var edge=player+f*near;
             var across=new Vector2(-f.y,f.x)*(.286f*PlayerSize);
-            var support=edge+f*Mathf.Min(.051f,depth*.38f);
-            // A meter or a bin is not a rail. Both shoulders need a clear path across.
-            if(!asked&&(Move10Top(support+across,y,peak+.03f,0)<peak-.03f||
-                Move10Top(support-across,y,peak+.03f,0)<peak-.03f))return false;
+            // Only the right palm bears weight. Check its actual contact patch on the cap.
+            var support=edge+f*(Mathf.Min(.051f,depth*.38f)-.03f);
+            if(!asked&&Move10Top(support+across,y,peak+.03f,.025f)<peak-.03f)
+                return Move10Refuse("no support under the vault palm",false);
             bool low1=peak<=y+Vault144Height,thin=depth<=(car>0?2.35f:1.1f);
             if(far>0&&thin&&(low1||depth<.3f)){
                 for(float beyond=.4f;beyond<=1.05f;beyond+=.2f){

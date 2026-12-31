@@ -65,7 +65,7 @@ namespace Amherst
         delegate void Step162People(Vector2 from,Vector2 to,ref bool blocked);
         delegate ReadOnlySpan<int> Step162Nearby(Vector2 p,float radius);
         delegate void Fall263Impact(Vector3 velocity,ref bool handled);
-        const int Move277Slices=19;
+        const int Move277Slices=21;
         int Move277Prepared;
 
         System.Collections.IEnumerator Move277Warm(){
@@ -77,6 +77,14 @@ namespace Amherst
 
         void Move277Prepare(int slice){
             switch(slice){
+                case 19:
+                    // Warm the material queries separately from the grid build.
+                    if(town!=null)Move277Under(player);
+                    break;
+                case 20:
+                    // Run the read-only pace path once before the first input.
+                    Move277Pace(default);
+                    break;
                 case 0:
                     Move10Compile56((Func<float,Vector2,bool,Vector2>)Move277Move);
                     Move10Compile56((Func<float,bool>)Move277Bodies);
@@ -93,6 +101,7 @@ namespace Amherst
                     Move10Compile56((Func<float,float,bool,float>)Move277Turn);
                     Move10Compile56((Action<Vector2,Vector2,float,bool>)Move277Resolve);
                     Move10Compile56((Action<float>)Move277Safe);
+                    Move10Compile56((Action)Move277SafeSegment);
                     break;
                 case 3:
                     // Touch the curves on a private sample. Leave player input and stamina alone.

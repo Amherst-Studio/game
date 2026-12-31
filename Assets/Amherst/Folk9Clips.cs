@@ -316,6 +316,8 @@ namespace Amherst
         Vector3 anchor,offset,from,ankleWas,toeWas;   // the last two: where both were put last time
         float anim128Yaw,anim128Twist,anim128Lip;
         internal Vector3 Step131Ankle=>ankleWas;
+        internal Quaternion move277Thigh,move277Knee;
+        internal bool move277LegKnown;
         internal Quaternion Step131Rotation {get;set;}
         internal Quaternion Foot124Turn(Quaternion target,float dt,float degrees=690){
             // A pivot can unwind in the same direction as the incoming stride.
@@ -352,19 +354,19 @@ namespace Amherst
             // Hand the real contact to the other end after the ankle tilts.
             ankleWas=ankle;toeWas=toe;
         }
-        internal float Anim124Height(float goal,float dt){
+        internal float Anim124Height(float goal,float dt,float climb=5.5f){
             if(dt<=0&&anim124Placed)return anim124Height;
             float delta=goal-anim124Height;
             anim128Loaded=anim124Placed&&Planted&&Mathf.Abs(delta)<.45f;
             // A braking foot needs the same landing speed as one coming off a tread.
             const float fall=3.2f;
-            if(!anim124Placed||delta>=(anim124Settling?0:-fall*dt)&&delta<=5.5f*dt){
+            if(!anim124Placed||delta>=(anim124Settling?0:-fall*dt)&&delta<=climb*dt){
                 anim124Height=goal;anim124Rate=0;anim124Placed=true;anim124Settling=false;
                 return goal;
             }
             // Let a rising shoe clear the lip. Rate-limit the drop past the far edge.
             float smooth=Mathf.SmoothDamp(anim124Height,goal,ref anim124Rate,.035f,6,dt);
-            anim124Height=Mathf.Clamp(smooth,anim124Height-fall*dt,anim124Height+5.5f*dt);
+            anim124Height=Mathf.Clamp(smooth,anim124Height-fall*dt,anim124Height+climb*dt);
             anim124Settling=Mathf.Abs(goal-anim124Height)>.004f;
             return anim124Height;
         }
@@ -404,7 +406,7 @@ namespace Amherst
         float ground,under;
         bool grounded,anim124WasDown;
         public void Clear(){locked=grounded=anim124WasDown=false;step=air=tiptoe=0;offset=default;lift=0;turn=0;pointed=false;
-            anim124Placed=anim124Pivot=anim124Settling=anim128Loaded=false;anim124Rate=anim124Slope=anim128Lip=0;}
+            move277LegKnown=anim124Placed=anim124Pivot=anim124Settling=anim128Loaded=false;anim124Rate=anim124Slope=anim128Lip=0;}
         // The clip twists a planted shoe round its ankle, which sweeps the toe over the ground: hold it still.
         // Call before Solve, and give Solve the turned toe.
         public Vector3 Turn(Vector3 ankle,Vector3 toe,Quaternion shoe,float clear,bool down,float dt){
