@@ -933,8 +933,10 @@ namespace Amherst {
                 start=Load13.Begin();
                 while(built.paint36<built.slots.Length){
                     int k=built.paint36++;
-                    if(built.paints[k]<0)continue;
-                    built.materials36[k]=FabricMaterial(built.slots[k],built.paints[k]);
+                    if(built.paints[k]<0){
+                        if(built.slots[k]!=Shops12Book.First+Shops12Book.Fronts128Glass)continue;
+                        Fronts128Glazing(built.slots[k]);
+                    }else built.materials36[k]=FabricMaterial(built.slots[k],built.paints[k]);
                     if(fabricClock.Elapsed.TotalMilliseconds>=until){
                         Load13.End(Load13.FabricPaint,start);
                         if(fabricLog)fabric126Slice.paint=fabricClock.Elapsed.TotalMilliseconds-before;
@@ -1516,6 +1518,11 @@ namespace Amherst {
             }
             if(nv==0||lo.x>hi.x){lo=hi=Vector3.zero;}      // or every building here is left out
             Shops12Apply(built,key,datum);
+            // Include projecting signs and awnings in both page bounds.
+            for(int i=nv;i<built.vertexCount;i++){
+                var p=built.vertices[i].position;
+                lo=Vector3.Min(lo,p);hi=Vector3.Max(hi,p);
+            }
             if(near)built.paints=FabricVertex.Group(set.periods,built.vertices,built.indices,ref built.slots,ref built.counts);
             else{
                 // Far shells also have source slots whose triangles were reassigned.
