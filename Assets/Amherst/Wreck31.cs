@@ -91,6 +91,8 @@ namespace Amherst
         readonly List<Wreck31Car> wreck31Targets=new List<Wreck31Car>(512);
         readonly Dictionary<long,Wreck31Car> wreck31Moving=new Dictionary<long,Wreck31Car>(128);
         readonly Dictionary<Vector2Int,Wreck31Record> wreck31Look=new Dictionary<Vector2Int,Wreck31Record>(128);
+        // Fast check so standing parked cars skip per-car damage lookups when no car is damaged.
+        internal bool Wreck31Any316=>wreck31Look.Count>0;
         Damage31 Wreck31At(long key)=>wreck31.TryGetValue(key,out var r)?r.damage:null;
         internal Damage31 Wreck31Current=>Wreck31At(Wreck31Active);
         bool Wreck31Dead(long key)=>Wreck31At(key)?.Dead==true;

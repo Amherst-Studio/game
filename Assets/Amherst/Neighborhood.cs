@@ -16,7 +16,6 @@ namespace Amherst
         readonly Dictionary<Vector2Int,Block> active=new Dictionary<Vector2Int,Block>(Window);
         readonly Dictionary<Vector2Int,Task<WorldData.Tile>> jobs=new Dictionary<Vector2Int,Task<WorldData.Tile>>(Intro32Readers);
 
-        readonly Dictionary<int,List<Matrix4x4>> visible=new Dictionary<int,List<Matrix4x4>>();
         // Compact entrance variants use the original house siding.
         static bool SmallLanding(int id)=>id>=50&&id<64;
         readonly List<Mesh> models=new List<Mesh>();
@@ -242,7 +241,6 @@ namespace Amherst
             Glass18.Tick();
         }
         int highResWood,highResLeaves;
-        readonly List<Matrix4x4>[] closeTrees=new List<Matrix4x4>[18];
         readonly Dictionary<Vector2Int,byte[]> crowns=new Dictionary<Vector2Int,byte[]>();
         void LoadCrowns(){
             var file=Resources.Load<TextAsset>("Crowns");
@@ -312,6 +310,11 @@ namespace Amherst
             internal Dictionary<int,Solid18.Part> solid18;   // the kinds that stand as objects (issue 118)
             internal List<(long key,WorldData.Footprint shape)> footings30;
             internal Solid18.Part wayside18;                 // poles, lamps and wires (Wayside.cs)
+            internal Solid18.Part roadside300,grove300;      // shore plants (Roadside.cs) and legacy grove items (StandGrove300)
+            internal Solid18.Part fleet316,kerb316;          // standing parked cars (Fleet.cs)
+            internal List<FleetCar316> fleetCars316,kerbCars316;
+            internal int fleetDynamic316;
+            internal bool kerbBuilt316;
             // Allocated only on tiles carrying explicit parked paint.
             public List<(int type,Matrix4x4 pose,int paint)> fixedCars;
             // Once Attach is done a grove may only LOSE trees. Burst21Trees.cs and YardCover.cs keep copies and take an equal
@@ -409,24 +412,16 @@ namespace Amherst
                 var distant=Canopy.Grow(i,true);
                 Destroy(models[6+i]);models[6+i]=distant.wood;
                 models[highResLeaves+18+i]=distant.leaves;
-                visible[6+i]=visible[highResLeaves+18+i]=new List<Matrix4x4>();
                 var far=Canopy.Grow(i,true,true);
                 models[highResLeaves+36+i]=far.wood;models[highResLeaves+54+i]=far.leaves;
-                visible[highResLeaves+36+i]=visible[highResLeaves+54+i]=new List<Matrix4x4>();
-                closeTrees[i]=new List<Matrix4x4>();
-                visible[highResWood+i]=visible[highResLeaves+i]=closeTrees[i];
             }
             brushStart=models.Count;
-            for(int i=0;i<3;i++){
-                models.Add(Brush(i));visible[brushStart+i]=new List<Matrix4x4>();
-            }
+            for(int i=0;i<3;i++)models.Add(Brush(i));
             frondStart=models.Count;
             fronds=new Material(foliage);
             fronds.SetTexture("_BaseMap",Resources.Load<Texture2D>("Fronds"));
             fronds.SetFloat("_Cutoff",.38f);
-            for(int i=0;i<6;i++){
-                models.Add(FrondGroup(i));visible[frondStart+i]=new List<Matrix4x4>();
-            }
+            for(int i=0;i<6;i++)models.Add(FrondGroup(i));
             LoadTrimmed();
             LoadFlora13();
             localBoxes=new Bounds[models.Count];
@@ -1101,6 +1096,9 @@ namespace Amherst
             StandProps18(block);
             Load13.Next(Load13.AttachStand,ref t21);
             AttachHooks(block);
+            StandRoadside300(block);
+            StandGrove300(block);
+            StandFleet316(block);
 #if AMHERST_TESTS
             if(cell==millBridge)Debug.Log("AMHERST Mill Street attach "+((System.Diagnostics.Stopwatch.GetTimestamp()-attachClock49)*1000.0/System.Diagnostics.Stopwatch.Frequency).ToString("F1",System.Globalization.CultureInfo.InvariantCulture)+" ms");
 #endif
@@ -1127,6 +1125,42 @@ namespace Amherst
                 });
             }
         }
+        static readonly LOD[] groveLod1_300=new LOD[1];
+        static readonly Renderer[] groveSingle300=new Renderer[1];
+        static void GroveReachBrush300(GameObject go,Renderer renderer,float far){
+            var group=go.AddComponent<LODGroup>();
+            var scale=go.transform.lossyScale;
+            float maxScale=Mathf.Max(1e-4f,Mathf.Max(Mathf.Abs(scale.x),Mathf.Max(Mathf.Abs(scale.y),Mathf.Abs(scale.z))));
+            group.fadeMode=LODFadeMode.CrossFade;
+            group.localReferencePoint=Vector3.zero;
+            group.size=1f/maxScale;
+            float end=Solid18.Share(far);
+            float startFade=Solid18.Share(Mathf.Max(1f,far-49f));
+            groveSingle300[0]=renderer;
+            groveLod1_300[0]=new LOD(end,groveSingle300){
+                fadeTransitionWidth=end<1f?Mathf.Clamp01((startFade-end)/(1f-end)):0f
+            };
+            group.SetLODs(groveLod1_300);
+            groveSingle300[0]=null;
+            groveLod1_300[0]=default;
+        }
+        // The few shrubs the hand-built home keeps in the old look stand as objects. All other plants come from Trees18.
+        void StandGrove300(Block block){
+            if(!Solid18.New||block.grove.Count==0)return;
+            List<Tree> legacy=null;
+            foreach(var tree in block.grove)if(tree.model13==0&&tree.brushRange>0)(legacy??=new List<Tree>(16)).Add(tree);
+            if(legacy==null)return;
+            var items=legacy.ToArray();
+            block.grove300=Solid18.Load(block.root.transform,"Legacy grove",items.Length,(home,index)=>{
+                ref readonly var tree=ref items[index];
+                int id=tree.species;
+                bool frond=id>=18;
+                var mesh=models[frond?frondStart+id-18:brushStart+id%3];
+                var r=Solid18.Stand(home,frond?"Frond":"Brush",mesh,frond?fronds:foliage,tree.pose,ShadowCastingMode.On);
+                GroveReachBrush300(r.gameObject,r,tree.brushRange);
+                return r.gameObject;
+            });
+        }
         // SolidWorld.cs took pose number "index" out of the block's list (a mailbox knocked off).
         void PropGone18(Block block,int id,int index){
             if(block.solid18!=null&&block.solid18.TryGetValue(id,out var part))part.Remove(index);
@@ -1140,8 +1174,14 @@ namespace Amherst
                 }
                 return true;
             }
+            if(!All(deckCars316))return false;
+            if(lots10!=null)foreach(var tile in lots10.built.Values)if(!All(tile.cars316))return false;
             foreach(var block in active.Values){
                 if(!All(block.wayside18))return false;
+                if(!All(block.roadside300))return false;
+                if(!All(block.grove300))return false;
+                if(!All(block.fleet316))return false;
+                if(!All(block.kerb316))return false;
                 if(block.solid18!=null)foreach(var part in block.solid18.Values)if(!All(part))return false;
             }
             return true;
@@ -1188,6 +1228,8 @@ namespace Amherst
         readonly Vector4[] canopyPlanes=new Vector4[6];
         readonly Vector4[] shadePlanes=new Vector4[6];
         readonly Vector4[] objectPlanes=new Vector4[6];
+        readonly Vector4[] standPlanes344=new Vector4[6];
+        bool standPlanes344Ready;
         Bounds[] localBoxes;
         void PrepareGrove(){
             // The late afternoon sun can project a shadow far in front
@@ -1196,7 +1238,8 @@ namespace Amherst
             var sun=RenderSettings.sun;
             var ray=sun==null?Vector3.down:sun.transform.forward;
             var sweep=ray*(45f/Mathf.Max(.1f,-ray.y));
-            ResetCasters(sweep);
+            // Sweep only car height so nearby off-screen casters keep their shadow without keeping cars far behind the camera.
+            var carSweep=sun==null||sun.shadows==LightShadows.None||ray.y>=-.05f?Vector3.zero:ray*(3.2f/Mathf.Max(.15f,-ray.y));
             Flora13Clear();
             for(int i=0;i<6;i++){
                 Vector3 v=planes[i].normal;
@@ -1205,8 +1248,14 @@ namespace Amherst
                 float cast=Mathf.Max(0,Vector3.Dot(v,sweep))+2;
                 shadePlanes[i]=new Vector4(v.x,v.y,v.z,w+cast);
                 objectPlanes[i]=new Vector4(v.x,v.y,v.z,planes[i].distance+cast);
+                float carCast=Mathf.Max(0,Vector3.Dot(v,carSweep))+4.2f;
+                standPlanes344[i]=new Vector4(v.x,v.y,v.z,planes[i].distance+carCast);
             }
+            standPlanes344Ready=true;
         }
+        // Hysteresis keeps standing cars near the frustum edge from toggling as the camera sways.
+        bool StandInView344(Vector3 pos,bool wasCulled)=>
+            !standPlanes344Ready||Inside(standPlanes344,pos.x,pos.y+.85f,pos.z,wasCulled?1.5f:7.5f);
         static bool Inside(Vector4[] clip,float x,float y,float z,float radius=0){
             for(int i=0;i<6;i++){
                 ref var p=ref clip[i];
@@ -1247,22 +1296,9 @@ namespace Amherst
             }
         }
         // What is drawn for a tree that is seen, from the loop above or from the job (Grove21Take).
+        // The old shrubs at the hand-built home stand as objects (StandGrove300).
         void GroveOne(in Tree tree,Matrix4x4 m,float d,float dx,float dz,float range,Grove21 kept,int n){
-            int id=tree.species;float level=d*gfx15Leaf;
-            if(tree.model13!=0){
-                Flora13Add(tree,m,level,dx,dz,range,kept,n);
-            }else if(tree.brushRange>0){
-                m.m11*=Mathf.Clamp01((tree.brushRange-Mathf.Sqrt(d))/49);
-                visible[id>=18?frondStart+id-18:brushStart+id%3].Add(m);
-            }else if(tree.trim!=0){
-                int slot=trimStart+6*(tree.trim-1)+(level<tree.close2?0:level<tree.middle2?2:4);
-                visible[slot].Add(m);
-            }else{
-                if(level<tree.middle2)AddCaster(id,m,dx,dz,range);
-                if(!Inside(canopyPlanes,m.m03,m.m13,m.m23))return;
-                if(level<tree.close2)closeTrees[id].Add(m);
-                else visible[level<tree.middle2?6+id:highResLeaves+36+id].Add(m);
-            }
+            if(tree.model13!=0)Flora13Add(tree,m,d*gfx15Leaf,dx,dz,range,kept,n);
         }
         public Matrix4x4 Contact;
         internal bool testHideTrees,testHideDistance;
@@ -1278,13 +1314,13 @@ namespace Amherst
             PrepareGrove();
             bool jobs21=Burst21Begin(cam.transform.position);     // the trees, on the other cores until they are taken in below
             Zoom138Mark("grove-start");
-            RenderPlants(cam);Load13.Next(Load13.DrawPlants,ref t21);
+            Load13.Next(Load13.DrawPlants,ref t21);
             Zoom138Mark("roadside-plants");
 #if AMHERST_TESTS
             if(!jobs21&&!testHideTrees&&!testHideDistance)DrawForest(cam.transform.position);
 #endif
             DrawNorth(cam.transform.position);
-            foreach(var batch in visible.Values)batch.Clear();Load13.Next(Load13.DrawForest,ref t21);
+            Load13.Next(Load13.DrawForest,ref t21);
             var eye=cam.transform.position;
             Zoom138Begin();
             FortReflection(eye);
@@ -1302,28 +1338,41 @@ namespace Amherst
             if(car10Feed!=null){passing.Clear();passing.AddRange(car10Feed);}
             foreach(var car in passing)if(car.own)fleet.Under14(car.pose,Body14.Named(model14.name));else fleet.Add(car.type,car.pose,car.paint,!car.parked,car.braking,car.travel,eye,planes,car.dent,car.flat,car.lift,car.rack79,car.cars128Id,seat124:car.seat124,loose129:car.blur129Loose);
             Load13.Next(Load13.DrawCars,ref t21);
+            bool forceDynamic316=fleet.car10Level>=0;
+            bool hasWrecks316=Homecoming.Game!=null&&Homecoming.Game.Wreck31Any316;
+            bool hasOpen316=Player18.on||peers52.Count>0;
             Lots10Draw(eye);Load13.Next(Load13.DrawLots,ref t21);
             foreach(var kv in active){
-                if(!GeometryUtility.TestPlanesAABB(planes,kv.Value.bounds))continue;
+                if(!GeometryUtility.TestPlanesAABB(planes,kv.Value.bounds)){
+                    // Deactivate standing map cars in off-screen blocks so they cannot cast into shadow cascades.
+                    if(kv.Value.fleet316!=null&&kv.Value.fleet316.Alive&&kv.Value.fleet316.root.activeSelf)
+                        kv.Value.fleet316.root.SetActive(false);
+                    continue;
+                }
                 if(!jobs21&&!testHideTrees)GatherGrove(kv.Value.grove,eye);Load13.Next(Load13.DrawGrove,ref t21);
                 foreach(var post in kv.Value.indicators)DrawWalk(post);
                 Load13.Next(Load13.DrawWayside,ref t21);
-                if(kv.Value.fixedCars!=null)
-                    foreach(var car in kv.Value.fixedCars)
-                        fleet.Add(car.type,car.pose,car.paint,false,false,0,eye,planes);
-                // Parked cars are the fleet's; all else in elements stands as objects.
-                foreach(var batch in kv.Value.elements)
-                    if(batch.Key>=44&&batch.Key<50)
-                        foreach(var pose in batch.Value)Parked(batch.Key-44,pose,eye);
+                if(kv.Value.fleet316!=null){
+                    DrawStand316(kv.Value,eye,forceDynamic316,hasWrecks316,hasOpen316);
+                }else{
+                    if(kv.Value.fixedCars!=null)
+                        foreach(var car in kv.Value.fixedCars)
+                            fleet.Add(car.type,car.pose,car.paint,false,false,0,eye,planes);
+                    // Parked cars are the fleet's; all else in elements stands as objects.
+                    foreach(var batch in kv.Value.elements)
+                        if(batch.Key>=44&&batch.Key<50)
+                            foreach(var pose in batch.Value)Parked(batch.Key-44,pose,eye);
+                }
                 Load13.Next(Load13.DrawKit,ref t21);
             }
+            DrawKerb316(eye,forceDynamic316,hasWrecks316,hasOpen316);
             Zoom138Begin();
             FrontDraw22(cam);Zoom138Mark("fronts");
             fleet.Draw(Contact);Load13.Next(Load13.DrawFleet,ref t21);
             Zoom138Mark("fleet");
             Grove21Take(eye);              // before the hooks: garden shrubs share its budget of new objects
             Zoom138Mark("grove-take");
-            DrawTreeShadows();Load13.Next(Load13.DrawShadows,ref t21);
+            Load13.Next(Load13.DrawShadows,ref t21);
             Zoom138Mark("tree-shadows");
             HomesBegin();
             Zoom138Mark("homes-begin");
@@ -1336,21 +1385,6 @@ namespace Amherst
             LitMesh.Admit(cam.transform.position);Load13.Next(Load13.DrawBounce,ref t21);
             Flora13Draw();Load13.Next(Load13.DrawTrees,ref t21);
             Zoom138Begin();
-            foreach(var batch in visible){
-                int start=0;
-                while(start<batch.Value.Count){
-                    int count=Mathf.Min(buffer.Length,batch.Value.Count-start);
-                    batch.Value.CopyTo(start,buffer,0,count);
-                    if(batch.Key>=trimStart){RenderTrimmed(batch.Key,count);start+=count;continue;}
-                    bool horizonTree=batch.Key>=highResLeaves+36&&batch.Key<brushStart;
-                    bool trunk=(horizonTree&&batch.Key<highResLeaves+54)||(batch.Key>=6&&batch.Key<24)||(batch.Key>=highResWood&&batch.Key<highResLeaves);
-                    bool canopy=(batch.Key>=6&&batch.Key<24)||(batch.Key>=highResWood&&batch.Key<brushStart);
-                    // Only trees, brush and fronds are left in these lists.
-                    var args=new RenderParams(trunk?bark:batch.Key>=frondStart?fronds:foliage){shadowCastingMode=canopy?ShadowCastingMode.Off:ShadowCastingMode.On,receiveShadows=true};
-                    Graphics.RenderMeshInstanced(args,models[batch.Key],0,buffer,count);
-                    start+=count;
-                }
-            }
             Zoom138Mark("batches");
             Forest21Take();
             Load13.End(Load13.DrawBatches,t21);
@@ -1395,7 +1429,7 @@ namespace Amherst
             foreach(var mesh in strollMeshes)Destroy(mesh);
             foreach(var mesh in eastPaving)if(mesh)Destroy(mesh);
             Destroy(hearthGlass);ReleaseSiding();
-            Destroy(enamel);Destroy(swatches);Destroy(walls);fleet?.Release();
+            Destroy(enamel);Destroy(swatches);Destroy(walls);kerbShown316.Clear();lots10Active316.Clear();lots10Trim316.Clear();lots10Tiles344.Clear();fleet?.Release();
         }
     }
 }

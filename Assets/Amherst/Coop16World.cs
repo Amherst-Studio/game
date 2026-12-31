@@ -577,6 +577,9 @@ namespace Amherst
         internal static void Coop28ForgetHour(){if(side15Live!=null)side15Live.side15DayHour=-1;}
     }
     public sealed partial class Neighborhood{
-        internal void Coop16Gone(Vector2 center)=>street13Taken.Add(Street13Key(center));
+        internal void Coop16Gone(Vector2 center){
+            street13Taken.Add(Street13Key(center));
+            if(active.TryGetValue(WorldData.Cell(center),out var block))Parking128Cull(block);
+        }
     }
 }

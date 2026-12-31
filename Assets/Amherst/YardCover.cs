@@ -25,7 +25,7 @@ namespace Amherst {
         struct Trunk { internal Vector2 p; internal float crown,girth; internal int variety; }
         sealed class TrunkGrid { internal WorldData.Tile tile; internal int count; internal readonly List<Trunk>[] bins=new List<Trunk>[144]; }
         struct Planting { internal Vector2 p; internal Matrix4x4 bed,shrub; internal int mesh; }
-        sealed class CellBeds { internal Mesh source; internal List<Planting> items; }
+        sealed class CellBeds { internal Mesh source; internal List<Planting> items; internal Solid18.Part beds300; }
 
         Mesh[] coverMeshes;
         FolkWalks pondPaving;
@@ -93,6 +93,8 @@ namespace Amherst {
             Debug.Log("AMHERST yardcover ready");
         }
         void YardRelease(){
+            foreach(var entry in cellBeds.Values)entry.beds300?.Release();
+            cellBeds.Clear();
             if(coverMeshes!=null)foreach(var m in coverMeshes)if(m)Destroy(m);
             if(coverMaterial)Destroy(coverMaterial);
             Grass18Release();
@@ -731,17 +733,46 @@ namespace Amherst {
         }
 
         // ------------------------------------------------------------ foundation planting
+        static readonly LOD[] yardBedLod300=new LOD[1];
+        static readonly Renderer[] yardBedRenderers300=new Renderer[1];
+        // Foundation mulch beds are static per tile and need no per-tile tint block, so stand them as MeshRenderers culled at 90 m.
+        Solid18.Part YardBedsStand300(Block block,List<Planting> items){
+            if(!Solid18.New||items==null||items.Count==0||coverMeshes==null||!coverMaterial)return null;
+            var mesh=coverMeshes[MulchId];
+            if(!mesh)return null;
+            return Solid18.Load(block.root.transform,"Yard beds",items.Count,(home,index)=>{
+                var renderer=Solid18.Stand(home,"Yard bed",mesh,coverMaterial,items[index].bed,ShadowCastingMode.Off);
+                var go=renderer.gameObject;
+                var group=go.AddComponent<LODGroup>();
+                var scale=go.transform.lossyScale;
+                float maxScale=Mathf.Max(1e-4f,Mathf.Max(Mathf.Abs(scale.x),Mathf.Max(Mathf.Abs(scale.y),Mathf.Abs(scale.z))));
+                group.fadeMode=LODFadeMode.None;
+                group.localReferencePoint=Vector3.zero;
+                group.size=1f/maxScale;
+                yardBedRenderers300[0]=renderer;
+                yardBedLod300[0]=new LOD(Solid18.Share(90f),yardBedRenderers300);
+                group.SetLODs(yardBedLod300);
+                yardBedRenderers300[0]=null;
+                yardBedLod300[0]=default;
+                return go;
+            });
+        }
         // One record cell a frame: shrubs and mulch along the fronts of its houses.
         void PlantCells(Vector2 eye){
             if(fabric==null)return;
             var home=WorldData.Cell(eye);
             for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
                 var key=home+new Vector2Int(i,j);
-                if(!active.ContainsKey(key)||!fabricLive.TryGetValue(key,out var live)||!live.nearMesh||live.groups==null)continue;
-                if(cellBeds.TryGetValue(key,out var made)&&made.source==live.nearMesh)continue;
+                if(!active.TryGetValue(key,out var block)||!fabricLive.TryGetValue(key,out var live)||!live.nearMesh||live.groups==null)continue;
+                if(cellBeds.TryGetValue(key,out var made)&&made.source==live.nearMesh){
+                    // Re-create bed renderers if the tile retired and returned while the fabric shell stayed live.
+                    if(Solid18.New&&made.items.Count>0&&(made.beds300==null||!made.beds300.Alive))
+                        made.beds300=YardBedsStand300(block,made.items);
+                    continue;
+                }
                 var bed=bedsJob21;
-                if(bed==null||bed.key!=key||bed.block!=active[key]||bed.source!=live.nearMesh){
-                    bed=bedsJob21=new BedsJob21{key=key,block=active[key],source=live.nearMesh};
+                if(bed==null||bed.key!=key||bed.block!=block||bed.source!=live.nearMesh){
+                    bed=bedsJob21=new BedsJob21{key=key,block=block,source=live.nearMesh};
                     for(int k=0;k<3;k++)brushBounds21[k]=models[brushStart+k].bounds;
                     bed.steps=PlantHouses(key,bed.block,live.groups,bed.items);
                 }
@@ -750,7 +781,8 @@ namespace Amherst {
                     while(bed.steps.MoveNext()){}
                 }
                 bedsJob21=null;
-                cellBeds[key]=new CellBeds{source=live.nearMesh,items=bed.items};
+                if(cellBeds.TryGetValue(key,out var previous))previous.beds300?.Release();
+                cellBeds[key]=new CellBeds{source=live.nearMesh,items=bed.items,beds300=YardBedsStand300(block,bed.items)};
                 yardGone.Clear();
                 foreach(var p in yardPatches)if(p.Value.cell==key)yardGone.Add(p.Key);
                 foreach(var k in yardGone)yardPatches.Remove(k);
@@ -897,9 +929,8 @@ namespace Amherst {
             return true;
         }
         void YardBedsDraw(Vector3 eye,Camera cam){
-            if(coverMeshes==null)return;
-            int beds=0;
-            if(plants13)foreach(var entry in cellBeds){
+            if(!plants13||coverMeshes==null)return;
+            foreach(var entry in cellBeds){
                 if(!active.TryGetValue(entry.Key,out var block)||!GeometryUtility.TestPlanesAABB(planes,block.bounds))continue;
                 foreach(var item in entry.Value.items){
                     if(item.mesh<0)continue;
@@ -907,15 +938,6 @@ namespace Amherst {
                     if(dx*dx+dz*dz<110*110&&Valley.Visible(new Vector3(item.shrub.m03,item.shrub.m13,item.shrub.m23),1))Flora13Bed(item.mesh,item.p,item.shrub,dx*dx+dy*dy+dz*dz);
                 }
             }
-            foreach(var entry in cellBeds){
-                if(!active.TryGetValue(entry.Key,out var block)||!GeometryUtility.TestPlanesAABB(planes,block.bounds))continue;
-                if(beds>=buffer.Length)break;
-                foreach(var item in entry.Value.items){
-                    float dx=item.bed.m03-eye.x,dz=item.bed.m23-eye.z;
-                    if(beds<buffer.Length&&dx*dx+dz*dz<90*90&&Valley.Visible(new Vector3(item.bed.m03,item.bed.m13,item.bed.m23),1))buffer[beds++]=item.bed;
-                }
-            }
-            if(beds>0)Graphics.RenderMeshInstanced(new RenderParams(coverMaterial){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=true},coverMeshes[MulchId],0,buffer,beds);
         }
     }
 }

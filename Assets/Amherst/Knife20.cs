@@ -467,6 +467,7 @@ namespace Amherst
                     for(int k=0;k<list.Count;k++)if((list[k].map-s.map).sqrMagnitude<.02f){var c=list[k];c.pose=tilted;list[k]=c;break;}
                 }
                 for(int k=0;k<street13Left.Count;k++)if((street13Left[k].map-s.map).sqrMagnitude<.02f){var c=street13Left[k];c.pose=tilted;street13Left[k]=c;break;}
+                town?.KerbTilt316(s.map,tilted,next);
                 if(coop16On)Coop29Ask(Coop29Tyre,3,0,s.map,next,null);else Wreck31Slash(s.map,next);
                 Knife20OnTireFlat(wMap);
                 return true;
@@ -486,6 +487,7 @@ namespace Amherst
                     var delta=tilted*lot.pose.inverse;
                     lot.pose=tilted;
                     if(lot.wheels!=null)for(int w=0;w<lot.wheels.Length;w++)lot.wheels[w]=delta*lot.wheels[w];
+                    town.Lots10Tilt316(lot,next);
                     town.Knife20LotStale();
                     if(coop16On)Coop29Ask(Coop29Tyre,3,0,lot.map,next,null);else Wreck31Slash(lot.map,next);
                     Knife20OnTireFlat(wMap);
@@ -525,6 +527,7 @@ namespace Amherst
                 parkedNear[i]=s;
                 if(parkedCells.TryGetValue(WorldData.Cell(map),out var list))
                     for(int j=0;j<list.Count;j++)if(Knife20CarKey(list[j].map)==key)list[j]=s;
+                town?.KerbTilt316(s.map,s.pose,mask);
                 return;
             }
             if(town.lots10!=null)foreach(var lot in town.lots10Near){
@@ -534,6 +537,7 @@ namespace Amherst
                 var tilted=Knife20TiltPose(knife20FlatBase[key],mask);
                 var delta=tilted*lot.pose.inverse;lot.pose=tilted;
                 if(lot.wheels!=null)for(int w=0;w<lot.wheels.Length;w++)lot.wheels[w]=delta*lot.wheels[w];
+                town.Lots10Tilt316(lot,mask);
                 town.Knife20LotStale();return;
             }
             town.Knife20FlatMapCar(map,default,0,knife20FlatMask,knife20FlatBase,out _,out _,out _,mask);
@@ -819,7 +823,9 @@ namespace Amherst
                         byte next=(byte)(mask|(apply!=0?apply:1<<corner));
                         center=at;flats=next;
                         Homecoming.Knife20StoreFlat(flatMask,flatBase,key,next,c.pose);
-                        block.fixedCars[i]=(c.type,Homecoming.Knife20TiltPose(flatBase[key],next),c.paint);
+                        var tilted316=Homecoming.Knife20TiltPose(flatBase[key],next);
+                        block.fixedCars[i]=(c.type,tilted316,c.paint);
+                        FleetTilt316(block,center,tilted316,next);
                         return true;
                     }
                 }
@@ -839,7 +845,9 @@ namespace Amherst
                         byte next=(byte)(mask|(apply!=0?apply:1<<corner));
                         center=at;flats=next;
                         Homecoming.Knife20StoreFlat(flatMask,flatBase,key,next,m);
-                        list[i]=Homecoming.Knife20TiltPose(flatBase[key],next);
+                        var tilted316=Homecoming.Knife20TiltPose(flatBase[key],next);
+                        list[i]=tilted316;
+                        FleetTilt316(block,center,tilted316,next);
                         return true;
                     }
                 }

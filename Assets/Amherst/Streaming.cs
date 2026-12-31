@@ -200,6 +200,7 @@ namespace Amherst {
                 u2Pending.RemoveAt(i);
             }
             b.root.SetActive(false);
+            KerbRetire316(b);
             b.Release();active.Remove(key);
             ReturnPixels(b.tile);
             if(grovePool.Count<4&&b.grove.Capacity<=8192){

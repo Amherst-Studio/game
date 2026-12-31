@@ -292,7 +292,17 @@ namespace Amherst
             float downtown=ParkedShare(),street=Parking17Share();
             bool fresh=Time.realtimeSinceStartup<parking17Fresh;
             for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++){
-                if(!parkedCells.TryGetValue(centre+new Vector2Int(i,j),out var list))continue;
+                var cell=centre+new Vector2Int(i,j);
+                if(!parkedCells.TryGetValue(cell,out var list))continue;
+                if(Solid18.New&&(parkedMaking==null||list!=parkedMade)&&town.KerbNeed316(cell)){
+                    town.KerbStart316(cell,list.Count);
+                    for(int n=0;n<list.Count;n++){
+                        var ks=list[n];
+                        if(ks.roadKey>0&&ks.roll>0&&!ks.bus30&&RareModel78(ks.type,ks.paint)<0)
+                            town.KerbAdd316(ks.type,ks.paint,in ks.pose,ks.map);
+                    }
+                    town.KerbFinish316();
+                }
                 for(int n=0;n<list.Count;n++){
                     var s=list[n];
                     if(coop16On&&coop29Kerb.Contains(Coop16CarKey(s.map)))continue;
@@ -327,7 +337,14 @@ namespace Amherst
             }
             if(!coop16On&&rareLot78>=0&&(rareSlot78.map-player).sqrMagnitude<260*260)parkedNear.Add(rareSlot78);
             if(coop16On)foreach(var slot in street13Left)if((slot.map-player).sqrMagnitude<260*260)parkedNear.Add(slot);
-            foreach(var s in parkedNear)if(!s.bus30)town.passing.Add(new Neighborhood.PassingCar{type=s.type,paint=s.paint,pose=s.pose,cars128Id=s.cars128Id,parked=true,flat=Knife20Flats(s.map,s.pose),lift=s.roll<=0?Upgrades20Parked(in s):0});
+            town.KerbBegin316();
+            foreach(var s in parkedNear){
+                if(s.bus30)continue;
+                byte flat=Knife20Flats(s.map,s.pose);
+                if(s.roadKey>0&&s.roll>0&&flat==0&&RareModel78(s.type,s.paint)<0&&town.KerbMark316(s.map,s.type,s.paint))continue;
+                town.passing.Add(new Neighborhood.PassingCar{type=s.type,paint=s.paint,pose=s.pose,cars128Id=s.cars128Id,parked=true,flat=flat,lift=s.roll<=0?Upgrades20Parked(in s):0});
+            }
+            town.KerbEnd316();
         }
         bool ParkedAt(Vector2 p,float margin){
             for(int i=0;i<parkedNear.Count;i++){
