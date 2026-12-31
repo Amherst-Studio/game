@@ -133,7 +133,7 @@ namespace Amherst
         int Heat21Fine(int full)=>heat21Gave?full/2:full;
 
         // ------------------------------------------------------------ the two clues
-        static readonly string[] heat21TypeNames={"sedan","wagon","hatchback","pickup","muscle car","SUV","van","taxi","police car","sedan","ambulance","box truck","sedan"};
+        static readonly string[] heat21TypeNames={"sedan","wagon","hatchback","pickup","muscle car","SUV","van","taxi","police car","sedan","ambulance","box truck","sedan","rally car","rally car","pickup","crossover","crew cab","station wagon"};
         static readonly string[] heat21PaintNames={"white","dark green","blue","silver","black","red","silver","navy","gray","white","maroon","charcoal"};
         // Taxi, police car, ambulance and the white sedan are drawn in their own colours whatever the paint says.
         static bool Heat21Livery(int type)=>type==7||type==8||type==10||type==12;
@@ -164,7 +164,7 @@ namespace Amherst
                 string paint=street13Paint>=0&&street13Paint<heat21PaintNames.Length?heat21PaintNames[street13Paint]:"loud";
                 return "a "+paint+" "+type;
             }
-            if(coop29Away)return Coop29Guest.shape78>=0?Coop29Guest.shape78==Cars18.Muscle?"a Pioneer V8":"a Club hatch":touring?"a coupe":"a GT";
+            if(coop29Away)return Coop29Guest.shape78>=0?"a "+NameOf78(Coop29Guest.shape78==Cars18.Muscle?2:Coop29Guest.shape78==Cars18.Hatchback?-1:100+Coop29Guest.shape78):touring?"a coupe":"a GT";
             if(FleetOwn78)return "a "+OwnName78;
             var sprayed=Shops15Host.Heat21Sprayed();
             return "a "+(sprayed??paintNames[enamel]).ToLowerInvariant()+(touring?" coupe":" GT");

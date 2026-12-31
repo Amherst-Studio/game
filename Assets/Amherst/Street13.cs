@@ -43,8 +43,13 @@ namespace Amherst
 
         // ------------------------------------------------------------ for the missions agent
         internal int StreetCash=>StreetWallet.Cash;
-        // Reload ends the test drive and releases the cash held at the desk.
-        int SavedCash78=>loaned78?Mathf.Min(Wallet.CashLimit,StreetCash+Deposit78):StreetCash;
+        // Reload ends the test drive and cancels any unconfirmed repair.
+        int SavedCash78 {
+            get{
+                int cash=loaned78?Mathf.Min(Wallet.CashLimit,StreetCash+Deposit78):StreetCash;
+                return Repair128Pending?Repair128Restored(cash):cash;
+            }
+        }
         internal void StreetPay(int dollars,string why)=>StreetWallet.Adjust(dollars,why);
 
         // Shop progress and the cash it cost must reach the same ProgressFile flush.

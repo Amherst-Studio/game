@@ -336,10 +336,118 @@ namespace Amherst {
             }finally{Homes16Host.Props32Preview(-1,false);ReleaseCamera();}
         }
 
+        static int props32BeforeRestart=-1;
+        IEnumerator Props32TownFurniture(){
+            foreach(var kind in new[]{Kind.Bench,Kind.LitterBin,Kind.Firewood,Kind.HoseReel,Kind.CornStalks}){
+                var mesh=kerbside.field.Near((int)kind);
+                var mat=kerbside.field.Look((int)kind);
+                Props32Town.Furniture(kind,out var b);
+                Props32TownCheck(mesh&&mesh.name.StartsWith(kind+"_LOD0")&&mat&&mat!=kerbside.field.material&&
+                    (mesh.bounds.size-b.size).magnitude<.01f,kind+" registration");
+                bool wood=kind==Kind.CornStalks||kind==Kind.Firewood||kind==Kind.HoseReel;
+                var street=wood?new Vector2(-770,3092):new Vector2(-397,1530);
+                Teleport(street,0);
+                KerbsideProps.Placed found=default;
+                Vector2Int key=default;
+                float best=180*180;
+                for(int i=0;i<480;i++){
+                    yield return null;
+                    foreach(var pair in kerbside.cells)if(pair.Value.done)foreach(var p in pair.Value.placed){
+                        if(p.kind!=kind)continue;
+                        float d=(p.position-street).sqrMagnitude;
+                        if(d<best){best=d;found=p;key=pair.Key;}
+                    }
+                    if(best<180*180&&i>90)break;
+                }
+                Props32TownCheck(best<180*180,kind+" placement "+found.position);
+                if(best>=180*180)continue;
+                Teleport(found.position+found.forward*8,0);
+                var at=data.World(found.position,found.lift+.49f);
+                var dir=new Vector3(found.forward.x,0,-found.forward.y);
+                string label=(props32BeforeRestart>=0?"restart-":"")+kind.ToString().ToLowerInvariant();
+                yield return Props32TownPhoto(label,at+dir+Vector3.up*.57f,at,73,12);
+                if(!wood)yield return Props32TownPhoto(label+"-pleasant-night",at+dir*2+Vector3.Cross(dir,Vector3.up)*3+Vector3.up,at,60,23);
+                yield return Props32TownCompare(key,found,dir,label);
+                ReleaseCamera();
+            }
+        }
+
+        IEnumerator Props32TownCompare(Vector2Int key,KerbsideProps.Placed found,Vector3 dir,string label){
+            LODGroup group=null;
+            for(int frame=0;frame<180&&!group;frame++){
+                yield return null;
+                if(!kerbside.cells.TryGetValue(key,out var cell)||!cell.done)continue;
+                var items=kerbside.field.Cell(key).items;
+                var part=items.solid18;
+                if(part==null)continue;
+                for(int i=0;i<part.Made;i++){
+                    var item=items[i];
+                    if(item.type!=(int)found.kind||new Vector2(item.center.x,-item.center.z)!=found.position)continue;
+                    group=part[i].GetComponent<LODGroup>();
+                    break;
+                }
+            }
+            var levels=group?group.GetLODs():null;
+            Props32TownCheck(levels?.Length==2,label+" live levels");
+            if(levels?.Length!=2)yield break;
+            Valley.RequestHour(12,true);
+            var near=levels[0].renderers;
+            if(near.Length!=1||!near[0]){Props32TownCheck(false,label+" near renderer");yield break;}
+            var bounds=near[0].bounds;
+            HoldCamera(bounds.center+(dir+Vector3.up*.42f)*Mathf.Max(1,bounds.extents.magnitude*2),bounds.center,58);
+            for(int level=0;level<2;level++){
+                var renderers=levels[level].renderers;
+                var r=renderers.Length==1?renderers[0]:null;
+                string name=label+"-lod"+level;
+                if(!r||!r.enabled||!r.gameObject.activeInHierarchy){Props32TownCheck(false,name+" renderer");continue;}
+                var filter=r.GetComponent<MeshFilter>();
+                var mesh=filter?filter.sharedMesh:null;
+                Props32TownCheck(mesh&&mesh.name.EndsWith("_LOD"+level)&&Props32TownTriangles(mesh)>0&&
+                    r.sharedMaterial==kerbside.field.Look((int)found.kind),name+" live mesh and material");
+                Texture2D on=null,off=null,again=null;
+                try{
+                    group.ForceLOD(level);
+                    // A second on frame rejects changes caused by moving scenery.
+                    for(int pass=0;pass<3;pass++){
+                        r.enabled=pass!=1;
+                        for(int i=0;i<10;i++)yield return null;
+                        yield return new WaitForEndOfFrame();
+                        var image=CaptureView();
+                        if(pass==0)on=image;else if(pass==1)off=image;else again=image;
+                        if(image&&pass<2)File.WriteAllBytes(Path.Combine(TestFolder,"props32-town-"+name+(pass==0?"-on.png":"-off.png")),image.EncodeToPNG());
+                    }
+                    int changed=0;
+                    if(on&&off&&again&&on.width==off.width&&on.height==off.height&&on.width==again.width&&on.height==again.height){
+                        var a=on.GetPixels32();var b=off.GetPixels32();var c=again.GetPixels32();
+                        for(int y=on.height/4;y<on.height*3/4;y++)for(int x=on.width/4;x<on.width*3/4;x++){
+                            int i=y*on.width+x;
+                            if(Gap(a[i],c[i])<18&&Gap(a[i],b[i])>60&&Gap(c[i],b[i])>60)changed++;
+                        }
+                    }
+                    Props32TownCheck(on&&changed>on.width*on.height/1000,name+" changed pixels "+changed);
+                }finally{
+                    if(r)r.enabled=true;
+                    if(group)group.ForceLOD(-1);
+                    if(on)Destroy(on);
+                    if(off)Destroy(off);
+                    if(again)Destroy(again);
+                }
+            }
+            static int Gap(Color32 a,Color32 b)=>Mathf.Abs(a.r-b.r)+Mathf.Abs(a.g-b.g)+Mathf.Abs(a.b-b.b);
+        }
+
         IEnumerator Props32TownProbe(){
             Directory.CreateDirectory(TestFolder);
             page=0;mute=true;
             Valley.RequestWeather(0,true);
+            if(props32BeforeRestart>=0){
+                props32TownFailures=props32BeforeRestart;
+                var distant=Resources.Load<Texture2D>("DistantStreets");
+                Props32TownCheck(distant&&distant.width==8192&&distant.height==8192&&town.HasDistant312(distant),"second scene draws the distant streets");
+                yield return Props32TownFurniture();
+                Debug.Log($"props32-town probe done, {props32TownFailures} failures");
+                yield break;
+            }
             var common=new Vector2(-385,1613);
             Teleport(common+Vector2.right*6,0);
             for(int i=0;i<360&&(!town.Resident30(WorldData.Cell(common))||town.Queued>0);i++)yield return null;
@@ -370,48 +478,23 @@ namespace Amherst {
                 if(!lamp.body)yield return Props32TownPhoto("acorn-broken",lamp.foot+new Vector3(4,2,0),lamp.foot+Vector3.up*.65f,65,12);
             }
             ReleaseCamera();
-            foreach(var kind in new[]{Kind.Bench,Kind.LitterBin,Kind.Firewood,Kind.HoseReel,Kind.CornStalks}){
-                var mesh=kerbside.field.Near((int)kind);
-                var mat=kerbside.field.Look((int)kind);
-                int near=Props32TownTriangles(mesh),far=0;
-                var model=Resources.Load<GameObject>("Props29/"+kind+"/"+kind);
-                if(model)foreach(var part in model.GetComponentsInChildren<MeshFilter>(true))
-                    if(part.name.EndsWith("_LOD1"))far+=Props32TownTriangles(part.sharedMesh);
-                Props32Town.Furniture(kind,out var b);
-                Props32TownCheck(mesh&&mesh.name.StartsWith(kind+"_LOD0")&&mat&&mat!=kerbside.field.material&&
-                    near>0&&far>0&&(mesh.bounds.size-b.size).magnitude<.01f,$"{kind} {near}/{far}");
-                bool wood=kind==Kind.CornStalks||kind==Kind.Firewood||kind==Kind.HoseReel;
-                var street=wood?new Vector2(-770,3092):new Vector2(-397,1530);
-                Teleport(street,0);
-                KerbsideProps.Placed found=default;
-                float best=180*180;
-                for(int i=0;i<480;i++){
-                    yield return null;
-                    foreach(var cell in kerbside.cells.Values)if(cell.done)foreach(var p in cell.placed){
-                        if(p.kind!=kind)continue;
-                        float d=(p.position-street).sqrMagnitude;
-                        if(d<best){best=d;found=p;}
-                    }
-                    if(best<180*180&&i>90)break;
-                }
-                Props32TownCheck(found.kind==kind,kind+" placement "+found.position);
-                if(found.kind!=kind)continue;
-                Teleport(found.position+found.forward*8,0);
-                var at=data.World(found.position,found.lift+.49f);
-                var dir=new Vector3(found.forward.x,0,-found.forward.y);
-                string label=kind.ToString().ToLowerInvariant();
-                yield return Props32TownPhoto(label,at+dir+Vector3.up*.57f,at,73,12);
-                if(!wood)yield return Props32TownPhoto(label+"-pleasant-night",at+dir*2+Vector3.Cross(dir,Vector3.up)*3+Vector3.up,at,60,23);
-                ReleaseCamera();
-            }
+            yield return Props32TownFurniture();
             yield return Props32TownAnimals();
             yield return Props32TownSeason();
             yield return Props32TownShops();
             yield return Props32TownWorkshop();
             yield return Props32TownHomes();
             yield return Props32TownMarket();
-            Debug.Log($"props32-town probe done, {props32TownFailures} failures");
+            // Reload the game scene so disposal runs before the imported meshes are registered again.
+            props32BeforeRestart=props32TownFailures;
+            var scene=UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+            yield return UnityEngine.SceneManagement.SceneManager.LoadSceneAsync(scene.buildIndex);
+            throw new System.InvalidOperationException("Old town survived reload");
         }
+    }
+    public sealed partial class Neighborhood
+    {
+        internal bool HasDistant312(Texture2D distant)=>land&&land==distant;
     }
 }
 #endif

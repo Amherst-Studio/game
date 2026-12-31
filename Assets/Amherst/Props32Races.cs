@@ -7,6 +7,10 @@ namespace Amherst
     {
         const string Props32Path = "Props32Races/";
         readonly Dictionary<string, Props32Pair> props32Meshes = new();
+        readonly List<MeshFilter> props32Filters = new(8);
+        ResourceRequest props32PropReq, props32TimberReq, props32LeavesReq;
+        string props32PropName;
+        bool Props32AsyncPending => props32PropReq != null || props32TimberReq != null || props32LeavesReq != null;
         Material props32Timber, props32Leaves, props32Glass, props32Wick;
         bool props32Tried;
 
@@ -15,8 +19,68 @@ namespace Amherst
             public Mesh near, far;
         }
 
+        // Start async resource loads during flight climb so Props32Load does not stall.
+        void Props32BeginAsync(string support)
+        {
+            if (Valley.Headless) return;
+            Props32PollAsync();
+            if (!props32Tried)
+            {
+                props32TimberReq ??= Resources.LoadAsync<Material>(Props32Path + "Timber");
+                props32LeavesReq ??= Resources.LoadAsync<Material>(Props32Path + "Leaves");
+            }
+            if (string.IsNullOrEmpty(support) || props32Meshes.ContainsKey(support)) return;
+            if (props32PropReq != null && props32PropName == support) return;
+            props32PropName = support;
+            props32PropReq = Resources.LoadAsync<GameObject>(Props32Path + support);
+        }
+
+        void Props32PollAsync()
+        {
+            if (props32TimberReq != null && props32TimberReq.isDone && props32LeavesReq != null && props32LeavesReq.isDone)
+            {
+                if (!props32Tried)
+                {
+                    props32Tried = true;
+                    props32Timber = props32TimberReq.asset as Material;
+                    if (!props32Timber) Debug.LogError("Missing Props32Races/Timber material");
+                    props32Leaves = props32LeavesReq.asset as Material;
+                    if (!props32Leaves) Debug.LogError("Missing Props32Races/Leaves material");
+                }
+                props32TimberReq = props32LeavesReq = null;
+            }
+            if (props32PropReq == null || !props32PropReq.isDone) return;
+            string name = props32PropName;
+            var model = props32PropReq.asset as GameObject;
+            props32PropReq = null;
+            props32PropName = null;
+            if (string.IsNullOrEmpty(name) || props32Meshes.ContainsKey(name) || !model) return;
+            props32Filters.Clear();
+            model.GetComponentsInChildren(true, props32Filters);
+            Mesh near = null, far = null;
+            string nearName = name + "_LOD0", farName = name + "_LOD1";
+            for (int i = 0; i < props32Filters.Count; i++)
+            {
+                var mesh = props32Filters[i].sharedMesh;
+                if (!mesh) continue;
+                if (mesh.name == nearName) near = mesh;
+                if (mesh.name == farName) far = mesh;
+            }
+            props32Filters.Clear();
+            // Leave incomplete results uncached so Props32Load can fall back synchronously.
+            if (near && far) props32Meshes.Add(name, new Props32Pair { near = near, far = far });
+        }
+
+        void Props32ResetAsync()
+        {
+            props32PropReq = props32TimberReq = props32LeavesReq = null;
+            props32PropName = null;
+            props32Filters.Clear();
+        }
+
         Props32Pair Props32Load(string name, string file = null)
         {
+            if (props32PropReq != null && props32PropReq.isDone) Props32PollAsync();
             if (props32Meshes.TryGetValue(name, out var pair)) return pair;
             pair = new Props32Pair();
             props32Meshes.Add(name, pair);
@@ -99,24 +163,28 @@ namespace Amherst
 #endif
         }
 
+        // The model a hiding place stands on, or null.
+        static string Flight259Support(string id) => id switch
+        {
+            "T02" or "T03" or "T04" or "T15" or "G01" or "G03" or "G04" or "G07" => "Block",
+            "T06" or "T13" or "G06" => "Ties",
+            "T14" or "T16" or "G02" => "Erratic",
+            "T07" or "T08" or "T09" or "T10" or "T11" => "Trestle",
+            "T17" or "B01" => "Shipping",
+            "B02" => "Locker",
+            "T22" => "Picnic",
+            "G05" => "Produce",
+            "G08" => "Shipping",
+            _ => null
+        };
+
         void Props32Build(Arms29Scene scene, Arms29Site site, float floor, float low)
         {
             if (Valley.Headless) return;
             string id = site.id;
-            string support = id switch
-            {
-                "T02" or "T03" or "T04" or "T15" or "G01" or "G03" or "G04" or "G07" => "Block",
-                "T06" or "T13" or "G06" => "Ties",
-                "T14" or "T16" or "G02" => "Erratic",
-                "T07" or "T08" or "T09" or "T10" or "T11" => "Trestle",
-                "T17" or "B01" => "Shipping",
-                "B02" => "Locker",
-                "T22" => "Picnic",
-                "G05" => "Produce",
-                "G08" => "Shipping",
-                _ => null
-            };
+            string support = Flight259Support(id);
             if (support == null) return;
+            if (Props32AsyncPending) Props32PollAsync();
             if (!props32Tried)
             {
                 props32Tried = true;

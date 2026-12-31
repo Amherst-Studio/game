@@ -56,7 +56,8 @@ namespace Amherst
             for(int i=0;i<SolidCount;i++){
                 var s=solids[i];
                 if(s==null||s.go==null)continue;
-                s.car=null;s.go.SetActive(false);
+                s.car=null;
+                if(s.go.activeSelf)s.go.SetActive(false);
             }
         }
         void SolidDispose(){
@@ -148,7 +149,7 @@ namespace Amherst
         }
         // A traffic car will not roll into the player's car.
         bool SolidBlocks(Neighbor c,Vector2 next,Vector2 dir,Overpasses.Deck level){
-            if(BoltwoodCarBelow||!solidLive||level!=(walking?parkFloor:floor))return false;
+            if(Summon124Moving||BoltwoodCarBelow||!solidLive||level!=(walking?parkFloor:floor))return false;
             if((next-shellMap).sqrMagnitude>8*8)return false;
             // Only a step that closes the gap: a car touching along its flank may slide past.
             float then=BoxGap(next,dir,BodyLength(c),BodyWidth(c),shellMap,shellForward,shellLength,shellWidth,out _);

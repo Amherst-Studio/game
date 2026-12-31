@@ -320,7 +320,7 @@ namespace Amherst
                 Upgrades20Book.cars.RemoveAll(c=>c.own==record.own);
                 Upgrades20Book.cars.Add(record);
                 SelectOwn78(record.own==3?-1:record.own,(int)parts.paint);
-                selectedColors[OwnSlot78]=(int)parts.paint;
+                TitleFor124(OwnModel78).paint=(int)parts.paint;
             }else{
                 if(Rally21.Is(key)){
                     if(street13Stars>0||street13Heat>0)StreetSetStars(0);
