@@ -246,13 +246,16 @@ namespace Amherst {
         }
         void AttachBackLane(Block block){
             var key=block.tile.cell;
-            if(!BackLane.Tile(WorldData.Origin(key))||Valley.Headless)return;
+            if(Valley.Headless)return;
+            bool central=BackLane.Tile(WorldData.Origin(key));
+            if(!outerMarks.TryGetValue(key,out var marks)&&!central)return;
             var mesh=new LaneMesh(Data);
-            if(key.y==10){
+            if(marks!=null)foreach(var mark in marks)mesh.Weather(mark,block.tile);
+            if(central&&key.y==10){
                 if(key.x==-4)mesh.Yard();
                 if(key.x==-3)mesh.Court();
             }
-            mesh.ServiceMarks(key);
+            if(central)mesh.ServiceMarks(key);
             foreach(var item in laneItems)if(WorldData.Cell(item.p)==key)mesh.Item(item);
             if(mesh.Empty)return;
             block.laneMesh=mesh.Build();
