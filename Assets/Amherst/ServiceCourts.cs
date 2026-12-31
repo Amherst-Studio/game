@@ -88,6 +88,40 @@ namespace Amherst {
             return distance;
         }
 
+        // At these access points the older colour raster has a green verge
+        // across surveyed blacktop. Match the half-metre paving lookup before
+        // the tile streams in. Keep the land-use byte and unpaved edges intact.
+        internal static void MatchCourtPaving(WorldData.Tile tile){
+            if(tile.pixels==null||tile.ground==null&&tile.walkField==null)return;
+            Vector2 origin=WorldData.Origin(tile.cell);
+            if(!Tile(origin))return;
+            Patch(-356,1312,-350,1345); // north shop drive
+            Patch(-537,1338,-529,1357); // northwest yard
+            Patch(-621,1608,-615,1618); // garage entrance
+            Patch(-232,1338,-226,1377); // northeast yard
+            Patch(-202,1452,-197,1462); // apartment spur
+
+            void Patch(int west,int north,int east,int south){
+                const int size=WorldData.Pixels;
+                int x0=Mathf.Max(0,2*(west-(int)origin.x)),x1=Mathf.Min(size,2*(east-(int)origin.x));
+                int y0=Mathf.Max(0,2*(north-(int)origin.y)),y1=Mathf.Min(size,2*(south-(int)origin.y));
+                if(x0>=x1||y0>=y1)return;
+                var pixels=tile.pixels;
+                for(int y=y0;y<y1;y++)for(int x=x0;x<x1;x++){
+                    int i=(y*size+x)*4;
+                    if(pixels[i+3]==2||pixels[i+1]<=pixels[i+2]*1.35f)continue;
+                    int k=((y+1)*Aprons.Side+x+1)*4;
+                    if(tile.ground!=null&&tile.ground[k+3]>=128){
+                        if(tile.ground[k]<128||tile.ground[k+1]>=128)continue;
+                    }else{
+                        var field=tile.walkField;
+                        if(field==null||k+3>=field.Length||field[k+2]<65||field[k+3]>=65)continue;
+                    }
+                    pixels[i]=76;pixels[i+1]=77;pixels[i+2]=78;
+                }
+            }
+        }
+
         static void CourtSurface(float x,float s,ref float road,ref float slab){
             if(x> -230&&x< -149&&s>1684&&s<1756&&slab<=0)
                 road=Mathf.Max(road,HotelPaving(new Vector2(x,s)));
