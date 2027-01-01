@@ -134,20 +134,22 @@ def compact_source(source):
     return re.sub(r"\s+", "", source)
 
 
+SIMULATOR = "scripts/VehicleSim.cs"
+
 def pedal_errors(files):
     def compact(name):
         return compact_source(files.get("Assets/Amherst/" + name + ".cs", ""))
 
     for name, sample, brake in (
         ("Handling", "pedals.Sample(gas,u,p1MenuBrake,Step)", "braking=pedals.Brake>0||handbrake&&!tune18.Rally"),
-        ("Vehicles13/Vehicle", "pedals.Sample(gas,u,0,dt)", "Braking=pedals.Brake>0||hand&&!T.Rally"),
+        (SIMULATOR, "pedals.Sample(gas,u,0,dt)", "Braking=pedals.Brake>0||hand&&!T.Rally"),
     ):
-        body = compact(name)
+        body = compact_source(files.get(SIMULATOR, "")) if name == SIMULATOR else compact(name)
         for token in (sample, brake, "pedals.Demand(", "if(pedals.Coasting)torque=0;"):
             if body.count(token) != 1:
-                yield f"{name}.cs: keep one DrivePedals decision for service, direction and lift-off ({token})."
+                yield f"{name}: keep one DrivePedals decision for service, direction and lift-off ({token})."
         if re.search(r"(?:gas\*u|u\*gas|throttle\*u|u\*throttle)[<>]|reverseDelay", body):
-            yield f"{name}.cs: a rollback is not a request to change direction."
+            yield f"{name}: a rollback is not a request to change direction."
     forces = compact("Handling").partition("voidP1Forces(")[2].partition("voidP1FinishDrive(")[0]
     if len(re.findall(r"braking[&|^]?=(?!=)", forces)) != 1:
         yield "Handling.cs: keep one shared braking decision."
@@ -156,7 +158,7 @@ def pedal_errors(files):
     if "if(pedals.Coasting&&!handbrake&&v>=DrivePedals.Stopped)" not in compact("Drivetrain"):
         yield "Drivetrain.cs: engine braking must not overwrite a service brake."
     for path, body in files.items():
-        if path not in ("Assets/Amherst/Handling.cs", "Assets/Amherst/Vehicles13/Vehicle.cs"):
+        if path not in ("Assets/Amherst/Handling.cs", SIMULATOR):
             if "pedals" in body and re.search(r"\bpedals\s*\.\s*Sample\s*\(", body):
                 yield f"{path}: do not replace the shared pedal decision."
 
@@ -239,7 +241,7 @@ def git(*args):
 
 def count(commit, files):
     found = {name: {} for name in RULES}
-    paths = [p for p in git("ls-tree", "-r", "-z", "--name-only", commit, "Assets").decode().split("\0")
+    paths = [p for p in git("ls-tree", "-r", "-z", "--name-only", commit, "Assets", SIMULATOR).decode().split("\0")
              if p.endswith(".cs")]
     feed = "".join(f"{commit}:{p}\n" for p in paths).encode()
     data = subprocess.run(["git", "cat-file", "--batch"], input=feed, check=True, capture_output=True).stdout

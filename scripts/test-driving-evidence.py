@@ -21,6 +21,12 @@ class DrivingEvidence(unittest.TestCase):
             with self.assertRaises(ValueError):
                 proof["validate"](self.lines, {**self.paths, path: "modified"}, self.version)
 
+    def test_simulator_source(self):
+        path = "scripts/VehicleSim.cs"
+        self.assertIn(path, self.paths)
+        with self.assertRaises(ValueError):
+            proof["validate"](self.lines, {**self.paths, path: "modified"}, self.version)
+
     def test_bad_results(self):
         lines = self.lines
         tested_rows = set()

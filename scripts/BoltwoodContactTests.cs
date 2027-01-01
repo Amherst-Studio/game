@@ -6,7 +6,7 @@ using System.Text.Json;
 using Amherst;
 using Level=Amherst.BoltwoodSupport.Level;
 
-// Standalone with #134, Vehicles13/Vehicle.cs and VehicleTables.cs.
+// Standalone fixture. See boltwood_fixture.py for all source and data inputs.
 // Inputs: #416 boltwood.json and 29 x 26 little-endian float32 WorldData.Vertex
 // samples from (-354,1464), east first, step 3 m. No Unity registration.
 sealed class BoltwoodContactTests : IGround

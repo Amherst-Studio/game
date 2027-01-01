@@ -71,7 +71,7 @@ class DrivingRules(unittest.TestCase):
         self.assertFalse(list(lint["raised_limits"]({"chassisForce": {"Tuning.cs": 2}}, {})))
         for name, code in [
             ("Handling", "bool opposite = gas * u < -.12f;"),
-            ("Vehicles13/Vehicle", "bool opposite = u * gas < 0;"),
+            (lint["SIMULATOR"], "bool opposite = u * gas < 0;"),
             ("VehicleWheelDrive", "wheel.brakeTorque += hillHold;"),
             ("VehicleWheelDrive", "var rear = 1 - Mathf.Abs(steering);"),
             ("VehicleWheelDrive", "chassis.AddForceAtPosition(assist, point);"),
@@ -83,7 +83,7 @@ class DrivingRules(unittest.TestCase):
             ("VehicleWheelDrive", "chassis.constraints |= RigidbodyConstraints.FreezeRotationY;"),
             ("Drive10", "pedals.Sample(gas,u,0,dt);"),
         ]:
-            path = "Assets/Amherst/" + name + ".cs"
+            path = name if name == lint["SIMULATOR"] else "Assets/Amherst/" + name + ".cs"
             with self.subTest(name=name):
                 self.assertTrue(list(lint["driving_errors"]({**self.files, path: self.files[path] + lint["driving_code"](code)})))
 
@@ -107,11 +107,11 @@ class DrivingRules(unittest.TestCase):
             ("Rally21Drive", "gridConstraints21.Value"),
             ("Crash8", "grounded<2"),
             ("Handling", "if(pedals.Coasting)torque=0;"),
-            ("Vehicles13/Vehicle", "pedals.Demand"),
+            (lint["SIMULATOR"], "pedals.Demand"),
             ("Drivetrain", "pedals.Coasting"),
         ]:
             with self.subTest(name=name, token=token):
-                key = "Assets/Amherst/" + name + ".cs"
+                key = name if name == lint["SIMULATOR"] else "Assets/Amherst/" + name + ".cs"
                 source = re.sub(r"\s+", "", self.files[key])
                 self.assertIn(token, source)
                 mutated = source.replace(token, "removed")
