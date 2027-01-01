@@ -21,11 +21,15 @@ namespace Amherst
             const int Keep=16;
             readonly int[] ids=new int[Keep];
             readonly byte[] armed34=new byte[Keep];
+            readonly float[] speed440;
+            internal Coop16Track(bool player440=false){
+                if(player440)speed440=new float[Keep];
+            }
             readonly double[] when=new double[Keep];readonly Vector3[] at=new Vector3[Keep];readonly float[] turn=new float[Keep];
             int count,head;double offset;public double Shown;
             int plane79;
             public void Clear(){count=head=0;Shown=0;plane79=0;}
-            public void Add(int stamp,double now,Vector3 p,float yaw,int id=-1,int weapon=0,int arc79=0){
+            public void Add(int stamp,double now,Vector3 p,float yaw,int id=-1,int weapon=0,int arc79=0,float driving440=-1){
                 if(count>0&&(ids[head]!=id||plane79!=arc79))Clear();
                 double t=stamp*.001;
                 if(count>0&&t<=when[head]){if(when[head]-t<5)return;Clear();}     // older than what we have
@@ -36,6 +40,20 @@ namespace Amherst
                 if(count==0||Math.Abs(sample-offset)>.5)offset=sample;else offset+=(sample-offset)*.08;
                 head=count==0?0:(head+1)%Keep;ids[head]=id;when[head]=t;at[head]=p;turn[head]=yaw;if(count<Keep)count++;
                 armed34[head]=(byte)weapon;
+                if(speed440!=null)speed440[head]=driving440;
+            }
+            // A later pose may already show the guest stopped against the bumper.
+            internal bool BeforeBump440(int stamp,out Vector2 map,out float yaw,out float speed){
+                map=default;yaw=speed=0;
+                double t=stamp*.001;
+                for(int k=0;k<count;k++){
+                    int i=(head-k+Keep)%Keep;
+                    if(when[i]>t)continue;
+                    if(t-when[i]>Coop29RewindSeconds+.000001||speed440[i]<0)return false;
+                    map=SolidMap(at[i]);yaw=turn[i];speed=speed440[i];
+                    return true;
+                }
+                return false;
             }
             // What the shooter was at the moment of firing: the pose before it, at most four ticks old. Never search past a down or disarmed pose.
             public bool Shooter34(int stamp,int weapon,double now,Vector3 muzzle){
@@ -151,7 +169,7 @@ namespace Amherst
             public double last;public int stamp,gen=-1;
             public int shotId34=-1,shotStamp34,shotWeapon34;
             public double passedAt;public float moves=40,news=30,scenes=15,crowds=15;    // host: how much of theirs may still be passed on
-            public readonly Coop16Track track=new Coop16Track();
+            public readonly Coop16Track track=new Coop16Track(true);
             public Vector3 at;public float yaw;          // what is drawn
             public int coop29Id;
             internal int footFrame76=-2,footMask76,movePose76,movePhase76,movePerson76;
@@ -465,7 +483,8 @@ namespace Amherst
             guestY73[id]=at.y;
             g.map=map;g.heading=yaw;g.pitch=pitchNow;g.roll=rollNow;g.speed=speedNow;g.steer=steer;
             g.pace=paceNow;g.run=runNow;g.stride=strideNow;g.parkedMap=parkAt;g.parkedHeading=parkYaw;g.lean=lean;g.race=race;g.gate=gate;
-            g.last=Coop16Now;g.track.Add(stamp,Coop16Now,at,yaw,id,weapon,(p.ride&64)!=0?-1:0);
+            g.last=Coop16Now;g.track.Add(stamp,g.last,at,yaw,id,weapon,(p.ride&64)!=0?-1:0,
+                (flags&(F16Walking|F16Riding|F16Down))==0?Mathf.Abs(speedNow):-1);
             Hear85(g,in p);
             g.Weight134Track.Read(stamp,person,speedNow,p.stride,p.pose,
                 (flags&(F16Walking|F16Down|F16Riding|F16Triumph|F16Other|F16Indoors))==F16Walking);
