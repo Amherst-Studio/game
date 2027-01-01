@@ -280,6 +280,23 @@ namespace Amherst
             ready=true;
             Coop16Boot();
             OpeningStart(save);
+
+#if AMHERST_TESTS
+            if(testing&&Valley.Has("-conteDrive")&&town.conteRoad!=null){
+                // Local, isolated free-play session. Leave the regular opening and save alone.
+                var path=town.conteRoad;
+                var start=Valley.Has("-conteLot")?new Vector2(-4102.3f,5386.5f):path[19];
+                var forward=Valley.Has("-conteLot")?new Vector2(-.24f,-.97f):(path[22]-path[19]).normalized;
+                if(!Valley.Has("-conteLot")&&LaneNear(start,forward,out var lane,out _))start=lane;
+                Place(start,Heading(forward));
+                if(!Valley.Has("-conteLot")){
+                    previewPin=pin=data.Pin(town.conteDrive[0],"Silvio O. Conte • Fort River Trail");
+                    Navigate(PinId);
+                }
+                Debug.Log($"Fort River free play {player}, route nodes={route.Count} remaining={remaining:F0} m");
+                testing=false;
+            }
+#endif
             if(!openingOn){
                 if(use72)Begin72(false,coop16!=null&&Valley.Has("-coop16Join"));
                 else{
