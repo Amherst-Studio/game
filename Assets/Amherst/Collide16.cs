@@ -230,6 +230,7 @@ namespace Amherst
         readonly int[] stopped79=new int[Collide16Movers+1];
         // Whom the police are after: this player, or in a session the guest they are chasing now.
         bool Collide16Quarry(in Collide16V e,int own){
+            if(own==1000+rage27Uid&&target440!=null)return e.car==target440;
             int peer=own==1000+rage27Uid?rage27Peer:coop16PoliceFor;
             return peer>0?e.key==300+peer:e.kind==Collide16IsPlayer;
         }
@@ -582,9 +583,11 @@ namespace Amherst
                     // Each pair once; traffic is laid out clear of the kerbside cars.
                     if(j==i||both&&j<i||a.deck!=b.deck||a.kind==Collide16IsTraffic&&b.kind==Collide16IsParked)continue;
                     float gap=BoxGap(a.map,a.forward,a.length,a.width,b.map,b.forward,b.length,b.width,out var normal);
-                    if(a.kind==Collide16IsTraffic&&gap<=Rage27Contact&&
-                        (b.kind==Collide16IsPlayer||b.kind==Collide16IsOther&&b.index>0))
-                        Rage27Hit(a.car,Vector2.Dot(a.velocity-b.velocity,normal),Vector2.Dot(b.velocity,-normal),b.index);
+                    // Only the guest's chassis can confirm contact with its mirrored car.
+                    if(a.kind==Collide16IsTraffic&&gap<=Rage27Contact&&b.kind==Collide16IsPlayer)
+                        Rage27Hit(a.car,Vector2.Dot(a.velocity-b.velocity,normal),Vector2.Dot(b.velocity,-normal));
+                    if(gap<=Rage27Contact&&a.kind==Collide16IsTraffic&&b.car!=null)
+                        NpcHit440(a.car,b.car,a.velocity,b.velocity,normal);
                     if(gap>-.07f)continue;
                     if(a.kind==Collide16IsTraffic&&b.kind==Collide16IsTraffic&&gap<-.25f&&Vector2.Dot(a.velocity-b.velocity,normal)>Collide16Hard
                             &&a.car.crash8==0&&b.car.crash8==0){

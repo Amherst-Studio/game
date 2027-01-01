@@ -115,7 +115,7 @@ namespace Amherst
             a.lane,a.forward,BodyLength(a),BodyWidth(a),out _);
         bool Life21Ride=>aboard14||rideCar14!=null&&ride14.Wanted;
         void Life21Find(){
-            if(!Living||!crash8Built||Life21Ride||crash8Dents>2){
+            if(rage27Car!=null||rage27Count!=0||!Living||!crash8Built||Life21Ride||crash8Dents>2){
                 life21Refused[(int)Life21Refusal.Gate]++;return;
             }
             int free=0;
@@ -725,7 +725,7 @@ namespace Amherst
             life21Time=life21Since=life21Delay=life21Frame=0;
             life21InterruptedAt=-1;
             Life21Cleanup(0,true);
-            foreach(var c in traffic)c.life21=0;
+            foreach(var c in traffic)if(c.life21==1||c.life21==2)c.life21=0;
         }
 
         void Life21CrashTick(float dt,Life21Stop stop){

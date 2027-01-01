@@ -23,7 +23,7 @@ namespace Amherst.TownSound
     {
         const int Lines=8,Long=8192,Early=16384,MaxTaps=8;
         static readonly int[] length={1433,1601,1867,2053,2251,2399,2617,2797};
-        readonly float[] line=new float[Lines*Long],early=new float[Early],damp=new float[Lines],back=new float[Lines],y=new float[Lines];
+        readonly float[] line=new float[Lines*Long],early=new float[Early],damp=new float[Lines],y=new float[Lines];
         readonly float[] tapAt=new float[MaxTaps],tapL=new float[MaxTaps],tapR=new float[MaxTaps],wantAt=new float[MaxTaps],wantL=new float[MaxTaps],wantR=new float[MaxTaps];
         readonly float[] diffuse=new float[2*1024];
         int at;float tail,wantTail,seconds=1,wantSeconds=1,dull=.5f,wantDull=.5f,size=1,wantSize=1,pre=480,wantPre=480,cut=.01f,hp,hpIn,quiet;

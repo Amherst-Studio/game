@@ -43,4 +43,11 @@ TagManager:
     locked: 0
   m_RenderingLayers:
   - Default
+  - Boltwood aisle
+  - ''
+  - ''
+  - ''
+  - ''
+  - GI receive only
+  - GI waiting
   m_MigratedRenderPipelines: []

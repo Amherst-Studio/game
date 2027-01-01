@@ -159,7 +159,7 @@ namespace Amherst
             if(burnout20Light==null){
                 if(!on)return;
                 var made=new GameObject("Burnout 20 lamp glow");
-                burnout20Light=made.AddComponent<Light>();
+                burnout20Light=made.AddComponent<Light>().TownLight();
                 burnout20Light.type=LightType.Point;burnout20Light.shadows=LightShadows.None;burnout20Light.useColorTemperature=false;
                 burnout20Light.range=7;burnout20Light.color=new Color(1,.5f,.42f);
             }

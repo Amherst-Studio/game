@@ -94,7 +94,7 @@ namespace Amherst
             void Put(string name,Material m){
                 if(v.Count==0)return;
                 var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,vertices=v.ToArray(),uv=uv.ToArray(),triangles=tris.ToArray()};
-                mesh.RecalculateNormals();mesh.RecalculateBounds();mesh.UploadMeshData(true);
+                mesh.RecalculateNormals();mesh.SetMipMetrics();mesh.UploadMeshData(true);
                 wallParts.Add(mesh);
                 var go=Make(transform,name,mesh,m);
                 go.GetComponent<MeshRenderer>().shadowCastingMode=ShadowCastingMode.On;

@@ -88,15 +88,16 @@ namespace Amherst {
                     Pair(4,.161f,.014f,.103f,1.015f,.024f);
                     Pair(6,.151f,.067f,.089f,.866f,.014f);
                 }else{
-                    Pair(0,.112f,.061f,.046f,1.267f,.033f);
-                    Pair(2,.123f,.064f,.053f,1.148f,.035f);
-                    Pair(4,.148f,.022f,.094f,1.047f,.018f);
-                    Pair(6,.135f,.078f,.070f,.881f,.013f);
+                    // Include the extra 30 mm of lateral clearance needed for Vivian's medic pouch.
+                    Pair(0,.112f,.061f,.076f,1.267f,.033f);
+                    Pair(2,.123f,.064f,.083f,1.148f,.035f);
+                    Pair(4,.148f,.022f,.124f,1.047f,.018f);
+                    Pair(6,.135f,.078f,.100f,.881f,.013f);
                 }
                 body[8]=new Volume{shape=new Shape(host,.087f,.061f),offset=bo?
-                    new Vector3(-.145f,1.091f,.144f):new Vector3(-.115f,1.116f,.142f)};
+                    new Vector3(-.145f,1.091f,.144f):new Vector3(-.145f,1.116f,.142f)};
                 body[9]=new Volume{shape=new Shape(host,.098f,.023f),offset=bo?
-                    new Vector3(.145f,1.032f,.144f):new Vector3(.115f,1.045f,.139f)};
+                    new Vector3(.145f,1.032f,.144f):new Vector3(.145f,1.045f,.139f)};
                 rig.contact=this;
             }
             public void Dispose(){

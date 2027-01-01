@@ -13,29 +13,7 @@ namespace Amherst
         int street13TickSum,shownStars76;
 
         void Street13HudStart(){
-            const int size=48;
-            street13Star=new Texture2D(size,size,TextureFormat.RGBA32,false){wrapMode=TextureWrapMode.Clamp};
-            var corner=new Vector2[10];
-            for(int i=0;i<10;i++){
-                float a=i*Mathf.PI/5,r=i%2==0?23:10;
-                corner[i]=new Vector2(size*.5f+Mathf.Sin(a)*r,size*.5f+Mathf.Cos(a)*r);
-            }
-            var pixels=new Color32[size*size];
-            for(int y=0;y<size;y++)for(int x=0;x<size;x++){
-                int hit=0;
-                // Four samples a pixel for a soft edge.
-                for(int s=0;s<4;s++){
-                    var p=new Vector2(x+.25f+.5f*(s%2),y+.25f+.5f*(s/2));
-                    bool inside=false;
-                    for(int i=0,j=9;i<10;j=i++){
-                        var a=corner[i];var b=corner[j];
-                        if((a.y>p.y)!=(b.y>p.y)&&p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x)inside=!inside;
-                    }
-                    if(inside)hit++;
-                }
-                pixels[y*size+x]=new Color32(255,255,255,(byte)(hit*255/4));
-            }
-            street13Star.SetPixels32(pixels);street13Star.Apply(false,true);
+            street13Star=Heat21StarArt(hollow:false);
             StreetWallet.Changed+=Street13CashChanged;
             Street13CashChanged(0,null);
         }

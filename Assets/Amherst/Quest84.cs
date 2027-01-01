@@ -91,6 +91,70 @@ namespace Amherst
             internal virtual void Won(Homecoming g,int dollars,bool leader){}
         }
 
+        // A quest builds its inactive stage over several frames. The two levels can arrive in any order.
+        readonly struct QuestLod84
+        {
+            readonly Transform root;
+            readonly Dictionary<string,Transform> parts;
+            readonly Renderer[] near,far;
+
+            internal QuestLod84(Transform root,Dictionary<string,Transform> parts,int count){
+                this.root=root;this.parts=parts;
+                near=new Renderer[count/2];far=new Renderer[near.Length];
+            }
+            internal bool Build(Component[] sources,Material material,int budget,ref int high,ref int low){
+                int end=Math.Min(sources.Length,high+low+budget);
+                for(int i=high+low;i<end;i++){
+                    var source=sources[i];
+                    string label=source.name;
+                    bool detail=label.EndsWith("Near",StringComparison.Ordinal);
+                    string key=label.Substring(0,label.Length-(detail?4:3));
+                    if(!parts.TryGetValue(key,out var pivot)){
+                        pivot=new GameObject(key).transform;
+                        pivot.SetParent(root,false);parts.Add(key,pivot);
+                    }
+                    MeshRenderer renderer;
+                    if(source is MeshFilter filter){
+                        var child=new GameObject(label);
+                        child.transform.SetParent(pivot,false);
+                        child.AddComponent<MeshFilter>().sharedMesh=filter.sharedMesh;
+                        renderer=child.AddComponent<MeshRenderer>();
+                    }else{
+                        // Season's instantiated renderers retain their authored shadow and layer settings.
+                        renderer=(MeshRenderer)source;
+                        var tr=renderer.transform;
+                        tr.SetParent(pivot,false);
+                        tr.SetLocalPositionAndRotation(Vector3.zero,Quaternion.identity);
+                        tr.localScale=Vector3.one;
+                    }
+                    renderer.sharedMaterial=material;
+                    if(detail)near[high++]=renderer;else far[low++]=renderer;
+                }
+                return end==sources.Length;
+            }
+            internal void Finish(float detail,float cull,float referenceY,float size){
+                var group=root.gameObject.AddComponent<LODGroup>();
+                group.SetLODs(new[]{new LOD(detail,near),new LOD(cull,far)});
+                group.localReferencePoint=new Vector3(0,referenceY,0);group.size=size;
+            }
+        }
+
+        static Material QuestFinish84(Texture paint,Texture mask){
+            var surface=Valley.NewMaterial("Lit");
+            surface.SetTexture("_BaseMap",paint);
+            surface.SetTexture("_MetallicGlossMap",mask);
+            surface.SetFloat("_Smoothness",1);surface.EnableKeyword("_METALLICSPECGLOSSMAP");
+            return surface;
+        }
+
+        static void ResetQuestParts84(Transform root,Dictionary<string,Transform> parts){
+            root.gameObject.SetActive(false);
+            foreach(var part in parts.Values){
+                part.SetLocalPositionAndRotation(Vector3.zero,Quaternion.identity);
+                part.localScale=Vector3.one;part.gameObject.SetActive(true);
+            }
+        }
+
         static Quest84[] quests84;
         static partial void Pond84(Quest84[] q);            // 20 to 24
         static partial void Town84(Quest84[] q);            // 25 to 29

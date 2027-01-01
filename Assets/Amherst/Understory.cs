@@ -50,7 +50,7 @@ namespace Amherst
             }
             var mesh=new Mesh{name="Woodland edge "+kind};
             mesh.SetVertices(vertices);mesh.SetNormals(normals);mesh.SetUVs(0,uv);mesh.SetTriangles(faces,0);
-            mesh.RecalculateBounds();mesh.UploadMeshData(true);
+            mesh.UploadTextured();
             return mesh;
         }
         // A leafy thicket grows from multiple arching stems, with no exposed
@@ -93,7 +93,7 @@ namespace Amherst
             }
             var mesh=new Mesh{name="Understory "+kind};
             mesh.SetVertices(vertices);mesh.SetNormals(normals);mesh.SetUVs(0,uv);mesh.SetTriangles(faces,0);
-            mesh.RecalculateBounds();mesh.UploadMeshData(true);
+            mesh.UploadTextured();
             return mesh;
         }
     }

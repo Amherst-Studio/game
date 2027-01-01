@@ -200,6 +200,7 @@ namespace Amherst
                 if(guest.heard?started-guest.last>30:started-server130JoinAt[id]>15)coop16.Server130Expire(id);
             }
             int players=Coop16ServerCentre();
+            if(players==0&&(rage27Car!=null||rage27Count!=0))Rage27Reset();
             int rate=players>0?30:5;
             if(Application.targetFrameRate!=rate)Application.targetFrameRate=rate;
             Coop16ServerClock(players>0?dt:0);

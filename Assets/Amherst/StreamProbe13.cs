@@ -18,6 +18,8 @@ using Debug=UnityEngine.Debug;
 // 25 m/s (four 550 m stretches, about 90 s; -streamFull drives all of it), then a 180 degree turn on foot
 // downtown. Writes stream_frames.csv, stream_pops.csv, stream_textures.csv and before/after pairs of the five
 // largest pops into AMHERST_OUTPUT, and prints one "AMHERST stream" line per measure.
+// stream_summary.csv covers timed samples only. stream_checkpoints.csv and the two full-size reference
+// PNGs are taken on untimed revisits after the drive, never during a measured stretch.
 // ADD -batchmode FOR FRAME TIMES. With the screen locked (or the window hidden) macOS slows window presentation
 // about 20 s after launch: 17 ms frames become 50-80 ms. Windows also throttles a hidden or unfocused window.
 // Under -batchmode there is no window; the probe then renders the camera itself into the same 1920x1080
@@ -131,17 +133,19 @@ namespace Amherst {
 
         sealed class Stream13Frame {
             internal int leg,collections,attached,published,folkPops,carPops;
-            internal float time,ms,probe;
+            internal float time,ms,probe,metres;
+            internal ulong current,desired,target,nonStreaming;
             internal Vector2 at;
             internal double footprint;
             internal float cpuMain,cpuWait,cpuRender,gpu;
-            internal bool focused;
+            internal bool focused,resident;
             internal readonly float[] load=new float[Load13.Count];
         }
 
         // The town route: road centre lines joined, evenly spaced and rounded.
+        static readonly Vector2[] StreamStops13={new Vector2(662,-1016),new Vector2(-380,1560),new Vector2(-1155,83),new Vector2(-2689,3491)};
         List<Vector2> Stream13Route(out float[] along,out float[] marks){
-            Vector2[] stops={new Vector2(662,-1016),new Vector2(-380,1560),new Vector2(-1155,83),new Vector2(-2689,3491)};
+            var stops=StreamStops13;
             var line=new List<Vector2>();var ends=new List<int>();
             for(int c=0;c+1<stops.Length;c++){
                 var leg=RouteBetween(c==0?player:line[line.Count-1],stops[c+1]);
@@ -173,13 +177,21 @@ namespace Amherst {
         }
 
         IEnumerator Stream13Settle(int frames){
-            for(int i=0;i<frames||town.Queued>0||!town.Settled13;i++){
+            // Allow a complete renderer sweep after the last cell publishes. Do not wait away
+            // pending mip loads: moving objects can keep these nonzero even at a fixed camera.
+            int quiet=0;
+            ulong batch=(ulong)Math.Max(1,QualitySettings.streamingMipmapsRenderersPerFrame);
+            for(int i=1;i<=1800;i++){
                 yield return null;
-                if(i>1800)break;
+                if(Application.isBatchMode)lens.Render();
+                quiet=town.Queued==0&&town.Settled13?quiet+1:0;
+                if(i>=frames&&quiet>=2&&(!QualitySettings.streamingMipmapsActive||(ulong)(quiet-1)*batch>=Texture.streamingRendererCount))yield break;
             }
+            Require(false,"stream settle timed out");
         }
 
         IEnumerator StreamProbe13(){
+            Require(!Valley.Headless,"stream probe needs graphics");
             testing=true;page=0;crash8Scripted=true;mute=true;
             Directory.CreateDirectory(TestFolder);
             if(auditTarget==null){
@@ -197,7 +209,9 @@ namespace Amherst {
             var startMemory=Stream13Memory();
             yield return Stream13Settle(60);
 
+            Require(DistrictOf(player)==Valley.District.Home,"stream must start at Cherry Lane");
             var route=Stream13Route(out var along,out var marks);
+            Require(marks.Length==3&&marks[0]>0&&marks[1]>marks[0]&&marks[2]>marks[1],"incomplete stream route");
             float total=along[along.Length-1];
             bool full=Valley.Has("-streamFull");
             var stretches=full?new[]{(0f,total)}:new[]{
@@ -205,7 +219,11 @@ namespace Amherst {
             Debug.Log(FormattableString.Invariant($"AMHERST stream route {total:F0} m, stops at {string.Join(" ",marks.Select(m=>m.ToString("F0",CultureInfo.InvariantCulture)))} m, {stretches.Length} stretches{(full?" (full)":"")}, mip limit {QualitySettings.globalTextureMipmapLimit}, quality level {QualitySettings.GetQualityLevel()}, mip streaming {QualitySettings.streamingMipmapsActive}"));
 
             var watch=new Watch13();
-            var frames=new List<Stream13Frame>(8192);
+            // Reserve the frame records (including their Load13 arrays) before the capped run.
+            int capacity=full&&!still13?Mathf.CeilToInt(total/25*65)+1024:8192;
+            var frames=new List<Stream13Frame>(capacity);
+            for(int i=0;i<capacity;i++)frames.Add(new Stream13Frame());
+            int sampled=0;
             var gfx=ProfilerRecorder.StartNew(ProfilerCategory.Memory,"Gfx Used Memory");
             var unity=ProfilerRecorder.StartNew(ProfilerCategory.Memory,"Total Used Memory");
             double footStart=0,footPeak=0,residentStart=0,residentPeak=0,gfxPeak=0,unityPeak=0,driverPeak=0;
@@ -219,12 +237,18 @@ namespace Amherst {
             int turns=0;
 
             // One measured frame: what changed on screen, what was loaded, how long it took.
-            void Sample(int leg){
+            void Sample(int leg,Vector2? previous=null){
                 // Under -batchmode nothing renders by itself: draw the same picture into the same texture,
                 // with no window and nothing to present.
                 if(Application.isBatchMode)lens.Render();
                 probeClock.Restart();
-                var f=new Stream13Frame{leg=leg,time=(float)(Time.realtimeSinceStartupAsDouble-began),ms=Time.unscaledDeltaTime*1000,at=player};
+                if(sampled==frames.Count)frames.Add(new Stream13Frame());
+                var f=frames[sampled];
+                f.leg=leg;f.time=(float)(Time.realtimeSinceStartupAsDouble-began);f.ms=Time.unscaledDeltaTime*1000;f.at=player;
+                f.resident=town.Resident(WorldData.Cell(player));
+                if(previous.HasValue)f.metres=Vector2.Distance(previous.Value,player);
+                f.current=Texture.currentTextureMemory;f.desired=Texture.desiredTextureMemory;
+                f.target=Texture.targetTextureMemory;f.nonStreaming=Texture.nonStreamingTextureMemory;
                 for(int k=0;k<Load13.Count;k++)f.load[k]=(float)Load13.Ms[k];
                 f.attached=Load13.Calls[Load13.Attach];f.published=Load13.Calls[Load13.FabricPublish];
                 Load13.Clear();
@@ -235,14 +259,14 @@ namespace Amherst {
                 }
                 f.focused=Application.isFocused;
                 int gc=GC.CollectionCount(0);f.collections=gc-collected;collected=gc;
-                watch.frame=frames.Count;watch.leg=leg;watch.Look(lens);
+                watch.frame=sampled;watch.leg=leg;watch.Look(lens);
                 int before=watch.pops.Count;
                 if(!blind13){
                     town.Watch(watch);
                     Stream13Watch(watch);
-                    shots.Frame(auditTarget,lens,watch.pops,before,frames.Count);
+                    shots.Frame(auditTarget,lens,watch.pops,before,sampled);
                 }
-                if(frames.Count%6==0){
+                if(sampled%6==0){
                     var mem=Stream13Memory();
                     f.footprint=mem.Primary;
                     if(footStart==0){
@@ -257,7 +281,7 @@ namespace Amherst {
                     driverPeak=Math.Max(driverPeak,Profiler.GetAllocatedMemoryForGraphicsDriver()/1048576.0);
                 }
                 f.probe=(float)probeClock.Elapsed.TotalMilliseconds;
-                frames.Add(f);
+                sampled++;
             }
 
             // -streamStill13: 45 s without moving at the start, then 12 s downtown after a jump.
@@ -290,7 +314,7 @@ namespace Amherst {
                 Load13.On=true;Load13.Clear();
                 int n=0;
                 while(s<stop){
-                    s+=25*Mathf.Min(Time.unscaledDeltaTime,.05f);
+                    s=Mathf.Min(stop,s+25*Mathf.Min(Time.unscaledDeltaTime,.05f));
                     var p=Stream13At(route,along,s);
                     var to=Stream13At(route,along,s+7)-p;
                     if(to.sqrMagnitude>.1f)face=WorldData.Heading(to);
@@ -299,7 +323,7 @@ namespace Amherst {
                     swung=swung*.985f+Mathf.Abs(Angle(lastFace,face));lastFace=face;
                     if(swung>1.05f){turns++;swung=0;}
                     yield return end;
-                    Sample(leg);
+                    Sample(leg,a);a=player;
                     if(++n==3)watch.prime=false;
                 }
                 Load13.On=false;speed=0;
@@ -330,12 +354,14 @@ namespace Amherst {
             }
             var endMemory=Stream13Memory();
             yield return null;
-            Application.targetFrameRate=-1;
-            Stream13Report(frames,watch,shots,turns);
+            frames.RemoveRange(sampled,frames.Count-sampled);
+            Stream13Report(frames,watch,turns,still13?"still":full?"full":"stretches",total);
             Stream13MemoryReport(startMemory,endMemory,footStart,footPeak,residentStart,residentPeak,reservedStart,reservedPeak,allocatedStart,allocatedPeak,monoStart,monoPeak,workingStart,workingPeak,unityPeak,gfxPeak,driverPeak);
             gfx.Dispose();unity.Dispose();
             Stream13Textures();
             shots.Save(TestFolder);
+            if(!still13)yield return Stream13Checkpoints(StreamStops13,frames,stretches.Length,end);
+            Application.targetFrameRate=-1;
             Debug.Log("AMHERST stream probe done");
         }
 
@@ -453,7 +479,7 @@ namespace Amherst {
             Debug.Log(FormattableString.Invariant($"AMHERST stream memory comparable MB unity allocated peak {allocatedPeak:F0}, unity reserved peak {reservedPeak:F0}, mono used peak {monoPeak:F0}, Unity total used peak {unityPeak:F0}, Gfx used peak {gfxPeak:F0}, graphics driver peak {driverPeak:F0}"));
         }
 
-        void Stream13Report(List<Stream13Frame> frames,Watch13 watch,Stream13Pairs shots,int turns){
+        void Stream13Report(List<Stream13Frame> frames,Watch13 watch,int turns,string mode,float total){
             var inv=CultureInfo.InvariantCulture;
             int n=frames.Count;
             // A frame's duration is read one frame later.
@@ -463,15 +489,26 @@ namespace Amherst {
                 ms[i]=next?frames[i+1].ms:frames[i].ms;
                 work[i]=Mathf.Max(1000f/60,ms[i]-frames[i].probe);
             }
-            var usable=Enumerable.Range(0,n).Where(i=>i+1<n&&frames[i+1].leg==frames[i].leg&&i>0&&frames[i-1].leg==frames[i].leg).ToList();
+            bool Timed(int i)=>i>0&&i+1<n&&frames[i-1].leg==frames[i].leg&&frames[i+1].leg==frames[i].leg;
+            var usable=Enumerable.Range(0,n).Where(Timed).ToList();
+            Require(usable.Count>0,"no timed stream frames");
             var sorted=usable.Select(i=>ms[i]).OrderBy(v=>v).ToList();
             float Pct(List<float> v,float q)=>v[Mathf.Min(v.Count-1,(int)(v.Count*q))];
             var lean=usable.Select(i=>work[i]).OrderBy(v=>v).ToList();
-            Debug.Log(string.Format(inv,"AMHERST stream frames {0}: median {1:F1} ms, p99 {2:F1}, worst {3:F1}; over 25 ms {4}, over 33 ms {5} (less the probe's own time: p99 {6:F1}, worst {7:F1}, over 25 ms {8}); probe mean {9:F2} ms; sharp turns {10}",
+            Debug.Log(string.Format(inv,"AMHERST stream frames {0}: median {1:F1} ms, p99 {2:F1}, worst {3:F1}; over 25 ms {4}, over 33.4 ms {5} (less the probe's own time: p99 {6:F1}, worst {7:F1}, over 25 ms {8}); probe mean {9:F2} ms; sharp turns {10}, p95 {11:F1} ms",
                 usable.Count,Pct(sorted,.5f),Pct(sorted,.99f),sorted[sorted.Count-1],usable.Count(i=>ms[i]>25),usable.Count(i=>ms[i]>33.4f),
-                Pct(lean,.99f),lean[lean.Count-1],usable.Count(i=>work[i]>25),frames.Average(f=>f.probe),turns));
+                Pct(lean,.99f),lean[lean.Count-1],usable.Count(i=>work[i]>25),frames.Average(f=>f.probe),turns,Pct(sorted,.95f)));
+            using(var o=new StreamWriter(Path.Combine(TestFolder,"stream_summary.csv"))){
+                o.WriteLine("mode,route_m,driven_m,resident_m,samples,timed,p50_ms,p95_ms,p99_ms,over_25_ms,over_33_4_ms,over_50_ms,over_100_ms,peak_current_bytes,peak_desired_bytes,peak_target_bytes,peak_non_streaming_bytes,streaming,budget_mb,mip_limit,quality,detail,fps_cap,vsync,watch,batch");
+                o.Write(FormattableString.Invariant($"{mode},{total:F2},{frames.Sum(f=>(double)f.metres):F2},{frames.Where(f=>f.resident).Sum(f=>(double)f.metres):F2},"));
+                o.Write(FormattableString.Invariant($"{n},{usable.Count},{Pct(sorted,.5f):F3},{Pct(sorted,.95f):F3},{Pct(sorted,.99f):F3},"));
+                o.Write(FormattableString.Invariant($"{sorted.Count(v=>v>25)},{sorted.Count(v=>v>33.4f)},{sorted.Count(v=>v>50)},{sorted.Count(v=>v>100)},"));
+                o.Write(FormattableString.Invariant($"{frames.Max(f=>f.current)},{frames.Max(f=>f.desired)},{frames.Max(f=>f.target)},{frames.Max(f=>f.nonStreaming)},"));
+                o.Write(FormattableString.Invariant($"{QualitySettings.streamingMipmapsActive},{QualitySettings.streamingMipmapsMemoryBudget},{QualitySettings.globalTextureMipmapLimit},{QualitySettings.GetQualityLevel()},"));
+                o.WriteLine(FormattableString.Invariant($"{Valley.Quality},{Application.targetFrameRate},{QualitySettings.vSyncCount},{!Valley.Has("-streamNoWatch13")},{Application.isBatchMode}"));
+            }
             // One parseable line per hitch. Load13 is the project's Stopwatch timer for our own steps.
-            for(int i=0;i<n;i++){
+            foreach(int i in usable){
                 if(ms[i]<=25)continue;
                 var steps=new StringBuilder();
                 for(int k=0;k<Load13.Count;k++){
@@ -521,12 +558,13 @@ namespace Amherst {
                 hard.Count==0?0:hard.GroupBy(p=>p.frame).Max(g=>g.Sum(p=>Watch13.Area(p.size)))));
             Debug.Log("AMHERST stream csv footprint_mb measure "+Stream13MemoryMeasure);
             using(var o=new StreamWriter(Path.Combine(TestFolder,"stream_frames.csv"))){
-                o.WriteLine("frame,leg,time,ms,probe_ms,east,south,collections,attached,published,footprint_mb,cpu_main,cpu_present_wait,cpu_render,gpu,focused,"+string.Join(",",Load13.Names));
+                o.WriteLine("frame,leg,time,ms,probe_ms,east,south,collections,attached,published,footprint_mb,cpu_main,cpu_present_wait,cpu_render,gpu,focused,"+string.Join(",",Load13.Names)+",timed,step_m,resident,current_bytes,desired_bytes,target_bytes,non_streaming_bytes");
                 for(int i=0;i<n;i++){
                     var f=frames[i];
-                    var line=new StringBuilder(string.Format(inv,"{0},{1},{2:F2},{3:F2},{4:F2},{5:F1},{6:F1},{7},{8},{9},{10:F0}",i,f.leg,f.time,ms[i],f.probe,f.at.x,f.at.y,f.collections,f.attached,f.published,f.footprint));
+                    var line=new StringBuilder(string.Format(inv,"{0},{1},{2:F2},{3:R},{4:F2},{5:F1},{6:F1},{7},{8},{9},{10:F0}",i,f.leg,f.time,ms[i],f.probe,f.at.x,f.at.y,f.collections,f.attached,f.published,f.footprint));
                     line.Append(string.Format(inv,",{0:F2},{1:F2},{2:F2},{3:F2},{4}",f.cpuMain,f.cpuWait,f.cpuRender,f.gpu,f.focused?1:0));
                     for(int k=0;k<Load13.Count;k++)line.Append(',').Append(f.load[k].ToString("F2",inv));
+                    line.Append(FormattableString.Invariant($",{(Timed(i)?1:0)},{f.metres:F4},{(f.resident?1:0)},{f.current},{f.desired},{f.target},{f.nonStreaming}"));
                     o.WriteLine(line.ToString());
                 }
             }
@@ -534,6 +572,83 @@ namespace Amherst {
                 o.WriteLine("frame,leg,kind,distance_m,screen_height,faded,x,y,z");
                 foreach(var p in watch.pops)o.WriteLine(string.Format(inv,"{0},{1},{2},{3:F1},{4:F4},{5},{6:F1},{7:F1},{8:F1}",p.frame,p.leg,p.kind,p.distance,p.size,p.faded?1:0,p.at.x,p.at.y,p.at.z));
             }
+        }
+
+        // Revisit fixed road pins after all timing. Report how close the drive itself came,
+        // excluding jumps, the foot turn and these stationary visits.
+        IEnumerator Stream13Checkpoints(Vector2[] stops,List<Stream13Frame> frames,int legs,object end){
+            using var o=new StreamWriter(Path.Combine(TestFolder,"stream_checkpoints.csv"));
+            o.WriteLine("site,drive_nearest_resident_m,eye_x,eye_y,eye_z,forward_x,forward_y,forward_z,fov,hour,weather,current_bytes,desired_bytes,target_bytes,non_streaming_bytes,streaming_textures,checked,unknown,misses,worst_mip_gap,pending,loading,uploads_since_start");
+            void Record(string site,string nearest){
+                int valid=0,unknown=0,misses=0,worst=0;
+                void Check(int loaded,int desired,int levels){
+                    if(loaded<0||desired<0||loaded>=levels||desired>=levels){unknown++;return;}
+                    valid++;
+                    if(loaded>desired){misses++;worst=Math.Max(worst,loaded-desired);}
+                }
+                // A disabled streamer has no observations. A coarser loaded level is a miss
+                // against pre-budget demand, even if Unity has reached its budgeted target.
+                if(QualitySettings.streamingMipmapsActive)foreach(var t in Resources.FindObjectsOfTypeAll<Texture>()){
+                    if(t is Texture2D a&&a.streamingMipmaps)Check(a.loadedMipmapLevel,a.desiredMipmapLevel,a.mipmapCount);
+                    if(t is Cubemap b&&b.streamingMipmaps)Check(b.loadedMipmapLevel,b.desiredMipmapLevel,b.mipmapCount);
+                }
+                var eye=lens.transform.position;var d=lens.transform.forward;
+                o.Write(FormattableString.Invariant($"{site},{nearest},{eye.x:F4},{eye.y:F4},{eye.z:F4},{d.x:F6},{d.y:F6},{d.z:F6},{lens.fieldOfView},{Valley.Hour},{Valley.Weather},"));
+                o.Write(FormattableString.Invariant($"{Texture.currentTextureMemory},{Texture.desiredTextureMemory},{Texture.targetTextureMemory},{Texture.nonStreamingTextureMemory},"));
+                o.Write(FormattableString.Invariant($"{Texture.streamingTextureCount},{valid},{unknown},{(valid>0?(int?)misses:null)},{(valid>0?(int?)worst:null)},"));
+                o.WriteLine(FormattableString.Invariant($"{Texture.streamingTexturePendingLoadCount},{Texture.streamingTextureLoadingCount},{Texture.streamingMipmapUploadCount}"));
+            }
+            IEnumerator Detail(string site,Vector3 eye,Vector3 aim,float fov){
+                HoldCamera(eye,aim,fov);
+                yield return Stream13Settle(60);
+                if(!Application.isBatchMode)yield return end;
+                Require((lens.transform.position-eye).sqrMagnitude<.001f&&Mathf.Abs(lens.fieldOfView-fov)<.01f&&
+                    Vector3.Dot(lens.transform.forward,(aim-eye).normalized)>.9999f,"stream camera "+site);
+                Record(site,"");
+                var image=CaptureView();
+                try{
+                    Require(image&&image.width==1920&&image.height==1080,"stream picture "+site);
+                    float lo=1,hi=0;
+                    for(int y=8;y<image.height;y+=24)for(int x=8;x<image.width;x+=24){
+                        float l=image.GetPixel(x,y).grayscale;
+                        lo=Mathf.Min(lo,l);hi=Mathf.Max(hi,l);
+                    }
+                    Require(hi-lo>.03f,"empty stream picture "+site);
+                    File.WriteAllBytes(Path.Combine(TestFolder,"stream_"+site+".png"),image.EncodeToPNG());
+                }finally{Destroy(image);ReleaseCamera();}
+            }
+            Valley.RequestHour(13,true);Valley.RequestWeather(0,true);
+            string[] names={"cherry_lane","downtown","umass","hampshire_mall"};
+            for(int i=0;i<stops.Length;i++){
+                var pin=data.Pin(stops[i],names[i]);
+                var closest=frames.Where(f=>f.leg<legs&&f.resident).OrderBy(f=>(f.at-stops[i]).sqrMagnitude).FirstOrDefault();
+                Require(closest!=null&&DistrictOf(closest.at)==DistrictOf(stops[i]),"stream missed "+names[i]);
+                float nearest=Vector2.Distance(closest.at,stops[i]);
+                Place(pin.position,pin.heading);
+                yield return Stream13Settle(60);
+                Require(town.Resident(WorldData.Cell(pin.position)),"stream cell "+names[i]);
+                Record(names[i],nearest.ToString("F2",CultureInfo.InvariantCulture));
+            }
+
+            // North Pleasant (Fronts128Probe). Frame the closest published lettered name head on.
+            var shop=new Vector2(-387.2f,1532.3f);
+            Place(shop,0);
+            yield return Stream13Settle(32);
+            var sign=town.Stream13Sign(data.World(shop,3));
+            Require(sign.height>0,"no lettered shop sign near North Pleasant");
+            var centre=sign.at+Vector3.up*(sign.height*.5f);
+            yield return Detail("shop_sign",centre+sign.ahead*Mathf.Max(4,sign.width),centre,44);
+
+            // Day155Probe's surveyed white stripe, asphalt and shoulder.
+            var at=new Vector2(83,-2145);
+            Place(at,0);
+            var road=town.Street(at);
+            var along=WorldData.Direction(road.heading);
+            var side=new Vector2(-along.y,along.x);
+            if(Vector2.Dot(side,at-road.point)<0)side=-side;
+            var eye=at-along*3-side*.85f;
+            Place(eye-(at-eye).normalized*5,road.heading);
+            yield return Detail("lane_paint",data.World(eye,1.62f),data.World(at,.03f),51);
         }
 
         // What the textures in memory are, for the question of what mip streaming could reach.
@@ -572,6 +687,11 @@ namespace Amherst {
     }
 
     public sealed partial class Neighborhood {
+        internal Shops12Mark Stream13Sign(Vector3 at)=>shops12Marks
+            .Where(p=>fabricLive.TryGetValue(p.Key,out var cell)&&cell!=null&&cell.nearShown)
+            .SelectMany(p=>p.Value).Where(m=>m.cls!=Shops12Book.WallPack&&m.height>=.3f&&(m.at-at).sqrMagnitude<40*40)
+            .OrderBy(m=>(m.at-at).sqrMagnitude).ThenBy(m=>m.at.x).ThenBy(m=>m.at.z).ThenBy(m=>m.at.y).FirstOrDefault();
+
         // Nothing still being read or published for the record-built town.
         internal bool Settled13=>fabric==null||fabricPending==0&&fabricDone.IsEmpty;
         internal void Watch(Watch13 w){

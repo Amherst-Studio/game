@@ -106,15 +106,7 @@ namespace Amherst
             indexCount36=parts36=0;
             foreach(var list in faces){
                 if(list.Count==0)continue;
-                int first=points.Count,last=0;
-                Vector3 lo=Vector3.positiveInfinity,hi=Vector3.negativeInfinity;
-                foreach(int i in list){
-                    var p=points[i].p;
-                    first=Math.Min(first,i);last=Math.Max(last,i);
-                    lo=Vector3.Min(lo,p);hi=Vector3.Max(hi,p);
-                }
-                var box=new Bounds();box.SetMinMax(lo,hi);
-                ranges36[parts36++]=new SubMeshDescriptor(indexCount36,list.Count){firstVertex=first,vertexCount=last-first+1,bounds=box};
+                ranges36[parts36++]=new SubMeshDescriptor(indexCount36,list.Count);
                 indexCount36+=list.Count;
             }
         }
@@ -834,26 +826,26 @@ namespace Amherst
 #endif
             ShadeRoots(cut.cover);
             long start=Load13.Begin();
-            const MeshUpdateFlags flags=MeshUpdateFlags.DontRecalculateBounds|MeshUpdateFlags.DontValidateIndices;
 #if AMHERST_TESTS
             int flight259GC=GC.CollectionCount(0);
             Load13.Hitch130Begin(Load13.Flight259Paving);
 #endif
             var mesh=block.paving=new Mesh{name="Ground",indexFormat=IndexFormat.UInt32,vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
             mesh.SetVertexBufferParams(cut.points.Count,pavingLayout39);
-            mesh.SetVertexBufferData(cut.points,0,0,cut.points.Count,0,flags);
-            mesh.SetVertexBufferData(cut.wear39,0,0,cut.points.Count,1,flags);
+            mesh.SetVertexBufferData(cut.points,0,0,cut.points.Count);
+            mesh.SetVertexBufferData(cut.wear39,0,0,cut.points.Count,1);
             // One allocation for the entire buffer instead of resizing after each material.
             mesh.SetIndexBufferParams(cut.indexCount36,IndexFormat.UInt32);
             var looks=new Material[cut.parts36];
             for(int k=0,part=0;k<cut.faces.Length;k++){
                 var faces=cut.faces[k];
                 if(faces.Count==0)continue;
-                mesh.SetIndexBufferData(faces,0,cut.ranges36[part].indexStart,faces.Count,flags);
+                mesh.SetIndexBufferData(faces,0,cut.ranges36[part].indexStart,faces.Count);
                 looks[part++]=paving32[k];
             }
-            mesh.SetSubMeshes(cut.ranges36,0,cut.parts36,flags);
+            mesh.SetSubMeshes(cut.ranges36,0,cut.parts36);
             mesh.bounds=packet.gridBounds;
+            if(cut.indexCount36>cut.faces[0].Count)mesh.SetMipMetrics();
 #if AMHERST_TESTS
             Load13.Hitch130End(Load13.Flight259Paving);
             if(GC.CollectionCount(0)!=flight259GC)Hitch36.Current?.Flight259Collection("buffers");

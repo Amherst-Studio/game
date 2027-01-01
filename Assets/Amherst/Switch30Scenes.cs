@@ -208,7 +208,7 @@ namespace Amherst {
             for(int i=0;i<2;i++){
                 if(!Owned78(i)||stored78[i])continue;
                 var body=stored78[i]=Instantiate(i==0?parkedModel:parkedGT,transform,false);
-                foreach(var r in body.GetComponentsInChildren<Renderer>(true))r.forceRenderingOff=false;
+                foreach(var r in body.GetComponentsInChildren<Renderer>(true)){r.AisleLight(false);r.forceRenderingOff=false;}
                 body.gameObject.SetActive(false);
             }
         }

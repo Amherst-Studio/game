@@ -71,6 +71,7 @@ namespace Amherst
                 }
                 foreach(var site in CollegeRow)Span(site.name,site.road,site.dir);
                 foreach(var lot in ParkingStops)Span(lot.name,lot.at,lot.axis);
+                if(town.conteDrive!=null)Span("Silvio O. Conte • Fort River Trail",town.conteDrive[0],Vector2.left);
                 Span(VillageStop,new Vector2(-58.8f,-505f),new Vector2(.15f,-1f));
                 Span(CourtStop,new Vector2(136.8f,-507f),Vector2.left);
                 Span(GroveStop,new Vector2(160.45f,-399.7f),new Vector2(.192f,-.981f));

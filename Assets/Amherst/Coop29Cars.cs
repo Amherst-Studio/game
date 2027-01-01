@@ -134,42 +134,89 @@ namespace Amherst
         }
         readonly double[] coop29Bumped=new double[PoolCars];
         readonly Coop29Rate[] coop29BumpRates=new Coop29Rate[Net16Session.MaxPeers];
-        void Coop29Push(Neighbor c){
-            if(!chassis||!motoring||c.ride14)return;
+        const float BumpShare440=.56f;
+        void Coop29Push(Neighbor c,float closing,float into){
+            // PhysX has already slowed the chassis by the time it reports contact.
+            var v=Vector3.ClampMagnitude(crash8PreVelocity,30)*BumpShare440;
             int i=(c.uid&65535)%PoolCars;
-            if(Coop16Now<coop29Bumped[i])return;
-            var v=Vector3.ClampMagnitude(chassis.linearVelocity,30)*.56f;
-            if(v.sqrMagnitude<.25f)return;
-            coop29Bumped[i]=Coop16Now+.21;
+            string refused=!motoring||c.ride14?"not driving":into<=0?"moving away":
+                Coop16Now<coop29Bumped[i]?"repeat":v.sqrMagnitude<.25f?"slow":null;
+#if AMHERST_TESTS
+            if(checkingPair440)Contact440(c,closing,into,refused);
+#endif
+            if(refused!=null)return;
             var hit=new Coop29Bump{uid=c.uid&65535,stamp=Coop16Stamp,x=v.x,z=v.z,whereX=128,whereZ=128};
-            var w=Coop16Begin16(C29Bump);hit.Write(w);Coop16Send(w,false);
+            var w=Coop16Begin16(C29Bump);hit.Write(w);
+            bool sent=coop16On&&w.Ok&&coop16.Send(0,w.Data,w.Length,true);
+            if(sent)coop29Bumped[i]=Coop16Now+.21;
+#if AMHERST_TESTS
+            if(checkingPair440)Sent440(hit,sent);
+#endif
+        }
+        static Vector3 BumpPush440(in Coop29Bump bump,float speed)=>
+            Vector3.ClampMagnitude(new Vector3(bump.x,0,bump.z),Mathf.Min(18,Mathf.Abs(speed)*.7f+2));
+
+        static float BumpClosing440(Neighbor c,in Coop29Bump bump,Vector2 map,float yaw,float speed,out float into){
+            BoxGap(map,Direction(yaw),Rage27GuestLength,Rage27GuestWidth,
+                c.lane,c.Facing,BodyLength(c),BodyWidth(c),out var normal);
+            into=Vector2.Dot(SolidMap(BumpPush440(bump,speed)),normal)/BumpShare440;
+            return into-c.speed*Vector2.Dot(c.Facing,normal);
         }
         partial void Coop29HearBump(int from,in Coop29Bump bump){
             var g=coop16Guests[from];
-            if(!g.heard||(g.flags&(F16Walking|F16Riding))!=0||!coop29BumpRates[from].Take(Coop16Now))return;
-            foreach(var c in traffic){
-                if((c.uid&65535)!=bump.uid||c.ride14||(c.lane-g.map).sqrMagnitude>144||c.crash8!=0)continue;
-                var v=Vector3.ClampMagnitude(new Vector3(bump.x,0,bump.z),Mathf.Min(18,Mathf.Abs(g.speed)*.7f+2));
-                if(v.sqrMagnitude<.15f||!Crash8Wake(c))return;
-                PatrolImpact76(from,false);
-                var rb=crash8Cars[c.crash8-1].body;
-                rb.AddForceAtPosition(v,rb.ClosestPointOnBounds(data.World(g.map,.6f)),ForceMode.VelocityChange);
-                return;
+            // Both stamps are on the guest's 31-bit clock. Either packet can arrive first.
+            int delta=unchecked((bump.stamp-g.stamp)<<1)>>1;
+            double now=Coop16Now;
+            string refused=!g.here||!g.heard?"missing pose":(g.flags&(F16Walking|F16Riding|F16Down))!=0?"not driving":
+                now-g.last>Coop29RewindSeconds||Math.Abs(delta)>Coop29RewindSeconds*1000?"stale pose":
+                !coop29BumpRates[from].Take(now)?"rate":null;
+            Neighbor c=null;
+            Vector2 map=default;float yaw=0,speed=0;
+            if(refused==null&&!g.track.BeforeBump440(bump.stamp,out map,out yaw,out speed))refused="missing approach";
+            if(refused==null){
+                foreach(var car in traffic)if((car.uid&65535)==bump.uid){c=car;break;}
+                refused=c==null?"unknown car":c.ride14?"ride":(c.lane-map).sqrMagnitude>144?"distance":
+                    c.crash8!=0?"already loose":null;
             }
+            var v=BumpPush440(bump,g.speed);
+            if(refused==null)refused=v.sqrMagnitude<.15f?"slow":!Crash8Wake(c)?"no loose body":null;
+#if AMHERST_TESTS
+            if(checkingPair440)Received440(bump,g,c,delta,refused);
+#endif
+            if(refused!=null)return;
+            float closing=BumpClosing440(c,bump,map,yaw,speed,out float into);
+            Rage27Hit(c,closing,into,from);
+            if(closing>1&&into>0)Strike(c,closing);
+            PatrolImpact76(from,false);
+            var rb=crash8Cars[c.crash8-1].body;
+            rb.AddForceAtPosition(v,rb.ClosestPointOnBounds(data.World(map,.6f)),ForceMode.VelocityChange);
         }
 
+        // A player target uses a negative seat code so every 16-bit traffic ID is available.
+        int pursuer440=-1,quarry440;
         void Coop16SendCars(int id,Vector2 map){
             if(!trafficLive)return;
+            var w=CarSnapshot440(map);
+            coop16.Send(id,w.Data,w.Length,false);
+        }
+        Net16Writer CarSnapshot440(Vector2 map){
             var w=Coop16Begin16(C16Cars);
             w.I32(Coop16Stamp);
+            bool chase=rage27Stage==Rage27Stage.Chase&&!following440;
+            w.Byte(!chase?0:target440==null?rage27Peer+1:255);
+            if(chase){
+                w.U16(rage27Uid);
+                if(target440!=null)w.U16(targetId440);
+            }
             int countAt=w.Length,n=0;w.Byte(0);
             // Append duties after the original records so either peer can opt out.
             bool roles=RoutineOn22;
-            // A full snapshot must never drop the vehicle carrying a passenger.
+            // Keep buses and both nearby chase participants ahead of ordinary traffic.
             for(int pass=0;pass<2;pass++)
             for(int i=0;i<traffic.Count&&n<Coop16CarsMost&&w.Length+n<1060;i++){
                 var car=traffic[i];
-                if((car.bus30Leg>=0)!=(pass==0))continue;
+                bool priority=car.bus30Leg>=0||chase&&(car==rage27Car||car==target440);
+                if(priority!=(pass==0))continue;
                 if(car.ride14&&(aboard14||summon124Active))continue;
                 if((car.lane-map).sqrMagnitude>Coop16CarReach*Coop16CarReach)continue;
                 bool thrown=car.crash8!=0&&!Life21Rests(car);
@@ -193,14 +240,16 @@ namespace Amherst
             }
             w.Data[countAt]=(byte)n;
             w.Bytes(carRoles22,0,n);
-            coop16.Send(id,w.Data,w.Length,false);
+            return w;
         }
 
         // A cut batch must leave the last picture and all its tracks intact.
         readonly Coop16Car[] traffic128Scratch=new Coop16Car[Coop16CarsMost];
         void Coop16HearCars(Net16Reader r){
-            int stamp=r.I32(),n=r.Byte();
-            if(!r.Ok||stamp<0||n>Coop16CarsMost){r.Ok=false;return;}
+            int stamp=r.I32(),target=r.Byte();
+            int pursuer=target==0?-1:r.U16(),quarry=target==255?r.U16():-target;
+            int n=r.Byte();
+            if(!r.Ok||stamp<0||n>Coop16CarsMost||target!=255&&target>Net16Session.MaxPeers){r.Ok=false;return;}
             if(coop16CarsNewest>=0&&!Coop16Newer(stamp,coop16CarsNewest))return;
             int needed=0;
             for(int i=0;i<n;i++){
@@ -235,6 +284,7 @@ namespace Amherst
                 }else if(coop16CarTracks.TryGetValue(c.uid,out var loose79))loose79.Clear();
                 coop16Cars[i]=c;
             }
+            pursuer440=pursuer;quarry440=quarry;
             coop16CarCount=n;coop16CarsNewest=coop16CarStamp=stamp;coop16CarsHeard=true;
             if(coop16CarTracks.Count>n+24){
                 coop16Gone.Clear();
@@ -297,10 +347,21 @@ namespace Amherst
                 if(traffic.Count>=PoolCars)traffic.RemoveAt(traffic.Count-1);
                 int slot=traffic.Count;traffic.Add(rideCar14);
                 rideCar14.startSpeed=rideCar14.speed;Trace14(rideCar14,slot);
+                rideCar14.exitBlock99=ExitBlocker99(rideCar14);
                 if(!Crash8Drive(rideCar14,dt)&&!Wreck31Dead(Wreck31Traffic(rideCar14)))Drive14(rideCar14,slot,dt);
                 Facing18(rideCar14,dt);
             }
             PublishCars();
+            // Loose cars have no lane mover, but their horns still reach the guest.
+            for(int i=0;i<coop16CarCount&&Valley.CarCount<Valley.Cars.Length;i++){
+                var s=coop16Cars[i];
+                if((s.flags&2)==0||(s.duty&16)==0)continue;
+                var f=s.turn*Vector3.forward;
+                Valley.Cars[Valley.CarCount++]=new Valley.Car{
+                    id=s.uid,type=s.type,map=SolidMap(s.at),pos=s.at,forward=f,heading=Heading(SolidMap(f)),
+                    braking=true,horn23=true,length=Valley.CarLength[s.type],width=Valley.CarWidth[s.type]
+                };
+            }
             SubmitCars(dt);
             for(int i=0;i<coop16CarCount;i++){
                 var s=coop16Cars[i];

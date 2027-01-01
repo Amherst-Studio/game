@@ -1,67 +1,347 @@
 using System.Collections.Generic;
+using Unity.Cinemachine;
+using Unity.Cinemachine.TargetTracking;
 using UnityEngine;
 
 namespace Amherst {
-    // Normal framing must not engage the wall slide, which holds a world bearing through turns.
     public sealed partial class Homecoming {
-        const bool noSlide=false;
-        float slideTurn,slideSide,slideLift,goalSide,heldBearing,lastBehind;
-        float shoulder32,blocked32,clear32,runPhase32,run32;
-        bool preferLeft32;
-        bool slid,seeded;
-        bool slideHidden,boxedIn;
-        float floorLift;
-        readonly List<WorldData.Footprint> slideWalls=new List<WorldData.Footprint>(64);
-        readonly List<Vector3> slidePosts=new List<Vector3>(64);
-        static readonly float[] slideTurns={0,.35f,-.35f,.7f,-.7f,1.05f,-1.05f,1.45f,-1.45f,1.9f,-1.9f,2.5f,-2.5f,3.14f,-3.14f};
-        static readonly float[] slideSides={0,.35f,-.35f,.6f,-.6f};
-        const float Comfort=2.3f,Outlook=9;
+        // One manual Brain. Ordinary views drive the URP lens. Held shots and the
+        // passenger hook take the computed ride pose on the Brain's own transform.
+        enum Rig67 { Drive, Walk, Limp, Eyes, Room, Aim, Ride, InspectCar, InspectFoot }
+        CinemachineBrain brain67;
+        Transform subject67,aimTarget67;
+        sealed class ViewRig67 {
+            internal Rig67 kind;
+            internal CinemachineCamera camera;
+            internal CinemachineFollow follow;
+            internal CinemachineThirdPersonFollow shoulder;
+            internal CinemachineOrbitalFollow orbit;
+            internal CinemachineRotationComposer composer;
+            internal CinemachinePanTilt eyes;
+        }
+        readonly ViewRig67[] chase67=new ViewRig67[4],walk67=new ViewRig67[4];
+        ViewRig67 current67,limp67,room67,roomEyes67,interior67,aim67,ride67,inspectCar67,inspectFoot67;
+        int cameraStep67,override67=-1,aimOverride67=-1;
+        bool hideNear67,doorSubmitted67;
+        float view19Speed,sprint67,weight67;
 
+        Transform CameraNode67(string label){
+            var node=new GameObject(label).transform;
+            node.SetParent(transform,false);
+            return node;
+        }
+        void BuildCamera67(){
+            var root=CameraNode67("Gameplay Brain");
+            brain67=root.gameObject.AddComponent<CinemachineBrain>();
+            brain67.ChannelMask=OutputChannels.Channel01;
+            brain67.UpdateMethod=CinemachineBrain.UpdateMethods.ManualUpdate;
+            brain67.DefaultBlend=new CinemachineBlendDefinition(CinemachineBlendDefinition.Styles.EaseInOut,.32f);
+            subject67=CameraNode67("Gameplay target");
+            aimTarget67=CameraNode67("Aim target");
+            for(int i=0;i<chase67.Length;i++){
+                chase67[i]=MakeView67("Drive "+driveViews[i],Rig67.Drive);
+                walk67[i]=MakeView67("Walk "+footViews[i],i==3?Rig67.Eyes:Rig67.Walk);
+            }
+            limp67=MakeView67("Limp",Rig67.Limp);
+            room67=MakeView67("Room",Rig67.Room);
+            roomEyes67=MakeView67("Room eyes",Rig67.Eyes);
+            aim67=MakeView67("Aim",Rig67.Aim);
+            // These three participate only through the Brain's weighted override stack.
+            room67.camera.Priority=-1;
+            roomEyes67.camera.Priority=-1;
+            aim67.camera.Priority=-1;
+        }
+
+        // Layer 2 carries camera-only shapes. The streamed SolidWorld proxies
+        // use layer 10. The chassis, nose and cabin share Default with terrain.
+        const int Ground67=1<<0;
+        const int Surfaces67=Ground67|Physics.IgnoreRaycastLayer;
+        const int VehicleMask67=Physics.IgnoreRaycastLayer|(1<<Solid8Layer);
+        const int Outside67=VehicleMask67|Ground67;
+
+        ViewRig67 MakeView67(string label,Rig67 kind){
+            var node=CameraNode67(label).gameObject;
+            var cam=node.AddComponent<CinemachineCamera>();
+            var v=new ViewRig67{kind=kind,camera=cam};
+            cam.OutputChannel=brain67.ChannelMask;
+            cam.StandbyUpdate=CinemachineVirtualCameraBase.StandbyUpdateMode.Never;
+            bool limp=kind==Rig67.Limp;
+            // The outgoing shot must keep its hips target while the walking camera takes over.
+            cam.Follow=limp?CameraNode67("Limp target"):kind==Rig67.Aim?aimTarget67:subject67;
+            bool foot=limp||kind==Rig67.Walk||kind==Rig67.Room||kind==Rig67.InspectFoot;
+            bool inspect=kind==Rig67.InspectCar||kind==Rig67.InspectFoot;
+            bool fixedView=inspect||kind==Rig67.Eyes||kind==Rig67.Aim;
+            var tracking=TrackerSettings.Default;
+            tracking.BindingMode=BindingMode.LockToTargetWithWorldUp;
+            tracking.PositionDamping=fixedView?Vector3.zero:foot?new Vector3(.06f,.23f,.08f):new Vector3(.09f,.28f,.05f);
+            tracking.RotationDamping=Vector3.up*(fixedView?0:foot?.19f:.54f);
+            if(kind==Rig67.Room||kind==Rig67.Aim){
+                var body=v.shoulder=node.AddComponent<CinemachineThirdPersonFollow>();
+                body.CameraSide=1;
+                body.VerticalArmLength=0;
+                body.CameraDistance=1.9f;
+                body.Damping=tracking.PositionDamping;
+                body.AvoidObstacles.Enabled=true;
+                body.AvoidObstacles.CollisionFilter=Surfaces67;
+                body.AvoidObstacles.CameraRadius=.16f;
+                body.AvoidObstacles.DampingFromCollision=.3f;
+            }else if(inspect){
+                v.orbit=node.AddComponent<CinemachineOrbitalFollow>();
+                v.orbit.TrackerSettings=tracking;
+                v.orbit.VerticalAxis.Range=new Vector2(-65,75);
+            }else{
+                v.follow=node.AddComponent<CinemachineFollow>();
+                v.follow.TrackerSettings=tracking;
+            }
+            if(kind==Rig67.Eyes){
+                v.eyes=node.AddComponent<CinemachinePanTilt>();
+                v.eyes.ReferenceFrame=CinemachinePanTilt.ReferenceFrames.TrackingTarget;
+            }
+            if(kind==Rig67.Eyes||kind==Rig67.Aim){
+                cam.BlendHint=CinemachineCore.BlendHints.IgnoreTarget;
+                return v;
+            }
+            var composer=v.composer=node.AddComponent<CinemachineRotationComposer>();
+            composer.Composition.DeadZone.Enabled=!inspect;
+            composer.Composition.DeadZone.Size=foot?new Vector2(.025f,.04f):new Vector2(.045f,.06f);
+            composer.Damping=inspect?Vector2.zero:foot?new Vector2(.09f,.17f):new Vector2(.22f,.3f);
+            if(limp)cam.BlendHint=CinemachineCore.BlendHints.CylindricalPosition|CinemachineCore.BlendHints.FreezeWhenBlendingOut;
+            if(kind!=Rig67.Room)Obstacles67(node,foot?Outside67:VehicleMask67,
+                inspect||limp?0:foot?1.28f:1.65f,limp||kind==Rig67.Walk);
+            return v;
+        }
+
+        static void Obstacles67(GameObject node,int mask,float height,bool walk){
+            var sight=node.AddComponent<CinemachineDeoccluder>();
+            sight.CollideAgainst=mask;
+            sight.MinimumDistanceFromTarget=walk?.18f:.4f;
+            ref var avoid=ref sight.AvoidObstacles;
+            avoid.Enabled=true;
+            avoid.UseFollowTarget.Enabled=true;
+            avoid.UseFollowTarget.YOffset=height;
+            avoid.CameraRadius=.22f;
+            avoid.Strategy=walk?CinemachineDeoccluder.ObstacleAvoidance.ResolutionStrategy.PreserveCameraHeight:
+                CinemachineDeoccluder.ObstacleAvoidance.ResolutionStrategy.PullCameraForward;
+            avoid.MaximumEffort=4;
+            avoid.DampingWhenOccluded=0;
+            avoid.Damping=.42f;
+            var clearance=node.AddComponent<CinemachineDecollider>();
+            clearance.CameraRadius=avoid.CameraRadius;
+            clearance.Decollision.Enabled=true;
+            clearance.Decollision.ObstacleLayers=mask;
+            clearance.Decollision.UseFollowTarget.Enabled=true;
+            clearance.Decollision.UseFollowTarget.YOffset=height;
+            clearance.Decollision.Damping=.25f;
+            // Roofs and soffits are obstacles. Terrain resolution would put the lens above them.
+            clearance.TerrainResolution.Enabled=false;
+        }
+
+        void ReleaseOverride67(ref int id){
+            if(id<0)return;
+            brain67.ReleaseCameraOverride(id);
+            id=-1;
+        }
+        void ReleaseInterior67(){
+            ReleaseOverride67(ref override67);
+            if(interior67!=null)interior67.camera.StandbyUpdate=CinemachineVirtualCameraBase.StandbyUpdateMode.Never;
+            interior67=null;
+            weight67=0;
+        }
+        void SuspendCamera67(){
+            ReleaseInterior67();
+            ReleaseOverride67(ref aimOverride67);
+            current67=null;
+            hideNear67=false;
+        }
+        // Existing placement, switch, passenger and probe entry points signal a hard cut.
         void ResetSlide(){
-            shoulder32=blocked32=clear32=runPhase32=run32=0;preferLeft32=false;
-            slideTurn=slideSide=slideLift=goalSide=0;slid=seeded=false;slideHidden=boxedIn=false;floorLift=0;steady=false;
+            floorLift=0;
+            SuspendCamera67();
         }
-        bool ShoulderOpen32(Vector2 step,Vector2 back,float range,float straight){
-            return ShoulderFree(player+step)&&ShoulderFree(player+step*.5f)
-                &&Room(player+step,back,range)>=straight-.15f;
+
+        bool SelectCamera67(ViewRig67 next,Vector3 at,float dt,float bearing){
+            var previous=current67?.camera.Follow;
+            var delta=previous?at-previous.position:Vector3.zero;
+            bool warp=delta.sqrMagnitude>25;
+            bool recovery=current67==limp67&&(next.kind==Rig67.Walk||next.kind==Rig67.Eyes);
+            bool cut=(!recovery&&current67?.kind!=next.kind)||dt>=.5f||warp;
+            if(warp)current67.camera.OnTargetObjectWarped(previous,delta);
+            next.camera.Follow.SetPositionAndRotation(at,Quaternion.Euler(0,bearing*Mathf.Rad2Deg,0));
+            if(cut){
+                SuspendCamera67();
+                brain67.ResetState();
+                CutHistory();
+            }
+            if(next!=current67){
+                next.camera.PreviousStateIsValid=false;
+                next.camera.Prioritize();
+                current67=next;
+            }
+            next.camera.Lens=LensSettings.FromCamera(lens);
+            doorSubmitted67=false;
+            weight67=0; // a door request is valid for one Pose only
+            return cut;
         }
-        float ShoulderWish32(float dt,Vector2 lateral,Vector2 back,float range,float straight){
-            float step=.42f*(stroll33==ViewClose?.8f:stroll33==ViewFar?1.2f:1);
-            bool right=ShoulderOpen32(-step*lateral,back,range,straight);
-            blocked32=right?0:blocked32+dt;
-            clear32=right?clear32+dt:0;
-            if(blocked32>=.3f)preferLeft32=true;
-            if(clear32>=1)preferLeft32=false;
-            if(!preferLeft32)return right?-step:0;
-            return ShoulderOpen32(step*lateral,back,range,straight)?step:0;
+        void ApplyCamera67(float dt){
+            if(weight67<=0)ReleaseInterior67();
+            else{
+                // Even a simultaneous weapon blend needs a current room state.
+                interior67.camera.StandbyUpdate=CinemachineVirtualCameraBase.StandbyUpdateMode.Always;
+                override67=brain67.SetCameraOverride(override67,0,null,interior67.camera,weight67,dt);
+            }
+            // The synchronous sweep and placement calls can run several poses per Unity frame.
+            brain67.ControlledObject=current67==ride67?null:lens.gameObject;
+            brain67.ManualUpdate(++cameraStep67,dt);
         }
-        void LeafCutOff(){Shader.SetGlobalVector("_AmherstLeafCut",Vector4.zero);}
-        static Vector2 Swing(Vector2 v,float a){
-            float c=Mathf.Cos(a),s=Mathf.Sin(a);
-            return new Vector2(v.x*c-v.y*s,v.x*s+v.y*c);
+
+        void ChaseCamera67(float dt,bool back,bool feel){
+            if(!brain67)BuildCamera67();
+            var v=chase67[chase33==ViewCinema?ViewNormal:chase33];
+            bool cut=SelectCamera67(v,car.position,dt,back?yaw+Mathf.PI:yaw);
+            float speedNow=Mathf.Abs(speed);
+            view19Speed=cut?speedNow:view19Speed+Damper.Damp(speedNow-view19Speed,1.8f,dt);
+            float lift=ChaseLift33(2.18f+view19Speed*.018f);
+            v.follow.FollowOffset=new Vector3(0,Mathf.Max(chase33==ViewLow?.5f:1.3f,lift+pitch),
+                -(6.32f+view19Speed*.049f)*ChaseRange33);
+            v.composer.TargetOffset=new Vector3(0,ChaseAim33+Mathf.Max(0,-pitch-.9f)*1.64f,6+view19Speed*.13f);
+            v.camera.Lens.FieldOfView=48.5f+view19Speed*.25f;
+            if(feel)v.camera.Lens.FieldOfView+=4.5f*Mathf.SmoothStep(0,1,(view19Speed-9)/32);
+            ApplyCamera67(dt);
         }
-        // How far the camera can stand from this shoulder in this direction.
-        float Room(Vector2 pivot,Vector2 back,float range){
-            foreach(var h in slideWalls)if(!h.low)range=town.CameraHit(h,pivot,back,range,true);
-            return range;
+
+        // Mounted views retain their original HoldCamera / ErrandsCamera timing.
+        (Vector3 eye,Vector3 aim) RideCamera67(Vector3 centre,float bearing,Vector3 offset,Vector3 focus,float fov,float dt){
+            if(!brain67)BuildCamera67();
+            ride67??=MakeView67("Ride",Rig67.Ride);
+            SelectCamera67(ride67,centre,dt,bearing);
+            ride67.follow.FollowOffset=offset;
+            ride67.composer.TargetOffset=focus;
+            ride67.camera.Lens.FieldOfView=fov;
+            ApplyCamera67(dt);
+            var pose=brain67.transform;
+            return (pose.position,pose.position+pose.forward*8);
         }
-        bool ShoulderFree(Vector2 at){
-            foreach(var h in slideWalls)if(!h.low&&h.Contains(at,.13f,true))return false;
+        void HoldRide67(Vector3 centre,float bearing,Vector3 offset,Vector3 focus,float fov){
+            var pose=RideCamera67(centre,bearing,offset,focus,fov,Time.unscaledDeltaTime);
+            HoldCamera(pose.eye,pose.aim,fov);
+        }
+
+        void SetEyes67(ViewRig67 v,float height,float fov){
+            if(shelter28Near&&shelter28Doing==Shelter28Job.Sit)height-=.45f;
+            var offset=Vector3.up*(height-Weight134Eye);
+            if(arms29Held>0)
+                offset+=(arms29Held>8?new Vector3(.15f,0,.095f):Vector3.forward*.16f)*PlayerSize;
+            v.follow.FollowOffset=offset;
+            v.eyes.TiltAxis.Value=3-pitch*12;
+            v.camera.Lens.FieldOfView=fov;
+        }
+
+        // Rooms19Pose and ThresholdView supply a feet transform with independent yaw,
+        // and the clear height in metres above it. They never tick the Brain.
+        private void SetInteriorCamera67(Transform target,float ceilingHeight,bool firstPerson,float weight){
+            if(current67==null||current67==ride67||current67==limp67||!walking)return;
+            doorSubmitted67=true;
+            weight67=target?Mathf.Clamp01(weight):0;
+            if(weight67<=0)return;
+            var v=firstPerson?roomEyes67:room67;
+            if(v!=interior67&&interior67!=null){
+                interior67.camera.StandbyUpdate=CinemachineVirtualCameraBase.StandbyUpdateMode.Never;
+                CutHistory();
+            }
+            if(v!=interior67||v.camera.Follow!=target)v.camera.PreviousStateIsValid=false;
+            interior67=v;
+            v.camera.Follow=target;
+            float top=Mathf.Max(.2f,ceilingHeight-.2f);
+            v.camera.Lens=LensSettings.FromCamera(lens);
+            if(firstPerson)SetEyes67(v,Mathf.Min(top,1.62f*PlayerSize),70);
+            else{
+                v.camera.Lens.FieldOfView=66;
+                v.shoulder.ShoulderOffset=Vector3.up*Mathf.Clamp(1.82f+pitch*.28f,.2f,top);
+                v.composer.TargetOffset=new Vector3(0,Mathf.Min(top,1.12f),1.1f);
+            }
+        }
+        bool BeginWalkCamera67(float dt,bool eyes){
+            bool limp=Move10Limp;
+            if(shotCamera||aboard14||Bike29Riding||inspecting||Time.inFixedTimeStep||
+                limp&&(m10Doll==null||!Move10Active)){
+                // The rider can submit the chase before or after Pose in this frame.
+                if(current67!=ride67||onFootView||aboard14&&!chase14)SuspendCamera67();
+                return false;
+            }
+            if(!brain67)BuildCamera67();
+            if(limp){
+                bool hit=Walk12Striking&&!m10Doll.rising;
+                var hips=m10Doll.doll.hips.position;
+                float range=3.6f;
+                var look=hit?Walk12Frame(out range):hips+Vector3.up*.2f;
+                look.y=Mathf.Max(look.y,Rag10Ground(hips)+.5f);
+                SelectCamera67(limp67,look,dt,m10CamYaw);
+                limp67.follow.FollowOffset=new Vector3(0,hit?.8f:1.15f,-range);
+                limp67.camera.Lens.FieldOfView=58;
+                return true;
+            }
+            var v=walk67[eyes?3:stroll33];
+            bool cut=SelectCamera67(v,walker.position,dt,yaw);
+            if(eyes)SetEyes67(v,1.648f*PlayerSize-.009f,62);
+            else{
+                bool sprint=m10Speed>(M10JogSpeed+M10SprintSpeed)*.5f&&!guns27Aiming&&guns27AimW<=0
+                    &&!Swim21Swimming&&!Lake27Mounted&&!Coop16Riding&&rooms19Room==null;
+                float run=sprint?1:0;
+                sprint67=cut?run:sprint67+Damper.Damp(run-sprint67,sprint?.5f:.8f,dt);
+                float range=3.12f*StrollRange33+.35f*sprint67;
+                float shoulder=stroll33==ViewClose?.34f:stroll33==ViewFar?.5f:.42f;
+                float height=Mathf.Max(1.53f*PlayerSize,StrollLift33*PlayerSize+pitch);
+                v.follow.FollowOffset=new Vector3(shoulder,height,-range);
+                v.composer.TargetOffset=new Vector3(shoulder,StrollAim33*PlayerSize+Mathf.Max(0,-pitch-.9f)*1.64f,2.34f);
+                v.camera.Lens.FieldOfView=53+4*sprint67-(event81!=null?5*Mathf.Clamp01(elapsed81*4):0);
+            }
             return true;
         }
-        // Footprints stop short of shop fronts, bays and pilasters. A choice whose line of sight passes
-        // that close to a building is likely to have it standing in front of the traveler.
-        bool Cornered(Vector2 camera){
-            var to=player-camera;
-            float len=to.magnitude;
-            for(float d=0;d<len-.9f;d+=.2f){
-                var at=camera+to*(d/len);
-                foreach(var h in slideWalls)if(!h.low&&h.Contains(at,.45f,true))return true;
-            }
-            return false;
+        void EndWalkCamera67(float dt){
+            if(current67==limp67){ApplyCamera67(dt);return;}
+            // Room posing can move the walker after the normal view was selected.
+            var feet=walker.position;
+            if(Swim21Swimming)feet.y=m10CamY;
+            subject67.position=feet;
+            AimCamera67(dt);
+            ApplyCamera67(dt);
+            if(!current67.eyes)FinishWalkCamera();
         }
-        // A thin trunk or post between the traveler and the lens. It does not stop the camera (that would
-        // snap on every pole walked past); it only makes another side the better one.
+        void AimCamera67(float dt){
+            if(guns27AimW<=0){
+                ReleaseOverride67(ref aimOverride67);
+                return;
+            }
+            ref readonly var gun=ref Arms29.Rows[Arms29Gun];
+            bool scoped=Arms29Scoped;
+#if AMHERST_TESTS
+            scoped&=!arms30NoScope;
+#endif
+            float elevation=Mathf.Clamp(pitch*Guns27PitchDeg+Guns27LevelDeg,-Guns27PitchMost,Guns27PitchMost);
+            var view=weight67>0?interior67:current67;
+            bool fromEyes=scoped||view.eyes;
+            var target=view.camera.Follow;
+            var at=target.position+Vector3.up*(Guns27CamUp*PlayerSize);
+            if(scoped){
+                at=walker.position+Vector3.up*(1.6f*PlayerSize)+walker.forward*.12f;
+                walker.gameObject.SetActive(false);
+            }else if(fromEyes)at=target.position+target.rotation*view.follow.FollowOffset;
+            aimTarget67.SetPositionAndRotation(at,target.rotation*Quaternion.Euler(-elevation,0,0));
+            var body=aim67.shoulder;
+            body.ShoulderOffset=fromEyes?Vector3.zero:Vector3.right*Guns27CamSide;
+            body.CameraDistance=fromEyes?0:Guns27CamBack;
+            body.AvoidObstacles.CollisionFilter=weight67>0?Surfaces67:Outside67;
+            var cam=aim67.camera;
+            if(aimOverride67<0)cam.PreviousStateIsValid=false;
+            cam.Lens=LensSettings.FromCamera(lens);
+            cam.Lens.FieldOfView=scoped||fromEyes&&!gun.scope?gun.eyeFov:gun.fov;
+            aimOverride67=brain67.SetCameraOverride(aimOverride67,1,null,cam,Mathf.SmoothStep(0,1,guns27AimW),dt);
+        }
+        // Shared footprint queries remain for dialogue, cutscenes and probes only.
+        const float Outlook=9;
+        readonly List<WorldData.Footprint> slideWalls=new List<WorldData.Footprint>(64);
+        readonly List<Vector3> slidePosts=new List<Vector3>(64);
+        void LeafCutOff(){Shader.SetGlobalVector("_AmherstLeafCut",Vector4.zero);}
         bool Screened(Vector2 pivot,Vector2 back,float range){
             var to=back*range;
             float len=Mathf.Max(to.sqrMagnitude,.0001f);
@@ -73,151 +353,9 @@ namespace Amherst {
             }
             return false;
         }
-        static float Bearing(Vector2 v)=>Mathf.Atan2(v.y,v.x);
-        static float Around(float a)=>Mathf.Repeat(a+Mathf.PI,Mathf.PI*2)-Mathf.PI;
-        static Vector2 Toward(float a)=>new Vector2(Mathf.Cos(a),Mathf.Sin(a));
-        // The least room met while swinging the lens from one bearing through an angle.
-        float Passage(float from,float turn,float range){
-            float least=range;
-            int n=Mathf.Max(1,Mathf.CeilToInt(Mathf.Abs(turn)/.25f));
-            for(int i=1;i<=n;i++)least=Mathf.Min(least,Room(player,Toward(from+turn*i/n),range));
-            return least;
-        }
-        // The way round to a bearing: the short one unless it runs through a wall and the long one does not.
-        float Way(float from,float to,float range,out float least){
-            float near=Around(to-from);
-            least=Passage(from,near,range);
-            if(least>=.9f||Mathf.Abs(near)<.6f)return near;
-            float far=near>0?near-Mathf.PI*2:near+Mathf.PI*2;
-            float other=Passage(from,far,range);
-            if(other<=least+.3f)return near;
-            least=other;return far;
-        }
-        // The camera holds a direction in the world while it is slid, so turning the traveler does not
-        // drag the lens through the wall beside them; it follows again once the way back is clear.
-        void SlideCamera(float dt,float range,bool onFoot,ref Vector2 pivot,ref Vector2 offset,out float tight){
-            tight=0;
-            town.NearObstacles(player,Mathf.Max(range+1.6f,Outlook+1),slideWalls,slidePosts);
-            float behind=Bearing(-offset);
-            bool jump=dt>=.5f;
-            if(!slid||jump)heldBearing=jump||!seeded?behind:lastBehind;
-            lastBehind=behind;seeded=true;
-            float straight=Room(player,Toward(behind),range);
-            float wanted=Mathf.Min(range,slid?Comfort+.25f:Comfort);
-            bool clear=straight>=wanted&&!Screened(player,Toward(behind),straight);
-            float goal=behind,path=range;
-            if(clear&&slid&&!jump)Way(heldBearing,behind,range,out path);
-            if(clear&&path>=Mathf.Min(1.1f,straight)){goalSide=0;boxedIn=false;}
-            else{
-                float best=float.NegativeInfinity,bestSide=0,freest=0;
-                float held=Around(heldBearing-behind);
-                // Boxed into a recess: the direction that matters is the one the picture looks.
-                bool recess=straight<1.1f;
-                for(int k=-1;k<slideTurns.Length;k++){
-                    // First the direction already in hand, then the fixed spread around straight behind.
-                    float turn=k<0?held:slideTurns[k];
-                    var dir=Toward(behind+turn);
-                    var across=new Vector2(-dir.y,dir.x);
-                    float way=0;
-                    if(k>=0&&!jump&&Room(player,dir,range)>.7f){
-                        Way(heldBearing,behind+turn,range,out float least);
-                        if(least<.9f)way=-1.8f;
-                    }
-                    float open=Room(player,-dir,Outlook)/Outlook;
-                    foreach(float side in slideSides){
-                        var at=player+across*side;
-                        if(side!=0&&(!ShoulderFree(at)||!ShoulderFree(player+across*(side*.5f))))continue;
-                        float room=Room(at,dir,range);
-                        freest=Mathf.Max(freest,room);
-                        float score=Mathf.Min(room,Comfort)/Comfort*3.4f+way
-                            -(recess?.25f:.45f)*Mathf.Abs(turn)-(recess?.2f:.9f)*Mathf.Max(0,Mathf.Abs(turn)-1.6f)-.3f*Mathf.Abs(side)
-                            // Looking out counts only from a spot with room to see the traveler.
-                            +(recess?3.6f:.5f)*open*Mathf.Clamp01(room-.5f);
-                        if(Screened(at,dir,room))score-=.7f;
-                        if(Cornered(at+dir*room))score-=1.1f;
-                        // Stay with the choice in hand unless another is clearly better.
-                        if(k<0)score+=.35f;
-                        if(score>best){best=score;goal=behind+turn;bestSide=side;}
-                    }
-                }
-                goalSide=bestSide;
-                // Under .7 m in every direction: nowhere for the lens to go.
-                boxedIn=freest<.7f;
-            }
-            if(jump){heldBearing=goal;slideSide=goalSide;}
-            else{
-                float turn=Way(heldBearing,goal,range,out _);
-                heldBearing+=Mathf.Clamp(turn*(1-Mathf.Exp(-dt*5)),-dt*3.2f,dt*3.2f);
-                slideSide=Mathf.MoveTowards(slideSide,goalSide,dt*1.5f);
-            }
-            slideTurn=Around(heldBearing-behind);
-            slid=Mathf.Abs(slideTurn)>.004f||Mathf.Abs(slideSide)>.004f;
-            if(!slid){slideTurn=slideSide=0;heldBearing=behind;}
-            else offset=-Toward(heldBearing);
-            // Never step the shoulder into a wall on the way.
-            var lateral=new Vector2(offset.y,-offset.x);
-            // Close has some lift even in open space. Only excess lift means a squeeze.
-            float baseline=Mathf.Clamp01((Comfort-.1f-range)/1.3f);
-            float centerLift=Mathf.Clamp01((Comfort-.1f-Mathf.Min(footDistance,straight))/1.3f);
-            bool free=onFoot&&!slid&&Mathf.Max(slideLift,centerLift)<=baseline+.05f;
-            float wish=free?ShoulderWish32(dt,lateral,-offset,range,straight):0;
-            if(!free){blocked32=clear32=0;preferLeft32=false;}
-            shoulder32=jump?wish:Mathf.MoveTowards(shoulder32,wish,dt*1.2f);
-            float reach=slideSide+(free?shoulder32:0);
-            for(int i=0;i<3&&reach!=0&&!ShoulderFree(player+lateral*reach);i++)reach*=.5f;
-            if(reach!=0&&!ShoulderFree(player+lateral*reach))reach=0;
-            pivot=player+lateral*reach;
-            float left=Mathf.Min(footDistance,Room(pivot,-offset,range));
-            float want=Mathf.Clamp01((Comfort-.1f-left)/1.3f);
-            slideLift=jump?want:Mathf.Lerp(slideLift,want,1-Mathf.Exp(-dt*7));
-            if(slideLift<.002f)slideLift=0;
-            tight=slideLift;
-        }
-        // Rise over the shoulder, and keep at least 1.1 m between lens and head where height allows it.
-        void OverShoulder(float dt,float range,float tight,ref Vector3 eye){
-            float head=walker.position.y+(1.62f*PlayerSize);
-            float lift=tight*.66f;
-            float flat=Vector2.Distance(new Vector2(eye.x,-eye.z),player);
-            // Standing off to one side must not make the arm longer than the walls and porches allow.
-            if(flat>range&&range>.1f){
-                float k=range/flat;
-                eye.x=player.x+(eye.x-player.x)*k;eye.z=-player.y+(eye.z+player.y)*k;flat=range;
-            }
-            if(flat<1.1f){
-                float need=head+Mathf.Sqrt(1.21f-flat*flat)-eye.y;
-                lift=Mathf.Max(lift,Mathf.Min(1,need));
-            }
-            // Stay under a porch ceiling.
-            if(town.FabricFloor(new Vector2(eye.x,-eye.z),float.MinValue)>float.MinValue)lift=Mathf.Min(lift,.35f);
-            eye.y+=Mathf.Max(0,lift);
-        }
-        bool steady,steadyWas;
-        float steadyTurn,steadyRadius,steadyHeight;
-        Vector2 steadyPlayer;
-        float steadyFeet;
-        // Whatever the walls ask for, the lens travels there: at most 14 m/s, round the traveler and never
-        // through their head. Only a cut (a teleport, leaving the car, the eye view) moves it at once.
-        void SteadyCamera(float dt,ref Vector3 eye){
-            var centre=walker.position;
-            float x=eye.x-centre.x,z=eye.z-centre.z;
-            float turn=Mathf.Atan2(z,x),radius=Mathf.Sqrt(x*x+z*z),height=eye.y-centre.y;
-            float moved=new Vector3(player.x-steadyPlayer.x,centre.y-steadyFeet,player.y-steadyPlayer.y).magnitude;
-            steadyPlayer=player;steadyFeet=centre.y;
-            if(steadyWas&&dt<.5f&&moved<1){
-                float swing=Around(turn-steadyTurn),out_=radius-steadyRadius,up=height-steadyHeight;
-                float arc=swing*Mathf.Max(radius,steadyRadius);
-                float want=Mathf.Sqrt(arc*arc+out_*out_+up*up);
-                float most=Mathf.Max(.05f,.235f*(Move10Active&&m10CamSlow>0?.5f:1)*Mathf.Max(1,dt*60)-moved);
-                if(want>most){
-                    float k=most/want;
-                    turn=steadyTurn+swing*k;radius=steadyRadius+out_*k;height=steadyHeight+up*k;
-                    eye=centre+new Vector3(Mathf.Cos(turn)*radius,height,Mathf.Sin(turn)*radius);
-                }
-            }
-            steady=true;steadyTurn=turn;steadyRadius=radius;steadyHeight=height;
-        }
         // For the sweep test: the lens stands inside a building footprint.
         internal bool LensInWall(){
+            town.NearObstacles(player,Outlook+1,slideWalls,slidePosts);
             var at=new Vector2(lens.transform.position.x,-lens.transform.position.z);
             foreach(var h in slideWalls)if(!h.low&&h.Contains(at,0,true))return true;
             return false;
@@ -235,14 +373,11 @@ namespace Amherst {
                 if(!town.Blocked(to,.2f))player=to;
             }
         }
-        // Too close with no direction free: hide the traveler rather than fill the screen
-        // with a shoulder. Then dissolve the leaves standing between the lens and the chest.
-        void FinishWalkCamera(float dt){
-            var eye=lens.transform.position;
-            var head=walker.position+Vector3.up*(1.62f*PlayerSize);
-            float gap=Vector3.Distance(eye,head);
-            slideHidden=boxedIn&&gap<(slideHidden?1.35f:1.2f);
-            if(slideHidden)walker.gameObject.SetActive(false);
+        void FinishWalkCamera(){
+            var delta=lens.transform.position-walker.position;
+            footDistance=new Vector2(delta.x,delta.z).magnitude;
+            hideNear67=(delta-Vector3.up*(1.62f*PlayerSize)).magnitude<(hideNear67?1.35f:1.2f);
+            if(hideNear67)walker.gameObject.SetActive(false);
             if(walker.gameObject.activeSelf){
                 var chest=walker.position+Vector3.up*1.15f;
                 Shader.SetGlobalVector("_AmherstLeafCut",new Vector4(chest.x,chest.y,chest.z,1));
@@ -252,12 +387,13 @@ namespace Amherst {
         internal string SlideReport(){
             var eye=lens.transform.position;
             float gap=walker?Vector3.Distance(eye,walker.position+Vector3.up*(1.62f*PlayerSize)):0;
+            town.NearObstacles(player,Outlook+1,slideWalls,slidePosts);
             return System.FormattableString.Invariant(
-                $"turn {slideTurn:F2} side {slideSide:F2} shoulder32 {shoulder32:F3} lift {slideLift:F2} range {footDistance:F2} headGap {gap:F2} hidden {(slideHidden?1:0)} player {player.x:F1},{player.y:F1} posts {slidePosts.Count} walls {slideWalls.Count}");
+                $"range {footDistance:F2} headGap {gap:F2} hidden {(hideNear67?1:0)} player {player.x:F1},{player.y:F1} posts {slidePosts.Count} walls {slideWalls.Count}");
         }
     }
     public sealed partial class Neighborhood {
-        // Footprints, trunks and posts near the walking camera, gathered once a frame.
+        // Footprints, trunks and posts for special shots and probes.
         internal void NearObstacles(Vector2 p,float reach,List<WorldData.Footprint> walls,List<Vector3> posts){
             walls.Clear();posts.Clear();
             var lo=p-Vector2.one*reach;var hi=p+Vector2.one*reach;

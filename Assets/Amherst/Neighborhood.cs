@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using System.Runtime.InteropServices;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -39,15 +40,13 @@ namespace Amherst
         Material[] fronts;
         void LoadPlaces(){
             brick=Lit(Resources.Load<Texture2D>("Brick"),.114f);
-            var windows=Lit(Texture2D.whiteTexture,.83f);
-            windows.SetFloat("_Metallic",.56f);windows.SetColor("_BaseColor",new Color(.18f,.25f,.29f));
             fronts=new[]{walls,brick,Lit(Resources.Load<Texture2D>("red_bricks_04"),.21f),
-                Lit(Resources.Load<Texture2D>("red_sandstone_wall"),.22f),Lit(Resources.Load<Texture2D>("roof_slates_03"),.3f),windows,
+                Lit(Resources.Load<Texture2D>("red_sandstone_wall"),.22f),Lit(Resources.Load<Texture2D>("roof_slates_03"),.3f),Glass18.Create(Glass18.Town),
                 Lit(Resources.Load<Texture2D>("CampusConcrete"),.127f),siding,
-                Lit(Resources.Load<Texture2D>("ApronBitumen"),.18f),Valley.NewMaterial("MarketGlassLook"),
-                Valley.NewMaterial("MarketGlassLook"),Lit(Resources.Load<Texture2D>("PlaygroundBark"),.063f),
+                Lit(Resources.Load<Texture2D>("ApronBitumen"),.18f),Glass18.Create(Glass18.Market),
+                Glass18.Create(Glass18.Classroom),Lit(Resources.Load<Texture2D>("PlaygroundBark"),.063f),
                 Lit(Resources.Load<Texture2D>("ScoredConcrete"),.13f),Lit(Resources.Load<Texture2D>("CastWarning"),.27f),
-                Valley.NewMaterial("MarketGlassLook"),
+                Glass18.Create(Glass18.House),
                 Lit(Resources.Load<Texture2D>("ChapelStone"),.16f),
                 Lit(Resources.Load<Texture2D>("roof_slates_03"),.28f),
                 Lit(Resources.Load<Texture2D>("LibraryPavers"),.22f),
@@ -81,13 +80,10 @@ namespace Amherst
                 t.filterMode=FilterMode.Trilinear;t.anisoLevel=8;
             }
             fronts[16].SetColor("_BaseColor",new Color(.55f,.50f,.56f));
-            fronts[14].SetFloat("_House",1);
-            Glass18.Add(windows,Glass18.Town);Glass18.Add(fronts[9],Glass18.Market);Glass18.Add(fronts[10],Glass18.Classroom);Glass18.Add(fronts[14],Glass18.House);
             for(int k=12;k<=13;k++){
                 var texture=fronts[k].GetTexture("_BaseMap");
                 texture.filterMode=FilterMode.Trilinear;texture.anisoLevel=8;
             }
-            fronts[10].SetFloat("_Classroom",1);
             var mulch=fronts[11].GetTexture("_BaseMap");
             mulch.wrapMode=TextureWrapMode.Repeat;mulch.filterMode=FilterMode.Trilinear;mulch.anisoLevel=8;
             fronts[4].SetColor("_BaseColor",new Color(.92f,.54f,.435f));
@@ -186,28 +182,18 @@ namespace Amherst
                     Solid8Raw(faces);
                     var buffers=DecodeSurface(faces,-3);
                     if(i==8)ReadGablesApproach(faces);
-                    ReadApproach(buffers);
+                    ReadApproach(buffers,i);
                     if(i==0&&BitConverter.ToSingle(raw,4)==705.4f)ReadEastApproach(buffers);
                     DressSiding(i,buffers);
-                    if(i==0)buffers=SplitEast(faces);
+                    if(i==0)buffers=SplitEast(buffers);
                     if(i==2)buffers=SplitPorch(buffers,firstRun);
                     TransferStones(i,buffers);
                     TransferBendFronts(i,buffers);
                     TransferBendLeaves(i,buffers);
                     TakeBendHouse(i,firstRun,raw,buffers);
                     TransferGablesGarden(i,buffers);
-                    var materials=new List<Material>();
-                    for(int j=0;j<buffers.groupCount;j++){
-                        if(buffers.groups[j].Count==0)continue;
-                        buffers.groups[materials.Count]=buffers.groups[j];
-                        materials.Add(j==14?hearthGlass:fronts[j]);
-                    }
-                    buffers.groupCount=materials.Count;
-                    var part=UploadSurface(buffers,-3);
-                    loopMeshes.Add(part);
                     string label=i==n?"Loop island":"Cherry lot "+(i+1);
-                    var house=Make(cherry.transform,label,part,materials[0]);
-                    house.GetComponent<MeshRenderer>().sharedMaterials=materials.ToArray();
+                    CherryPart(cherry.transform,label,buffers);
                 }
                 if(count!=half||stream.Position!=stream.Length)
                     throw new System.IO.InvalidDataException("Incomplete Cherry Lane packets");
@@ -223,26 +209,9 @@ namespace Amherst
         Material walls,foliage,lake;
         public void Sky(Texture sky,bool day,int weather,Vector3 sun){
             LampSky(day);
-            if(hearthGlass){
-                Glass18.Add(hearthGlass,Glass18.Cherry);
-                var old=Glass18.Old(hearthGlass);
-                old.SetTexture("_SkyLayer",sky);
-                old.SetFloat("_Grey",weather==0?0:1);
-                old.SetFloat("_Mist",weather==3?1:weather==2?.31f:0);
-                old.SetFloat("_Evening",day?0:1);
-            }
-            for(int i=9;i<=14;i++){
-                if(i>10&&i!=14)continue;
-                var old=Glass18.Old(fronts[i]);
-                old.SetTexture("_SkyLayer",sky);
-                old.SetFloat("_Grey",weather==0?0:1);
-                old.SetFloat("_Mist",weather==3?1:weather==2?.31f:0);
-                old.SetFloat("_Evening",day?0:1);
-            }
             Glass18.Tick();
         }
         int highResWood,highResLeaves;
-        readonly List<Matrix4x4>[] closeTrees=new List<Matrix4x4>[18];
         readonly Dictionary<Vector2Int,byte[]> crowns=new Dictionary<Vector2Int,byte[]>();
         void LoadCrowns(){
             var file=Resources.Load<TextAsset>("Crowns");
@@ -410,24 +379,16 @@ namespace Amherst
                 var distant=Canopy.Grow(i,true);
                 Destroy(models[6+i]);models[6+i]=distant.wood;
                 models[highResLeaves+18+i]=distant.leaves;
-                visible[6+i]=visible[highResLeaves+18+i]=new List<Matrix4x4>();
                 var far=Canopy.Grow(i,true,true);
                 models[highResLeaves+36+i]=far.wood;models[highResLeaves+54+i]=far.leaves;
-                visible[highResLeaves+36+i]=visible[highResLeaves+54+i]=new List<Matrix4x4>();
-                closeTrees[i]=new List<Matrix4x4>();
-                visible[highResWood+i]=visible[highResLeaves+i]=closeTrees[i];
             }
             brushStart=models.Count;
-            for(int i=0;i<3;i++){
-                models.Add(Brush(i));visible[brushStart+i]=new List<Matrix4x4>();
-            }
+            for(int i=0;i<3;i++)models.Add(Brush(i));
             frondStart=models.Count;
             fronds=new Material(foliage);
             fronds.SetTexture("_BaseMap",Resources.Load<Texture2D>("Fronds"));
             fronds.SetFloat("_Cutoff",.38f);
-            for(int i=0;i<6;i++){
-                models.Add(FrondGroup(i));visible[frondStart+i]=new List<Matrix4x4>();
-            }
+            for(int i=0;i<6;i++)models.Add(FrondGroup(i));
             LoadTrimmed();
             LoadFlora13();
             localBoxes=new Bounds[models.Count];
@@ -452,34 +413,46 @@ namespace Amherst
             public int[] order;
             public List<int>[] groups;
             public int groupCount,vertexCount;
+            public bool mappedUV; // UV0 charts, even if compaction leaves a single material.
             public int cut;   // points of triangles taken out of the groups (lamp posts), so no longer drawn
             public List<Vector3> walks;
         }
         // The world-to-Unity Z reflection changes winding from 012 to 021.
         static int FlipIndex(int first,int v)=>v==first?first:v==first+1?first+2:first+1;
+        // Positions and attributes are separate planes of float triples. The second
+        // plane is either face colour or (material,u,v). Only surveyed sites settle.
+        static SurfaceBuffers SurfaceCorners(ReadOnlySpan<float> f,bool textured,bool grouped=false,MeshStaging staging=null){
+            int n=f.Length/6;
+            var vertices=staging?.positions??new Vector3[n];
+            var uv=staging?.uv??new Vector2[n];
+            var order=grouped?null:new int[n];
+            for(int i=0;i<n;i+=3){
+                var swatch=Vector2.zero;
+                if(!textured){
+                    int a=(n+i)*3;
+                    int color=Component((f[a]+f[a+3]+f[a+6])/3)+32*Component((f[a+1]+f[a+4]+f[a+7])/3)+1024*Component((f[a+2]+f[a+5]+f[a+8])/3);
+                    swatch=new Vector2(((color&255)+.5f)/256,((color>>8)+.5f)/128);
+                }
+                for(int j=i;j<i+3;j++){
+                    vertices[j]=new Vector3(f[j*3],f[j*3+1],-f[j*3+2]);
+                    int k=3*(n+j);
+                    uv[j]=textured?new Vector2(f[k+1],f[k+2]):swatch;
+                }
+                if(!grouped){order[i]=i;order[i+1]=i+2;order[i+2]=i+1;}
+            }
+            return new SurfaceBuffers{vertices=vertices,uv=uv,vertexCount=n,order=order,mappedUV=textured};
+        }
         internal static SurfaceBuffers DecodeSurface(byte[] raw,int id)=>DecodeSurface(raw,id,raw.Length,null);
         internal static SurfaceBuffers DecodeSurface(byte[] raw,int id,int bytes,MeshStaging staging,Action<Vector3[],int> shape=null){
             if(bytes%72!=0||bytes>raw.Length)throw new System.IO.InvalidDataException("Incomplete surface triangle");
             // Slice to the actual payload. A previous, larger tile may still
             // occupy the rest of these arrays. Walk surfaces outlive the loan.
-            var f=System.Runtime.InteropServices.MemoryMarshal.Cast<byte,float>(raw.AsSpan(0,bytes));
-            int n=bytes/24;
-            var vertices=staging?.positions??new Vector3[n];
-            var uv=staging?.uv??new Vector2[n];
+            var f=MemoryMarshal.Cast<byte,float>(raw.AsSpan(0,bytes));
             bool grouped=id==-4||id==-3||(id>=40&&id<=43);
-            var order=grouped?null:new int[n];
-            for(int i=0;i<n;i+=3){
-                int a=(n+i)*3;
-                int color=Component((f[a]+f[a+3]+f[a+6])/3)+32*Component((f[a+1]+f[a+4]+f[a+7])/3)+1024*Component((f[a+2]+f[a+5]+f[a+8])/3);
-                var swatch=new Vector2(((color&255)+.5f)/256,((color>>8)+.5f)/128);
-                for(int j=i;j<i+3;j++){
-                    vertices[j]=new Vector3(f[j*3],f[j*3+1],-f[j*3+2]);
-                    uv[j]=swatch;
-                }
-                if(!grouped){order[i]=i;order[i+1]=i+2;order[i+2]=i+1;}
-            }
+            var result=SurfaceCorners(f,false,grouped,staging);
+            int n=result.vertexCount;
+            var vertices=result.vertices;var uv=result.uv;var order=result.order;
             Site13.Settle(vertices,n);shape?.Invoke(vertices,n);
-            var result=new SurfaceBuffers{vertices=vertices,uv=uv,vertexCount=n};
             if(id==-3)result.normals=staging?.normals??new Vector3[n];
             if(grouped){
                 // The encoder reserves saturated RGB markers for masonry, slate and windows.
@@ -530,6 +503,7 @@ namespace Amherst
                     }
                 }
                 result.groupCount=last+1;result.groups=layers;
+                result.mappedUV=last>0; // Slot zero samples the colour palette.
             }else if(id>=24&&id<40){
                 // Split painted trim from cladding without duplicating vertices.
                 var flat=new List<int>();var textured=new List<int>();var glass=new List<int>();
@@ -556,9 +530,11 @@ namespace Amherst
                         }
                     }
                 }
+                result.order=null;
                 result.groupCount=glass.Count==0?2:3;
+                result.mappedUV=textured.Count>0||glass.Count>0;
                 result.groups=glass.Count==0?new[]{flat,textured}:new[]{flat,textured,glass};
-            }else result.order=order;
+            }
             return result;
         }
         // Sparse source slots are material IDs. Only publish slots with triangles to Surface Cache.
@@ -581,7 +557,7 @@ namespace Amherst
         static Mesh ToMesh(byte[] raw,int id=-1)=>UploadSurface(DecodeSurface(raw,id),id);
         static Mesh UploadSurface(SurfaceBuffers buffers,int id,int[] slots=null){
             var vertices=buffers.vertices;var uv=buffers.uv;int n=buffers.vertexCount;
-            var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,indexFormat=n>65535?IndexFormat.UInt32:IndexFormat.UInt16};
+            var mesh=TownMesh(n);
             mesh.SetVertices(vertices,0,n);
             if(buffers.groups!=null){
                 mesh.subMeshCount=slots?.Length??buffers.groupCount;
@@ -602,7 +578,9 @@ namespace Amherst
                 for(int j=0;j<n;j++)normals[j]=dirs[(vertices[j],uv[j])].normalized;
                 mesh.normals=normals;
             }
-            mesh.RecalculateBounds();mesh.UploadMeshData(true);
+            mesh.RecalculateBounds();
+            if(buffers.mappedUV)mesh.SetMipMetrics();
+            mesh.UploadMeshData(true);
             return mesh;
         }
         static GameObject Make(Transform parent,string title,Mesh mesh,Material mat){
@@ -626,6 +604,7 @@ namespace Amherst
                     triangles=new[]{0,1,2,0,2,3}
                 };
                 mesh.RecalculateNormals();mesh.RecalculateTangents();mesh.RecalculateBounds();
+                mesh.SetMipMetrics();
                 labels[title]=mesh;
             }
             var sign=Make(parent,title,mesh,extra?extraEnamel:enamel);
@@ -734,44 +713,45 @@ namespace Amherst
             }else if(c.b>c.r*1.7f&&!(swim21Pass&&Swim21Pondside(p)))return true;
             return Footprints50(p,margin,false);
         }
+        static readonly int RainSmoothness=Shader.PropertyToID("_Smoothness");
+        static readonly int RainColor=Shader.PropertyToID("_BaseColor");
         float damp=-1;
         public void Rain(float wet){
             // Lit samples its normal through the base map transform. Scroll even in dry weather. Water18.cs moves by itself.
             float time=Time.time;
             if(!Water18Frame(wet))lake.SetTextureOffset("_BaseMap",new Vector2(.009f,.027f)*time);
+            if(conteWood!=null&&Mathf.Abs(conteSky-(1-Valley.Night))>.015f)ConteDaylight();
             MoveCascade(time);
             if(wet==damp)return;
             lake.SetFloat("_BumpScale",Mathf.Lerp(.15f,.38f,wet));
             damp=wet;
             WetGround(wet);
             if(slope!=null){
-                slope.SetColor("_BaseColor",Color.Lerp(Color.white,new Color(.66f,.70f,.74f),wet));
-                slope.SetFloat("_Smoothness",.08f+wet*.18f);
-                bendSlope.SetColor("_BaseColor",slope.GetColor("_BaseColor"));
-                bendSlope.SetFloat("_Smoothness",.08f+wet*.18f);
+                slope.SetColor(RainColor,groundWet);
+                slope.SetFloat(RainSmoothness,.08f+wet*.18f);
+                bendSlope.SetColor(RainColor,slope.GetColor(RainColor));
+                bendSlope.SetFloat(RainSmoothness,.08f+wet*.18f);
             }
             FieldsWet(wet);
-            asphaltWork.SetFloat("_Smoothness",.275f+.412f*wet);
-            if(boards!=null)boards.SetFloat("_Smoothness",.175f+.345f*wet);
-            stripeFinish.SetFloat("_Smoothness",.31f+wet*.32f);
-            fronts[29].SetFloat("_Smoothness",.21f+.41f*wet);
-            fronts[29].SetColor("_BaseColor",Color.Lerp(Color.white,new Color(.66f,.67f,.69f),wet));
-            fronts[22].SetFloat("_Smoothness",.17f+wet*.43f);
-            fronts[22].SetColor("_BaseColor",Color.Lerp(Color.white,new Color(.51f,.56f,.6f),wet));
-            fronts[19].SetFloat("_Smoothness",.17f+wet*.35f);
-            fronts[19].SetColor("_BaseColor",Color.Lerp(Color.white,new Color(.56f,.59f,.64f),wet));
-            fronts[17].SetFloat("_Smoothness",.22f+.39f*wet);
-            fronts[17].SetColor("_BaseColor",Color.Lerp(Color.white,new Color(.61f,.65f,.72f),wet));
-            fronts[30].SetFloat("_Smoothness",.20f+.43f*wet);
-            fronts[8].SetFloat("_Smoothness",.18f+.43f*wet);
-            for(int k=12;k<=13;k++){
-                fronts[k].SetFloat("_Smoothness",(k==12?.13f:.27f)+wet*.32f);
-                fronts[k].SetColor("_BaseColor",Color.Lerp(Color.white,new Color(.58f,.62f,.67f),wet));
+            asphaltWork.SetFloat(RainSmoothness,.275f+.412f*wet);
+            if(boards!=null)boards.SetFloat(RainSmoothness,.175f+.345f*wet);
+            stripeFinish.SetFloat(RainSmoothness,.31f+wet*.32f);
+
+            // Limit wet reflections to keep details in the shop windows from speckling.
+            void Walk(int slot,float smooth,Color? tint=null){
+                var mat=fronts[slot];
+                mat.SetFloat(RainSmoothness,wet>0?Mathf.Min(.7f,smooth+.16f*wet):smooth);
+                if(tint.HasValue)mat.SetColor(RainColor,Color.Lerp(Color.white,tint.Value,wet));
             }
-            // Walks and hand-built paving go glossier still.
-            if(wet>0)foreach(int k in new[]{8,12,13,17,19,22,29,30})
-                fronts[k].SetFloat("_Smoothness",Mathf.Min(.82f,fronts[k].GetFloat("_Smoothness")+.16f*wet));
-            RainWalks(wet);
+            Walk(29,.21f+.41f*wet,new Color(.66f,.67f,.69f));
+            Walk(22,.17f+wet*.43f,new Color(.51f,.56f,.6f));
+            Walk(19,.17f+wet*.35f,new Color(.56f,.59f,.64f));
+            Walk(17,.22f+.39f*wet,new Color(.61f,.65f,.72f));
+            Walk(30,.20f+.43f*wet);
+            Walk(8,.18f+.43f*wet);
+            var concrete=new Color(.58f,.62f,.67f);
+            Walk(12,.13f+wet*.32f,concrete);
+            Walk(13,.27f+wet*.32f,concrete);
         }
         // Same footprint as pleasant-fronts.py. Surveyed plantings already
         // live in the streamed tile. Only suppress the extra random grove.
@@ -1259,16 +1239,33 @@ namespace Amherst
                 Flora13Add(tree,m,level,dx,dz,range,kept,n);
             }else if(tree.brushRange>0){
                 m.m11*=Mathf.Clamp01((tree.brushRange-Mathf.Sqrt(d))/49);
-                visible[id>=18?frondStart+id-18:brushStart+id%3].Add(m);
+                GroveModel(id>=18?frondStart+id-18:brushStart+id%3,id>=18?fronds:foliage,m,ShadowCastingMode.On);
             }else if(tree.trim!=0){
                 int slot=trimStart+6*(tree.trim-1)+(level<tree.close2?0:level<tree.middle2?2:4);
-                visible[slot].Add(m);
+#if AMHERST_TESTS
+                if(recordGrove21){visible[slot].Add(m);return;}
+#endif
+                buffer[0]=m;RenderTrimmed(slot,1);
             }else{
                 if(level<tree.middle2)AddCaster(id,m,dx,dz,range);
                 if(!Inside(canopyPlanes,m.m03,m.m13,m.m23))return;
-                if(level<tree.close2)closeTrees[id].Add(m);
-                else visible[level<tree.middle2?6+id:highResLeaves+36+id].Add(m);
+                int wood=level<tree.close2?highResWood:level<tree.middle2?6:highResLeaves+36;
+                int leaves=level<tree.close2?highResLeaves:level<tree.middle2?highResLeaves+18:highResLeaves+54;
+                GroveModel(wood+id,bark,m,ShadowCastingMode.Off);
+                GroveModel(leaves+id,foliage,m,ShadowCastingMode.Off);
             }
+        }
+        // GroveOne already has the job's final pose, including the overlap with the distant forest.
+        Shown18 groveShown;
+        void GroveModel(int model,Material material,in Matrix4x4 pose,ShadowCastingMode shadows){
+#if AMHERST_TESTS
+            if(recordGrove21){
+                if(!visible.TryGetValue(model,out var list))visible.Add(model,list=new());
+                list.Add(pose);return;
+            }
+#endif
+            if(!groveShown)groveShown=Shown18.New("Grove",transform);
+            groveShown.Put(models[model],material,pose,0,shadows);
         }
         public Matrix4x4 Contact;
         internal bool testHideTrees,testHideDistance;
@@ -1284,7 +1281,7 @@ namespace Amherst
             if(!jobs21&&!testHideTrees&&!testHideDistance)DrawForest(cam.transform.position);
 #endif
             DrawNorth(cam.transform.position);
-            foreach(var batch in visible.Values)batch.Clear();Load13.Next(Load13.DrawForest,ref t21);
+            Load13.Next(Load13.DrawForest,ref t21);
             var eye=cam.transform.position;
             FortReflection(eye);
             WaterUpdate(cam);
@@ -1324,21 +1321,6 @@ namespace Amherst
             WetDraw(cam);Load13.Next(Load13.DrawHomeLight,ref t21);
             LitMesh.Admit(cam.transform.position);Load13.Next(Load13.DrawBounce,ref t21);
             Flora13Draw();Load13.Next(Load13.DrawTrees,ref t21);
-            foreach(var batch in visible){
-                int start=0;
-                while(start<batch.Value.Count){
-                    int count=Mathf.Min(buffer.Length,batch.Value.Count-start);
-                    batch.Value.CopyTo(start,buffer,0,count);
-                    if(batch.Key>=trimStart){RenderTrimmed(batch.Key,count);start+=count;continue;}
-                    bool horizonTree=batch.Key>=highResLeaves+36&&batch.Key<brushStart;
-                    bool trunk=(horizonTree&&batch.Key<highResLeaves+54)||(batch.Key>=6&&batch.Key<24)||(batch.Key>=highResWood&&batch.Key<highResLeaves);
-                    bool canopy=(batch.Key>=6&&batch.Key<24)||(batch.Key>=highResWood&&batch.Key<brushStart);
-                    // Only trees, brush and fronds are left in these lists.
-                    var args=new RenderParams(trunk?bark:batch.Key>=frondStart?fronds:foliage){shadowCastingMode=canopy?ShadowCastingMode.Off:ShadowCastingMode.On,receiveShadows=true};
-                    Graphics.RenderMeshInstanced(args,models[batch.Key],0,buffer,count);
-                    start+=count;
-                }
-            }
             Forest21Take();
             Load13.End(Load13.DrawBatches,t21);
             Patches21Start(eye);
@@ -1361,6 +1343,8 @@ namespace Amherst
             Destroy(sashGlass);Destroy(asphaltWork);
             ReleaseRoads();ReleaseHorizon();ReleaseHomes();foreach(var mesh in silhouette)Destroy(mesh);
             foreach(var block in ridgeBlocks)Destroy(block.Value);
+            Destroy(roadsidePlants);
+            if(groveShown)Destroy(groveShown.gameObject);
             foreach(var scatter in wild)if(scatter!=null){Destroy(scatter.mat);Destroy(scatter.mesh);}
             building49?.Release();foreach(var b in active.Values)b.Release();
             foreach(var m in models)Destroy(m);

@@ -203,7 +203,9 @@ namespace Amherst
             var spot=Crash8At(20,0);
             var end=new WaitForEndOfFrame();
             Time.captureFramerate=60;
-            bool all=true;
+            static bool At53(float t,float x)=>Mathf.Abs(Boarding52.Sweep53(t)-x)<1e-6f&&Mathf.Abs(Boarding52.Sweep53(1-t)-(1-x))<1e-6f;
+            bool all=At53(-1,0)&&At53(.09f,.0225f/.82f)&&At53(.18f,.09f/.82f)&&At53(.295f,.25f);
+            if(!all)Debug.LogError("board52 PROBE FAIL door sweep");
             foreach(int id in new[]{Cars18.Sedan,Cars18.Muscle,Cars18.Van,-2})
             foreach(int side in new[]{-1,1})
             foreach(bool running in new[]{false,true}){

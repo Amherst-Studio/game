@@ -89,6 +89,7 @@ namespace Amherst {
                 if(take==null)continue;
                 ids.RemoveRange(keep,ids.Count-keep);
                 dst.groups[dst.groupCount++]=take;
+                if(i!=0)dst.mappedUV=true;
                 selected+=take.Count;
                 materials.Add(i==14?hearthGlass:fronts[i]);
             }

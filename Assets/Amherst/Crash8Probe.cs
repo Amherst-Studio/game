@@ -10,7 +10,7 @@ using static Amherst.WorldData;
 
 namespace Amherst
 {
-    // -crashProbe: scripted crashes on a long straight road, driven through the
+    // -amherstTest -crashProbe [-crashOnly wall,corner,tree]: scripted crashes on a straight road, driven through the
     // real Motor() at 10 ms steps, with numbers and PASS or FAIL lines.
     public sealed partial class Homecoming
     {
@@ -23,6 +23,8 @@ namespace Amherst
         readonly List<GameObject> crash8Props=new List<GameObject>();
         readonly List<Collider> crash8Walls=new List<Collider>();
         int crash8Passes,crash8Fails;
+        long crash8StepTicks,crash8StepWorst;int crash8StepCount;
+        long crash8FrameTicks,crash8FrameWorst;int crash8FrameCount;
 
         static string Crash8F(float v)=>v.ToString("0.###",CultureInfo.InvariantCulture);
         GameObject Crash8Box(Vector3 centre,Quaternion turn,Vector3 size,bool wall=true){
@@ -101,6 +103,7 @@ namespace Amherst
             return .5f*b.mass*b.linearVelocity.sqrMagnitude+.5f*Vector3.Dot(local,Vector3.Scale(b.inertiaTensor,local))+b.mass*9.81f*b.worldCenterOfMass.y;
         }
         float Crash8Depth(){
+            if(crash8Walls.Count==0)return 0;
             float deepest=0;
             var mine=chassis.GetComponentsInChildren<Collider>();
             foreach(var a in mine){
@@ -206,7 +209,9 @@ namespace Amherst
             UnityEngine.Debug.Log($"CRASHPROBE road from {crash8Origin} along {crash8Along} bend {Crash8F(crash8Bend)} m");
             yield return Crash8Handling(folder);
             var only=Crash8Argument("-crashOnly");
-            bool Want(string key)=>only==null||only==key;
+            // Consume each requested case in suite order and report any unrecognized names.
+            var pending=only==null?null:new HashSet<string>(only.Split(','));
+            bool Want(string key)=>pending==null||pending.Remove(key);
 
             float[] speeds={8,15,30,45};
             if(Want("wall"))foreach(float v in speeds){
@@ -340,8 +345,9 @@ namespace Amherst
             }
             if(Want("house"))yield return Crash8Houses();
             if(Want("map"))yield return Crash8Rules();
-            if(Want("traffic"))yield return Crash8TrafficRuns();
-            else if(only=="flow")yield return Crash8Flow();
+            bool traffic=Want("traffic"),flow=Want("flow");
+            if(traffic)yield return Crash8TrafficRuns();
+            if(traffic||flow)yield return Crash8Flow();
             if(Want("repair")){
                 Crash8Clear();
                 var run=new Crash8Run{name="damage and repair"};
@@ -378,6 +384,7 @@ namespace Amherst
                 SelectVehicle(was);Recover();
             }
             if(Want("shots"))yield return Crash8Pictures(folder);
+            if(pending?.Count>0)throw new ArgumentException("Unknown -crashOnly: "+string.Join(",",pending));
             double tick=1000d/Stopwatch.Frequency;
             UnityEngine.Debug.Log($"CRASHPROBE cost: step average {Crash8F((float)(crash8StepTicks*tick/Math.Max(1,crash8StepCount)))} ms worst {Crash8F((float)(crash8StepWorst*tick))} ms over {crash8StepCount}; frame average {Crash8F((float)(crash8FrameTicks*tick/Math.Max(1,crash8FrameCount)))} ms worst {Crash8F((float)(crash8FrameWorst*tick))} ms over {crash8FrameCount}; dent worst {Crash8F((float)crash8DentWorst)} ms");
             UnityEngine.Debug.Log($"CRASHPROBE DONE: {crash8Passes} passed, {crash8Fails} failed");
@@ -389,11 +396,6 @@ namespace Amherst
         }
         // Normal driving.
         IEnumerator Crash8Handling(string folder){
-            if(crash8Along==default){
-                Valley.TrafficCap=0;crash8NoParked=true;
-                if(!ProbeRoad())yield break;
-                Crash8Straight();
-            }
             Crash8Start(20,0,0,0);
             for(int i=0;i<150;i++){Crash8Motor(0,0,false);if(!motoring)Engage();}
             float t=0,to60=-1,top=0;var from=chassis.position;
@@ -532,7 +534,6 @@ namespace Amherst
                 Crash8Log(run);
                 Crash8CarsClear();
             }
-            yield return Crash8Flow();
         }
 
         // Real lane traffic: hit cars in it, then watch for jams for a minute.

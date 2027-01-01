@@ -42,6 +42,7 @@ namespace Amherst
 
         public sealed class CellData{
             internal CellData previous;
+            internal Mesh uncut;         // identifies the uncut landmark raster on a porch rebuild
             public readonly List<Placed> placed=new List<Placed>(64);
             public bool floors;          // built knowing where the porch floors and steps are
             public byte[] solid;          // baked geometry between .35 and 2.2 m above ground, half metre grid
@@ -71,7 +72,7 @@ namespace Amherst
         Texture2D atlas;
         IEnumerator<bool> job;
         Vector3[] points=new Vector3[1024];
-        int[] order=new int[1024];
+        int[] order=Array.Empty<int>();
         public int scanned,unscanned;
         Vector2Int jobKey;
         readonly Stopwatch watch=new Stopwatch();
@@ -197,18 +198,71 @@ namespace Amherst
                 half[i]=new Vector2(Mathf.Max(box.max.x,-box.min.x),Mathf.Max(box.max.z,-box.min.z));
                 int type=field.Register(near,far,KerbsideKit.Info[i].reach,madeNear,madeFar);
                 if(own)field.Own(type,own);
+                if(kind==Kind.Planter&&own&&!madeNear&&!madeFar)field.NearDetail(type,PlanterFlowers);
             }
+        }
+        // The imported trough already has a tall centre plant. Fill its two low ends without
+        // reading the trough mesh, changing its clearance or adding another street placement.
+        Mesh[] flowers;
+        Material flowerMaterial;
+        bool triedFlowers;
+        (Mesh,Material) PlanterFlowers(Vector2 p){
+            if(!Urban(p))return default;
+            if(!triedFlowers){
+                triedFlowers=true;
+                try{MakeFlowers();}
+                catch(Exception error){
+                    ReleaseFlowers();
+                    UnityEngine.Debug.LogWarning("Street planter detail unavailable: "+error.Message);
+                }
+            }
+            if(flowers==null)return default;
+            return (flowers[(int)(Valley.Hash01(p.x,p.y,731)*flowers.Length)],flowerMaterial);
+        }
+        void ReleaseFlowers(){
+            if(flowers!=null)foreach(var mesh in flowers)if(mesh)UnityEngine.Object.Destroy(mesh);
+            flowers=null;flowerMaterial=null; // The shared material and original plants belong to Resources.
+        }
+        void MakeFlowers(){
+            flowerMaterial=Resources.Load<Material>("Props29/CornStalks/CornStalks");
+            if(!flowerMaterial)return;
+            var mums=new Mesh[3];
+            for(int i=0;i<mums.Length;i++){
+                Autumn21Mesh.Levels(Autumn21Mesh.MumBase+i,out _,out var plant);
+                if(!plant||!plant.isReadable||plant.subMeshCount!=1||plant.GetIndexCount(0)>159*3)return;
+                mums[i]=plant;
+            }
+            // Opaque earth swatch in the shared foliage atlas. Bury the flowerpots just under the rim.
+            var uv=new Vector2(32f/2048,224f/2048);
+            var tangent=new Vector4(1,0,0,-1);
+            var soil=new Mesh();
+            try{
+                soil.vertices=new[]{new Vector3(-.56f,.40f,-.10f),new Vector3(-.56f,.40f,.22f),
+                                    new Vector3(.56f,.40f,.22f),new Vector3(.56f,.40f,-.10f)};
+                soil.normals=new[]{Vector3.up,Vector3.up,Vector3.up,Vector3.up};
+                soil.tangents=new[]{tangent,tangent,tangent,tangent};
+                soil.uv=new[]{uv,uv,uv,uv};
+                soil.triangles=new[]{0,1,2,0,2,3};
+                var parts=new[]{
+                    new CombineInstance{mesh=soil,transform=Matrix4x4.identity},
+                    new CombineInstance{transform=Matrix4x4.TRS(new Vector3(-.402f,.25f,.06f),Quaternion.identity,Vector3.one*.74f)},
+                    new CombineInstance{transform=Matrix4x4.TRS(new Vector3(.402f,.25f,.06f),Quaternion.Euler(0,180,0),Vector3.one*.74f)}
+                };
+                flowers=new Mesh[mums.Length];
+                for(int i=0;i<flowers.Length;i++){
+                    parts[1].mesh=mums[i];parts[2].mesh=mums[(i+1)%mums.Length];
+                    var mesh=flowers[i]=new Mesh{name="Street flowers "+i,vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
+                    mesh.CombineMeshes(parts,true,true);
+                    mesh.UploadMeshData(true);
+                }
+            }finally{UnityEngine.Object.Destroy(soil);}
         }
         public void Attach(Vector2Int key)=>resident.Add(key);
         // Streaming: cells ahead of travel come first, a cell that is already
         // close enough to be seen gets a larger slice, and a rebuild keeps the old props on screen until it is done.
         PropField.Bucket spare13;
         bool urgent13;
-        static float Gap13(Vector2Int k,Vector2 p){
-            var d=p-WorldData.Origin(k)-Vector2.one*72;
-            float x=Mathf.Max(0,Mathf.Abs(d.x)-72),y=Mathf.Max(0,Mathf.Abs(d.y)-72);
-            return Mathf.Sqrt(x*x+y*y);
-        }
+        static float Gap13(Vector2Int k,Vector2 p)=>Mathf.Sqrt(Neighborhood.Gap2(k,p));
         public void Retire(Vector2Int key){
             resident.Remove(key);field.Drop(key);
             if(cells.TryGetValue(key,out var cell)){
@@ -220,6 +274,7 @@ namespace Amherst
             if(current==this)current=null;
             job?.Dispose();job=null;
             field.Destroy();
+            ReleaseFlowers();
             if(field.material!=null)UnityEngine.Object.Destroy(field.material);
             if(atlas!=null)UnityEngine.Object.Destroy(atlas);
         }
@@ -304,60 +359,65 @@ namespace Amherst
             }
             var record=new CellData{previous=spare13!=null?old:null};
             cells[k]=record;
-            // ---- baked landmark geometry, read back without stalling the frame
-            var mesh=town.KerbsideDetails(k);
-            if(game.CpuKerbs22)mesh=null; // No graphics readback on the routine server.
-            if(mesh!=null&&mesh.vertexCount>0){
-                GraphicsBuffer vertexBuffer=null,indexBuffer=null;
-                try{
-                    int vertexCount=mesh.vertexCount;
-                    bool wide=mesh.indexFormat==IndexFormat.UInt32;
-                    vertexBuffer=mesh.GetVertexBuffer(0);
-                    indexBuffer=mesh.GetIndexBuffer();
-                    int indexCount=indexBuffer.count;
-                    bool have=false;
-                    // A cell that was given up may still be reading points and order (Faces21).
-                    while(faces21!=null&&!faces21.IsCompleted)yield return true;
-                    var first=AsyncGPUReadback.Request(vertexBuffer);
-                    for(int i=0;i<90&&!first.done;i++)yield return true;
-                    if(first.done&&!first.hasError){
-                        var data0=first.GetData<Vector3>();
-                        if(data0.Length>=vertexCount){
-                            if(points.Length<vertexCount)points=new Vector3[vertexCount*5/4];
-                            NativeArray<Vector3>.Copy(data0,0,points,0,vertexCount);
-                            have=true;
+            var mesh=game.CpuKerbs22?null:town.KerbsideDetails(k);
+            if(mesh!=null&&Burst21.On&&ReferenceEquals(record.previous?.uncut,mesh)&&
+               Rooms19Host.Live?.Cut==null&&Rooms19Host.Live?.Fading!=true){
+                // Only the porch changed. The finished grid is read-only until the cell retires.
+                record.solid=old.solid;
+                record.uncut=mesh;
+            }else if(mesh!=null&&mesh.vertexCount>0){
+                // A retired cell's worker may still own the scratch arrays.
+                while(faces21!=null&&!faces21.IsCompleted)yield return true;
+                int n=mesh.vertexCount,count=n;
+                using(var buffer=mesh.GetVertexBuffer(0)){
+                    var read=AsyncGPUReadback.Request(buffer);
+                    for(int i=0;i<90&&!read.done;i++)yield return true;
+                    var raw=read.done&&!read.hasError?read.GetData<Vector3>():default;
+                    if(!raw.IsCreated||raw.Length<n)count=0;
+                    else{
+                        if(points.Length<n)points=new Vector3[n*5/4];
+                        NativeArray<Vector3>.Copy(raw,0,points,0,n);
+                    }
+                }
+                // BlockUpload.Collect puts private corners in draw order. Only Rooms19Cut
+                // folds the live indices. Recheck after waiting, and keep the scalar probe independent.
+                bool worker=Burst21.On;
+                bool indexed=!worker||Rooms19Host.Live?.Cut!=null||Rooms19Host.Live?.Fading==true;
+                if(count>0&&indexed){
+                    using var buffer=mesh.GetIndexBuffer();
+                    var read=AsyncGPUReadback.Request(buffer);
+                    for(int i=0;i<90&&!read.done;i++)yield return true;
+                    if(!read.done||read.hasError)count=0;
+                    else{
+                        count=buffer.count;
+                        if(order.Length<count)order=new int[count*5/4+2];
+                        if(mesh.indexFormat==IndexFormat.UInt32){
+                            NativeArray<int>.Copy(read.GetData<int>(),0,order,0,count);
+                        }else{
+                            var raw=read.GetData<ushort>();
+                            count=Mathf.Min(count,raw.Length);
+                            for(int i=0;i<count;i++)order[i]=raw[i];
                         }
                     }
-                    var second=AsyncGPUReadback.Request(indexBuffer);
-                    for(int i=0;i<90&&!second.done;i++)yield return true;
-                    if(have&&second.done&&!second.hasError){
-                        if(order.Length<indexCount)order=new int[indexCount*5/4+2];
-                        if(wide){
-                            var raw=second.GetData<int>();
-                            NativeArray<int>.Copy(raw,0,order,0,indexCount);
-                        }else{
-                            var raw=second.GetData<ushort>();
-                            indexCount=Mathf.Min(indexCount,raw.Length);
-                            for(int i=0;i<indexCount;i++)order[i]=raw[i];
-                        }
-                        if(!town.Resident(k))yield break;
-                        record.solid=new byte[Grid*Grid];
-                        stage=1;triangles+=indexCount/3;
-                        var from=WorldData.Origin(k);
-                        if(Burst21.On){
-                            faces21=Faces21(record.solid,from,points,order,indexCount,vertexCount);
-                            while(!faces21.IsCompleted)yield return true;
-                            faces21.GetAwaiter().GetResult();
-                        }else for(int i=0;i+2<indexCount;i+=3){
-                            int ia=order[i],ib=order[i+1],ic=order[i+2];
-                            if(ia>=vertexCount||ib>=vertexCount||ic>=vertexCount)continue;
-                            if((i%300)==0)yield return false;
-                            Face(record.solid,from,points[ia],points[ib],points[ic]);
-                        }
-                        scanned++;
-                    }else unscanned++;
-                }finally{
-                    vertexBuffer?.Dispose();indexBuffer?.Dispose();
+                }
+                if(count==0)unscanned++;
+                else{
+                    if(!town.Resident(k))yield break;
+                    record.solid=new byte[Grid*Grid];
+                    stage=1;triangles+=count/3;
+                    var from=WorldData.Origin(k);
+                    if(worker){
+                        faces21=Faces21(record.solid,from,points,indexed?order:null,count,n);
+                        while(!faces21.IsCompleted)yield return true;
+                        faces21.GetAwaiter().GetResult();
+                        if(!indexed)record.uncut=mesh;
+                    }else for(int i=0;i+2<count;i+=3){
+                        int ia=order[i],ib=order[i+1],ic=order[i+2];
+                        if(ia>=n||ib>=n||ic>=n)continue;
+                        if(i%300==0)yield return false;
+                        Face(record.solid,from,points[ia],points[ib],points[ic]);
+                    }
+                    scanned++;
                 }
             }
             // ---- context
@@ -386,6 +446,17 @@ namespace Amherst
                         PlaceFixture(fixture);
                         yield return false;
                     }
+                }
+                // Inferred cafe seating on the plaza after the mapped fixtures.
+                // Keep the two-metre gap and all normal street placement tests.
+                if(k.x==-3&&k.y==10){
+                    var facing=new Vector2(-.17364818f,-.98480775f);
+                    void Table(float east,float south){
+                        var p=new Vector2(east,south);
+                        if(town.Paving(p)==2)Place(Kind.CafeSet,p,facing,true);
+                    }
+                    Table(-333.75f,1544.35f);
+                    Table(-329.95f,1543.75f);
                 }
                 foreach(int id in tile.roadIds){
                     var road=data.roads[id];
@@ -424,6 +495,10 @@ namespace Amherst
         // height of the ground is worked out from many managed tables; the readers of the town ask it from theirs as well.
         Task faces21;
         Task Faces21(byte[] grid,Vector2 from,Vector3[] at,int[] list,int indices,int vertices)=>Task.Run(()=>{
+            if(list==null){
+                for(int i=0;i+2<vertices;i+=3)Face(grid,from,at[i],at[i+1],at[i+2]);
+                return;
+            }
             for(int i=0;i+2<indices;i+=3){
                 int ia=list[i],ib=list[i+1],ic=list[i+2];
                 if(ia<vertices&&ib<vertices&&ic<vertices)Face(grid,from,at[ia],at[ib],at[ic]);

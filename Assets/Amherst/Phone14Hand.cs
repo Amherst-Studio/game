@@ -37,8 +37,8 @@ namespace Amherst
                 p[v+k]=new Vector3(i*(w-e),j*(h-e),-d-.0004f);n[v+k]=Vector3.back;uv[v+k]=new Vector2(i*.5f+.5f,j*.5f+.5f);
             }
             slabMesh14.vertices=p;slabMesh14.normals=n;slabMesh14.uv=uv;slabMesh14.subMeshCount=2;
-            slabMesh14.SetTriangles(body,0);slabMesh14.SetTriangles(new[]{v,v+2,v+1,v,v+3,v+2},1);
-            slabMesh14.RecalculateTangents();slabMesh14.RecalculateBounds();
+            slabMesh14.SetTriangles(body,0,false);slabMesh14.SetTriangles(new[]{v,v+2,v+1,v,v+3,v+2},1);
+            slabMesh14.RecalculateTangents();
             var go=new GameObject("Phone in hand");
             go.AddComponent<MeshFilter>().sharedMesh=slabMesh14;
             go.AddComponent<MeshRenderer>().Unbounced().sharedMaterials=new[]{slabBody14,slabGlass14};

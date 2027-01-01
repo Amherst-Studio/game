@@ -137,7 +137,7 @@ namespace Amherst
                 var glassRenderer=lamp.AddComponent<MeshRenderer>().Unbounced();
                 glassRenderer.sharedMaterial=bulb;
                 glassRenderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
-                deskLight=lamp.AddComponent<Light>();
+                deskLight=lamp.AddComponent<Light>().TownLight();
                 deskLight.type=LightType.Point;deskLight.range=6;
                 deskLight.shadows=LightShadows.None;deskLight.color=new Color(1,.83f,.62f);
             }

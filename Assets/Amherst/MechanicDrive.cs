@@ -54,7 +54,7 @@ namespace Amherst
             foreach(var x in new[]{-2.15f,1.7f}){
                 var fixture=Node78(mechanicRoom,"Service light",Vector3.zero);
                 fixture.position=MechanicPoint(x,3.1f,6.4f);
-                var bulb=fixture.gameObject.AddComponent<Light>();
+                var bulb=fixture.gameObject.AddComponent<Light>().TownLight();
                 bulb.type=LightType.Point;bulb.range=6.6f;bulb.intensity=3.4f;
                 bulb.color=new Color(1,.94f,.81f);bulb.shadows=LightShadows.None;
             }

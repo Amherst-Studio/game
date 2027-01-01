@@ -38,7 +38,7 @@ namespace Amherst
         static Mesh Hoops21Mesh(string name,List<Vector3> v,params List<int>[] parts){
             var m=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name=name};
             m.SetVertices(v);m.subMeshCount=parts.Length;
-            for(int i=0;i<parts.Length;i++)m.SetTriangles(parts[i],i);
+            for(int i=0;i<parts.Length;i++)m.SetTriangles(parts[i],i,false);
             m.RecalculateNormals();m.RecalculateBounds();
             return m;
         }

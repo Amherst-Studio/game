@@ -9,6 +9,7 @@ namespace Amherst
         readonly System.Random foamRng=new System.Random(1829);
         ParticleSystem foamPS, waterCrest;
         Material waterInk;
+        ParticleSystem.MinMaxGradient waterFade;
         float foamDue,foamTime;
         int water140FoamRow,water140FoamLeft;
         float water140FoamInterval;
@@ -86,6 +87,7 @@ namespace Amherst
                 return false;
             }
             FrothMap();
+            waterFade = Spray18.Fade(0,.15f, .09f,1, .47f,.72f, 1,0);
             foamPS = WaterEmitter("Current foam", transform, FoamRoom, true);
             var main = foamPS.main;
             main.startSize3D = true;
