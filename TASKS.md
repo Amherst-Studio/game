@@ -24,6 +24,7 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 
 | Task | Assigned Agent | Locked Files | Status |
 | --- | --- | --- | --- |
+| #344 Keep the vehicle and diner character in view | Codex | `Assets/Amherst/Handling.cs`, `Assets/Amherst/CameraSlide.cs`, `scripts/driving-evidence.txt` | In progress |
 | Fort River Trail at the Conte refuge | Codex | `Assets/Amherst/ConteProbe.cs`, `Assets/Amherst/ConteProbe.cs.meta`, `Assets/Amherst/ConteWalk.cs`, `Assets/Amherst/ConteWalk.cs.meta`, `Assets/Amherst/FortFlow.cs`, `Assets/Amherst/FortRiver.cs`, `Assets/Amherst/Homecoming.cs`, `Assets/Amherst/Neighborhood.cs`, `Assets/Amherst/ShotTour.cs`, `Assets/Amherst/StreetFinder.cs`, `Assets/Amherst/YardCover.cs`, `Assets/StreamingAssets/Conte.meta`, `Assets/StreamingAssets/Conte/conte.dat`, `Assets/StreamingAssets/Conte/conte.dat.meta`, `Assets/StreamingAssets/Conte/diff.jpg`, `Assets/StreamingAssets/Conte/diff.jpg.meta`, `Assets/StreamingAssets/Conte/nor_gl.jpg`, `Assets/StreamingAssets/Conte/nor_gl.jpg.meta` | In progress |
 
 ## Grok-Build
