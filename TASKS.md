@@ -17,6 +17,7 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 
 | Task | Assigned Agent | Locked Files | Status |
 | --- | --- | --- | --- |
+| #394 Stop duplicate spray during wet rolling burnouts | Codex | `Assets/Amherst/Drive10Fx.cs` | Review |
 | #384 | Codex | `Assets/Amherst/ClubRaceCheck.cs`, `Assets/Amherst/Side15.cs`, `Assets/Amherst/StreetRaceRules.cs`, `scripts/DrivingTests.cs`, `scripts/driving-evidence.txt` | In progress |
 | #366 | Codex | `DRIVING.md`, `scripts/VehicleSim.cs`, `scripts/DrivingTests.csproj`, `scripts/BoltwoodContactTests.cs`, `scripts/boltwood_fixture.py`, `scripts/check-rules.py`, `scripts/test-driving-rules.py`, `scripts/driving-evidence.py`, `scripts/test-driving-evidence.py` | In progress |
 | #376 performance | Codex | `Assets/Amherst/Voice76.cs` | In progress |
@@ -46,9 +47,6 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 | #201 churchill201 | Codex | `Assets/Amherst/TreePits.cs` | In progress |
 | #201 frame201 | Codex | `Assets/Amherst/BlockUpload.cs` | In progress |
 | #125 arrival199 | Codex | `Assets/Amherst/Journeys.cs` | In progress |
-| #387 Remove result-free idle scanning and an unused array | Codex | `Assets/Amherst/Folk9Player.cs`, `Assets/Amherst/Move10Anim.cs`, `Assets/Amherst/Crash8Damage.cs` | Review |
-| #388 Retire the Quad phone social feed | Codex | `Assets/Amherst/Feed21.cs`, `Assets/Amherst/Feed21.cs.meta`, `Assets/Amherst/Feed21App.cs`, `Assets/Amherst/Feed21App.cs.meta`, `Assets/Amherst/Feed21Posts.cs`, `Assets/Amherst/Feed21Posts.cs.meta`, `Assets/Amherst/Icons29Probe.cs`, `Assets/Amherst/Market15App.cs`, `Assets/Amherst/Phone14.cs`, `Assets/Amherst/Phone14Icons.cs`, `Assets/Amherst/Phone14Screens.cs`, `Assets/Amherst/Phone31Probe.cs`, `Assets/Amherst/Phone47.cs`, `Assets/Amherst/Pieces33Probe.cs`, `Assets/Amherst/Side15Races.cs`, `Assets/Amherst/Side15Stunts.cs` | Review |
-| #389 Remove unused vehicle diagnostics from normal players | Codex | `Assets/Amherst/Crash8.cs`, `Assets/Amherst/Crash8Fx.cs`, `Assets/Amherst/Drive10Fx.cs`, `Assets/Amherst/Drive10Probe.cs`, `Assets/Amherst/Drivetrain.cs` | Review |
 
 ## Grok-Build
 
