@@ -182,7 +182,11 @@ namespace Amherst
             bool Time()=>(Stopwatch.GetTimestamp()-began)*1000.0/Stopwatch.Frequency<budget;
             while(pending.Count>0&&Time()){
                 var square=pending[pending.Count-1];
-                while(square.at<square.marks.Count&&Time())square.up.Add(Stand(square.marks[square.at++]));
+                while(square.at<square.marks.Count&&Time()){
+                    var mark=square.marks[square.at++];
+                    // Contact83 still needs the original surface records.
+                    if(!BackLane.CastInMesh(mark.tile,mark.p))square.up.Add(Stand(mark));
+                }
                 if(square.at>=square.marks.Count)pending.RemoveAt(pending.Count-1);
             }
             // A few spare ones, so that a crowded street does not have to make them.
