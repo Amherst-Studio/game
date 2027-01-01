@@ -139,13 +139,9 @@ namespace Amherst
             internal const int Limit=12288;
             internal readonly byte[] raw=new byte[Limit/3*13];
             internal PaintData cached;
-            internal int hits,reads;
-            internal long avoided;
             internal PaintData Get(int n){
-                reads++;
                 if(n>Limit)return new PaintData(n);
                 if(cached==null)cached=new PaintData(Limit);
-                else {hits++;avoided+=52L*n+13L*(n/3);}
                 return cached;
             }
         }
