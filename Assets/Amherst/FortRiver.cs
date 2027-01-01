@@ -168,7 +168,7 @@ namespace Amherst
                 var mesh=new Mesh{name=name,vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
                 mesh.SetVertices(points);mesh.SetTriangles(indices,0);
                 mesh.SetUVs(0,uv);mesh.RecalculateNormals();mesh.RecalculateTangents();
-                mesh.RecalculateBounds();mesh.UploadMeshData(true);
+                mesh.UploadTextured();
                 (block.bridgeMeshes??=new List<Mesh>()).Add(mesh);
                 Make(block.root.transform,name,mesh,finish);
             }

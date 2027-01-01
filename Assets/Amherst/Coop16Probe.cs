@@ -88,6 +88,7 @@ namespace Amherst
             if(testing&&Valley.Has("-events128Coop"))StartCoroutine(Events128Deadline());
             coop16OnlyIds=Missions13Value("-coop16Only");
             coop16PeerStage=-1;
+            if(testing&&Valley.Has("-peer489Pair")){coop16Probing=true;return;}
             coop29Testing=testing&&Coop29ProbeSelected;
             coop16Probing=testing&&(Valley.Has("-coop16Probe")||coop29Testing);
             if(testing&&Valley.Has("-wreck31Probe")&&!coop16Probing)StartCoroutine(Wreck31Probe());
@@ -421,13 +422,28 @@ namespace Amherst
             }
         }
 
+        // A refusal never seats a guest. A timeout holds their seat while they call back.
+        bool Coop16PairGone(bool host){
+            if(!host)return coop16==null&&!coop16Lost;
+            if(!coop16On)return true;
+            var guest=coop16.Peers[1];
+            return coop16Gen[1]!=0&&!guest.Live&&guest.held<=coop16.Now;
+        }
+        IEnumerator Coop16PairConnect(bool host){
+            bool Ready()=>coop16On&&(host?coop16.Count==2&&coop16Guests[1].heard:
+                coop16Guests[0].heard||Valley.Has("-shelter28Server"));
+            yield return Coop16Until(()=>Ready()||Coop16PairGone(host),host?240:20);
+            coop16Waited=Ready();
+            Coop16Check(coop16Waited,"connect",$"{(host?"host":"guest")} players {coop16?.Count??0} heard {coop16Guests[host?1:0]?.heard} {coop16Why}");
+            if(!coop16Waited){Coop16Stop();Coop16Done();}
+        }
         IEnumerator Coop16ProbeHost(){
             // Actors hurry, but not faster than the test can walk: at five times her pace nobody keeps up with the professor.
             missions13Haste=2;mute=true;
             if(Valley.Has("-rooms19Coop")){yield return Rooms19CoopHost();Coop16Done();yield break;}
             Coop16OnRoad(coop16Town,0);
-            yield return Coop16Until(()=>coop16On&&coop16.Count==2&&coop16Guests[1].heard,240);
-            Coop16Check(coop16Waited,"connect","players "+(coop16==null?0:coop16.Count));
+            yield return Coop16PairConnect(true);
+            if(!coop16Waited)yield break;
             if(coop16OnlyIds=="name132"){yield return Name132Pair();Coop16Done();yield break;}
             if(Valley.Has("-shelter28Coop")){yield return Shelter28CoopRun(true);Coop16Done();yield break;}
             if(Valley.Has("-bike29Coop")){yield return Bike29Coop();Coop16Done();yield break;}
@@ -514,9 +530,8 @@ namespace Amherst
                 yield return Coop16Until(()=>coop16On||coop16==null,20);
                 if(!coop16On)yield return Coop16Wait(3);
             }
-            yield return Coop16Until(()=>coop16On&&(coop16Guests[0].heard||Valley.Has("-shelter28Server")),20);
-            Coop16Check(coop16Waited,"connect",coop16Why);
-            if(!coop16On){Coop16Done();yield break;}
+            yield return Coop16PairConnect(false);
+            if(!coop16Waited)yield break;
             if(coop16OnlyIds=="name132"){yield return Name132Pair();Coop16Done();yield break;}
             if(Valley.Has("-shelter28Coop")){
                 if(Valley.Has("-shelter28Server"))yield return Shelter28ServerRun();else yield return Shelter28CoopRun(false);
@@ -1011,12 +1026,37 @@ namespace Amherst
 
         // ------------------------------------------------------------ every activity, and the awkward moments
         int coop28Stage=100,coop28Done,coop28Tried;
-        IEnumerator Coop28Both(){yield return Coop16Stage(++coop28Stage,2000);}
+        bool coop28Finished,coop28Away;
+        IEnumerator Coop28Both(){
+            // Never let a failed check release the other player into the next activity or a clean exit.
+            if(coop16Fails==0)yield return Coop16Stage(++coop28Stage,2000);
+        }
         IEnumerator Coop28Run(){
+            // Watch for a goodbye even during a long walk or stage, except for Extra's planned leave.
+            bool host=!coop16Client;
+            bool extra=Valley.Has("-coop28Extra");
+            var script=StartCoroutine(Coop28Script(extra));
+            while(!coop28Finished){
+                if(extra&&coop16Fails>0&&!coop28Away)break;
+                if(!coop28Away&&Coop16PairGone(host)){
+                    Coop16Check(false,"coop28 peer left",$"stage {coop28Stage} {missions13ProbeId} {coop16Why}");
+                    break;
+                }
+                yield return null;
+            }
+            if(!coop28Finished)StopCoroutine(script);
+            if(coop16Fails>0){
+                Missions13LetGo();castTaps.Clear();
+            }else if(host)yield return Coop16Until(()=>coop16.Count==1,30);
+            else yield return Coop16Wait(1); // The guest goes first.
+            Coop16Stop();
+            Coop16Done();
+        }
+        IEnumerator Coop28Script(bool extra){
             // The single player's mission driver plays here: players have the new walk.
             move10Known=true;move10On=true;
             missions13Haste=1;   // as alone: hurrying, a tail walks away from the test's walker
-            if(Valley.Has("-coop28Extra"))yield return Coop28Extra();
+            if(extra)yield return Coop28Extra();
             else{
                 int at=0;
                 for(int i=0;i<missions13Book.Activities.Length;i++){
@@ -1025,14 +1065,12 @@ namespace Amherst
                     bool guest=at++%2==1;                 // counted over all, so a short run keeps its leader
                     if(!Coop16Plays(id))continue;
                     yield return Coop28Play(id,id=="change_job"||guest);
+                    if(coop16Fails>0)break;
                 }
                 Debug.Log($"AMHERST coop28 finished {coop28Done} of {coop28Tried}");
             }
             yield return Coop28Both();
-            // The guest goes first, so that neither is left calling into nothing.
-            if(coop16Client){yield return Coop16Wait(1);Coop16Stop();}
-            else yield return Coop16Until(()=>coop16.Count==1,30);
-            Coop16Done();
+            coop28Finished=true;
         }
         // Out of the leader's way: parked, on foot.
         void Coop28Aside(){
@@ -1069,11 +1107,12 @@ namespace Amherst
             Missions13LetGo();
         }
         // After it is over: both know it, and each was paid once what is theirs.
-        IEnumerator Coop28Result(string id,int at){
+        IEnumerator Coop28Result(string id,int at,bool started=true){
             var e=missions13;
-            yield return Coop16Until(()=>e.State==A13.State.Idle&&missions13LastDone==at,30);
-            bool done=coop16Waited;
-            yield return Coop16Wait(1);
+            bool Done()=>e.State==A13.State.Idle&&missions13LastDone==at;
+            if(started)yield return Coop16Until(Done,30);
+            bool done=started?coop16Waited:Done();
+            if(started||done)yield return Coop16Wait(1);
             Coop16Check(done,"done "+id,$"state {e.State} step {e.StepIndex} {e.Why}");
             if(done){
                 int due=Skills16.MissionPay(e.Last.Cash,missions13Book.Activities[at]);
@@ -1084,29 +1123,36 @@ namespace Amherst
         }
         IEnumerator Coop28Play(string id,bool guestLeads){
             var e=missions13;int at=missions13Book.Find(id);
+            bool Started()=>e.State!=A13.State.Idle&&e.Now.Index==at;
             bool lead=guestLeads==coop16Client;
             coop28Tried++;
             Debug.Log($"AMHERST coop28 {id}: the {(guestLeads?"guest":"host")} leads");
             if(!coop16Client)Coop28Ready(at);
             missions13LastDone=-1;missions13ProbeId=id;missions13ProbePaid=missions13ProbePays=0;
             yield return Coop28Both();
+            if(coop16Fails>0)yield break;
+            bool started;
             if(lead){
                 yield return Coop16Wait(1);
                 yield return Missions13Open(at);
                 // Where two givers stand together the right card can come up late: "1" once more.
                 yield return Missions13Wait(1.5f);
                 if(e.State==A13.State.Idle&&missions13Offer==at)yield return Missions13Press(Key.Digit1);
-                yield return Coop16Until(()=>e.State!=A13.State.Idle&&e.Now.Index==at,15);
-                Coop16Check(coop16Waited,(guestLeads?"the guest":"the host")+" starts "+id,$"state {e.State} near {missions13Near} offer {missions13Offer} open {e.Open[at]}");
-                if(coop16Waited){
+                yield return Coop16Until(Started,15);
+                started=coop16Waited;
+                Coop16Check(started,(guestLeads?"the guest":"the host")+" starts "+id,$"state {e.State} near {missions13Near} offer {missions13Offer} open {e.Open[at]}");
+                if(started){
                     if(id=="change_job")StartCoroutine(Heist29Watch());
                     yield return Coop28Steps(id);
                 }
             }else{
                 Coop28Aside();
-                yield return Coop16Until(()=>e.State!=A13.State.Idle&&e.Now.Index==at,900);   // the leader may have a long walk there
-                Coop16Check(coop16Waited,"sees "+id+" begin");
-                if(coop16Waited&&id=="change_job"){
+                // The leader may have a long walk. Reaching the next stage ends the wait, but
+                // only seeing this activity counts as observing its start.
+                yield return Coop16Until(()=>Started()||coop16PeerStage>coop28Stage,900);
+                started=Started();
+                Coop16Check(started,"sees "+id+" begin",$"state {e.State} peer {coop16PeerStage}");
+                if(started&&id=="change_job"){
                     // Join the guest at the other post. Leave all driving and dialogue to the guest.
                     yield return Coop16Until(()=>e.State!=A13.State.Running||e.Now.Steps[e.StepIndex].Id=="rock",900);
                     if(e.State==A13.State.Running&&e.Now.Steps[e.StepIndex].Id=="rock"){
@@ -1120,9 +1166,9 @@ namespace Amherst
                         Missions13LetGo();
                     }
                 }
-                if(coop16Waited)yield return Coop16Until(()=>e.State==A13.State.Idle||coop16PeerStage>coop28Stage,1600);
+                if(started&&coop16Waited)yield return Coop16Until(()=>e.State==A13.State.Idle||coop16PeerStage>coop28Stage,1600);
             }
-            yield return Coop28Result(id,at);
+            yield return Coop28Result(id,at,started);
             yield return Coop28Both();
         }
 
@@ -1190,12 +1236,14 @@ namespace Amherst
                 yield return Coop16Until(()=>e.State==A13.State.Running,15);
                 yield return Coop28Steps("overdue",()=>e.StepIndex>=2);
                 Coop16Check(e.State==A13.State.Running&&e.StepIndex>=2,"the guest has the passenger aboard","step "+e.StepIndex);
+                coop28Away=true;
                 Coop16Stop();
                 e=missions13;                              // their own engine again
                 yield return Coop16Wait(3);
                 Coop16Check(!coop16On&&e.State==A13.State.Idle&&missions13LoanActor<0,"leaving gives back their own activities",e.State.ToString());
             }else{
                 Coop28Aside();
+                coop28Away=true;
                 yield return Coop16Until(()=>e.State==A13.State.Running&&e.StepIndex>=2,300);
                 yield return Coop16Until(()=>coop16.Count==1,60);
                 Coop16Check(coop16Waited&&e.State!=A13.State.Idle,"the guest left in the middle",e.State.ToString());
@@ -1217,6 +1265,7 @@ namespace Amherst
                     if(!coop16On)yield return Coop16Wait(5);
                 }
                 yield return Coop16Until(()=>coop16On,20);
+                coop28Away=false;
                 e=missions13;                              // the host's again
                 yield return Coop16Until(()=>e.State==A13.State.Running&&e.Now.Index==couch&&e.MarkerCount>0,300);
                 Coop16Check(coop16Waited&&e.Now.Index==couch&&e.GoalText.Length>0&&e.MarkerCount>0,"a late joiner sees what runs, its goal and its marks",
@@ -1227,6 +1276,7 @@ namespace Amherst
                 coop16PeerStage=-1;missions13LastDone=-1;missions13ProbeId="couch";missions13ProbePaid=missions13ProbePays=0;
             }else{
                 yield return Coop16Until(()=>coop16.Count==2&&coop16Guests[1].heard,600);
+                coop28Away=false;
                 Coop16Check(coop16Waited,"the guest comes back");
                 missions13LastDone=-1;missions13ProbeId="couch";missions13ProbePaid=missions13ProbePays=0;
             }

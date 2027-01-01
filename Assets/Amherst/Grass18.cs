@@ -8,7 +8,7 @@ using UnityEngine.Rendering;
 //   Graphics.RenderMeshPrimitives draws them, one call for each kind in the patch, and the shader looks up its tuft;
 //   each patch has its own tight bounds and is left out when the camera does not see it;
 //   the tufts lie in random order, so drawing fewer of them thins the patch evenly.
-// Where grass may stand, and which kind, is decided by Grass9Make as before. Resources/Grass9/Grass18.hlsl is the shader part.
+// Where grass may stand, and which kind, is decided in Grass9.cs. Resources/Grass9/Grass18.hlsl is the shader part.
 namespace Amherst {
     public sealed partial class Homecoming {
         internal static bool Plants145Server=>Coop16ServerArgs();
@@ -51,7 +51,7 @@ namespace Amherst {
             readonly int kinds,most,keepers;
             static int Capacity(float range)=>(int)(Mathf.PI*(range+Size)*(range+Size)/(Size*Size)*1.15f)+8;
             readonly Action<Vector2Int,Vector2Int> place; // puts the plants of one 4 m square (its key, its cell) with Add
-            internal readonly Mesh[] meshes;              // near and far of each kind
+            readonly Mesh[] meshes;                       // near and far of each kind
             internal readonly int[] weight;               // blades or triangles in each mesh, for the log
             internal int waiting;                         // patches still to make
             internal bool lush;
@@ -84,14 +84,14 @@ namespace Amherst {
 #endif
 
             // caps: the most plants of each kind in a patch.
-            internal Plants18(Neighborhood town,string name,Material material,float[] reach,int[] caps,float farMesh,float above,float hold,double budget,Action<Vector2Int,Vector2Int> place){
+            internal Plants18(Neighborhood town,string name,Material material,Mesh[] meshes,int[] weight,float[] reach,int[] caps,float farMesh,float above,float hold,double budget,Action<Vector2Int,Vector2Int> place){
                 this.town=town;this.name=name;this.material=material;this.reach=reach;this.farMesh=farMesh;this.above=above;this.hold=hold;this.budget=budget;this.place=place;
                 kinds=reach.Length;far=Mathf.Max(reach);
                 made=new Tuft18[kinds][];count=new int[kinds];
                 for(int kind=0;kind<kinds;kind++){made[kind]=new Tuft18[caps[kind]];most+=caps[kind];}
                 upload=new Tuft18[most];firsts=new int[kinds];counts=new int[kinds];
                 if(patches21)for(int i=0;i<4;i++)packets.Push(new Packet{tufts=new Tuft18[most],first=new int[kinds],count=new int[kinds]});
-                meshes=new Mesh[kinds*2];weight=new int[kinds*2];
+                this.meshes=meshes;this.weight=weight;
                 int rings=Mathf.CeilToInt(far/Size)+1;
                 var steps=new List<Vector2Int>();
                 for(int j=-rings;j<=rings;j++)for(int i=-rings;i<=rings;i++)steps.Add(new Vector2Int(i,j));
@@ -138,8 +138,8 @@ namespace Amherst {
                 while(buffers.Count>0)buffers.Dequeue().Dispose();
             }
             internal void Clear(){
-                town.Patches21Stop();held=false;
-                foreach(var packet in ready)packets.Push(packet);
+                town.Patches21Stop();inHand=default;asks.Clear();
+                foreach(var packet in ready)Recycle(packet);
                 ready.Clear();
                 foreach(var p in patches.Values)Drop(p);
                 patches.Clear();
@@ -216,7 +216,7 @@ namespace Amherst {
                 if(patches21&&(lush||hurry==0&&(crew==null||crew.missed<3))){
                     if(now!=null){Drop(now);now=null;}
                     planned=true;build=0;waiting=wanted.Count;
-                }else{held=false;build=Build(eye);}
+                }else{inHand=default;build=Build(eye);}
                 if(patches.Count>Mathf.Min(keepers,Capacity(limit))){
                     gone.Clear();
                     foreach(var p in patches)if(Gap(p.Key,eyeMap)>limit+12)gone.Add(p.Key);
@@ -273,13 +273,15 @@ namespace Amherst {
             readonly List<Packet> ready=new List<Packet>(4);
             readonly List<(Vector2Int key,Vector2Int cell,WorldData.Tile tile)> asks=new List<(Vector2Int,Vector2Int,WorldData.Tile)>(8);
             (Vector2Int key,Vector2Int cell,WorldData.Tile tile) inHand;
-            bool held,planned;int placed;             // the patch begun and not finished, and how many of its squares are placed
+            bool held=>inHand.tile!=null;
+            bool planned;int placed;
+            // Keep the reusable arrays, never the streamed cell they came from.
+            void Recycle(Packet packet){packet.tile=null;packets.Push(packet);}
             // The main thread says what is wanted, nearest first. False when there is nothing to do.
             internal bool Plan21(Vector3 eye){
                 asks.Clear();
-                if(!planned)return false;
-                if(packets.Count==0)return false;
-                if(held&&(!town.YardCellReady(inHand.cell,eye)||town.active[inHand.cell].tile!=inHand.tile||Gap(inHand.key,eyeMap)>View171+12))held=false;
+                if(!planned||packets.Count==0)return false;
+                if(held&&(!town.YardCellReady(inHand.cell,eye)||town.active[inHand.cell].tile!=inHand.tile||Gap(inHand.key,eyeMap)>View171+12))inHand=default;
                 foreach(var key in wanted){
                     if(asks.Count>=8)break;
                     if(held&&key==inHand.key||patches.ContainsKey(key))continue;
@@ -296,32 +298,33 @@ namespace Amherst {
                 do{
                     if(!held){
                         if(next>=asks.Count||packets.Count==0)return;
-                        inHand=asks[next++];held=true;placed=0;Array.Clear(count,0,kinds);
+                        inHand=asks[next++];placed=0;Array.Clear(count,0,kinds);
                     }
                     place(inHand.key*2+new Vector2Int(placed&1,placed>>1),inHand.cell);
                     if(++placed<4)continue;
-                    var p=packets.Pop();held=false;
-                    p.key=inHand.key;p.cell=inHand.cell;p.tile=inHand.tile;
+                    var p=packets.Pop();
+                    p.key=inHand.key;p.cell=inHand.cell;p.tile=inHand.tile;inHand=default;
                     p.total=Order(p.key,p.tufts,p.first,p.count,out p.low,out p.high);
                     ready.Add(p);
                 }while(crew.Goes);
             }
             void Take21(){
+                asks.Clear();
                 // Leave completed packets in order until their upload slice.
                 int take=lush&&this==town.under18?Math.Min(2,ready.Count):ready.Count;
                 for(int i=0;i<take;i++){
                     var p=ready[i];
-                    packets.Push(p);
-                    if(patches.ContainsKey(p.key)||!town.active.TryGetValue(p.cell,out var block)||block.tile!=p.tile)continue;
+                    var tile=p.tile;Recycle(p);
+                    if(patches.ContainsKey(p.key)||!town.active.TryGetValue(p.cell,out var block)||block.tile!=tile)continue;
                     var patch=spare.Count>0?spare.Pop():Hitch130Patch();
-                    patch.key=p.key;patch.cell=p.cell;patch.tile=p.tile;
+                    patch.key=p.key;patch.cell=p.cell;patch.tile=tile;
                     Publish(patch,p.tufts,p.first,p.count,p.total,p.low,p.high);
                 }
                 ready.RemoveRange(0,take);
             }
             // Every patch that stands, laid out again here and compared with what the graphics card has.
             internal string Check21(){
-                held=false;now=null;int looked=0,wrong=0;
+                inHand=default;now=null;int looked=0,wrong=0;
                 var card=new Tuft18[most];
                 foreach(var patch in patches.Values){
                     if(!town.active.TryGetValue(patch.cell,out var block)||block.tile!=patch.tile)continue;
@@ -449,49 +452,37 @@ namespace Amherst {
             }
         }
 
-        const int Grass18Kinds=5,Grass18Weed=4;           // the four kinds of Grass9.cs, then broad-leaved weeds
-        const float Grass18Disc=.141f;                    // a tuft covers a disc with the area of a quarter-metre square
-        static readonly int[] grass18Roots={13,7,6,3};    // plants of three blades in a tuft
+        const int Grass18Weed=4;                         // the four kinds of Grass9.cs, then broad-leaved weeds
         // Lawns are too short to see further; tall grass is not.
         static readonly float[] grass18Reach={35,60,60,35,20};
-        bool grass18Ready,grass18Failed;
-        Material grass18Material;
+        bool grass18Ready;
         Plants18 grass18;
-        Vector2[][] grass18Feet;                          // the roots of each kind's tuft, for the probe
-        readonly Grass9Patch grass18Square=new Grass9Patch();
 
-        bool Grass18Init(){
+        void Grass18Init(){
             grass18Ready=true;
             var template=Resources.Load<Material>("Grass9/Grass18");
-            if(template==null||!template.shader||!template.shader.isSupported||!SystemInfo.supportsComputeShaders){
-                grass18Failed=true;Shader.SetGlobalFloat("_Grass9",0);Debug.LogError("AMHERST grass18 requires Grass9/Grass18, a supported shader and compute support");return false;
+            var set=PlantDetailMeshes.Load();
+            if(!set||!template||!template.shader||!template.shader.isSupported||!SystemInfo.supportsComputeShaders){
+                Shader.SetGlobalFloat("_Grass9",0);Debug.LogError("AMHERST grass18 requires Grass9/DetailMeshes, Grass9/Grass18, a supported shader and compute support");return;
             }
             Shader.SetGlobalFloat("_Grass9",1);
-            grass18Material=new Material(template);
             // Up to 16 tufts on each square metre, and three weeds.
-            grass18=new Plants18(this,"grass18",grass18Material,grass18Reach,new[]{1024,1024,1024,1024,192},22,14,0,.35,Grass18Place);
-            grass18Feet=new Vector2[Grass18Kinds][];
-            for(int kind=0;kind<Grass18Kinds;kind++){Grass18Mesh(kind,false);Grass18Mesh(kind,true);}
+            grass18=new Plants18(this,"grass18",template,set.grass,set.blades,grass18Reach,new[]{1024,1024,1024,1024,192},22,14,0,.35,Grass18Place);
             Debug.Log(FormattableString.Invariant($"AMHERST grass18 ready: blades in a tuft {grass18.weight[0]} {grass18.weight[2]} {grass18.weight[4]} {grass18.weight[6]}"));
-            return true;
-        }
-        void Grass18Release(){
-            if(grass18!=null){grass18.Release();foreach(var m in grass18.meshes)if(m)Destroy(m);}
-            if(grass18Material)Destroy(grass18Material);
-            grass18=null;grass18Failed=true;
         }
 
+#if UNITY_EDITOR
+        const float Grass18Disc=.141f;                    // a tuft covers a disc with the area of a quarter-metre square
+        static readonly int[] grass18Roots={13,7,6,3};    // plants of three blades in a tuft
         // ------------------------------------------------------------ meshes
         // One tuft of a kind. As in placement, every tuft is turned and shaded by its own numbers.
-        void Grass18Mesh(int kind,bool far){
+        static Mesh Grass18Mesh(int kind,bool far,out int blades){
             var random=new System.Random(18109+kind*271);
             float R()=>(float)random.NextDouble();
             var m=new Grass9Builder();
-            int id=kind*2+(far?1:0),blades=0;
-            var feet=new List<Vector2>();
+            blades=0;
             if(kind==Grass18Weed){
                 // A plantain or dandelion rosette pressed into the lawn.
-                feet.Add(Vector2.zero);
                 for(int leaf=0;leaf<7;leaf++){
                     float a=leaf*.9f+R()*.4f,length=.05f+.05f*R(),lift=.014f+.03f*R();
                     var toward=new Vector3(Mathf.Cos(a),0,Mathf.Sin(a));
@@ -517,7 +508,6 @@ namespace Amherst {
                     bool tall=kind==Grass9Field&&i%3<2;
                     if(kind==Grass9Field&&i==0)tuft=at*.5f;
                     if(tall)at=tuft+new Vector2(r4-.5f,r5-.5f)*.11f;
-                    feet.Add(at);
                     // Leave the original three in the same places across the mesh boundary.
                     int fans=kind==Grass9Mown&&!far?4+((i&1)==0?1:0):3;
                     for(int fan=0;fan<fans;fan++){
@@ -581,13 +571,12 @@ namespace Amherst {
             for(int i=0;i<tangents.Length;i++)tangents[i]=new Vector4(1,0,0,1);
             mesh.tangents=tangents;
             mesh.bounds=new Bounds(new Vector3(0,.3f,0),new Vector3(1,1.2f,1));
-            mesh.UploadMeshData(true);
-            grass18.meshes[id]=mesh;grass18.weight[id]=blades;grass18Feet[kind]=feet.ToArray();
+            return mesh;
         }
+#endif
 
         // ------------------------------------------------------------ placing
-        void Grass18Add(int kind,in Matrix4x4 m,Vector3 local,float slopeX,float slopeZ,float high){
-            var at=m.MultiplyPoint3x4(local);
+        void Grass18Add(int kind,Vector3 at,float slopeX,float slopeZ,float high){
             // Meadow stands in tufts of unequal height.
             if(kind==Grass9Field){
                 // Taller stands with a sheltered understory. Keep the tips
@@ -598,64 +587,78 @@ namespace Amherst {
         }
         // A 4 m square: placed by the old rules, then cut into tufts a quarter of a metre wide.
         void Grass18Place(Vector2Int key,Vector2Int cell){
-            var square=grass18Square;
-            Grass9Make(square,key,cell);
-            var road147=square.plants147Road;
-            var center147=(Vector2)key*4+Vector2.one*2;
-            var outward147=(center147-road147.point).normalized;
-            for(int n=0;n<square.count;n++){
-                ref var clump=ref square.clumps[n];
-                var m=clump.m;
-                int kind=clump.mesh/Grass9Shapes,shape=clump.mesh%Grass9Shapes;
-                // The shear of Grass9Put, back in world axes.
+            var (block,lo,centre,gap147,outward147,wild)=PlantSquare18(key,cell);
+            var tile=block.tile;
+            bool byRoad=gap147<9;
+            Array.Clear(grass9Grid,0,grass9Grid.Length);
+            for(int j=0;j<4;j++)for(int i=0;i<4;i++){
+                var middle=lo+new Vector2(i+.5f,j+.5f);
+                int clear=0;
+                for(int b=0;b<=2;b++)for(int a=0;a<=2;a++)if(Grass9Corner(block,cell,lo,2*i+a,2*j+b,byRoad))clear++;
+                if(clear==9&&Grass9Clear(block,cell,middle,byRoad,.5f)){Put(middle,1);continue;}
+                for(int b=0;b<2;b++)for(int a=0;a<2;a++){
+                    var half=lo+new Vector2(i+.25f+.5f*a,j+.25f+.5f*b);
+                    int x=2*i+a,y=2*j+b;
+                    int corners=(Grass9Corner(block,cell,lo,x,y,byRoad)?1:0)+(Grass9Corner(block,cell,lo,x+1,y,byRoad)?1:0)+
+                        (Grass9Corner(block,cell,lo,x,y+1,byRoad)?1:0)+(Grass9Corner(block,cell,lo,x+1,y+1,byRoad)?1:0);
+                    if(corners==4&&Grass9Clear(block,cell,half,byRoad,.24f)){Put(half,.5f);continue;}
+                    // Nothing at all in the middle of a road or a floor.
+                    if(corners==0&&!Grass9Clear(block,cell,half,byRoad,.08f))continue;
+                    for(int d=0;d<2;d++)for(int e=0;e<2;e++){
+                        var quarter=half+new Vector2(e-.5f,d-.5f)*.25f;
+                        if(Grass9Clear(block,cell,quarter,byRoad,.19f))Put(quarter,.25f);
+                    }
+                }
+            }
+
+            void Put(Vector2 point,float size){
+                var m=Grass9Frame(tile,point,size,byRoad,wild,out int kind,out int hash);
+                // The shear of Grass9Frame, back in world axes.
                 float slopeX=m.m10*m.m00+m.m12*m.m02,slopeZ=m.m10*m.m20+m.m12*m.m22,high=m.m11;
                 float density=1;
                 if(grass18.lush&&kind!=Grass9Mown){
-                    float depth=road147.distance-road147.width+(m.m03-center147.x)*outward147.x+(-m.m23-center147.y)*outward147.y;
-                    var p=new Vector2(m.m03,-m.m23);
-                    if(depth>.7f&&depth<11&&Plants150Shoulder(square.tile,p,outward147,kind==Grass9Woods)){
+                    float depth=gap147+(point.x-centre.x)*outward147.x+(point.y-centre.y)*outward147.y;
+                    if(depth>.7f&&depth<11&&Plants150Shoulder(tile,point,outward147,kind==Grass9Woods)){
                         // Keep the open side of the stand on the same mask as its ferns.
                         kind=Grass9Woods;
-                        high*=1+3.6f*Plants147Edge(p,depth);
+                        high*=1+3.6f*Plants147Edge(point,depth);
                     }
                 }
                 if(grass18.lush&&(kind==Grass9Verge||kind==Grass9Field)){
-                    var p=new Vector2(m.m03,-m.m23);
-                    var tile=square.tile;
-                    var near=Data.Nearest(tile,p);
+                    var near=Data.Nearest(tile,point);
                     float gap=near.distance-near.width;
-                    if(gap<6&&!RuralGround.Cultivated(tile.At(p))){
+                    if(gap<6&&!RuralGround.Cultivated(tile.At(point))){
                         // Follow the road through bends. A little cross-slope drift separates the two banks.
-                        var q=Vector2.Lerp(near.point,p,.28f);
+                        var q=Vector2.Lerp(near.point,point,.28f);
                         float stand=Mathf.PerlinNoise(q.x*.092f+61,q.y*.092f+197);
-                        float tufts=Mathf.PerlinNoise(p.x*.41f+39,p.y*.41f+71);
+                        float tufts=Mathf.PerlinNoise(point.x*.41f+39,point.y*.41f+71);
                         float cover=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.32f,.65f,stand+.35f*(tufts-.5f)));
                         float wear=0;
-                        var local=p-WorldData.Origin(cell);
+                        var local=point-WorldData.Origin(cell);
                         int x=1+Mathf.FloorToInt(local.x*2),y=1+Mathf.FloorToInt(local.y*2);
                         if(tile.walkField!=null&&(uint)x<290&&(uint)y<290){
                             int k=4*(290*y+x);
                             wear=Mathf.InverseLerp(12,119,Mathf.Max(tile.walkField[k+2],tile.walkField[k+3]));
                         }
-                        if(YardWalk(p,.78f))wear=1;
+                        if(YardWalk(point,.78f))wear=1;
                         float road=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(3,6,gap));
                         density=Mathf.Lerp(1,Mathf.Min(1,cover*1.45f)*(1-.82f*wear),road);
                         high*=Mathf.Lerp(1,(.28f+.82f*cover)*(1-.74f*wear),road);
                     }
                 }
-                int across=shape<3?4:shape<5?2:1;
+                int across=(int)(size*4);
                 float wander=across<4?0:kind==Grass9Field?.06f:.03f;
                 for(int b=0;b<across;b++)for(int a=0;a<across;a++){
                     var local=new Vector3((a+.5f-across*.5f)*.25f,0,(b+.5f-across*.5f)*.25f);
                     float x=m.m03+local.x*3,z=m.m23+local.z*3;
                     local.x+=(Valley.Hash01(x,z,184)-.5f)*2*wander;local.z+=(Valley.Hash01(x,z,185)-.5f)*2*wander;
                     if(density<1&&Valley.Hash01(x,z,409)>=density)continue;
+                    var root=m.MultiplyPoint3x4(local);
                     float height=high;
-                    if(kind==Grass9Field&&square.tile.fields!=null){
-                        var root=m.MultiplyPoint3x4(local);
+                    if(kind==Grass9Field&&tile.fields!=null){
                         var p=new Vector2(root.x,-root.z);
-                        if(RuralGround.Cultivated(square.tile.At(p))){
-                            float row=RuralGround.Row(square.tile.fields,p-WorldData.Origin(cell),p);
+                        if(RuralGround.Cultivated(tile.At(p))){
+                            float row=RuralGround.Row(tile.fields,p-WorldData.Origin(cell),p);
                             if(row>=0){
                                 if(row<.32f)continue;
                                 // Dense raised centres with lower side shoots. Keep the
@@ -664,13 +667,13 @@ namespace Amherst {
                             }
                         }
                     }
-                    Grass18Add(kind,m,local,slopeX,slopeZ,height);
+                    Grass18Add(kind,root,slopeX,slopeZ,height);
                 }
-                if(kind==Grass9Mown&&shape==2&&(!grass18.lush||Valley.Hash01(m.m03,m.m23,145)<.34f))for(int w=0;w<3;w++){
+                if(kind==Grass9Mown&&across==4&&hash%3==2&&(!grass18.lush||Valley.Hash01(m.m03,m.m23,145)<.34f))for(int w=0;w<3;w++){
                     var local=new Vector3(Valley.Hash01(m.m03+w,m.m23,186)-.5f,0,Valley.Hash01(m.m03,m.m23+w,187)-.5f)*.8f;
                     var at=m.MultiplyPoint3x4(local);
                     // Keep weeds off maintained car dealer lawns.
-                    if(Homecoming.DealerLot330(new Vector2(at.x,-at.z))==0)Grass18Add(Grass18Weed,m,local,slopeX,slopeZ,1);
+                    if(Homecoming.DealerLot330(new Vector2(at.x,-at.z))==0)Grass18Add(Grass18Weed,at,slopeX,slopeZ,1);
                 }
             }
         }
@@ -678,8 +681,7 @@ namespace Amherst {
         // ------------------------------------------------------------ drawing
         void Grass18Draw(Camera cam){
             if(!grass18Ready)Grass18Init();
-            if(grass18Failed)return;
-            Grass9Globals();
+            if(grass18==null)return;
             grass18.Draw(cam);
             grass9Waiting=grass18.waiting;grass9Late=grass18.late;
         }

@@ -80,7 +80,8 @@ namespace Amherst
             player.air=clip;player.land=null;
             pose.Begin(true,true);
             pose.Add(clip,clip.Loops?phase:Mathf.Min(.999f,phase),1);
-            fade.Blend(pose,key,state is M10.Vault or M10.Mantle?.16f:.21f,dt);
+            // Spread the reach across the approach to the first grip.
+            fade.Blend(pose,key,state==M10.Mantle?.26f:state==M10.Vault?.16f:.21f,dt);
             return clip;
         }
 
@@ -104,7 +105,7 @@ namespace Amherst
             if(m10State!=was||m10State==M10.Air&&m10Time<=dt&&m10Vy>1){
                 m10Leapt=m10State==M10.Air&&m10Vy>1;
                 leap308=m10Leapt&&m10Vel.sqrMagnitude>4;
-                if(m10State is not (M10.Mantle or M10.Vault))anim124Floor.Clear();
+                if(m10State is not (M10.Air or M10.Mantle or M10.Vault))anim124Floor.Clear();
                 anim124LookTime=0;
                 folk9Turning=false;folk9TurnWait=anim124TurnRate=0;
             }
@@ -123,24 +124,31 @@ namespace Amherst
                 Edge308(rig,clip,t,m10Edge,Hit132World(m10Dir),!vault,
                     m10FromY,arms29Held==0&&!(vault&&m10NoHands),true,m10Depth,m10ToY,dt,down:player308.Support(folk9Me),
                     palm:vault&&m10HasPalm?m10Palm:(Vector3?)null);
-            }else if(m10State is M10.Lower or M10.Hang)
+            }else if(m10State==M10.Air)ReleaseAir536(rig,dt,false);
+            else if(m10State is M10.Lower or M10.Hang)
                 Move10Hung(rig,walker.position,walker.forward,walker.right,Vector3.up,.94f*body.ratio,m10State==M10.Hang?1:t);
             return true;
         }
         bool leap308;
         const float Vault144Height=1.2f;
-        bool Vault144Plant=>m10State==M10.Vault&&!m10Over&&!m10NoHands&&m10TopY-m10FromY>=.48f&&arms29Held==0;
         static void Move10Pelvis(CastRig rig,Vector3 to)=>rig.body.position+=to-rig.pelvis.position;
         void Move10Bend(CastRig rig,Vector3 right,float degrees){
-            rig.spine.rotation=Quaternion.AngleAxis(degrees,right)*rig.spine.rotation;
-            rig.head.rotation=Quaternion.AngleAxis(-degrees*.55f,right)*rig.head.rotation;
+            rig.spine.Rotate(right,degrees,Space.World);
+            rig.head.Rotate(right,-degrees*.55f,Space.World);
+        }
+        // Ease into a constraint so the shelf foot doesn't feel a sudden stop.
+        static float MoveGap496(float gap,float band){
+            if(gap>=band)return gap;
+            float near=Mathf.Max(0,gap+band);
+            return near*near/(4*band);
         }
         // An edge out of arm's length draws the body to it (before the feet are placed).
         static void Move10Draw(CastRig rig,BodySide side,Vector3 goal,float weight,float most){
             var to=goal-side.upper.position;
-            float arm=Vector3.Distance(side.upper.position,side.lower.position)+Vector3.Distance(side.lower.position,side.wrist.position);
+            float arm=ArmLength79(side);
             float excess=to.magnitude-arm*.95f;
-            if(excess>0&&weight>0)rig.body.position+=to.normalized*(Mathf.Min(excess,most)*weight);
+            float pull=MoveGap496(excess,most*.3f)-MoveGap496(excess-most,most*.3f);
+            if(pull>0)rig.body.position+=to.normalized*(pull*weight);
         }
         void Move10Measure(float error){
             m10HandError=error;

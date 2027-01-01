@@ -58,12 +58,12 @@ namespace Amherst
         // The figure has the standing pose and stands at 'foot'; this lays it into the water.
         void Swim30Shape(Swim30State s,CastRig rig,Vector3 F,Vector3 R,float speed,bool pushing,float surf,float bed,float dive,float wantTilt,float dt){
             var U=Vector3.up;var left=rig.left;var right=rig.right;
-            float arm=Vector3.Distance(left.upper.position,left.lower.position)+Vector3.Distance(left.lower.position,left.wrist.position);
+            float arm=ArmLength79(left);
             float leg=Vector3.Distance(left.thigh.position,left.knee.position)+Vector3.Distance(left.knee.position,left.ankle.position);
             if(s.owner!=rig){                 // the first stroke, or another character since the last
                 s.owner=rig;
                 s.joints=new Transform[rig.named.Count];rig.named.Values.CopyTo(s.joints,0);s.last=new Quaternion[s.joints.Length];
-                s.faceAxis=Quaternion.Inverse(rig.head.rotation)*F;s.crownAxis=Quaternion.Inverse(rig.head.rotation)*U;
+                s.faceAxis=rig.head.InverseTransformDirection(F);s.crownAxis=rig.head.InverseTransformDirection(U);
                 for(int i=0;i<2;i++){
                     var side=i==0?left:right;
                     var a=side.lower.position-side.upper.position;var b=side.wrist.position-side.lower.position;
@@ -103,11 +103,12 @@ namespace Amherst
             var belly=turn*F;      // where the chest faces
             rig.body.RotateAround(rig.pelvis.position,R,pitch);
             rig.body.RotateAround(rig.pelvis.position,along,roll*.5f);
-            rig.spine.rotation=Quaternion.AngleAxis(roll*.5f,along)*rig.spine.rotation;
+            rig.spine.Rotate(along,roll*.5f,Space.World);
             // Face down and a little ahead; the breath rolls it out of the water.
             float headRoll=Mathf.Lerp(.2f*roll,s.breathSide*95,s.breath)-roll;
-            var frame=Quaternion.LookRotation(F,U);float most=Swim30Turning*dt;
-            Swim30Turn(s,6,rig.head,Quaternion.AngleAxis(headRoll*enter,along)*Quaternion.AngleAxis((-42*prone-14*s.breath)*enter,R)*rig.head.rotation,frame,most);
+            var facing=Quaternion.LookRotation(F,U);
+            var frame=(world:facing,local:Quaternion.Inverse(facing),limit:Swim30Turning*dt);
+            Swim30Turn(s,6,rig.head,Quaternion.AngleAxis(headRoll*enter,along)*Quaternion.AngleAxis((-42*prone-14*s.breath)*enter,R)*rig.head.rotation,in frame);
 
             // The height goes by the shoulders: at the water when upright, the back awash when flat.
             float shoulders=(left.upper.position.y+right.upper.position.y)*.5f;
@@ -157,7 +158,7 @@ namespace Amherst
                 hand=Vector3.Lerp(tread,hand,prone);
                 elbow=Vector3.Lerp(treadElbow,elbow,prone);
                 // Fingers along the forearm, down and back through the pull, ahead when treading.
-                Swim30Arm(s,i,side,hand,elbow,-U+F*.25f,press*crawl,(F+out_*.35f).normalized,1-prone,Mathf.Cos(scull)*28*sign*(1-prone),frame,most);
+                Swim30Arm(s,i,side,hand,elbow,-U+F*.25f,press*crawl,(F+out_*.35f).normalized,1-prone,Mathf.Cos(scull)*28*sign*(1-prone),in frame);
 
                 // ---- legs: an eggbeater upright, six kicks to a cycle lying flat
                 var hip=side.thigh.position;
@@ -176,16 +177,16 @@ namespace Amherst
                 side.ankle.rotation=Quaternion.Slerp(Quaternion.identity,Quaternion.FromToRotation(side.toe.position-side.ankle.position,toes),prone*enter)*side.ankle.rotation;
                 // Legs are turned in no faster than the arms. All three are read first: turning the thigh takes the others along.
                 Quaternion thigh=side.thigh.rotation,calf=side.knee.rotation,foot=side.ankle.rotation;
-                Swim30Turn(s,7+i*3,side.thigh,thigh,frame,most);
-                Swim30Turn(s,8+i*3,side.knee,calf,frame,most);
-                Swim30Turn(s,9+i*3,side.ankle,foot,frame,most);
+                Swim30Turn(s,7+i*3,side.thigh,thigh,in frame);
+                Swim30Turn(s,8+i*3,side.knee,calf,in frame);
+                Swim30Turn(s,9+i*3,side.ankle,foot,in frame);
             }
         }
         // Shoulder, elbow and wrist to the goal with the elbow toward 'pole'. Both bones get their
         // whole rotation from the direction they point and the way the elbow bends, not from the
         // standing clip's arm: turning that one to a reach straight the other way left the twist
         // open, and the wrists flipped. The hand follows the forearm and bends at most 60 degrees.
-        static void Swim30Arm(Swim30State s,int i,BodySide side,Vector3 goal,Vector3 pole,Vector3 down,float press,Vector3 ahead,float treading,float tip,Quaternion frame,float most){
+        static void Swim30Arm(Swim30State s,int i,BodySide side,Vector3 goal,Vector3 pole,Vector3 down,float press,Vector3 ahead,float treading,float tip,in (Quaternion world,Quaternion local,float limit) frame){
             var upper=side.upper;var lower=side.lower;var hand=side.wrist;
             float u=Vector3.Distance(upper.position,lower.position),v=Vector3.Distance(lower.position,hand.position);
             var line=goal-upper.position;
@@ -199,20 +200,19 @@ namespace Amherst
             var bend=(line*height-out_*along)/u;               // square to it, the way the forearm folds
             var second=(line*d-first*u).normalized;            // elbow to wrist
             var hinge=Vector3.Cross(first,bend);
-            Swim30Turn(s,i*3,upper,Quaternion.LookRotation(first,bend)*s.calib[i*2],frame,most);
-            Swim30Turn(s,i*3+1,lower,Quaternion.LookRotation(second,Vector3.Cross(hinge,second))*s.calib[i*2+1],frame,most);
+            Swim30Turn(s,i*3,upper,Quaternion.LookRotation(first,bend)*s.calib[i*2],in frame);
+            Swim30Turn(s,i*3+1,lower,Quaternion.LookRotation(second,Vector3.Cross(hinge,second))*s.calib[i*2+1],in frame);
             var forearm=(hand.position-lower.position).normalized;
             var want=Vector3.Slerp(Vector3.Slerp(forearm,down.normalized,press),ahead,treading);
             want=Vector3.RotateTowards(forearm,want,60*Mathf.Deg2Rad,0);
             var now=(side.digits[2,0].position-hand.position).normalized;
-            Swim30Turn(s,i*3+2,hand,Quaternion.AngleAxis(tip,want)*Quaternion.FromToRotation(now,want)*hand.rotation,frame,most);
+            Swim30Turn(s,i*3+2,hand,Quaternion.AngleAxis(tip,want)*Quaternion.FromToRotation(now,want)*hand.rotation,in frame);
         }
         // Toward the wanted rotation, against the body's facing, no faster than the swimmer can.
-        static void Swim30Turn(Swim30State s,int k,Transform bone,Quaternion want,Quaternion frame,float most){
-            var back=Quaternion.Inverse(frame);
-            if(s.fresh)s.shown[k]=back*bone.rotation;
-            s.shown[k]=Quaternion.RotateTowards(s.shown[k],back*want,most);
-            bone.rotation=frame*s.shown[k];
+        static void Swim30Turn(Swim30State s,int k,Transform bone,Quaternion want,in (Quaternion world,Quaternion local,float limit) frame){
+            if(s.fresh)s.shown[k]=frame.local*bone.rotation;
+            s.shown[k]=Quaternion.RotateTowards(s.shown[k],frame.local*want,frame.limit);
+            bone.rotation=frame.world*s.shown[k];
         }
         // Remember the last swimming pose, to fade out of.
         static void Swim30Keep(Swim30State s,CastRig rig,Quaternion facing){

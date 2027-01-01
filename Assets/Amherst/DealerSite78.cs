@@ -163,6 +163,7 @@ namespace Amherst
             }
             body.GetComponentsInChildren(true,panels);
             foreach(var view in panels){
+                view.AisleLight(false); // A copy of the player model may come from downstairs.
                 view.forceRenderingOff=false;view.SetPropertyBlock(null);
                 if(view.name.StartsWith("Crash8"))view.gameObject.SetActive(false);
                 if(view.sharedMaterial==original)view.sharedMaterial=coat;
@@ -304,7 +305,7 @@ namespace Amherst
         }
         void Light78(Vector3 point,Quaternion rotation,float power,float range){
             var t=Node78(site78,"Downlight",point);t.localRotation=rotation;
-            var light=t.gameObject.AddComponent<Light>();
+            var light=t.gameObject.AddComponent<Light>().TownLight();
             light.type=LightType.Spot;light.range=range;light.shadows=LightShadows.None;
             light.spotAngle=108;light.innerSpotAngle=68;light.color=new Color(1,.95f,.86f);
             light.intensity=LampLight(power);

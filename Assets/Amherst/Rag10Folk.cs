@@ -398,7 +398,7 @@ namespace Amherst
             if(!Rag10On)return;
             for(int i=0;i<Rag10Live;i++){
                 var r=rag10[i];
-                if(r.used&&r.folk==null){if(r.rising)Rag10Rising(r,Valley.Dt);else P1DrawDoll(r);}
+                if(r.used&&r.folk==null&&!r.remote489){if(r.rising)Rag10Rising(r,Valley.Dt);else P1DrawDoll(r);}
             }
             rag10Ticks+=rag10FrameTicks;rag10Frames++;
             if(rag10FrameTicks>rag10Worst&&Rag10Count()>0)rag10Worst=rag10FrameTicks;

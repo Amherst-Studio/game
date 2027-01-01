@@ -69,8 +69,6 @@ namespace Amherst
         float pressure83;
         partial void AudioImpact(in Valley.Impact impact){
             if(mix==null)return;
-            mix.state.thudStrength=Mathf.Clamp(.25f+Mathf.Abs(impact.forwardSpeed)/14,0,1);
-            mix.state.thuds++;
             if(townAudio!=null&&townAudio.Live)
                 townAudio.Director23.Impact83(Mathf.Abs(impact.forwardSpeed),impact.bridge?3:contact83);
         }

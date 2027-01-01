@@ -371,14 +371,14 @@ namespace Amherst
             }
             if(best==0)return;
             HoldCamera(eye,center,Mathf.Clamp(2*Mathf.Atan(1.12f/Mathf.Max(1,best-.25f))*Mathf.Rad2Deg,37,88));
-            lens.transform.SetPositionAndRotation(shotEye,shotRotation);
-            lens.fieldOfView=shotFov;
+            DirectedShot536(shotEye,shotRotation,shotFov);
         }
         void Street13Scene32(float dt){
             if(street13Outcome==0||street13Moved)return;
             if(street13Outcome==1){
                 // Keep the existing ragdoll tracking shot.
-                if(!shotCamera)lens.fieldOfView=Mathf.SmoothStep(58,46,street13OutcomeClock/Street13FadeStart32);
+                if(!shotCamera)DirectedShot536(lens.transform.position,lens.transform.rotation,
+                    Mathf.SmoothStep(58,46,street13OutcomeClock/Street13FadeStart32));
                 return;
             }
             if(!arrestShot32||dt<=0||activePerson==null)return;

@@ -64,8 +64,8 @@ namespace Amherst
             AudioSource audio;
             Material surface;
             MeshFilter[] filters;
-            Renderer[] near,far;
-            int built,high,low,previous=-1;
+            QuestLod84 lod;
+            int high,low,previous=-1;
             float previousTime;
             string heard;
             bool ready;
@@ -79,7 +79,7 @@ namespace Amherst
                     root=new GameObject(Title).transform;
                     root.SetParent(host.transform,false);
                     root.gameObject.SetActive(false);
-                    parts.Clear();built=high=low=0;ready=false;filters=null;
+                    parts.Clear();high=low=0;ready=false;filters=null;
                     if(kind==58)labelInk=Resources.LoadAsync<Material>("Props32Races/Circuit");
                     model=Resources.LoadAsync<GameObject>("Valley127/"+Model);
                     paint=Resources.LoadAsync<Texture2D>("Valley127/Finish");
@@ -94,33 +94,12 @@ namespace Amherst
                 if(!model.isDone||!paint.isDone||!mask.isDone||!model.asset||!paint.asset||!mask.asset)return false;
                 if(filters==null){
                     filters=((GameObject)model.asset).GetComponentsInChildren<MeshFilter>(true);
-                    near=new Renderer[filters.Length/2];far=new Renderer[near.Length];
-                    surface=Valley.NewMaterial("Lit");
-                    surface.SetTexture("_BaseMap",paint.asset as Texture2D);
-                    surface.SetTexture("_MetallicGlossMap",mask.asset as Texture2D);
-                    surface.SetFloat("_Smoothness",1);surface.EnableKeyword("_METALLICSPECGLOSSMAP");
+                    lod=new QuestLod84(root,parts,filters.Length);
+                    surface=QuestFinish84(paint.asset as Texture2D,mask.asset as Texture2D);
                     return false;
                 }
-                for(int n=0;n<4&&built<filters.Length;n++,built++){
-                    var src=filters[built];
-                    string label=src.name;
-                    bool close=label.EndsWith("Near",System.StringComparison.Ordinal);
-                    string key=label.Substring(0,label.Length-(close?4:3));
-                    if(!parts.TryGetValue(key,out var pivot)){
-                        pivot=new GameObject(key).transform;
-                        pivot.SetParent(root,false);parts.Add(key,pivot);
-                    }
-                    var child=new GameObject(label);
-                    child.transform.SetParent(pivot,false);
-                    child.AddComponent<MeshFilter>().sharedMesh=src.sharedMesh;
-                    var renderer=child.AddComponent<MeshRenderer>();
-                    renderer.sharedMaterial=surface;
-                    if(close)near[high++]=renderer;else far[low++]=renderer;
-                }
-                if(built<filters.Length)return false;
-                var lod=root.gameObject.AddComponent<LODGroup>();
-                lod.SetLODs(new[]{new LOD(.155f,near),new LOD(.009f,far)});
-                lod.localReferencePoint=new Vector3(0,1.15f,0);lod.size=7;
+                if(!lod.Build(filters,surface,4,ref high,ref low))return false;
+                lod.Finish(.155f,.009f,1.15f,7);
                 ready=true;filters=null;return true;
             }
 
@@ -162,13 +141,7 @@ namespace Amherst
                 previousTime=T;previous=Phase;
             }
             internal override void Cleared(){
-                if(root){
-                    audio.Stop();root.gameObject.SetActive(false);
-                    foreach(var part in parts.Values){
-                        part.SetLocalPositionAndRotation(Vector3.zero,Quaternion.identity);
-                        part.localScale=Vector3.one;part.gameObject.SetActive(true);
-                    }
-                }
+                if(root){audio.Stop();ResetQuestParts84(root,parts);}
                 found=false;previous=-1;heard=null;Voice76.Hush76(127056);
             }
         }

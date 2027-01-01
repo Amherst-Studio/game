@@ -28,14 +28,15 @@ namespace Amherst {
             rise=Mathf.Sign(along)*(gableLips[1].top-gableLips[0].top);
             return length/(9*Mathf.Abs(along));
         }
+        internal const float HalfSole536=.08f;
         internal bool Move277Tread(ref Vector3 heel,Vector3 forward){
             if(!HawthornAxis(heel,out _,out var axis,out float length,out float s,out float margin))return false;
             float run=length/9;
-            float toe=Vector3.Dot(axis,forward)*.16f;
-            int tread=Mathf.FloorToInt((s+toe*.5f)/run);
+            float half=Vector3.Dot(axis,forward)*HalfSole536;
+            int tread=Mathf.FloorToInt((s+half)/run);
             if(tread<0||tread>9||margin<.075f)return false;
             // Center the sole between two measured noses before transferring weight.
-            heel+=axis*((tread+.5f)*run-toe*.5f-s);
+            heel+=axis*((tread+.5f)*run-half-s);
             heel.y=gableLips[tread].top;
             return true;
         }

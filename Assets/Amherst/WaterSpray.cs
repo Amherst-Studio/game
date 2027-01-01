@@ -20,33 +20,16 @@ namespace Amherst
         // Shared setup for world-space emissions. Unity owns particle motion and lifetime.
         ParticleSystem WaterEmitter(string label, Transform parent, int capacity, bool surface)
         {
-            var go = new GameObject(label);
-            go.SetActive(false);
-            go.transform.SetParent(parent, false);
-            var ps = go.AddComponent<ParticleSystem>();
-            var main = ps.main;
-            main.playOnAwake = false;
-            main.loop = true;
-            main.simulationSpace = ParticleSystemSimulationSpace.World;
-            main.scalingMode = ParticleSystemScalingMode.Local;
-            main.maxParticles = capacity;
-            main.startSpeed = 0;
-            main.cullingMode = ParticleSystemCullingMode.AlwaysSimulate;
-            var emission = ps.emission;
-            emission.enabled = false;
-            var shape = ps.shape;
-            shape.enabled = false;
-            var renderer = go.GetComponent<ParticleSystemRenderer>();
+            var ps = Spray18.Emitter(label, parent, capacity, out var renderer);
             renderer.sharedMaterial = waterInk;
             renderer.sortingOrder = surface ? 1 : 2;
-            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            renderer.receiveShadows = false;
             var props = new MaterialPropertyBlock();
             props.SetVector("_CameraFadeParams", new Vector4(.03f, 8, 0, 0));
             if (surface)
             {
                 renderer.renderMode = ParticleSystemRenderMode.HorizontalBillboard;
                 props.SetTexture("_BaseMap", waterFlecks);
+                var main = ps.main;
                 main.startRotation = new ParticleSystem.MinMaxCurve(0, Mathf.PI * 2);
                 // Pick a small patch from the river material's existing foam mask.
                 var sheet = ps.textureSheetAnimation;
@@ -57,12 +40,8 @@ namespace Amherst
             }
             renderer.SetPropertyBlock(props);
             var fade = ps.colorOverLifetime;
-            var gradient = new Gradient();
-            gradient.SetKeys(new[]{new GradientColorKey(Color.white,0),new GradientColorKey(Color.white,1)},
-                new[]{new GradientAlphaKey(.15f,0),new GradientAlphaKey(1,.09f),
-                      new GradientAlphaKey(.72f,.47f),new GradientAlphaKey(0,1)});
             fade.enabled = true;
-            fade.color = gradient;
+            fade.color = waterFade;
             return ps;
         }
 

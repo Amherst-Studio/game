@@ -623,8 +623,8 @@ namespace Amherst
             while(uv.Count<v.Count)uv.Add(Vector2.zero);
             var m=new Mesh{name="events20 sign"};
             m.SetVertices(v);m.SetUVs(0,uv);
-            m.subMeshCount=2;m.SetTriangles(board,0);m.SetTriangles(stick,1);
-            m.RecalculateNormals();m.RecalculateBounds();
+            m.subMeshCount=2;m.SetTriangles(board,0,false);m.SetTriangles(stick,1);
+            m.RecalculateNormals();
             return m;
         }
         static Mesh Events20TurkeyMeshMake(){

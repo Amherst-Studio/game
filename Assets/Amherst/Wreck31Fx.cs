@@ -40,7 +40,7 @@ namespace Amherst
                 var v=wreck31Voices[i]=new Wreck31Voice();
                 v.audio=go.AddComponent<AudioSource>();v.audio.playOnAwake=false;v.audio.loop=true;v.audio.spatialBlend=1;
                 v.audio.minDistance=3;v.audio.maxDistance=65;v.audio.dopplerLevel=.25f;
-                v.light=go.AddComponent<Light>();v.light.enabled=false;v.light.type=LightType.Point;
+                v.light=go.AddComponent<Light>().TownLight();v.light.enabled=false;v.light.type=LightType.Point;
                 v.light.shadows=LightShadows.None;v.light.color=new Color(1,.29f,.045f);v.light.range=6;
             }
         }

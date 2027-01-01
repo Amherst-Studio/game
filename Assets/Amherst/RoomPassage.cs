@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.AI;
 
 namespace Amherst
 {
@@ -13,6 +14,11 @@ namespace Amherst
         // visitor stay in world coordinates throughout a crossing.
         void PreparePassages()
         {
+            if (playerObstacle)
+            {
+                playerObstacle.enabled = game.Rooms19Walking;
+                if (playerObstacle.enabled) playerObstacle.transform.position = game.Rooms19Feet;
+            }
             for (int i = 0; i < live.Length; ++i)
             {
                 var site = live[i];
@@ -28,6 +34,7 @@ namespace Amherst
                 }
                 // Cutting an opening into a facade takes 6 ms. During a character switch it waits for the landing.
                 if (site.aperture == null && site != inside && game.Switch30Transition) continue;
+                if (site != inside && !HasVisitor(site) && planned[site] != Stamp(room)) Plan(site);
                 if (site.aperture == null)
                 {
                     site.aperture = new PublicHall(site);
@@ -35,9 +42,21 @@ namespace Amherst
                     site.leaf = Doorway.Create(site.root,site.World(0,0),site.root.forward,
                         room.doorWidth,room.doorHeight,room.doorType == "sliding");
                     if (room.name == "homedepot" && !cart) cart = ShopCart.Create(site);
+                    if (room.name == "homedepot" && cart && !cart.TryGetComponent<NavMeshObstacle>(out _))
+                    {
+                        var obstacle = cart.gameObject.AddComponent<NavMeshObstacle>();
+                        obstacle.shape = NavMeshObstacleShape.Box;
+                        obstacle.center = new Vector3(0,.5f,0);
+                        obstacle.size = new Vector3(.6f,1,1.03f);
+                        obstacle.carving = true;
+                        obstacle.carveOnlyStationary = false;
+                        obstacle.carvingMoveThreshold = .12f;
+                    }
+                    navigation[site].Build();
                 }
                 site.aperture.Tick();
                 site.leaf.Locked = !site.aperture.Ready || (site != inside && !room.Open(Valley.Hour) && !HasVisitor(site));
+                UpdateNavigation(site);
                 if (site != inside) Rooms19Look.Tend(site);
                 if (game.Rooms19Walking && distance2 < 16)
                     site.leaf.Sense(new Vector3(at.x,site.floorY,-at.y),Vector3.zero,BodyRadius);
@@ -54,9 +73,11 @@ namespace Amherst
             }
         }
 
-        static void RetirePassage(Rooms19Live site)
+        void RetirePassage(Rooms19Live site)
         {
             if (site.aperture == null) return;
+            if (visits.TryGetValue(site.room,out var visit)) EndVisit(visit);
+            navigation[site].Remove();
             site.aperture.Restore();
             site.aperture = null;
             if (site.leaf) Destroy(site.leaf.gameObject);

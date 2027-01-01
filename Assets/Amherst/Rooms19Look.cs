@@ -171,6 +171,7 @@ namespace Amherst
             mesh.subMeshCount=1;
             mesh.SetSubMesh(0,new SubMeshDescriptor(0,part.indices.Length){bounds=part.bounds,vertexCount=part.vertices.Length},quick);
             mesh.bounds=part.bounds;
+            if(kind>=Rooms19File.Grain&&kind<=Rooms19File.Decal)mesh.SetMipMetrics();
             mesh.UploadMeshData(true);
             live.meshes.Add(mesh);
             var go=new GameObject("Part "+kind);
@@ -192,7 +193,7 @@ namespace Amherst
             var go=new GameObject("Lamp");
             go.transform.SetParent(live.shell,false);
             go.transform.localPosition=new Vector3(l.x,l.z,l.y);
-            var light=go.AddComponent<Light>();
+            var light=go.AddComponent<Light>().TownLight();
             light.type=LightType.Point;
             if(l.cone>0){
                 light.type=LightType.Spot;light.spotAngle=Mathf.Min(170,l.cone*1.2f);light.innerSpotAngle=l.cone*.5f;
@@ -213,6 +214,7 @@ namespace Amherst
                 x0=Mathf.Min(x0,room.outline[i]);x1=Mathf.Max(x1,room.outline[i]);
                 y0=Mathf.Min(y0,room.outline[i+1]);y1=Mathf.Max(y1,room.outline[i+1]);
             }
+            if(!Valley.Headless)InteriorVolume.Room(live,x0,x1,y0,y1);
             var go=new GameObject("Probe");
             go.transform.SetParent(live.shell,false);
             float eye=Mathf.Min(1.5f,room.height*.55f);

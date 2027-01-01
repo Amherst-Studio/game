@@ -288,6 +288,7 @@ public static class People20Build
         }
         if(separate)Face("head",1);
         else for(int i=0;i<People20Rig.Outfits;i++)Face("look"+i,2);
+        if(name=="Jorge")Face("look3",2); // The event outfit is separate from the civilian rotation.
         if(name==Hero){Face("headeyeL",3);Face("headeyeR",3);}
     }
 

@@ -147,9 +147,9 @@ namespace Amherst
         }
 
         IEnumerator Start(){
-            StartTests();
             coop16ServerOn=Coop16ServerArgs();              // no player of this computer is read or saved
             Valley.ReadHeadless();                          // before anything is streamed
+            StartTests();
             if(!coop16ServerOn)Actions.Start(testing);
             showStats=testing&&Array.IndexOf(Environment.GetCommandLineArgs(),"-timingOverlay")>=0;
             Application.runInBackground=testing;
@@ -215,7 +215,6 @@ namespace Amherst
             BuildGarage();
             yield return null;
             CreateTravelers((People20Library)people.asset);
-            // Prepare one rig per frame before the player can switch.
             if(!coop16ServerOn&&U4Save.Get(AppearanceKey)!=null){
                 var style=JsonUtility.FromJson<Appearance>(U4Save.Get(AppearanceKey));
                 if(style!=null){
@@ -533,7 +532,7 @@ namespace Amherst
         // Keep the 5 cm school-route sampler in lockstep with normal movement.
         static float FootSpeed(bool running)=>running?3.95f:1.63f;
         void Walk(float dt,float forward,float strafe){
-            if(ThresholdWalk(dt,forward,strafe))return;
+            if(ThresholdWalk(dt,forward,strafe)){Move277ClearOrder();return;}
             if(rooms19Room!=null){Rooms19Walk(dt,forward,strafe);return;}
             if(Move10On){Move10Walk(dt,forward,strafe);return;}
             Vector2 dir=Direction(heading)*forward+Direction(heading+Mathf.PI/2)*strafe;
@@ -584,27 +583,11 @@ namespace Amherst
             }
             return 0;
         }
-        // 4591. Follow the same eased step surface as the walking rig.
-        // The ordinary road and lawn camera blend back outside the stoops.
-        void HawthornAim(Vector2 cam,float deck,float range,ref Vector3 eye,ref Vector3 aim){
-            float rear=(player-new Vector2(732.84f,-1130.19f)).sqrMagnitude;
-            float front=(player-new Vector2(722.86f,-1117.70f)).sqrMagnitude;
-            float influence=Mathf.Max(Mathf.Clamp01((9f-rear)/5f),Mathf.Clamp01((4f-front)/3f));
-            if(influence<=0)return;
-            float weight=Mathf.SmoothStep(0,1,influence);
-            float rise=Mathf.Max(0,deck-(front<4?.036f:0));
-            // Preserve the player's composition if the lens itself must
-            // clear an uphill tread when looking down the stairs.
-            float guard=data.Height(cam)+town.WalkLift(cam)+.32f;
-            float lift=Mathf.Max(rise,guard-eye.y);
-            eye.y+=weight*lift;
-            aim.y+=weight*(rise+(rise-lift)*2.34f/Mathf.Max(.2f,range));
-        }
-        float view19Speed;
+        // Move10Lift also updates floorLift for the walker.
+        float floorLift;
         void Pose(float dt){
             Layer();
             LeafCutOff();
-            if(!walking)steady=boomReady278=false;
             if(!walking){move10Live=false;Move10Upright();}
             if(!active72&&walking&&!Move10Active&&!aboard14&&!Bike29Riding&&rooms19Room==null&&!OnThreshold)PropPush();
             var p=walking?parked:player;
@@ -612,11 +595,24 @@ namespace Amherst
             if(motoring)car.SetPositionAndRotation(chassis.transform.position,chassis.transform.rotation);
             else car.SetPositionAndRotation(BoltwoodPosition(p,surfaceRoad,-.012f),BoltwoodRotation(p,walking?parkedHeading:heading,surfaceRoad));
             Wheels(dt);
-            if(rooms19Room!=null&&Rooms19Pose(dt)){RoomEye278(dt);FinishEye278(dt);return;}
+            bool eyes=walking&&!inspecting&&!Move10Limp&&onFootView;
+            yaw=heading+gaze;
+            if(walking&&!inspecting)
+                guns27AimW=Mathf.MoveTowards(guns27AimW,guns27Aiming?1:0,Mathf.Max(0,dt)*Guns27AimBlend);
+            if(rooms19Room!=null){
+                bool selected=BeginWalkCamera67(dt,eyes);
+                if(Rooms19Pose(dt)){
+                    if(selected&&(doorSubmitted67||current67==limp67))EndWalkCamera67(dt);
+                    else SuspendCamera67();
+                    return;
+                }
+            }
             float porch=walking?FrontDeck(player):0;
             float deck=walking?Mathf.Max(Mathf.Max(porch,town.WalkLift(player)),Shelter28Lift(player)):0;
             if(walking&&floor!=null)deck=Mathf.Abs(floor.Across(player))>floor.carriageway*.5f?.19f:0;
-            bool eyes=walking&&!inspecting&&!Move10Limp&&(onFootView||porch>.23f||Neighborhood.RidgeEyes(player,deck)||EastEyes(player)||EastRearEyes(player));
+#if AMHERST_TESTS
+            Load13.Hitch131Step(Load13.Hitch131Car,Load13.Hitch131Walker);
+#endif
             CameraCut(eyes);
             walker.gameObject.SetActive(walking&&(!eyes||onFootView&&BodyVisible77||ShoulderVisible36)&&!aboard14);
             // Step onto a porch or down off it over a few frames, and carry the camera with the traveler.
@@ -626,99 +622,21 @@ namespace Amherst
             if(Move10Active)Move10Lift(ref deck,porch);
             else if(walking&&BoltwoodAt(player,out var site))deck=site.Height-data.Height(player);
             if(OnThreshold)deck=floorLift=thresholdY-data.spans.Position(player,floor,0).y;
-            if(walking){
-                var feet278=data.spans.Position(player,floor,deck);
-                SteadyCamera(dt,ref feet278);
-            }
             walker.SetPositionAndRotation(data.spans.Position(player,floor,deck+.009f),Quaternion.Euler(0,bodyAngle*Mathf.Rad2Deg,0));
             Board18Start();
             PosePerson(dt);
-            if(inspecting){InspectCamera();if(walking)FinishEye278(dt);return;}
-            float follow=heading+gaze;
-            yaw+=Angle(yaw,follow)*(1-Mathf.Exp(-dt*(walking?19:6.8f)));
-            if(eyes){
-                lens.transform.SetPositionAndRotation(FirstEye278(),
-                    Quaternion.Euler(3-pitch*12,yaw*Mathf.Rad2Deg,0));
-                lens.fieldOfView=62;
-                ThresholdView(dt);
-                Guns27Camera(dt,true);
-                FinishEye278(dt);
+#if AMHERST_TESTS
+            Load13.Hitch131Step(Load13.Hitch131Walker,Load13.Hitch131View);
+            Load13.Hitch131Step(Load13.Hitch131Soles,Load13.Hitch131View);
+#endif
+            if(inspecting){
+                InspectCamera(dt);
                 return;
             }
-            // The distance of the view follows the speed gently: a crash must not throw the camera forward.
-            view19Speed=walking||dt>=.5f?Mathf.Abs(speed):Mathf.Lerp(view19Speed,Mathf.Abs(speed),1-Mathf.Exp(-dt*2.5f));
-            float v=view19Speed;
-            float range=walking?3.12f*StrollRange33:hood?-1.25f:(6.32f+v*.049f)*ChaseRange33;
-            var offset=Direction(yaw);
-            float civicLook=!walking&&!hood&&Mathf.Abs(player.x+329)<5&&Mathf.Abs(player.y-1609)<7?
-                Mathf.Clamp01(1-Mathf.Abs(Angle(yaw,1.57f))/.77f)*Mathf.Clamp01(1-Mathf.Abs(speed)/3):0;
-            range+=11.9f*civicLook;
-            var pivot=walking?anchorMap278:player;float tight=0;
-            if(walking){
-                bool onFoot=deck<=.16f&&!Move10Limp&&!Swim21Swimming&&!Lake27Mounted&&!BoltwoodBelow
-                    &&!aboard14&&!Coop16Riding&&rooms19Room==null;
-                bool sprint=m10Speed>(M10JogSpeed+M10SprintSpeed)*.5f;
-                runPhase32=onFoot&&!guns27Aiming&&guns27AimW<=0
-                    ?Mathf.MoveTowards(runPhase32,sprint?1:0,dt/(sprint?.5f:.8f)):0;
-                run32=Mathf.SmoothStep(0,1,runPhase32);
-                range+=.35f*run32;
-                SlideCamera(dt,range,onFoot,ref pivot,ref offset,out tight);
-                float maximum=town.CameraRange(pivot,-offset,range,!noSlide);
-                maximum=GalleryRange(pivot,-offset,range,maximum);
-                maximum=Neighborhood.RidgeRange(pivot,-offset,range,maximum);
-                maximum=Neighborhood.EastRange(pivot,-offset,range,maximum);
-                maximum=Store30.CameraRange(pivot,-offset,maximum);
-                range=maximum;
-            }
-            Vector2 camAt=pivot-offset*range;
-            if(!hood&&!walking)for(float i=.6f;i<range;i+=.48f){
-                Vector2 q=player-offset*i;
-                if(town.InBuilding(q)){camAt=player-offset*(i-.45f);break;}
-            }
-            float lift=walking?StrollLift33*PlayerSize:hood?1.32f:ChaseLift33(2.18f+v*.018f);
-            var eye=walking?new Vector3(camAt.x,anchor278.y+lift+pitch,-camAt.y):data.spans.Position(player,floor,lift+pitch)+new Vector3(camAt.x-player.x,0,player.y-camAt.y);
-            eye.y=Mathf.Max(eye.y,data.Height(camAt)+(hood?.64f:walking?1.53f*PlayerSize:ChaseFloor33));
-            eye.y=data.shelter.CameraHeight(camAt,eye.y);
-            var look=pivot+offset*(walking?Mathf.Lerp(2.34f,.55f,tight):hood?20:6+v*.13f);
-            var ahead=floor;
-            if(ahead==null){
-                var b=data.spans.At(look);
-                if(b!=null&&!b.Contains(player)&&Mathf.Abs(Vector2.Dot(offset,b.Axis))>.86f)ahead=b;
-            }
-            var aim=data.spans.Position(look,ahead,walking?Mathf.Lerp(StrollAim33,1.32f,tight)*PlayerSize:hood?.95f:ChaseAim33);
-            if(walking)OverShoulder(dt,range,tight,ref eye);
-            if(walking)eye=Shelter28Eye(dt,eye);
-            if(walking)Store30.CameraOut(anchorMap278,ref eye);
-            var roof=data.spans.At(camAt);
-            if(roof!=null&&floor==null&&Mathf.Abs(roof.Along(camAt))<roof.end-6&&Mathf.Abs(Vector2.Dot(offset,roof.Axis))<.83f)
-                eye.y=Mathf.Min(eye.y,roof.Height(roof.Along(camAt))-1.37f);
-            if(!hood)aim.y+=Mathf.Max(0,-pitch-.9f)*1.64f;
-            eye.y+=1.1f*civicLook;
-            aim.y+=7.35f*civicLook;
-            if(!walking&&!hood&&Mathf.Abs(gaze)>.1f&&Near(0,65)&&Mathf.Abs(speed)<1){
-                var homeAngle=Heading(new Vector2(662,-1016)-player);
-                aim.y+=.64f*Mathf.Clamp01(1-Mathf.Abs(Angle(yaw,homeAngle))/.62f);
-            }
-            if(!walking&&!hood&&Mathf.Abs(speed)<1&&Mathf.Abs(player.x+390)<9&&Mathf.Abs(player.y+2847)<17)
-                aim.y+=1.96f*Mathf.Clamp01(1-Mathf.Abs(Angle(yaw,1.49f))/.87f);
-            if(walking)GalleryAim(anchor278,range,ref eye,ref aim);
-            if(walking){
-                HawthornAim(camAt,deck,range,ref eye,ref aim);
-                Neighborhood.RidgeAim(anchor278,range,ref eye,ref aim);
-                Neighborhood.EastAim(anchor278,range,ref eye,ref aim);
-                EastRearAim(anchorMap278,anchor278.y,range,pitch,ref eye,ref aim);
-                Neighborhood.RidgeRearAim(anchorMap278,camAt,anchor278.y,range,pitch,ref eye,ref aim);
-            }
-            BoltwoodCamera(ref eye,ref aim);
-            if(walking){
-                // Boom retraction and shoulder swaps must never steer the reticle.
-                float down=(StrollLift33-StrollAim33)*PlayerSize+pitch-Mathf.Max(0,-pitch-.9f)*1.64f;
-                float tilt278=Mathf.Atan2(down,3.12f*StrollRange33+2.34f)*Mathf.Rad2Deg;
-                lens.transform.SetPositionAndRotation(eye,Quaternion.Euler(tilt278,yaw*Mathf.Rad2Deg,0));
-            }else lens.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(aim-eye));
-            lens.fieldOfView=walking?53+4*run32-(event81!=null?5*Mathf.Clamp01(elapsed81*4):0):hood?63:48.5f+v*.25f;
-            if(walking){ThresholdView(dt);Guns27Camera(dt,false);FinishEye278(dt);FinishWalkCamera(dt);}
-            else if(hood)Cabin21(dt);
+            if(!walking){DriveCamera67(dt);return;}
+            if(!BeginWalkCamera67(dt,eyes))return;
+            ThresholdView(dt);
+            EndWalkCamera67(dt);
         }
         double lastUpdate,updateStart;
         void Update(){

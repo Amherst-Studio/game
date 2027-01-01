@@ -17,14 +17,13 @@ namespace Amherst
         enum M10{Ground,Air,Land,Roll,Stagger,Vault,Mantle,Hang,Lower,Limp,Swim}
 
         const float M10Radius=.24f,M10Step=.42f,M10Gravity=9.81f;
-        const float M10WalkSpeed=1.6f,M10JogSpeed=3.6f,M10SprintSpeed=6.9f;
 
         // A rag doll, when the system that makes one is present (Rag10).
         partial void Move10Ragdoll(Vector3 velocity,ref bool handled);
 
         bool move10Known,move10On,move10Live,move10Scripted;
         M10 m10State;
-        float m10Y,m10ViewY,m10CamY,m10CamSpeed,m10Vy,m10Peak,m10Time,m10Length,m10Buffer,m10Coyote,m10RunHeld;
+        float m10Y,m10ViewY,m10CamY,m10Vy,m10Peak,m10Time,m10Length,m10Buffer,m10Coyote,m10RunHeld;
         float m10Impact,m10Fall,m10Stuck,m10SafeWait,m10SafeY,m10Speed;
         Vector2 m10Vel,m10Last,m10Safe,m10From,m10To,m10Dir;
         float m10FromY,m10ToY,m10TopY,m10Depth;
@@ -36,7 +35,7 @@ namespace Amherst
         Vector2 m10InDir;bool m10InRun,m10InJump,m10InDrop,m10InJog;
 
         bool Move10On{get{
-            if(!move10Known){move10Known=true;move10On=!Valley.Off("move10")&&(!testing||Valley.Probe("-start72Probe")||Valley.Probe("-switch30Probe")||Valley.Has("-moveProbe")||Valley.Has("-play308Probe")||Valley.Has("-playGifs308")||Valley.Has("-moveGifs")||Valley.Has("-store30Probe")||Valley.Has("-town84Probe")||Valley.Has("-guns30Coop")||Valley.Has("-fight30Probe")||Valley.Has("-swim30Probe")||Valley.Has("-pieces33Probe")||Valley.Has("-pad16Probe")||Valley.Has("-guns27Probe")||Valley.Has("-arms30Probe")||Valley.Has("-wheel70Probe")||Valley.Has("-swim21Probe")||Valley.Has("-rooms19Probe")||Valley.Has("-height27Probe")||Valley.Has("-lake27Probe")||Valley.Has("-seenCoop")||Valley.Has("-shotsCoop")||Valley.Has("-lawCoop")||Valley.Has("-sceneCoop")||Valley.Probe("-hoops21Probe")||Valley.Probe("-shelter28Probe")||Valley.Has("-shelter28Coop"));}
+            if(!move10Known){move10Known=true;move10On=!Valley.Off("move10")&&(!testing||Valley.Probe("-start72Probe")||Valley.Probe("-switch30Probe")||Valley.Has("-moveProbe")||Valley.Has("-climb496Probe")||Valley.Has("-peer489Pair")||Valley.Has("-play308Probe")||Valley.Has("-playGifs308")||Valley.Has("-moveGifs")||Valley.Has("-store30Probe")||Valley.Has("-town84Probe")||Valley.Has("-guns30Coop")||Valley.Has("-fight30Probe")||Valley.Has("-swim30Probe")||Valley.Has("-pieces33Probe")||Valley.Has("-pad16Probe")||Valley.Has("-guns27Probe")||Valley.Has("-arms30Probe")||Valley.Has("-wheel70Probe")||Valley.Has("-swim21Probe")||Valley.Has("-rooms19Probe")||Valley.Has("-height27Probe")||Valley.Has("-lake27Probe")||Valley.Has("-seenCoop")||Valley.Has("-shotsCoop")||Valley.Has("-lawCoop")||Valley.Has("-sceneCoop")||Valley.Probe("-hoops21Probe")||Valley.Probe("-shelter28Probe")||Valley.Has("-shelter28Coop"));}
             return move10On;
         }}
         bool Move10Active=>move10Live&&walking&&Move10On;
@@ -55,7 +54,7 @@ namespace Amherst
             float g=data.Height(c);s.y0=g-.2f;s.y1=g+1.5f;
             return s;
         }
-        Solid8Shape m10Block;bool m10HasBlock;float m10CamSlow;
+        Solid8Shape m10Block;bool m10HasBlock;
         void Move10ParkedCar(Vector2 p,float reach){
             if(Summon124Moving)return;
             if((parked-p).sqrMagnitude>=(reach+4)*(reach+4))return;
@@ -351,7 +350,7 @@ namespace Amherst
             if(Rag10On&&activePerson!=null)Rag10DollFor(activePerson);
             Move10Gather(player,6);
             m10Y=Move10Top(player,Move10Base(player),Move10Base(player)+.3f,.05f);
-            m10ViewY=m10CamY=m10Y;m10CamSpeed=0;m10Vy=0;m10Vel=default;m10Speed=0;
+            m10ViewY=m10CamY=m10Y;m10Vy=0;m10Vel=default;m10Speed=0;
             Move277ClearOrder();
             move277HeightRate=0;
             m10Last=player;m10Safe=player;m10SafeY=m10Y;m10HasSafe=true;
@@ -526,13 +525,12 @@ namespace Amherst
                 folk9Metres+=metres;
             }
             m10Last=player;
-            m10CamSlow=Move10Busy?.7f:Mathf.Max(0,m10CamSlow-dt);
-            // Smooth steps for the body, and a slower follow for the lens.
+            // Smooth steps for the body. The camera damps its own tracking target.
             bool onFoot=m10State==M10.Ground||m10State==M10.Land||m10State==M10.Stagger||m10State==M10.Roll;
             if(onFoot&&Mathf.Abs(m10ViewY-m10Y)<.48f)
                 m10ViewY=Mathf.SmoothDamp(m10ViewY,m10Y,ref move277HeightRate,.054f,5,dt);
             else{m10ViewY=m10Y;move277HeightRate=0;}
-            m10CamY=Mathf.SmoothDamp(m10CamY,m10State==M10.Swim?swim21Surf-1.1f:m10ViewY,ref m10CamSpeed,m10State==M10.Air?.14f:.11f,30,dt);
+            m10CamY=m10State==M10.Swim?swim21Surf-1.1f:m10ViewY;
         }
         bool Move300CapAhead(Vector2 face,Vector2 move){
             // At 30 Hz a stride can cross a whole rail between samples.
@@ -931,7 +929,7 @@ namespace Amherst
                     float yb=Move10Top(b,y,peak-.25f,.05f);
                     if(yb<y-2.0f||!Move10Room(b,yb)||!Move10Path(player,b,y)||!Move10Open(b,yb,.6f))continue;
                     m10Over=!low1;
-                    Move10Start(M10.Vault,f,vaultEdge,peak,b,yb,low1?Mathf.Lerp(.9f,1.05f,rise/1.15f)+depth*.12f:1.25f+rise*.15f,depth);
+                    Move10Start(M10.Vault,f,vaultEdge,peak,b,yb,EdgeLength489(false,rise,depth,low1),depth);
                     m10HasPalm=hasPalm;
                     m10Palm=new Vector3(vaultPalm.x,peak,-vaultPalm.y);
                     m10NoHands=noHands;
@@ -955,7 +953,7 @@ namespace Amherst
                     float yb=Move10Top(b,y,peak+.05f,.04f);
                     if(yb<peak-.28f||!Move10Room(b,yb)||!Move10Path(player,b,y))continue;
                     m10Over=false;
-                    Move10Start(M10.Mantle,f,edge,peak,b,yb,rise<=1.15f?.7f:Mathf.Lerp(1.05f,1.6f,(rise-1.15f)/1.3f),depth);
+                    Move10Start(M10.Mantle,f,edge,peak,b,yb,EdgeLength489(true,rise,depth),depth);
                     m10Mantles++;
 #if AMHERST_TESTS
                     m10PlanTo=m10To;
@@ -974,6 +972,10 @@ namespace Amherst
                 if(Move10Wall(q,y)||Move10House(q,.12f)||BridgeBarrier(q,.1f))return false;
             }
             return true;
+        }
+        static float EdgeLength489(bool climb,float rise,float depth,bool low=true){
+            if(climb)return rise<=1.15f?.7f:Mathf.Lerp(1.05f,1.6f,(rise-1.15f)/1.3f);
+            return low?Mathf.Lerp(.9f,1.05f,rise/1.15f)+depth*.12f:1.25f+rise*.15f;
         }
         void Move10Start(M10 state,Vector2 f,Vector2 edge,float top,Vector2 to,float toY,float length,float depth){
             m10State=state;m10Time=0;m10Length=length;m10Depth=depth;

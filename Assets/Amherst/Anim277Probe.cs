@@ -9,7 +9,8 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        bool play308Finished;
+        bool play308Finished,climbFinished496;
+        int climbSnaps496;
         static readonly string[] names308={
             "own_idle","own_idle_b","own_walk_start","own_run_start","own_walk_stop","own_run_stop",
             "own_walk","own_jog","own_run","own_sprint","own_turn_90_l","own_turn_180_l","own_pivot_180",
@@ -91,10 +92,13 @@ namespace Amherst
 
 
         // Sample each input alone at its two actual play times on an identical avatar.
-        sealed class Film308 {
+        sealed partial class Film308 {
             readonly Transform[] joints,reference;
             readonly Quaternion[] previous,from,turned;    // turned: what each joint turned in the frame before
             readonly Quaternion[] before;
+            readonly Quaternion[] climbMix496,climbDelta496;
+            readonly float[] climbHit496;
+            readonly bool[] faceMotion536;
             readonly float[] naturalSnap;                // and its largest change of speed there
             readonly float[] natural;                    // each joint's own largest step in the source clips
             readonly Folk9Pose prior=new(),single=new();
@@ -108,6 +112,12 @@ namespace Amherst
             byte support;
             float leadPhase;
             internal float camera,added,jump;
+            // A 42-degree blink closes in 57 ms, about 18 degrees in its fastest frame.
+            internal const float FaceLimit536=20;
+            internal float faceStep536;
+            internal Transform faceJoint536;
+            internal int faceFrame536;
+            internal string FaceReport536=>Move10F($"face={faceStep536:F2}deg/{FaceLimit536:F0} {faceJoint536?.name} frame={faceFrame536}");
             internal Transform worst;
             internal int worstFrame;
             internal float gameStep,sourceStep,snap;     // snap: the largest change of a joint's speed from one frame to the next
@@ -126,14 +136,32 @@ namespace Amherst
             internal Film308(Folk9Body source,Folk9Body actor){
                 this.actor=actor;joints=source.joints;
                 reference=new Transform[joints.Length];
+                faceMotion536=new bool[joints.Length];
+                climbMix496=new Quaternion[joints.Length];
+                climbDelta496=new Quaternion[joints.Length];
+                climbHit496=new float[joints.Length];
                 previous=new Quaternion[joints.Length];from=new Quaternion[joints.Length];turned=new Quaternion[joints.Length];natural=new float[joints.Length];
                 before=new Quaternion[joints.Length];naturalSnap=new float[joints.Length];
                 for(int i=0;i<joints.Length;i++){
-                    foreach(var bone in actor.joints)if(joints[i].name==bone.name){reference[i]=bone;break;}
-                    if(!reference[i])throw new System.InvalidOperationException(joints[i].name);
+                    string name=joints[i].name;
+                    // Face127 drives blinks and gaze separately from the movement clips.
+                    faceMotion536[i]=name.StartsWith("FACIAL_",System.StringComparison.Ordinal)||
+                        name.EndsWith("_Eye",System.StringComparison.Ordinal);
+                    foreach(var bone in actor.joints)if(name==bone.name){reference[i]=bone;break;}
+                    if(!reference[i])throw new System.InvalidOperationException(name);
                 }
             }
             internal void Sample(Folk9Pose pose,int state){
+                // Measure the mixer before the wall, pelvis and limb targets move the bones.
+                for(int i=0;i<joints.Length;i++){
+                    var q=joints[i].localRotation;
+                    if(samples>0){
+                        var delta=q*Quaternion.Inverse(climbMix496[i]);
+                        if(samples>1)climbHit496[i]=Quaternion.Angle(climbDelta496[i],delta);
+                        climbDelta496[i]=delta;
+                    }
+                    climbMix496[i]=q;
+                }
                 key=state;samples++;support=pose.Support();lead=null;
                 System.Array.Clear(natural,0,natural.Length);System.Array.Clear(naturalSnap,0,naturalSnap.Length);
                 float weight=0;
@@ -176,6 +204,8 @@ namespace Amherst
                 Move10F($"{(f.Planted?(f.OnToe?"down/toe":"down/heel"):f.Swing308?"swing":"free")}{(f.Missed308?"!":"")} raw={f.rawFlex321:F1} bend={f.flex321:F1} may={f.change347:F1} level={f.Level308:F3} settle={f.Settle335:F3} shoe={f.Ankle364.y:F3} clip={f.Raw370:F3}");
             static string Snap433(in Folk9Foot f)=>
                 Move10F($"{(f.Planted?(f.OnToe?"toe":"heel"):f.Swing308?"swing":"free")}/{f.rawFlex321:F1}/{f.flex321:F1}");
+            static int ClimbBrace496(in Folk9Soles feet)=>
+                (feet.left.Planted&&feet.left.brace443?1:0)|(feet.right.Planted&&feet.right.brace443?2:0);
             static Hand374 ReadHand374(BodySide arm){
                 if(arm.edge374.frame==Time.frameCount)
                     return new Hand374{w=arm.edge374.weight,raw=arm.edge374.rawFlex,bend=arm.edge374.flex};
@@ -183,23 +213,31 @@ namespace Amherst
                 return new Hand374{w=0,raw=angle,bend=angle};
             }
             static string HandText374(in Hand374 h)=>Move10F($"w={h.w:F2} raw={h.raw:F1} bend={h.bend:F1}");
-            internal void Read(Homecoming game){
+            internal void Read(Homecoming game,CastRig peer489=null){
                 bool change=frames>0&&(key!=oldKey||lead!=last);
                 // A joint is held against its own source, never against a faster one elsewhere in the body.
                 float peak=0,over=float.MinValue,moved=0,own=0;Transform joint=null;
                 for(int i=0;i<joints.Length;i++){
-                    var q=joints[i].localRotation;
+                    // A ragdoll can change its root facing without moving its hips.
+                    var q=peer489!=null&&joints[i]==peer489.pelvis?joints[i].rotation:joints[i].localRotation;
                     if(frames>0){
                         float step=Quaternion.Angle(previous[i],q);
+                        if(faceMotion536[i]){
+                            if(step>faceStep536){faceStep536=step;faceJoint536=joints[i];faceFrame536=frames;}
+                            previous[i]=q;
+                            continue;
+                        }
                         peak=Mathf.Max(peak,step);
                         if(step-natural[i]>over){over=step-natural[i];moved=step;own=natural[i];joint=joints[i];}
                         // A fast leg turns as far in each frame. A jerk turns far in one and not in its neighbor.
                         var turn=q*Quaternion.Inverse(previous[i]);
                         float hit=frames>1?Quaternion.Angle(turned[i],turn):0;
                         turned[i]=turn;
-                        if(hit>6&&hit-naturalSnap[i]>4&&!joints[i].name.EndsWith("_Eye",System.StringComparison.Ordinal)){
+                        if(peer489==null&&hit>6&&hit-naturalSnap[i]>4){
                             snaps++;
-                            Debug.Log(Move10F($"play308 snap frame={frames} {joints[i].name} game={hit:F1} source={naturalSnap[i]:F1} speed={Quaternion.Angle(Quaternion.identity,turn):F1} clip={lead?.name} L {Snap433(soles348.left)}>{Snap433(game.anim124Floor.left)} R {Snap433(soles348.right)}>{Snap433(game.anim124Floor.right)} sink={soles348.sink347:F3}>{game.anim124Floor.sink347:F3}"));
+                            var rig=game.activePerson;
+                            var feet=game.anim124Floor;
+                            Debug.Log(Move10F($"play308 snap frame={frames} {joints[i].name} game={hit:F1} source={naturalSnap[i]:F1} speed={Quaternion.Angle(Quaternion.identity,turn):F1} clip={lead?.name} L {Snap433(soles348.left)}>{Snap433(game.anim124Floor.left)} R {Snap433(soles348.right)}>{Snap433(game.anim124Floor.right)} sink={soles348.sink347:F3}>{feet.sink347:F3} mix={climbHit496[i]:F2} grip={leftHand374.w:F2}>{ReadHand374(rig.left).w:F2}/{rightHand374.w:F2}>{ReadHand374(rig.right).w:F2} brace={ClimbBrace496(soles348)}>{ClimbBrace496(feet)} hips={(feet.shift443-soles348.shift443).magnitude*100:F2}cm"));
                             if(hit>snap){snap=hit;snapJoint=joints[i];snapFrame=frames;}
                         }
                     }
@@ -214,10 +252,18 @@ namespace Amherst
                         shown[i]=game.shown308[i]=true;
                         break;
                     }
-                    Debug.Log(Move10F($"play308 frame={frames} state={game.m10State}/{game.step20} {last?.name}->{lead.name} phase={leadPhase:F3} key={oldKey}->{key} joint step={peak:F2} deg slide={100*Slide:F3}cm"));
+                    if(peer489==null)Debug.Log(Move10F($"play308 frame={frames} state={game.m10State}/{game.step20} {last?.name}->{lead.name} phase={leadPhase:F3} key={oldKey}->{key} joint step={peak:F2} deg slide={100*Slide:F3}cm"));
+                    else Note489(lead);
                 }
                 if(change)changes++;
                 jump=Mathf.Max(jump,peak);
+                if(joint&&over>added){
+                    added=over;worst=joint;worstFrame=frames;gameStep=moved;sourceStep=own;
+                }
+                if(peer489!=null){
+                    Feet489(peer489);
+                    return;
+                }
                 // Name what each leg did in the frame before a jerk and in the frame itself.
                 float hips=game.activePerson.pelvis.position.y-game.m10Y;
                 var body=game.activePerson.body;
@@ -233,13 +279,13 @@ namespace Amherst
                     Debug.Log(Move10F($"play308 jerk frame={frames} {joint.name} game={moved:F1} source={own:F1} clip={lead.name} hips={hips-hips348:F3} sink={soles348.sink347:F3}->{soles.sink347:F3} y={bodyY364:F3}/{walkerY364:F3}->{body.position.y:F3}/{game.walker.position.y:F3} body=({bodyFwd354:F1},{bodySide354:F1})->({bodyFwd:F1},{bodySide:F1})cm yaw={bodyYaw354:F1}->{bodyYaw:F1} L {Leg348(soles348.left)} -> {Leg348(soles.left)} R {Leg348(soles348.right)} -> {Leg348(soles.right)} LH {HandText374(leftHand374)} -> {HandText374(leftHand)} RH {HandText374(rightHand374)} -> {HandText374(rightHand)}"));
                 }
                 hips348=hips;soles348=soles;leftHand374=leftHand;rightHand374=rightHand;bodyY364=body.position.y;walkerY364=game.walker.position.y;bodyFwd354=bodyFwd;bodySide354=bodySide;bodyYaw354=bodyYaw;
-                if(joint&&over>added){
-                    added=over;worst=joint;worstFrame=frames;gameStep=moved;sourceStep=own;
-                }
                 // Takeoff marks precede lift in the source. The motor has already left the ground.
                 if(game.m10State==M10.Air)support=0;
-                left.Read(game.activePerson.left,(support&1)!=0,frames,lead);
-                right.Read(game.activePerson.right,(support&2)!=0,frames,lead);
+                Feet489(game.activePerson);
+            }
+            void Feet489(CastRig rig){
+                left.Read(rig.left,(support&1)!=0,frames,lead);
+                right.Read(rig.right,(support&2)!=0,frames,lead);
                 last=lead;oldKey=key;frames++;
             }
         }
@@ -317,8 +363,186 @@ namespace Amherst
             return clear;
         }
 
-        IEnumerator Play308Probe(Vector2 lane,Vector2 way){
-            bool film=Valley.Has("-playGifs308");
+        // Measure the rendered lens against the capsule. Animated joints can move several inches per stride.
+        struct View536 {
+            float distance,horizontal,height,maxRange,maxHeight;
+            int cut,frame,samples,walls,cuts;
+            Vector3 lastEye536;
+            Collider obstacle536,lastObstacle536;
+            int peakFrame536;
+            float peakMove536;
+            Vector3 lastRoot536;
+            bool gap;
+            internal void Read(Homecoming game){
+                var lens=game.lens;
+                var eye=lens.transform.position;
+                var delta=eye-game.walker.position;
+                var shoulder=game.current67?.shoulder;
+                var obstacle=shoulder?shoulder.CurrentObstacle:null;
+                float range=(delta-Vector3.up*1.62f).magnitude;
+                float radius=new Vector2(delta.x,delta.z).magnitude;
+                if(samples>0){
+                    gap|=Time.frameCount!=frame+1;
+                    if(game.cut536!=cut)cuts++;
+                    else{
+                        float rangeStep=Mathf.Max(Mathf.Abs(range-distance),Mathf.Abs(radius-horizontal));
+                        float upStep=Mathf.Abs(eye.y-height);
+                        if(Mathf.Max(rangeStep,upStep)>Mathf.Max(maxRange,maxHeight)){
+                            peakFrame536=samples;
+                            peakMove536=Vector3.Distance(game.walker.position,lastRoot536);
+                            obstacle536=obstacle?obstacle:lastObstacle536;
+                        }
+                        maxRange=Mathf.Max(maxRange,rangeStep);
+                        maxHeight=Mathf.Max(maxHeight,upStep);
+                        // A thin wall can fall entirely between two clear samples.
+                        if(Physics.Linecast(lastEye536,eye,Outside67,QueryTriggerInteraction.Ignore))walls++;
+                    }
+                }
+                lastObstacle536=obstacle;lastRoot536=game.walker.position;
+                lastEye536=eye;frame=Time.frameCount;cut=game.cut536;
+                distance=range;horizontal=radius;height=eye.y;samples++;
+                // Include the room's camera-only shapes and check the near plane even on cuts.
+                float near=lens.nearClipPlane;
+                var a=lens.ViewportToWorldPoint(new Vector3(0,0,near));
+                var b=lens.ViewportToWorldPoint(new Vector3(1,1,near));
+                var turn=lens.transform.rotation;
+                var half=Quaternion.Inverse(turn)*(b-a)*.5f;
+                if(!float.IsFinite(range+height)||game.Wall278(eye,out _,out _)||
+                    Physics.CheckSphere(eye,.015f,Outside67,QueryTriggerInteraction.Ignore)||
+                    Physics.CheckBox((a+b)*.5f,new Vector3(Mathf.Abs(half.x),Mathf.Abs(half.y),.005f),
+                        turn,Outside67,QueryTriggerInteraction.Ignore))walls++;
+            }
+
+            internal void Report(Homecoming game,string scene,bool exercised){
+                game.Move10Line(exercised&&!gap&&samples-cuts>=30&&walls==0&&maxRange<=.03f&&maxHeight<=.03f,
+                    Move10F($"play308 camera {scene} exercised={exercised} frames={samples} gap={gap} cuts={cuts} walls={walls} max range={maxRange*100:F3}cm height={maxHeight*100:F3}cm peakFrame={peakFrame536} rootStep={peakMove536*100:F2}cm obstacle={(obstacle536?obstacle536.name:"none")}"));
+            }
+        }
+
+        IEnumerator Views536(Vector2 lane,Vector2 way){
+            var end=new WaitForEndOfFrame();
+            SetView33(ViewNormal);
+            Move10Put(lane+way*4,Heading(way));
+            yield return Move10Frames(30);
+            var view=new View536();
+            bool other=false;
+            try{
+                for(int i=0;i<105;i++){
+                    if(i==12)ChooseTraveler(1);
+                    if(i==60)ChooseTraveler(0);
+                    yield return end;
+                    view.Read(this);
+                    other|=traveler==1&&activePerson==travelers[1];
+                }
+                view.Report(this,"switch players",other&&traveler==0);
+                var host=Rooms19Host.Live;
+                // The diner cuts to its interior. CVS has a continuous, all-day entrance.
+                int entrance=-1,diner=-1;
+                if(host!=null)for(int i=0;i<host.Count;i++){
+                    if(host.Room(i).name=="cvs")entrance=i;
+                    if(host.Room(i).name=="diner")diner=i;
+                }
+                if(diner<0||host.Doors(diner).Length==0){Move10Line(false,"play308 camera diner crouch: diner door missing");yield break;}
+                if(entrance<0){Move10Line(false,"play308 missing CVS");yield break;}
+                var door=host.Doors(entrance)[0];
+                var inside=Direction(host.DoorHeading(entrance,0)*Mathf.Deg2Rad);
+                yield return Move10Visit(door-inside*3);
+                host.Load(entrance);
+                for(int i=0;i<360&&host.Loaded(entrance) is {failed:false} site&&
+                    (site.aperture==null||!site.aperture.Ready);i++)yield return null;
+                for(int pass=0;pass<2;pass++){
+                    SetView33(pass==0?ViewNormal:3);
+                    Move10Put(door-inside*.42f,Heading(inside));
+                    yield return Move10Frames(40);
+                    view=default;
+                    float standing=lens.transform.position.y,low=standing;
+                    bool doorway=false;
+                    for(int i=0;i<112;i++){
+                        if(i==8||i==60)Move277Crouched=i==8;
+                        yield return end;
+                        view.Read(this);
+                        low=Mathf.Min(low,lens.transform.position.y);
+                        doorway|=Move277Lower>.99f&&weight67>.9f&&host.AtDoor(player,out _,out _)==entrance;
+                    }
+                    float drop=standing-low;
+                    view.Report(this,pass==0?"door crouch":"door crouch eyes",doorway&&
+                        Mathf.Abs(drop-.46f*PlayerSize)<.03f&&Mathf.Abs(standing-lens.transform.position.y)<.03f);
+                }
+                SetView33(ViewNormal);
+                door=host.Doors(diner)[0];
+                inside=Direction(host.DoorHeading(diner,0)*Mathf.Deg2Rad);
+                yield return Move10Visit(door-inside*3);
+                if(!WallSpot536(door,inside,out var wall)){Move10Line(false,"play308 camera diner crouch: diner wall not found");yield break;}
+                Move10Put(wall-inside*.85f,Heading(-inside));
+                yield return Move10Frames(35);
+                view=default;
+                float start=footDistance;
+                for(int i=0;i<95;i++){
+                    m10InDir=i>=8&&i<38?inside:default;
+                    yield return end;
+                    view.Read(this);
+                }
+                bool pushed=footDistance<1.5f&&footDistance<start-.25f;
+                view.Report(this,"shoulder at wall",pushed);
+                if(!pushed||!Move277OnFoot||(player-wall).sqrMagnitude>1){
+                    Move10Line(false,"play308 camera diner crouch: did not reach the diner wall with the camera pushed in");
+                    yield break;
+                }
+
+                var beside=player;
+                bool stood=false,crouched=false,rose=false;
+                int framed=0,shown=0,hiddenFramed=0,headCuts=0;
+                for(int i=0;i<300;i++){
+                    if(i==12||i==72)Move277Crouched=i==12;
+                    m10InDir=i>=132&&i<264?-inside:default;
+                    yield return end;
+                    if(Move277OnFoot&&footDistance<1.5f){
+                        if(i<12)stood|=Move277Lower<.01f;
+                        else if(i<72)crouched|=Move277Lower>.99f;
+                        else if(i<132)rose|=Move277Lower<.01f;
+                    }
+                    // Use the capsule even when the hidden rig stops animating.
+                    var feet=walker.position;
+                    var head=feet+Vector3.up*((1.62f-.46f*Move277Lower)*PlayerSize);
+                    float radius=.24f*PlayerSize;
+                    bool visible=walker.gameObject.activeInHierarchy;
+                    if(InFrame536(lens.WorldToViewportPoint(feet),lens.nearClipPlane)&&
+                        InFrame536(lens.WorldToViewportPoint(head+Vector3.up*radius),lens.nearClipPlane)){
+                        framed++;
+                        if(!visible)hiddenFramed++;
+                    }
+                    if(visible){
+                        shown++;
+                        if(lens.WorldToViewportPoint(head).z-radius<lens.nearClipPlane)headCuts++;
+                    }
+                }
+                float away=Vector2.Dot(beside-player,inside);
+                Move10Line(stood&&crouched&&rose&&away>1&&footDistance>1.5f&&framed>0&&shown>0&&hiddenFramed==0&&headCuts==0,
+                    Move10F($"play308 camera diner crouch stood={stood} crouched={crouched} rose={rose} away={away:F2}m range={footDistance:F2} framed={framed} shown={shown} hiddenFramed={hiddenFramed} headCuts={headCuts}"));
+            }finally{
+                if(traveler!=0)ChooseTraveler(0);
+                m10InDir=default;Move277ClearOrder();SetView33(ViewNormal);
+            }
+        }
+
+        static bool InFrame536(Vector3 p,float near)=>p.z>near&&p.x>=0&&p.x<=1&&p.y>=0&&p.y<=1;
+
+        bool WallSpot536(Vector2 door,Vector2 inside,out Vector2 wall){
+            var side=new Vector2(-inside.y,inside.x);
+            for(int k=0;k<32;k++){
+                var spot=door+side*((k%2==0?1:-1)*(2.8f+.4f*(k/2)));
+                for(float d=.35f;d<5;d+=.2f){
+                    var at=spot-inside*d;
+                    if(town.Blocked(at,.28f)||town.Blocked(at-inside*.85f,.28f)||town.CameraRange(at,inside,2,true)>1)continue;
+                    wall=at;return true;
+                }
+            }
+            wall=default;return false;
+        }
+
+        IEnumerator Play308Probe(Vector2 lane,Vector2 way,bool climb496){
+            bool film=!climb496&&Valley.Has("-playGifs308");
+            climbSnaps496=0;
             if(Valley.Headless||coop16On){Move10Line(false,"play308 needs offline graphics");yield break;}
             Time.captureFramerate=60;yield return null;
             Debug.Log(Move10F($"play308 timestep {Time.deltaTime*1000:F2} ms"));
@@ -341,6 +565,10 @@ namespace Amherst
             }
             lane=start;way=forward;
             yield return Move10Visit(lane);
+            if(!film&&!climb496){
+                yield return Views536(lane,way);
+                yield return Move10Visit(lane);
+            }
             var blur=gfx15.blur;
             var host=new GameObject("Clip reference");
             if(film)gfx15.blur=0;
@@ -360,16 +588,17 @@ namespace Amherst
                         if(!town.Move277Flight(out lane,out way,out _)){Move10Line(false,"play308 stairs missing");break;}
                     }
                     if(scene=="down"){lane=player;way=-way;}
-                    yield return Take308(scene,lane,way,false,actor,take);
+                    yield return Take308(scene,lane,way,false,actor,take,climb496);
                     if(film)yield return Take308(scene,lane,way,true,actor,take);
                 }
                 if(!film)for(int i=0;i<names308.Length;i++)Move10Line(shown308[i],"play308 led "+names308[i]);
+                if(climb496)Move10Line(climbSnaps496<=30,$"climb496 total snaps={climbSnaps496} limit=30");
                 play308Finished=true;
             }finally{
                 film308=null;gfx15.blur=blur;Destroy(host);
             }
         }
-        IEnumerator Take308(string scene,Vector2 lane,Vector2 way,bool side,Folk9Body actor,Gif235Take take){
+        IEnumerator Take308(string scene,Vector2 lane,Vector2 way,bool side,Folk9Body actor,Gif235Take take,bool climb496=false){
             bool vault=scene is "vault" or "low-vault",climb=scene is "climb" or "low-climb",stairs=scene is "stairs" or "down",stop=scene=="sprint-stop";
             bool still=scene=="idle",turn=scene is "turn90" or "turn180",strafe=scene is "back" or "side";
             float since=street13SinceSwing;
@@ -398,24 +627,15 @@ namespace Amherst
                 var angle=Quaternion.LookRotation(-offset);
                 float launchSpeed=0;
                 bool continuous=true;
+                bool watch=take==null&&!climb496&&(reverse||scene=="down");
+                var view=new View536();
                 for(int n=0;n<frames;n++){
-                    bool going=n>=12&&!(jump||drop||climb||turn||still)&&(!stop||n<144)&&
-                        (scene!="walk-stop"||n<96)&&(scene!="crouch"||n>=55);
-                    if(strafe)street13SinceSwing=0;
-                    if(scene=="crouch"&&n==12)Move277Crouched=true;
-                    if(turn&&n>=24){
-                        Move277TurnGoal=heading=bearing-(scene=="turn90"?Mathf.PI*.5f:Mathf.PI);
-                        Move277Look=true;
-                    }
-                    m10InDir=going?(reverse&&n>=126?-way:way):default;
-                    m10InRun=going&&(stop||reverse||leap||vault||sprint&&n>=108);
-                    m10InJog=going&&sprint&&n>=66&&n<108;
-                    if(n==24&&(jump||climb)||n==78&&leap)m10InJump=true;
-                    if(drop&&n==24){m10State=M10.Air;m10Time=m10Vy=0;m10Peak=m10Y+=2.1f;}
+                    Input489(scene,way,bearing,n);
                     if(leap&&n==78)launchSpeed=m10Vel.magnitude;
-                    if(take!=null)lens.transform.SetPositionAndRotation(walker.position+Vector3.up*PlayerSize+offset,angle);
+                    if(take!=null)DirectedShot536(walker.position+Vector3.up*PlayerSize+offset,angle,lens.fieldOfView);
                     yield return end;
                     if(traveler!=0||traveler==Danny14){Move10Line(false,"play308 traveler changed");yield break;}
+                    if(watch)view.Read(this);
                     measure.Read(this);
                     seenWalk|=m10Speed>=M10WalkSpeed-.12f&&m10Speed<=M10WalkSpeed+.12f;
                     seenRun|=m10Speed>M10SprintSpeed-.16f;
@@ -436,6 +656,7 @@ namespace Amherst
                     }
                     yield return null;
                 }
+                if(watch)view.Report(this,scene,saw&&(!reverse||seenRun));
                 film308=null;m10InDir=default;m10InJog=m10InRun=false;
                 bool action=saw&&(!sprint||seenWalk)&&(!reverse||seenRun)&&(!(jump||leap||drop)||landed)&&(!stop||m10Speed<.05f)&&m10Resets==resets&&m10State==M10.Ground;
                 bool expected=scene switch{
@@ -452,8 +673,15 @@ namespace Amherst
                     "fall-hard"=>measure.Saw("own_fall")&&measure.Saw("own_land_hard"),
                     "climb" or "low-climb"=>measure.Saw("own_climb"),"vault" or "low-vault"=>measure.Saw("own_vault"),_=>false
                 };
-                Move10Line(expected&&action&&clean&&measure.samples>=frames-1&&measure.changes>0&&measure.Holds>0&&measure.Slide<=.02f&&measure.added<=4&&measure.camera==0,
-                    Move10F($"play308 {name} expected={expected} action={action} clean={clean} jpg={count} samples={measure.samples} holds={measure.Holds} slide={100*measure.Slide:F3}cm hold={measure.Hold} extra={measure.added:F2}deg {measure.worst?.name} frame={measure.worstFrame} game={measure.gameStep:F2} source={measure.sourceStep:F2} snap={measure.snap:F1}deg {measure.snapJoint?.name} frame={measure.snapFrame} snaps={measure.snaps} changes={measure.changes} jump={measure.jump:F2}deg camera={measure.camera*1000:F3}mm"));
+                // The climb probe checks changes in angular speed. Play308 keeps its peak step check.
+                bool motion=measure.Slide<=.02f&&measure.added<=4;
+                if(climb496){
+                    climbSnaps496+=measure.snaps;
+                    int limit=scene switch{"climb"=>7,"low-climb"=>10,"reverse"=>7,"stairs"=>6,_=>30};
+                    motion=measure.Slide<.01f&&measure.snaps<=limit;
+                }
+                Move10Line(expected&&action&&clean&&measure.samples>=frames-1&&measure.changes>0&&measure.Holds>0&&motion&&measure.faceStep536<=Film308.FaceLimit536&&measure.camera==0,
+                    Move10F($"{(climb496?"climb496":"play308")} {name} expected={expected} action={action} clean={clean} jpg={count} samples={measure.samples} holds={measure.Holds} slide={100*measure.Slide:F3}cm hold={measure.Hold} extra={measure.added:F2}deg {measure.worst?.name} frame={measure.worstFrame} game={measure.gameStep:F2} source={measure.sourceStep:F2} snap={measure.snap:F1}deg {measure.snapJoint?.name} frame={measure.snapFrame} snaps={measure.snaps} changes={measure.changes} jump={measure.jump:F2}deg camera={measure.camera*1000:F3}mm {measure.FaceReport536}"));
                 if(take!=null){
                     string path=Path.Combine(TestFolder,"play308",name);
                     Directory.CreateDirectory(path);

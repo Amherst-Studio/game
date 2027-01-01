@@ -1,6 +1,4 @@
-using System;
 using System.IO;
-using System.Collections.Generic;
 using UnityEngine;
 
 namespace Amherst {
@@ -16,43 +14,19 @@ namespace Amherst {
         // Read the surveyed geometry once, including the original glass,
         // doorknobs, stepped porch and deck. It is no longer tied to the
         // legacy 795 m circle. The remaining packet fragments stay on it.
-        SurfaceBuffers SplitEast(byte[] faces){
+        SurfaceBuffers SplitEast(SurfaceBuffers src){
             var asset=Resources.Load<TextAsset>("East");
             if(asset==null)throw new InvalidDataException("Missing East packet");
             try{
                 using var r=new BinaryReader(new MemoryStream(asset.bytes));
                 if(r.ReadInt32()!=0x31534145||!loopHomes.Contains(EastAddress))
                     throw new InvalidDataException("Expected East EAS1 parcel");
-                int end=r.ReadInt32(),deck=r.ReadInt32(),after=r.ReadInt32(),site=r.ReadInt32(),count=faces.Length/72;
+                int end=r.ReadInt32(),deck=r.ReadInt32(),after=r.ReadInt32(),site=r.ReadInt32(),count=src.vertexCount/3;
                 if(!(0<end&&end<deck&&deck<after&&after<site&&site<count))
                     throw new InvalidDataException("East packet bounds");
 
-                SurfaceBuffers Select(int a,int b,int c,int d){
-                    int n=(b-a+d-c)*36;
-                    var raw=new byte[2*n];
-                    for(int k=0;k<2;k++){
-                        int at=k*count*36;
-                        Buffer.BlockCopy(faces,at+36*a,raw,k*n,36*(b-a));
-                        if(d>c)Buffer.BlockCopy(faces,at+36*c,raw,k*n+36*(b-a),36*(d-c));
-                    }
-                    return DecodeSurface(raw,-3);
-                }
-                GameObject Part(string label,SurfaceBuffers buffer){
-                    var materials=new List<Material>();
-                    for(int j=0;j<buffer.groupCount;j++){
-                        if(buffer.groups[j].Count==0)continue;
-                        buffer.groups[materials.Count]=buffer.groups[j];
-                        materials.Add(j==14?hearthGlass:fronts[j]);
-                    }
-                    buffer.groupCount=materials.Count;
-                    var part=UploadSurface(buffer,-3);
-                    loopMeshes.Add(part);
-                    var obj=Make(transform,label,part,materials[0]);
-                    obj.GetComponent<MeshRenderer>().sharedMaterials=materials.ToArray();
-                    return obj;
-                }
-                eastShell=Part("Cherry Lane 4571 and deck 6009",Select(0,end,deck,after));
-                eastNear=Part("Cherry Lane 1078 and walk 2427",Select(end,deck,after,site));
+                eastShell=CherryPart(transform,"Cherry Lane 4571 and deck 6009",CherryRange(src,0,end,deck,after));
+                eastNear=CherryPart(transform,"Cherry Lane 1078 and walk 2427",CherryRange(src,end,deck,after,site));
                 for(int grid=0;grid<9;grid++){
                     var paving=DecodeSurface(HearthSection(r),-3);
                     var mesh=eastPaving[grid]=UploadSurface(paving,-3);
@@ -62,7 +36,7 @@ namespace Amherst {
                     mesh.name="Cherry Lane 1078 + 2427 grid "+grid;
                 }
                 if(r.BaseStream.Position!=r.BaseStream.Length)throw new InvalidDataException("East trailing data");
-                return Select(site,count,0,0);
+                return CherryRange(src,site,count);
             }finally{Resources.UnloadAsset(asset);}
         }
         void UpdateEast(){

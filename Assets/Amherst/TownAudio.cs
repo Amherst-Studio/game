@@ -68,7 +68,7 @@ namespace Amherst
         // Only the new positional events need Unity clips. Split variants once, before publishing the mixer.
         static readonly string[] events23={
             "step/concrete/walk","step/concrete/run","step/asphalt/walk","step/asphalt/run",
-            "door/shop_bell","bike/freewheel","cars/bell","cars/d83prop0","cars/d83propFar0","cars/d83jet0","cars/d83jetFar0","cars/fire","cars/hiss","cars/implement","cars/open3","cars/close3",
+            "bike/freewheel","cars/bell","cars/d83prop0","cars/d83propFar0","cars/d83jet0","cars/d83jetFar0","cars/fire","cars/hiss","cars/implement","cars/open3","cars/close3",
             "bus/air","bus/door","car/open_car","car/shut_car","car/open_old","car/shut_old","car/open_truck","car/shut_truck"};
 
         AudioClip[][] clips23;
@@ -191,8 +191,6 @@ namespace Amherst
             w.SlipFront=Slip(0);w.SlipRear=Slip(2);w.GroundRight=Under(Valley.WheelSurface[0]);w.GroundLeft=Under(Valley.WheelSurface[1]);
             w.Grounded=Valley.WheelGrounded[0]||Valley.WheelGrounded[1]||Valley.WheelGrounded[2]||Valley.WheelGrounded[3];
             w.Horn=ownHorn>0;w.HornType=ride==T.EngineKind.Diesel?"bus":bike?vehicle:ride==T.EngineKind.Old75?"big":vehicle=="hatchback"?"small":"car";w.Scrape=ride!=null?scrape:0;w.Hedge=false;
-            int near=0;for(int i=0;i<Valley.WalkerCount;i++)if((Valley.Walkers[i].map-Valley.PlayerMap).sqrMagnitude<1600)near++;
-            w.People=near;w.Talk=.6f;
             ownHorn=Mathf.Max(0,ownHorn-dt);
             for(int i=0;i<Valley.CarCount;i++){
                 ref var c=ref Valley.Cars[i];

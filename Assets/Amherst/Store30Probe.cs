@@ -151,6 +151,13 @@ namespace Amherst
             yield return Press(Key.E);
             yield return Seconds(.8f);
             string first=Store30Focus();
+            var firstBuy=Shops15Host.Store30Root.Q<Button>("buy-1");
+            foreach(var edge in new[]{NavigationMoveEvent.Direction.Up,NavigationMoveEvent.Direction.Right}){
+                using var move=NavigationMoveEvent.GetPooled(edge,EventModifiers.None);
+                move.target=firstBuy;
+                firstBuy.SendEvent(move);
+                Check(Store30Focus()=="buy-1","keyboard: no wrap or hidden ammunition "+edge,Store30Focus());
+            }
             yield return Store30Key(Key.Enter);
             Check(first=="buy-1"&&Store30Has(1),"keyboard: Enter buys",$"focus '{first}'");
             yield return Store30Key(Key.DownArrow);

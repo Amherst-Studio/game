@@ -25,6 +25,31 @@ namespace Amherst
         internal void Begin(){parent=home;index=0;}
         internal void End(){for(int i=index;i<parent.childCount;i++)Show(parent[i],false);}
 
+        // Keep the child inactive until the owner has set its sorting order.
+        internal static void CreateDocument(out UIDocument document,Transform parent,string name,PanelSettings panel,VisualTreeAsset layout){
+            var host=new GameObject(name);
+            host.SetActive(false);
+            host.transform.SetParent(parent,false);
+            document=host.AddComponent<UIDocument>();
+            document.panelSettings=panel;
+            document.visualTreeAsset=layout;
+        }
+
+        internal static bool OpenHud(ref UIDocument document,ref bool missing,Component owner,string name,string asset,string feature){
+            var panel=Resources.Load<PanelSettings>("AmherstPanel");
+            var layout=Resources.Load<VisualTreeAsset>(asset);
+            if(!panel||!layout){
+                missing=true;
+                Debug.LogError("AMHERST "+feature+": UI/Resources/"+asset+".uxml or the panel is missing");
+                return false;
+            }
+            CreateDocument(out document,owner.transform,name,panel,layout);
+            document.sortingOrder=-1;
+            document.gameObject.SetActive(true);
+            document.rootVisualElement.StretchToParentSize();
+            return true;
+        }
+
         internal static void Show(VisualElement element,bool show){
             var display=show?DisplayStyle.Flex:DisplayStyle.None;
             if(element.style.display.keyword!=StyleKeyword.Undefined||element.style.display.value!=display)

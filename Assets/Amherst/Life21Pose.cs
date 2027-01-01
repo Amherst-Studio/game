@@ -119,7 +119,7 @@ namespace Amherst
             float twist=(19*load*(1-strike)-32*strike)*side.sign*Mathf.SmoothStep(0,1,left/.13f);
             rig.spine.rotation=Quaternion.AngleAxis(twist,Vector3.up)*
                 Quaternion.AngleAxis((kind==2?23:13)*strike,rig.body.right)*rig.spine.rotation;
-            rig.head.rotation=Quaternion.AngleAxis(-twist*.7f,Vector3.up)*rig.head.rotation;
+            rig.head.Rotate(Vector3.up,-twist*.7f,Space.World);
             Street13Arm(rig,kind,t/.34f);
             if(!Coop29OwnCrowd||strike<=0)return;
             var target=f.life21Target;
@@ -134,38 +134,29 @@ namespace Amherst
             var aim=f.life21Motion.aim;
             if(aim==default)return;
             Life21ArmPose under=default;under.Capture(side);
-            var pole=outside*(kind==3?2:.7f)-Vector3.up;
-            // Iterate for actual knuckle offset and non-uniform body scale.
-            for(int i=0;i<3;i++){
-                var tip=Life21Knuckle(side);
-                var dir=aim-side.lower.position;
-                side.wrist.rotation=Quaternion.FromToRotation(tip-side.wrist.position,dir)*side.wrist.rotation;
-                var goal=side.wrist.position+aim-Life21Knuckle(side);
-                ArmTo(side,goal,pole);
-                if((Life21Knuckle(side)-aim).sqrMagnitude<.0001f)break;
-            }
+            Life21Contact(side,aim,outside*(kind==3?2:.7f)-Vector3.up,shove:false);
             under.Blend(side,strike);
         }
         static Vector3 Life21PalmGoal(CastRig other,float scale,int sign)=>
             Life21Aim(other,1,scale)+other.body.right*((.075f-sign*.125f)*scale);
-        static void Life21Palm(BodySide arm,CastRig rig,Vector3 goal){
-            var outwards=rig.body.right*arm.sign;
+        static void Life21AlignHand(BodySide arm,Vector3 direction){
+            arm.wrist.GetPositionAndRotation(out var wrist,out var turn);
+            arm.wrist.rotation=Quaternion.FromToRotation(Life21Knuckle(arm)-wrist,direction)*turn;
+        }
+        // Correct the actual knuckle offset after each turn, including non-uniform body scale.
+        static void Life21Contact(BodySide arm,Vector3 goal,Vector3 pole,bool shove){
             for(int i=0;i<3;i++){
-                var hand=arm.wrist;
-                hand.rotation=Quaternion.FromToRotation(Life21Knuckle(arm)-hand.position,Vector3.up)*hand.rotation;
-                ArmTo(arm,hand.position+goal-Life21Knuckle(arm),outwards-Vector3.up);
+                Life21AlignHand(arm,shove?Vector3.up:goal-arm.lower.position);
+                ArmTo(arm,arm.wrist.position+goal-Life21Knuckle(arm),pole);
                 if((Life21Knuckle(arm)-goal).sqrMagnitude<.0001f)break;
             }
         }
         static void Life21Fingers(BodySide side,float curl,float point){
             if(curl<=0&&point<=0)return;
-            Vector3 across=(side.digits[4,0].position-side.digits[1,0].position).normalized*side.sign;
+            var across=-Across77(side)*side.sign;
             for(int i=1;i<=4;i++){
                 float weight=i==1?curl:Mathf.Max(curl,point);
-                for(int j=0;j<3;j++){
-                    var bone=side.digits[i,j];
-                    bone.rotation=Quaternion.AngleAxis((j==1?65:42)*weight,across)*bone.rotation;
-                }
+                for(int j=0;j<3;j++)side.digits[i,j].Rotate(across,(j==1?65:42)*weight,Space.World);
             }
         }
         // Solve reach from the actual bone lengths so short arms never lock straight.
@@ -175,10 +166,11 @@ namespace Amherst
             return Mathf.Sqrt(a*a+b*b+2*a*b*Mathf.Cos(flex*Mathf.Deg2Rad));
         }
         static void Palm64(BodySide arm,Vector3 fingers,Vector3 normal){
-            var along=Life21Knuckle(arm)-arm.wrist.position;
+            arm.wrist.GetPositionAndRotation(out var wrist,out var turn);
+            var along=Life21Knuckle(arm)-wrist;
             var across=arm.digits[1,0].position-arm.digits[4,0].position;
             var from=Quaternion.LookRotation(along,Vector3.Cross(along,across)*arm.sign);
-            arm.wrist.rotation=Quaternion.LookRotation(fingers,normal)*Quaternion.Inverse(from)*arm.wrist.rotation;
+            arm.wrist.rotation=Quaternion.LookRotation(fingers,normal)*Quaternion.Inverse(from)*turn;
         }
         static void Life21Gesture(CastRig rig,BodySide arm,Life21Pose pose,float size,float beat){
             bool right=arm.sign>0;
@@ -215,9 +207,8 @@ namespace Amherst
             }
             Street13Bend(arm.upper,arm.lower,offset*.45f+pole*.18f,.45f);
             ArmTo(arm,arm.upper.position+offset*size,pole);
-            var along=Life21Knuckle(arm)-arm.wrist.position;
-            if(pose==Life21Pose.Point||pose==Life21Pose.HandsUp||pose==Life21Pose.Shove||pose==Life21Pose.Film)
-                arm.wrist.rotation=Quaternion.FromToRotation(along,pose==Life21Pose.Point?f:u)*arm.wrist.rotation;
+            if(pose is Life21Pose.Point or Life21Pose.HandsUp or Life21Pose.Shove or Life21Pose.Film)
+                Life21AlignHand(arm,pose==Life21Pose.Point?f:u);
             if(pose==Life21Pose.Palms)
                 arm.wrist.rotation=Quaternion.AngleAxis(-arm.sign*95,arm.wrist.position-arm.lower.position)*arm.wrist.rotation;
         }
@@ -241,7 +232,7 @@ namespace Amherst
                 var ray=(aim-arm.upper.position).normalized;
                 Street13Bend(arm.upper,arm.lower,ray-Vector3.up*.35f,w);
                 Street13Bend(arm.lower,arm.wrist,ray,w);
-                rig.head.rotation=Quaternion.AngleAxis(8*w*(1-trace),rig.body.right)*rig.head.rotation;
+                rig.head.Rotate(rig.body.right,8*w*(1-trace),Space.World);
                 return;
             }
         }
@@ -295,8 +286,9 @@ namespace Amherst
                 if(pose==Life21Pose.Shove&&Coop29OwnCrowd){
                     var target=f.life21Target;
                     if(target!=null&&target.id==f.life21TargetId&&target.life21==f.life21&&Life21Rig(target,out var other)){
-                        Life21Palm(rig.left,rig,Life21PalmGoal(other,target.scale,-1));
-                        Life21Palm(rig.right,rig,Life21PalmGoal(other,target.scale,1));
+                        var right=rig.body.right;
+                        Life21Contact(rig.left,Life21PalmGoal(other,target.scale,-1),-right-Vector3.up,shove:true);
+                        Life21Contact(rig.right,Life21PalmGoal(other,target.scale,1),right-Vector3.up,shove:true);
                     }
                 }
                 if(pose==Life21Pose.Look)Life21Inspect(f,rig);

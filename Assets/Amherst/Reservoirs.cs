@@ -14,7 +14,7 @@ namespace Amherst
         const int Width=218,Height=150,Side=48;
         internal sealed class Sector {
             public Vector3[] points;
-            public int[] indices;
+            public ushort[] indices;
         }
         sealed class Page {
             public int body;
@@ -55,17 +55,9 @@ namespace Amherst
                 int body=r.ReadByte(),v=r.ReadInt32(),n=r.ReadInt32();
                 if(body<1||body>bodies||v<3||v>65535||n%3!=0||n<3||n>v*9)
                     throw new InvalidDataException("Lake patch");
-                var mesh=new Sector{points=new Vector3[v],indices=new int[n]};
-                var data=r.ReadBytes(12*v);var ix=r.ReadBytes(2*n);
-                if(data.Length!=12*v||ix.Length!=2*n)throw new EndOfStreamException("Lake geometry");
-                for(int j=0;j<v;j++){
-                    mesh.points[j]=new Vector3(BitConverter.ToSingle(data,j*12),levels[body],-BitConverter.ToSingle(data,j*12+4));
-                }
-                for(int j=0;j<n;j++){
-                    int id=ix[j*2]|ix[j*2+1]<<8;
-                    if(id>=v)throw new InvalidDataException("Lake index");
-                    mesh.indices[j]=id;
-                }
+                var points=r.ReadMeshData<Vector3>(v);
+                for(int j=0;j<v;j++)points[j]=new Vector3(points[j].x,levels[body],-points[j].y);
+                var mesh=new Sector{points=points,indices=r.ReadMeshIndices(n,v,"Lake index")};
                 sectors.Add(mesh);
             }
             if(gz.ReadByte()!=-1)throw new InvalidDataException("Extra water data");
@@ -155,18 +147,14 @@ namespace Amherst
         void RiverSector(BinaryReader reader,bool tributary=false){
             int v=reader.ReadInt32(),n=reader.ReadInt32();
             if(v<3||v>65535||n%3!=0||n<3||n>v*9)throw new InvalidDataException("River patch");
-            var mesh=new Sector{points=new Vector3[v],indices=new int[n]};
+            var mesh=new Sector{points=new Vector3[v]};
+            var positions=reader.ReadMeshData<Vector2>(v);
             for(int j=0;j<v;j++){
-                float x=reader.ReadSingle(),south=reader.ReadSingle();
-                if(!float.IsFinite(x+south))throw new InvalidDataException("River position");
-                float y=tributary?StreamHeight(new Vector2(x,south)):Level(RiverId,south);
-                mesh.points[j]=new Vector3(x,y,-south);
+                var p=positions[j];
+                if(!float.IsFinite(p.x+p.y))throw new InvalidDataException("River position");
+                mesh.points[j]=new Vector3(p.x,tributary?StreamHeight(p):Level(RiverId,p.y),-p.y);
             }
-            for(int j=0;j<n;j++){
-                int id=reader.ReadUInt16();
-                if(id>=v)throw new InvalidDataException("River index");
-                mesh.indices[j]=id;
-            }
+            mesh.indices=reader.ReadMeshIndices(n,v,"River index");
             sectors.Add(mesh);
         }
 
@@ -237,9 +225,10 @@ namespace Amherst
         }
         void ReservoirSurfaces(){
             foreach(var data in Data.lakes.sectors){
-                var wet=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,vertices=data.points,triangles=data.indices};
+                var wet=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,vertices=data.points};
+                wet.SetIndices(data.indices,MeshTopology.Triangles,0);
                 WaterFrame(wet,data.points);
-                wet.RecalculateBounds();wet.UploadMeshData(false);
+                wet.UploadMeshData(false);
                 var face=Make(transform,"Reservoir · open water",wet,lake);face.GetComponent<MeshRenderer>().Unbounced();
                 face.GetComponent<MeshRenderer>().shadowCastingMode=ShadowCastingMode.Off;
                 WaterRegister(face,Vector2.zero);

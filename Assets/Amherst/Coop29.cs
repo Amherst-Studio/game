@@ -334,7 +334,7 @@ namespace Amherst
             }
             if(!coop16ServerOn)coop29History[Coop29Self].Add(stamp,now,
                 Bike29Riding?Bike29Body.position:TriumphRiding&&triumphModel?triumphModel.position:walking?walker.position:car.position,
-                Bike29Riding?Bike29Bearing:Feet13?bodyAngle:heading,0);
+                Bike29Riding?Bike29Bearing:Feet13?bodyAngle:heading,0,reset536:poseReset536);
         }
         bool Coop29Where(int kind,int index,int seenStamp,out Vector3 at,out float yaw){
             at=default;yaw=0;

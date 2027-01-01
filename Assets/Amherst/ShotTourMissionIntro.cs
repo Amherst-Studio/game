@@ -220,12 +220,12 @@ namespace Amherst
             if(!key36){
                 var host=new GameObject("Conversation key");
                 host.transform.SetParent(transform,false);
-                key36=host.AddComponent<Light>();
+                key36=host.AddComponent<Light>().TownLight();
                 key36.type=LightType.Spot;
                 key36.shadows=LightShadows.None;
                 key36.color=new Color(1,.83f,.68f);
                 key36.useColorTemperature=false;
-                // All four town pipelines have light layers off. End the beam above the pavement.
+                // End the beam above the pavement.
                 key36.range=1.55f;
                 key36.spotAngle=48;
                 key36.innerSpotAngle=19;
@@ -476,7 +476,7 @@ namespace Amherst
             var goal=Blend278(outTalk32,live,exitTalk32);
             if(!StepTalk32(goal,dt)){
                 // Retract toward the pivot when the player has rounded a corner.
-                goal.eye=walking?anchor278+Vector3.up*1.95f:startTalk32.eye;
+                goal.eye=walking?walker.position+Vector3.up*1.95f:startTalk32.eye;
                 if(!StepTalk32(goal,dt)){
                     goal.eye=startTalk32.eye;
                     StepTalk32(goal,dt);
@@ -485,8 +485,7 @@ namespace Amherst
             if(exitTalk32>=easeTalk32&&lastTalk32.eye==live.eye&&Quaternion.Angle(lastTalk32.turn,live.turn)<.1f&&Mathf.Abs(lastTalk32.fov-live.fov)<.001f){
                 KeyOff36();returningTalk32=false;speakerTalk32=null;return;
             }
-            lens.transform.SetPositionAndRotation(lastTalk32.eye,lastTalk32.turn);
-            lens.fieldOfView=lastTalk32.fov;
+            DirectedShot536(lastTalk32.eye,lastTalk32.turn,lastTalk32.fov);
         }
 
         void FrameTalk32(float dt){

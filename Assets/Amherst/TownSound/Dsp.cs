@@ -2,7 +2,7 @@ using System;
 
 namespace Amherst.TownSound
 {
-    // Small parts shared by all voices. Its own namespace, so nothing clashes with the game's Dsp, Noise and Svf.
+    // Small parts shared by all voices.
     public static class Dsp
     {
         public const int Rate=48000,Block=64;
@@ -38,20 +38,5 @@ namespace Amherst.TownSound
         // Seconds until the next event of a random stream with this many a second.
         public float Wait(float perSecond)=>perSecond<=1e-6f?1e6f:-MathF.Log(1-Unit()*.9999f)/perSecond;
         public float Normal()=>(Unit()+Unit()+Unit()+Unit()-2)*1.732f;
-    }
-
-    // Two-pole filter that stays in tune while its pitch moves.
-    public struct Svf
-    {
-        float a1,a2,a3,k,c1,c2;
-        public void Set(float hz,float q){
-            float g=MathF.Tan(MathF.PI*MathF.Min(hz,21000)/Dsp.Rate);k=1/q;a1=1/(1+g*(g+k));a2=g*a1;a3=g*a2;
-        }
-        public float Band(float x){Step(x,out float v1,out _);return k*v1;}
-        public float Low(float x){Step(x,out _,out float v2);return v2;}
-        public float High(float x){Step(x,out float v1,out float v2);return x-k*v1-v2;}
-        void Step(float x,out float v1,out float v2){
-            float v3=x-c2;v1=a1*c1+a2*v3;v2=c2+a2*c1+a3*v3;c1=2*v1-c1+1e-20f;c2=2*v2-c2+1e-20f;
-        }
     }
 }

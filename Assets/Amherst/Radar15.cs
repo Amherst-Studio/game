@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using UnityEngine;
+using UnityEngine.UIElements;
 using Object=UnityEngine.Object;
 
 namespace Amherst
@@ -28,10 +29,6 @@ namespace Amherst
         ScreenLayer radar31;
         Font radar15Normal,radar15Bold;
         Texture2D radar15Dot,police30Cone;
-        RenderTexture radar15View;
-        Material radar15Blit;
-        Mesh radar15Quad;
-        int radar15ViewW,radar15ViewH;
         float radar15W,radar15H;
         float radar15ZoomM=160,radar15ViewHeading,radar15Tilt;
         float radar15StreetWait,radar15StreetLeft,radar15RideLeft,radar15NoteLeft;
@@ -59,10 +56,7 @@ namespace Amherst
             radar15Bold=Resources.Load<Font>("barlow800");
             radar15Dot=Radar15MakeDot();
             police30Cone=Police30MakeCone();
-            radar15Blit=Radar15MakeBlit();
-            radar15Quad=Radar15MakeQuad();
-            Course29Make();
-            radar15Map.Radar15Make();
+            radar15Map.Radar15Make(gameObject,Radar15Fail);
             Radar15Load();
             Hud.Paint+=Paint31;
         }
@@ -75,19 +69,15 @@ namespace Amherst
 
         void Radar15Dispose(){
             radar15Map.Radar15Drop();
-            Radar15DropView();
             if(radar15Dot){Object.Destroy(radar15Dot);radar15Dot=null;}
             if(police30Cone){Object.Destroy(police30Cone);police30Cone=null;}
-            if(radar15Blit){Object.Destroy(radar15Blit);radar15Blit=null;}
-            if(radar15Quad){Object.Destroy(radar15Quad);radar15Quad=null;}
-            if(course29Mesh){Object.Destroy(course29Mesh);course29Mesh=null;}
             radar15WayRoute.Clear();
             radar15Ready=false;
         }
 
         void Update(){
             if(radar15Fault)return;
-            try{Radar15Tick();Radar15Bake();}
+            try{Radar15Tick();}
             catch(Exception e){Radar15Fail(e);}
         }
 
@@ -127,7 +117,7 @@ namespace Amherst
                 Debug.Log("AMHERST radar ready: map "+Radar15Wide+"x"+Radar15High);
             }
 #if AMHERST_TESTS
-            if(radar15Probing&&Valley.Frame>=2){radar15Probing=false;Radar15Probe(game);return;}
+            if(radar15Probing&&Valley.Frame>=2){Radar15Probe(game);return;}
 #endif
             if(Valley.Failed("radar"))return;
             if(game.Radar15Clean)return;
@@ -273,7 +263,7 @@ namespace Amherst
         void Radar15Draw(Homecoming game){
             float x=20,y=radar15H-172,w=Radar15Wide,h=Radar15High;
             Radar15Fill(x-3,y-3,w+6,h+6,Radar15Shade,Radar15Corner+2);
-            Radar15DrawMap(game,x,y,w,h);
+            Radar15DrawMap(radar31,game,x,y,w,h);
             Radar15DrawMarks(game,x,y,w,h);
             Radar15DrawNorth(x,y,w,h);
             if(game.i4Dark<=0)
@@ -301,105 +291,74 @@ namespace Amherst
             }
         }
 
-        void Radar15DrawMap(Homecoming game,float x,float y,float w,float h){
-            if(!radar15Baked||radar15View==null){Radar15Fill(x,y,w,h,Radar15Ink,Radar15Corner);return;}
-            radar31.Block(x,y,w,h,Radar15Corner,Color.white,radar15View);
-        }
-
-        bool radar15Baked;
-        // In Update, never in OnGUI: changing the render target there makes everything the GUI draws afterwards vanish.
-        void Radar15Bake(){
-            var tex=radar15Map!=null&&radar15Map.Radar15HaveLive?radar15Map.Radar15TexLive:null;
-            radar15Baked=tex!=null&&!Valley.Headless&&Radar15BakeView(tex,Radar15Wide,Radar15High);
-        }
-        // Different colours in the finished picture, on a coarse grid. A test, not for play.
-        int Radar15Colours(){
-            if(!radar15Baked||radar15View==null)return 0;
-            var was=RenderTexture.active;RenderTexture.active=radar15View;
-            var copy=new Texture2D(radar15View.width,radar15View.height,TextureFormat.RGBA32,false);
-            copy.ReadPixels(new Rect(0,0,copy.width,copy.height),0,0);RenderTexture.active=was;
-            var seen=new System.Collections.Generic.HashSet<int>();
-            for(int py=4;py<copy.height;py+=9)for(int px=4;px<copy.width;px+=9){Color32 k=copy.GetPixel(px,py);if(k.a>200)seen.Add(k.r/12<<16|k.g/12<<8|k.b/12);}
-            Object.Destroy(copy);return seen.Count;
-        }
-
-        bool Radar15BakeView(Texture tex,float w,float h){
-            if(tex==null||radar15Blit==null||radar15Quad==null)return false;
-            int rw=Mathf.Max(2,Mathf.RoundToInt(w*2f));
-            int rh=Mathf.Max(2,Mathf.RoundToInt(h*2f));
-            Radar15EnsureView(rw,rh);
-            if(radar15View==null||!radar15View.IsCreated())return false;
-
-            float tilt=radar15Tilt;
-            float drawH=h*(1-.12f*tilt);
-            float drawY=(h-drawH)*.55f*tilt;
-            var player=Valley.PlayerMap;
-            float heading=radar15ViewHeading;
-            float pxPerM=w/Mathf.Max(40f,radar15ZoomM);
-            float tiltY=1-.12f*tilt;
-            float pivotX=w*.5f,pivotY=drawY+drawH*(2f/3f);
-
-            Vector2 UvAt(float gx,float gy){
-                float side=(gx-pivotX)/pxPerM;
-                float along=(pivotY-gy)/(pxPerM*Mathf.Max(.2f,tiltY));
-                float s=Mathf.Sin(heading),c=Mathf.Cos(heading);
-                var map=player+new Vector2(along*s+side*c,-along*c+side*s);
-                return radar15Map.Radar15Uv(map);
-            }
-
-            float sx=rw/w,sy=rh/h;
-            var v=radar15Corners;
-            var uv=radar15Uvs;
-            // GUI y grows down; the render texture is y-up, matching GUI.DrawTexture.
-            v[0]=new Vector3(0,rh-drawY*sy,0);
-            v[1]=new Vector3(rw,rh-drawY*sy,0);
-            v[2]=new Vector3(rw,rh-(drawY+drawH)*sy,0);
-            v[3]=new Vector3(0,rh-(drawY+drawH)*sy,0);
-            uv[0]=UvAt(0,drawY);
-            uv[1]=UvAt(w,drawY);
-            uv[2]=UvAt(w,drawY+drawH);
-            uv[3]=UvAt(0,drawY+drawH);
-            radar15Quad.vertices=v;
-            radar15Quad.uv=uv;
-            radar15Quad.RecalculateBounds();
-
-            var prev=RenderTexture.active;
-            RenderTexture.active=radar15View;
-            GL.PushMatrix();
-            GL.LoadPixelMatrix(0,rw,0,rh);
-            GL.Clear(true,true,Radar15Ink);
-            radar15Blit.SetTexture("_BaseMap",tex);
-            radar15Blit.SetColor("_BaseColor",Color.white);
-            bool drew=radar15Blit.SetPass(0);
-            if(drew)Radar15Now(radar15Quad);
-            var game=Homecoming.Game;
-            Course29 course=default;
-            course29On=drew&&game!=null&&game.Radar15Course(out course);
-            if(course29On)Course29Draw(in course,sx,rh);
-            if(drew&&game!=null)Police30Bake(game,sx,rh,pxPerM*sx);
-            GL.PopMatrix();
-            RenderTexture.active=prev;
-            GL.InvalidateState();
-            return drew;
-        }
-
-        // In the picture itself, under the marks: the area they search, and what each officer has in view.
-        void Police30Bake(Homecoming game,float sx,int rh,float perMetre){
-            if(!game.Radar15StreetOn||game.StreetStars==0)return;
-            Vector2 Pixel(Vector2 map){
-                var p=Radar15Project(map,Valley.PlayerMap,radar15ViewHeading,0,0,Radar15Wide,Radar15High,false);
-                return new Vector2(p.x*sx,rh-p.y*sx);
-            }
-            if(game.Radar15Searching){
-                var at=Pixel(game.Radar15LastSeen);
-                Radar15BakeSprite(radar15Dot,at.x,at.y,game.Police30Area*perMetre,0,new Color(.95f,.3f,.25f,.2f));
-            }
-            float reach=game.Police30Reach*perMetre;
-            for(int i=0,n=game.Police30Eyes;i<n;i++)if(game.Police30EyeAt(i,out var eye,out float facing)){
-                var at=Pixel(eye);
-                Radar15BakeSprite(police30Cone,at.x,at.y,reach,facing-radar15ViewHeading,new Color(.45f,.68f,1,.5f));
+        // The strip tilts with the ground. The course and search lights use the full rounded window.
+        sealed class View15:VisualElement
+        {
+            internal readonly VisualElement strip=new VisualElement{pickingMode=PickingMode.Ignore};
+            internal readonly Image map;
+            internal readonly ScreenLayer overlay;
+            public View15(){
+                style.backgroundColor=Radar15Ink;
+                style.overflow=strip.style.overflow=Overflow.Hidden;
+                style.borderTopLeftRadius=style.borderTopRightRadius=style.borderBottomLeftRadius=style.borderBottomRightRadius=Radar15Corner;
+                strip.style.transformOrigin=new TransformOrigin(0,0);
+                strip.StretchToParentSize();
+                Add(strip);
+                // Rotate around the player, with enough texture beyond every corner at any heading.
+                map=new ScreenLayer(strip).Element<Image>(-Radar15Wide*.5f,Radar15High*(2f/3f)-Radar15Wide,2*Radar15Wide,2*Radar15Wide);
+                map.scaleMode=ScaleMode.StretchToFill;
+                var top=new VisualElement{pickingMode=PickingMode.Ignore};
+                top.StretchToParentSize();
+                Add(top);
+                overlay=new ScreenLayer(top);
             }
         }
+
+        void Radar15DrawMap(ScreenLayer layer,Homecoming game,float x,float y,float w,float h){
+            if(!radar15Map.Radar15HaveLive){
+                course29On=false;
+                layer.Block(x,y,w,h,Radar15Corner,Radar15Ink);
+                return;
+            }
+            var view=layer.Element<View15>(x,y,w,h);
+            float tilt=1-.12f*radar15Tilt;
+            view.strip.style.translate=new Translate(0,(h-h*tilt)*.55f*radar15Tilt);
+            view.strip.style.scale=new Scale(new Vector3(1,tilt,1));
+            var map=view.map;
+            map.image=radar15Map.Radar15TexLive;
+            map.style.rotate=new Rotate(new Angle(-radar15ViewHeading,AngleUnit.Radian));
+            var at=radar15Map.Radar15Uv(Valley.PlayerMap);
+            float zoom=Mathf.Max(40,radar15ZoomM),half=zoom/radar15Map.Radar15Metres;
+            var uv=new Rect(at.x-half,at.y-half,2*half,2*half);
+            if(map.uv!=uv){map.uv=uv;map.MarkDirtyRepaint();}
+
+            var overlay=view.overlay;
+            overlay.Begin();
+            course29On=game.Radar15Course(out var course);
+            if(course29On){
+                var track=overlay.Element<Course29View>(0,0,w,h);
+                track.radar=this;track.course=course;
+                track.MarkDirtyRepaint();
+            }
+            if(game.Radar15StreetOn&&game.StreetStars>0){
+                if(game.Radar15Searching)
+                    Sprite(radar15Dot,game.Radar15LastSeen,game.Police30Area,0,new Color(.95f,.3f,.25f,.2f));
+                for(int i=0,n=game.Police30Eyes;i<n;i++)if(game.Police30EyeAt(i,out var eye,out float facing))
+                    Sprite(police30Cone,eye,game.Police30Reach,facing-radar15ViewHeading,new Color(.45f,.68f,1,.5f));
+            }
+            overlay.End();
+
+            void Sprite(Texture2D texture,Vector2 centre,float metres,float heading,Color tint){
+                var p=Project31(centre,0,0,w,h,false);
+                var sprite=overlay.Element<Image>(0,0,64,64);
+                sprite.image=texture;sprite.tintColor=tint;
+                float scale=metres*w/zoom/32;
+                sprite.style.translate=new Translate(p.x-32,p.y-32);
+                sprite.style.scale=new Scale(new Vector3(scale,scale,1));
+                sprite.style.rotate=new Rotate(new Angle(heading,AngleUnit.Radian));
+            }
+        }
+
         // 120 degrees, upwards from the middle, fading with the distance.
         static Texture2D Police30MakeCone(){
             const int s=64;
@@ -411,64 +370,6 @@ namespace Amherst
             }
             tex.Apply(false,true);
             return tex;
-        }
-
-        void Radar15BakeSprite(Texture tex,float px,float py,float r,float turn,Color tint){
-            float c=Mathf.Cos(turn),s=Mathf.Sin(turn);
-            Vector3 Corner(float dx,float dy){
-                // Clockwise in y-up space so a positive heading turns the arrow right.
-                float x=dx*c+dy*s;
-                float y=-dx*s+dy*c;
-                return new Vector3(px+x,py+y,0);
-            }
-            var v=radar15Corners;
-            var uv=radar15Uvs;
-            v[0]=Corner(-r,r);v[1]=Corner(r,r);v[2]=Corner(r,-r);v[3]=Corner(-r,-r);
-            uv[0]=new Vector2(0,1);uv[1]=new Vector2(1,1);uv[2]=new Vector2(1,0);uv[3]=new Vector2(0,0);
-            radar15Quad.vertices=v;
-            radar15Quad.uv=uv;
-            radar15Quad.RecalculateBounds();
-            radar15Blit.SetTexture("_BaseMap",tex);
-            radar15Blit.SetColor("_BaseColor",tint);
-            if(radar15Blit.SetPass(0))Radar15Now(radar15Quad);
-        }
-        readonly Vector3[] radar15Corners=new Vector3[4];
-        readonly Vector2[] radar15Uvs=new Vector2[4];
-        static void Radar15Now(Mesh mesh)=>Graphics.DrawMeshNow(mesh,Matrix4x4.identity);
-
-        void Radar15EnsureView(int rw,int rh){
-            if(radar15View!=null&&radar15ViewW==rw&&radar15ViewH==rh&&radar15View.IsCreated())return;
-            Radar15DropView();
-            radar15View=new RenderTexture(rw,rh,0,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB){
-                name="Radar15 view",filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp,antiAliasing=1
-            };
-            radar15View.Create();
-            radar15ViewW=rw;radar15ViewH=rh;
-        }
-
-        void Radar15DropView(){
-            if(radar15View==null)return;
-            radar15View.Release();
-            Object.Destroy(radar15View);
-            radar15View=null;
-            radar15ViewW=radar15ViewH=0;
-        }
-
-        static Material Radar15MakeBlit(){
-            // Not the GUI shader: it clips to the current GUI group, so nothing would reach the texture.
-            var blit=Valley.NewMaterial("UnlitTransparent");
-            if(blit)blit.hideFlags=HideFlags.HideAndDontSave;
-            return blit;
-        }
-
-        static Mesh Radar15MakeQuad(){
-            var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name="Radar15 quad",hideFlags=HideFlags.HideAndDontSave};
-            mesh.vertices=new Vector3[4];
-            mesh.uv=new Vector2[4];
-            mesh.colors=new[]{Color.white,Color.white,Color.white,Color.white};
-            mesh.triangles=new[]{0,1,2,0,2,3};
-            mesh.RecalculateBounds();
-            return mesh;
         }
 
 #if AMHERST_TESTS
@@ -489,7 +390,7 @@ namespace Amherst
             bool hasSideJob=Side15Host.Radar15Job(out _,out bool sideJobFood,out var sideJobRoute,out int sideJobNext);
             if(hasSideJob&&sideJobRoute!=null&&sideJobRoute.Count>0)
                 Radar15Route(sideJobRoute,sideJobNext,player,heading,x,y,w,h,sideJobFood?Radar15Mint:Radar15Gold,3f);
-            if(radar15HasWay&&!course29On)Radar15RouteList(radar15WayRoute,player,heading,x,y,w,h,new Color(.95f,.55f,.28f),2.6f);
+            if(radar15HasWay&&!course29On)Radar15Route(radar15WayRoute,0,player,heading,x,y,w,h,new Color(.95f,.55f,.28f),2.6f);
 
             routes31.MarkDirtyRepaint();
             if(game.Radar15Walking){
@@ -550,18 +451,14 @@ namespace Amherst
             }
         }
 
-        void Radar15RouteList(List<Vector2> path,Vector2 player,float heading,float x,float y,float w,float h,Color c,float thick){
-            Radar15Route(path,0,player,heading,x,y,w,h,c,thick);
-        }
-
         // One vector layer for the routes, independent of how many metres are on screen.
-        sealed class Routes31:UnityEngine.UIElements.VisualElement
+        sealed class Routes31:VisualElement
         {
             internal readonly List<(Vector2 a,Vector2 b,float width,Color color)> lines=new List<(Vector2,Vector2,float,Color)>(64);
             public Routes31(){generateVisualContent+=Paint;}
-            void Paint(UnityEngine.UIElements.MeshGenerationContext context){
+            void Paint(MeshGenerationContext context){
                 var p=context.painter2D;
-                p.lineCap=UnityEngine.UIElements.LineCap.Round;
+                p.lineCap=LineCap.Round;
                 foreach(var line in lines){
                     p.lineWidth=line.width;p.strokeColor=line.color;
                     p.BeginPath();p.MoveTo(line.a);p.LineTo(line.b);p.Stroke();
@@ -668,7 +565,51 @@ namespace Amherst
         }
 
 #if AMHERST_TESTS
+        int radar15ProbeSlices,radar15ProbeCells;
+        float radar15ProbeWorst;
+        Vector2 radar15ProbeAt;
+        RenderTexture radar15ProbeBack;
+        VisualElement radar15ProbeScreen;
+        Vector2 radar15ProbeCentre;
         void Radar15Probe(Homecoming game){
+            if(radar15ProbeBack!=null){Radar15ProbeResults(game);return;}
+            bool resumed=radar15ProbeSlices!=0;
+            if(!resumed){
+                radar15ProbeAt=Valley.PlayerMap;
+                radar15ProbeCells=game.TownView!=null?game.TownView.LiveCount:0;
+                radar15Map.Radar15Reset();
+            }
+            // Include the panel callback from the preceding frame in the worst slice.
+            else radar15ProbeWorst=Mathf.Max(radar15ProbeWorst,radar15Map.Radar15LastMs);
+            do{
+                radar15Map.Radar15Advance(game,radar15ProbeAt,220,radar15ProbeCells,.85f);
+                radar15ProbeWorst=Mathf.Max(radar15ProbeWorst,radar15Map.Radar15LastMs);
+                if(++radar15ProbeSlices>400)break;
+                if(radar15Map.Radar15Painting){
+                    if(resumed)break;
+                    return;
+                }
+            }while(radar15Map.Radar15Busy);
+            if(!radar15Map.Radar15HaveLive){Radar15ProbeResults(game);return;}
+
+            // Borrow the idle map panel for one frame to check the actual HUD crop and rounded clip.
+            var doc=GetComponent<UIDocument>();
+            var panel=doc.panelSettings;
+            radar15ProbeBack=panel.targetTexture;
+            panel.targetTexture=RenderTexture.GetTemporary((int)Radar15Wide,(int)Radar15High,24,RenderTextureFormat.ARGB32);
+            panel.clearColor=panel.clearDepthStencil=true;
+            panel.colorClearValue=Color.clear;
+            radar15ProbeScreen=new VisualElement();
+            radar15ProbeScreen.StretchToParentSize();
+            doc.rootVisualElement.panel.visualTree.Add(radar15ProbeScreen);
+            radar15ProbeCentre=Valley.PlayerMap;
+            radar15ViewHeading=Mathf.PI*.25f;radar15Tilt=1;
+            Radar15DrawMap(new ScreenLayer(radar15ProbeScreen),game,0,0,Radar15Wide,Radar15High);
+        }
+
+        void Radar15ProbeResults(Homecoming game){
+            radar15Probing=false;
+            radar15Map.Radar15LastMs=radar15ProbeWorst;
             int fails=0;
             void Check(bool ok,string what,string numbers){
                 if(!ok)fails++;
@@ -676,26 +617,47 @@ namespace Amherst
             }
             Check(!Valley.Failed("radar"),"radar runs","it failed");
             Check(radar15Map.Radar15TexLive!=null,"map texture",radar15Map.Radar15TexLive==null?"0":"1");
-            var player=Valley.PlayerMap;
-            if(game.TownData!=null){
-                radar15Map.Radar15Reset();
-                radar15Map.Radar15Advance(game,player,220,game.TownView!=null?game.TownView.LiveCount:0,.85f);
-                float worst=radar15Map.Radar15LastMs;
-                int guard=0;
-                while(radar15Map.Radar15Busy&&guard++<400){
-                    radar15Map.Radar15Advance(game,player,220,game.TownView!=null?game.TownView.LiveCount:0,.85f);
-                    if(radar15Map.Radar15LastMs>worst)worst=radar15Map.Radar15LastMs;
+            var player=radar15ProbeAt;
+            Check(radar15Map.Radar15Builds>0&&radar15Map.Radar15HaveLive&&!radar15Map.Radar15Busy,"map rebuild",radar15Map.Radar15Builds.ToString());
+            var colours=new HashSet<int>();
+            bool clipped=false;
+            if(radar15ProbeBack!=null){
+                var panel=GetComponent<UIDocument>().panelSettings;
+                var picture=panel.targetTexture;
+                panel.targetTexture=radar15ProbeBack;
+                panel.clearColor=panel.clearDepthStencil=false;
+                var read=UnityEngine.Rendering.AsyncGPUReadback.Request(picture,0,TextureFormat.RGBA32);
+                read.WaitForCompletion();
+                if(!read.hasError){
+                    var pixels=read.GetData<Color32>();
+                    int w=picture.width,h=picture.height;
+                    clipped=pixels[0].a==0&&pixels[w-1].a==0&&pixels[w*(h-1)].a==0&&pixels[w*h-1].a==0;
+                    Check(pixels[w/2].a>230&&pixels[w/2].a<250&&pixels[w*(h/2)+w/2].a==255,
+                        "tilted map leaves an ink border",pixels[w/2].a.ToString());
+                    for(int py=12;py<h-12;py+=4)for(int px=2;px<w;px+=4){
+                        var k=pixels[py*w+px];
+                        if(k.a>200)colours.Add(k.r/12<<16|k.g/12<<8|k.b/12);
+                    }
                 }
-                radar15Map.Radar15LastMs=worst;
+                RenderTexture.ReleaseTemporary(picture);
+                var view=(View15)radar15ProbeScreen[0];
+                var eastPoint=radar15ProbeCentre+Vector2.right*40;
+                var uv=Rect.PointToNormalized(view.map.uv,radar15Map.Radar15Uv(eastPoint));
+                var actual=view.map.ChangeCoordinatesTo(view,Rect.NormalizedToPoint(view.map.contentRect,new Vector2(uv.x,1-uv.y)));
+                var expected=Radar15Project(eastPoint,radar15ProbeCentre,radar15ViewHeading,0,0,Radar15Wide,Radar15High,false);
+                Check((actual-expected).magnitude<1,"tilted map meets marks",actual+" "+expected);
+                radar15ProbeScreen.RemoveFromHierarchy();
             }
-            Check(radar15Map.Radar15Builds>0,"map rebuild",radar15Map.Radar15Builds.ToString());
-            Radar15Bake();int colours=Radar15Colours();
-            Check(colours>=4,"the picture shows a map",colours+" colours");
+            Check(colours.Count>=4,"the picture shows a map",colours.Count+" colours");
+            Check(clipped,"map corners clipped","outside radar");
             Check(radar15Map.Radar15LastMs<=1.5f,"rebuild budget",radar15Map.Radar15LastMs.ToString("0.00",CultureInfo.InvariantCulture));
             int builds=radar15Map.Radar15Builds;
-            bool need=radar15Map.Radar15Need(player,220,game.TownView!=null?game.TownView.LiveCount:0);
+            bool need=radar15Map.Radar15Need(player,220,radar15ProbeCells);
             Check(!need,"no rebuild while still",need?"1":"0");
-            Check(radar15Map.Radar15Builds==builds,"cached texture kept",radar15Map.Radar15Builds.ToString());
+            var cached=radar15Map.Radar15TexLive;
+            radar15Map.Radar15Advance(game,player,220,radar15ProbeCells,.85f);
+            Check(!radar15Map.Radar15Busy&&radar15Map.Radar15Builds==builds&&radar15Map.Radar15TexLive==cached,
+                "cached texture kept",radar15Map.Radar15Builds.ToString());
 
             radar15ZoomM=160;
             radar15Tilt=0;

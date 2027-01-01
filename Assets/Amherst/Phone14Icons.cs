@@ -24,13 +24,13 @@ namespace Amherst
         }
         // Points run from -1 to 1, y up; a negative distance is inside.
         static Texture2D Draw(string name,Func<float,float,float> shape){
-            var pixels=new Color32[N*N];
+            var tex=new Texture2D(N,N,TextureFormat.RGBA32,true){name="Phone14 "+name,wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Trilinear};
+            var pixels=tex.GetPixelData<Color32>(0).AsSpan();
             for(int j=0;j<N;j++)for(int i=0;i<N;i++){
                 float d=shape((i+.5f)/N*2-1,(j+.5f)/N*2-1)*N*.5f;
                 pixels[j*N+i]=new Color32(255,255,255,(byte)(255*Mathf.Clamp01(.5f-d)));
             }
-            var tex=new Texture2D(N,N,TextureFormat.RGBA32,true){name="Phone14 "+name,wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Trilinear};
-            tex.SetPixels32(pixels);tex.Apply(true,true);return tex;
+            tex.Apply(true,true);return tex;
         }
         public static void Make(){
             if(Call!=null)return;
@@ -135,7 +135,8 @@ namespace Amherst
             var low=new[]{new Color(.98f,.86f,.68f),new Color(.98f,.55f,.33f),new Color(.075f,.13f,.22f)}[kind];
             var far=new[]{new Color(.56f,.68f,.72f),new Color(.47f,.28f,.42f),new Color(.055f,.10f,.17f)}[kind];
             var near=new[]{new Color(.09f,.20f,.17f),new Color(.075f,.055f,.115f),new Color(.008f,.017f,.032f)}[kind];
-            var pixels=new Color32[W*H];
+            var tex=new Texture2D(W,H,TextureFormat.RGBA32,true){name="Phone14 paper "+kind,wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Trilinear};
+            var pixels=tex.GetPixelData<Color32>(0).AsSpan();
             float Ridge(float x,int k){
                 // Long quiet backs with a notch, as seen from the fields.
                 float s=k*13.7f,y=.47f-k*.075f;
@@ -164,8 +165,7 @@ namespace Amherst
                     c.a=1;pixels[j*W+i]=c;
                 }
             }
-            var tex=new Texture2D(W,H,TextureFormat.RGBA32,true){name="Phone14 paper "+kind,wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Trilinear};
-            tex.SetPixels32(pixels);tex.Apply(true,true);return tex;
+            tex.Apply(true,true);return tex;
         }
     }
 }

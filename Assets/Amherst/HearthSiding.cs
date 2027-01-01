@@ -1,4 +1,6 @@
+using System;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -6,7 +8,7 @@ namespace Amherst {
     public sealed partial class Neighborhood {
         Texture2D lapShade,lapRelief;
         readonly List<Material> lapPaints=new List<Material>();
-        byte[] lapIndex;
+        LapFace[] lapIndex;
 
         // Boards for Unity's Lit: their shade in the base map, their edges in the normal map, the paint in the base colour.
         void LoadSiding(byte[] section){
@@ -15,9 +17,9 @@ namespace Amherst {
                r.ReadInt32()!=2048||r.ReadInt32()!=512||
                section.Length!=16+688*44+2048*512*4)
                 throw new InvalidDataException("Expected 175 Cherry LAP1");
-            lapIndex=r.ReadBytes(688*44);
+            lapIndex=r.ReadMeshData<LapFace>(688);
             const int n=2048*512;
-            int from=16+lapIndex.Length;
+            int from=(int)r.BaseStream.Position;
             var tone=new byte[256];
             for(int i=0;i<256;i++){
                 float d=i/255f*2-1,s=Mathf.Clamp01(Mathf.Abs(d)*1.23f);s*=s;
@@ -37,9 +39,10 @@ namespace Amherst {
             lapShade=Board("Painted clapboards",shade,false);lapRelief=Board("Painted clapboards, relief",relief,true);
         }
 
+        [StructLayout(LayoutKind.Sequential)]
+        struct LapFace { public int owner,face;public Vector3 point;public Vector2 a,b,c; }
         void DressSiding(int i,SurfaceBuffers buffers){
-            if(lapIndex==null||i!=System.BitConverter.ToInt32(lapIndex,0))return;
-            using var r=new BinaryReader(new MemoryStream(lapIndex));
+            if(lapIndex==null||i!=lapIndex[0].owner)return;
             const int count=688*3;
             var points=new Vector3[count];
             var normals=new Vector3[count];
@@ -50,24 +53,22 @@ namespace Amherst {
             var keep=new List<int>(swatch.Count-count);
             int s=0;
             for(int k=0;k<count;k+=3){
-                int owner=r.ReadInt32(),f=r.ReadInt32()*3;
-                var check=new Vector3(r.ReadSingle(),r.ReadSingle(),-r.ReadSingle());
+                var board=lapIndex[k/3];
+                int f=board.face*3;
+                var check=board.point;check.z=-check.z;
                 while(s<swatch.Count&&swatch[s]<f){
                     keep.Add(swatch[s]);keep.Add(swatch[s+1]);keep.Add(swatch[s+2]);s+=3;
                 }
-                if(i!=owner||s+2>=swatch.Count||swatch[s]!=f||
+                if(i!=board.owner||s+2>=swatch.Count||swatch[s]!=f||
                    swatch[s+1]!=f+2||swatch[s+2]!=f+1||!buffers.vertices[f].Equals(check))
                    throw new InvalidDataException("Stale 175 Cherry board "+f);
                 s+=3;
                 int paint=(int)(buffers.uv[f].y*128)*256+(int)(buffers.uv[f].x*256);
                 if(!order.TryGetValue(paint,out var into))order[paint]=into=new List<int>();
-                for(int j=0;j<3;j++){
-                    int p=k+j;
-                    points[p]=buffers.vertices[f+j];
-                    normals[p]=buffers.normals[f+j];
-                    uv1[p]=new Vector2(r.ReadSingle(),r.ReadSingle());
-                    into.Add(FlipIndex(k,p));
-                }
+                Array.Copy(buffers.vertices,f,points,k,3);
+                Array.Copy(buffers.normals,f,normals,k,3);
+                uv1[k]=board.a;uv1[k+1]=board.b;uv1[k+2]=board.c;
+                for(int j=k;j<k+3;j++)into.Add(FlipIndex(k,j));
                 // Match positive U to the physical board length. Every
                 // triangle contains a complete horizontal edge, V is up.
                 int a=k,b=k+1;
@@ -86,12 +87,12 @@ namespace Amherst {
                 tangents=tangent,uv=uv1,subMeshCount=order.Count};
             int sub=0;
             foreach(var pair in order){
-                mesh.SetTriangles(pair.Value,sub++);
+                mesh.SetTriangles(pair.Value,sub,sub==order.Count-1);sub++;
                 int i5=pair.Key;
                 var m=WallMaterial(lapShade,lapRelief,1,new Color32((byte)((i5&31)*255/31),(byte)((i5>>5&31)*255/31),(byte)((i5>>10&31)*255/31),255),.23f,0);
                 m.SetFloat("_Cull",0);m.name="Painted pine";lapPaints.Add(m);
             }
-            mesh.UploadMeshData(true);
+            mesh.UploadTextured();
             loopMeshes.Add(mesh);
             Make(porchHome.transform,mesh.name,mesh,lapPaints[0]).GetComponent<MeshRenderer>().sharedMaterials=lapPaints.ToArray();
             lapIndex=null;

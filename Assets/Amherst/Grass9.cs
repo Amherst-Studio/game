@@ -1,24 +1,17 @@
 using System;
+#if UNITY_EDITOR
 using System.Collections.Generic;
+#endif
 using UnityEngine;
 
 // Placement for Grass18 and Under18 on lawns, verges, meadows and woodland floors.
 namespace Amherst {
     public sealed partial class Neighborhood {
         const int Grass9Mown=0,Grass9Verge=1,Grass9Field=2,Grass9Woods=3;
-        // Clump shapes of one kind: three of one metre, two of half a metre, one of a quarter.
-        const int Grass9Shapes=6;
-
-        struct Grass9Clump { internal Matrix4x4 m; internal int mesh; }
-        sealed class Grass9Patch {
-            internal WorldData.Tile tile;
-            internal WorldData.Match plants147Road;
-            internal int count;
-            internal readonly Grass9Clump[] clumps=new Grass9Clump[256];
-        }
         internal float grass9Late=1e9f;              // nearest patch still unbuilt, metres
         int grass9Waiting;
 
+#if UNITY_EDITOR
         sealed class Grass9Builder {
             internal readonly List<Vector3> v=new List<Vector3>(),n=new List<Vector3>();
             internal readonly List<Vector2> uv=new List<Vector2>(),root=new List<Vector2>(),side=new List<Vector2>();
@@ -28,6 +21,7 @@ namespace Amherst {
                 v.Add(p);n.Add(normal);uv.Add(new Vector2(kind,t));root.Add(at);side.Add(half);data.Add(c);return v.Count-1;
             }
         }
+#endif
 
         // ------------------------------------------------------------ patches
         // May a blade be rooted here?
@@ -87,36 +81,14 @@ namespace Amherst {
             var district=Homecoming.Game!=null?Homecoming.Game.DistrictOf(centre):Valley.District.Residential;
             return district==Valley.District.Rural||district==Valley.District.Woods||district==Valley.District.Waterside;
         }
-        void Grass9Make(Grass9Patch patch,Vector2Int key,Vector2Int cell){
+        (Block block,Vector2 lo,Vector2 centre,float gap,Vector2 outward,bool wild) PlantSquare18(Vector2Int key,Vector2Int cell){
             var block=active[cell];
             var tile=block.tile;
             var lo=(Vector2)key*4;var hi=lo+Vector2.one*4;var centre=lo+Vector2.one*2;
             GatherSolid(cell,lo,hi);
             GatherTrunks(centre);
             var nearest=Data.Nearest(tile,centre);
-            bool road=nearest.distance-nearest.width<9;
-            bool wild=Grass9Around(cell,centre);
-            patch.tile=tile;patch.count=0;patch.plants147Road=nearest;
-            Array.Clear(grass9Grid,0,grass9Grid.Length);
-            for(int j=0;j<4;j++)for(int i=0;i<4;i++){
-                var middle=lo+new Vector2(i+.5f,j+.5f);
-                int clear=0;
-                for(int b=0;b<=2;b++)for(int a=0;a<=2;a++)if(Grass9Corner(block,cell,lo,2*i+a,2*j+b,road))clear++;
-                if(clear==9&&Grass9Clear(block,cell,middle,road,.5f)){Grass9Put(patch,middle,1,road,wild);continue;}
-                for(int b=0;b<2;b++)for(int a=0;a<2;a++){
-                    var half=lo+new Vector2(i+.25f+.5f*a,j+.25f+.5f*b);
-                    int x=2*i+a,y=2*j+b;
-                    int corners=(Grass9Corner(block,cell,lo,x,y,road)?1:0)+(Grass9Corner(block,cell,lo,x+1,y,road)?1:0)+
-                        (Grass9Corner(block,cell,lo,x,y+1,road)?1:0)+(Grass9Corner(block,cell,lo,x+1,y+1,road)?1:0);
-                    if(corners==4&&Grass9Clear(block,cell,half,road,.24f)){Grass9Put(patch,half,.5f,road,wild);continue;}
-                    // Nothing at all in the middle of a road or a floor.
-                    if(corners==0&&!Grass9Clear(block,cell,half,road,.08f))continue;
-                    for(int d=0;d<2;d++)for(int e=0;e<2;e++){
-                        var quarter=half+new Vector2(e-.5f,d-.5f)*.25f;
-                        if(Grass9Clear(block,cell,quarter,road,.19f))Grass9Put(patch,quarter,.25f,road,wild);
-                    }
-                }
-            }
+            return (block,lo,centre,nearest.distance-nearest.width,(centre-nearest.point).normalized,Grass9Around(cell,centre));
         }
         // The kind at a point, once Grass9Around has gathered the houses. The undergrowth asks the same (Under18.cs).
         int Grass9Look(WorldData.Tile tile,Vector2 p,bool road,bool wild){
@@ -128,30 +100,28 @@ namespace Amherst {
             float far=Mathf.Sqrt(house)+ragged;
             return Grass9Kind(tile,p,road,far<22,wild&&far>24);
         }
-        void Grass9Put(Grass9Patch patch,Vector2 p,float size,bool road,bool wild){
-            if(patch.count>=patch.clumps.Length)return;
-            int kind=Grass9Look(patch.tile,p,road,wild);
-            int hash=(int)(Valley.Hash01(p.x,p.y,71)*95.999f);
-            int shape=size>.9f?hash%3:size>.4f?3+hash%2:5;
+        Matrix4x4 Grass9Frame(WorldData.Tile tile,Vector2 p,float size,bool road,bool wild,out int kind,out int hash){
+            kind=Grass9Look(tile,p,road,wild);
+            hash=(int)(Valley.Hash01(p.x,p.y,71)*95.999f);
             // Short right against walls and trunks.
             bool edge=YardHouse(p,size*.5f+.3f);
             if(!edge)foreach(var t in nearTrunks)if((t.p-p).sqrMagnitude<(t.girth+size*.5f+.2f)*(t.girth+size*.5f+.2f)){edge=true;break;}
             var at=YardPoint(p,out var normal);
             float high=edge?(kind==Grass9Field?.3f:.55f):1;
             // Tallest right behind the curb, where no mower gets: the street ends at a soft wall.
-            if(road&&kind==Grass9Verge)high*=1+.55f*Mathf.Clamp01(1.4f-Verge17(patch.tile,p));
+            if(road&&kind==Grass9Verge)high*=1+.55f*Mathf.Clamp01(1.4f-Verge17(tile,p));
             if(kind==Grass9Field){
                 high*=.55f+.9f*Mathf.PerlinNoise(p.x*.13f+27,p.y*.13f+1);
                 // Long, irregular stands in grassland, away from clipped verges.
                 // Sample in map metres so the pattern continues across cells.
-                if(!edge&&RuralGround.Pasture(patch.tile.At(p)))
+                if(!edge&&RuralGround.Pasture(tile.At(p)))
                     high*=1.08f+.46f*Mathf.SmoothStep(0,1,Mathf.PerlinNoise(p.x*.046f+72,p.y*.037f+11));
             }
             var m=Matrix4x4.TRS(at,Quaternion.Euler(0,90*(hash/24),0),new Vector3(1,high,1));
             // Sheared to the slope, so blades stay upright with their roots on the ground.
             float gx=-normal.x/normal.y,gz=-normal.z/normal.y;
             m.m10=gx*m.m00+gz*m.m20;m.m12=gx*m.m02+gz*m.m22;
-            patch.clumps[patch.count++]=new Grass9Clump{m=m,mesh=kind*Grass9Shapes+shape};
+            return m;
         }
 
         void Grass9Globals(){

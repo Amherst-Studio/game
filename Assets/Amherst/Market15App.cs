@@ -23,7 +23,6 @@ namespace Amherst
         int market15CashN=-1;
         float market15BannerLeft=99;
         string market15BannerShown;
-        Color32[] market15PixSpark,market15PixChart;
 
         internal float Market15LimitTarget=>market15LimTarget;
 
@@ -224,15 +223,12 @@ namespace Amherst
 
         static readonly Color Market15Mute=new Color(.82f,.85f,.88f);
         const float Market15ChartW=204,Market15ChartH=90;
-        static readonly Color32 Market15Clear=new Color32(0,0,0,0);
         static readonly Color32 Market15Up=new Color32(51,189,107,255);
         static readonly Color32 Market15Dn=new Color32(230,69,64,255);
         static readonly Color32 Market15Line=new Color32(230,232,236,180);
         void Market15Plot(Texture2D tex,Market15Host m,int i,int range,int w,int h,bool lastLine){
-            Color32[] pix;
-            if(w*h<=560){if(market15PixSpark==null||market15PixSpark.Length!=w*h)market15PixSpark=new Color32[w*h];pix=market15PixSpark;}
-            else{if(market15PixChart==null||market15PixChart.Length!=w*h)market15PixChart=new Color32[w*h];pix=market15PixChart;}
-            for(int p=0;p<pix.Length;p++)pix[p]=Market15Clear;
+            var pix=tex.GetPixelData<Color32>(0).AsSpan();
+            pix.Clear();
             int n=Mathf.Max(2,Mathf.Min(w,Mathf.Max(2,m.Market15HistN(i,range))));
             float hi=-1e9f,lo=1e9f;
             for(int k=0;k<n;k++){
@@ -253,10 +249,10 @@ namespace Amherst
                 int y=Mathf.Clamp(Mathf.RoundToInt((m.market15Price[i]-lo)/(hi-lo)*(h-3))+1,0,h-1);
                 for(int x=0;x<w;x+=2)pix[y*w+x]=Market15Line;
             }
-            tex.SetPixels32(pix);tex.Apply(false,false);
+            tex.Apply(false,false);
             UnityEngine.UIElements.RuntimePanelUtils.SetTextureDirty(i5bApp.panel,tex);
         }
-        static void Market15Seg(Color32[] pix,int w,int h,int x0,int y0,int x1,int y1,Color32 c){
+        static void Market15Seg(System.Span<Color32> pix,int w,int h,int x0,int y0,int x1,int y1,Color32 c){
             int dx=Mathf.Abs(x1-x0),sx=x0<x1?1:-1,dy=-Mathf.Abs(y1-y0),sy=y0<y1?1:-1,err=dx+dy;
             for(int g=0;g<64;g++){
                 if((uint)x0<(uint)w&&(uint)y0<(uint)h)pix[y0*w+x0]=c;

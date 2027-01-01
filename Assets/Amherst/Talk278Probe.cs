@@ -17,10 +17,45 @@ namespace Amherst
             Debug.Log($"PROBE {(ok?"PASS":"FAIL")} talk278 {what}");
         }
 
-        bool move300RecordEye;
-        Solid8Source move300EyeSource;
-        Vector2 move300EyeCenter;
-        Vector3 move300EyeStart;
+        float Ground278(Vector3 eye){
+            if(rooms19Room!=null)return rooms19Room.floorY;
+            return Move10Base(Move10Map(eye),eye.y);
+        }
+
+        bool Wall278(Vector3 eye,out Solid8Source source,out Vector2 center){
+            source=Solid8Source.Building;
+            center=default;
+            var at=Move10Map(eye);
+            town.NearObstacles(at,Outlook,slideWalls,slidePosts);
+            var host=Rooms19Host.Live;
+            if(rooms19Room!=null){
+                var live=rooms19Room;
+                var local=live.room.Local(at);
+                float height=eye.y-live.floorY;
+                return !live.room.Airy(local.x,local.y,height)&&
+                    !(height<live.room.doorHeight-.1f&&host!=null&&host.OpenSight(player,at));
+            }
+            bool opening=host!=null&&(OnThreshold||Rooms19Apron(player))&&
+                (host.Apron(at)||host.OpenSight(player,at));
+            if(!opening&&!BoltwoodBelow){
+                foreach(var h in slideWalls)if(!h.low&&h.Contains(at,.1f,true)){center=h.center;return true;}
+            }
+            foreach(var post in slidePosts){
+                float radius=post.z+.13f;
+                if((at-new Vector2(post.x,post.y)).sqrMagnitude<radius*radius){
+                    source=Solid8Source.Post;center=new Vector2(post.x,post.y);return true;
+                }
+            }
+            if(Move10Active)for(int i=0;i<m10Count;i++){
+                var shape=m10Near[i];
+                if(shape.dead||eye.y<shape.y0-.08f||eye.y>shape.y1+.08f||!Move10Near56(shape,at,.1f))continue;
+                if(opening&&shape.source==Solid8Source.Building)continue;
+                if(shape.Distance(at,out _)<.09f&&eye.y<Move10Height(shape,at)+.08f){
+                    source=shape.source;center=shape.c;return true;
+                }
+            }
+            return false;
+        }
 
         IEnumerator CameraCases278(){
             move10Known=move10On=true;
@@ -38,22 +73,18 @@ namespace Amherst
                 var last=lens.transform.position;
                 float high=0,low=float.PositiveInfinity;
                 int walls=0,worst=0;
-                move300RecordEye=true;
                 for(int n=0;n<frames;n++){
                     street13Health=Street13MaxHealth;
                     yield return null;
                     yield return end;
                     var eye=lens.transform.position;
                     float step=Vector3.Distance(eye,last);
-                    if((!move277BoomEscape||Wall278(eye))&&step>high){high=step;worst=n;}
+                    if(step>high){high=step;worst=n;}
                     low=Mathf.Min(low,eye.y-Ground278(eye));
                     if(Wall278(eye,out var source,out var center)&&walls++==0)
-                        Debug.Log($"PROBE talk278 {name} blocked frame={n} solid={source} center={center:F3} eye={eye:F3} boom={boomEye278:F3} player={player:F3}");
+                        Debug.Log($"PROBE talk278 {name} blocked frame={n} solid={source} center={center:F3} eye={eye:F3} player={player:F3}");
                     last=eye;
                 }
-                if(!move300RecordEye)
-                    Debug.Log($"PROBE talk278 {name} escape solid={move300EyeSource} center={move300EyeCenter:F3} eye={move300EyeStart:F3}");
-                move300RecordEye=false;
                 Check278(high<=.501f&&walls==0&&low>=.499f,
                     $"{name} largest lens step={high:F4} m frame={worst} wall frames={walls} min height={low:F3} m");
             }
@@ -125,18 +156,24 @@ namespace Amherst
                     var inside=WorldData.Direction(host.DoorHeading(diner,0)*Mathf.Deg2Rad);
                     var side=new Vector2(-inside.y,inside.x);
                     yield return Move10Visit(door-inside*3);
-                    bool wall=false;
-                    for(int k=0;k<32&&!wall;k++){
-                        var spot=door+side*((k%2==0?1:-1)*(2.8f+.4f*(k/2)));
-                        for(float d=.35f;d<5;d+=.2f){
-                            var at=spot-inside*d;
-                            if(town.Blocked(at,.28f)||town.CameraRange(at,inside,2,true)>1)continue;
-                            Stand(at,-inside);
-                            wall=true;break;
+                    bool wall=WallSpot536(door,inside,out var wallAt);
+                    if(wall)Stand(wallAt,-inside);
+                    Check278(wall,"back to wall placement");
+                    if(wall){
+                        yield return Measure("back to wall",80);
+                        var spot511=player;
+                        foreach(float sign in new[]{-1f,1f}){
+                            Stand(spot511,side*sign);
+                            heading=WorldData.Heading(-inside);
+                            yield return Settle(100);
+                            var chest=lens.WorldToViewportPoint(walker.position+Vector3.up*(1.15f*PlayerSize));
+                            Check278(chest.z>0&&chest.x>0&&chest.x<1,"wall slide keeps traveler in frame "+sign);
+                            heading=WorldData.Heading(inside);
+                            yield return Settle(120);
+                            Check278(Mathf.Abs(Mathf.DeltaAngle(lens.transform.eulerAngles.y,yaw*Mathf.Rad2Deg))<1,
+                                "open camera returns to input yaw "+sign);
                         }
                     }
-                    Check278(wall,"back to wall placement");
-                    if(wall)yield return Measure("back to wall",80);
                     Stand(door-inside*.38f,-inside);
                     yield return Measure("doorway",90);
                     Check278((player-door).sqrMagnitude<1,"stood in doorway");

@@ -51,7 +51,23 @@ namespace Amherst
             float targetMps=Mathf.Lerp(testPace,Mathf.Min(8,testPace),Mathf.Abs(turn));
             gas=Mathf.Clamp((targetMps-speed)*.3f+.06f,-1,1);
         }
-        partial void StartTests()=>testing=Valley.Testing;
+        partial void StartTests(){
+            testing=Valley.Testing;
+            if(!testing)return;
+            // These AfterSceneLoad drivers return without starting on a null graphics device.
+            if(Valley.Headless){
+                Require(!Valley.Has("-civic124Probe"),"-civic124Probe requires graphics");
+                Require(!Valley.Has("-season127Probe"),"-season127Probe requires graphics");
+                Require(!Valley.Has("-wild127Probe"),"-wild127Probe requires graphics");
+            }
+            // Only the Coop16 host and guest scripts run Coop28. Match Coop16Boot's role flags.
+            if(Valley.Has("-coop28All")||Valley.Has("-coop28Extra")){
+                var args=Environment.GetCommandLineArgs();
+                Require(Valley.Has("-coop16Probe")&&!coop16ServerOn&&
+                    (Array.IndexOf(args,"-coop16Host")>=0||Array.IndexOf(args,"-coop16Join")>=0),
+                    "-coop28All/-coop28Extra require -coop16Probe with -coop16Host or -coop16Join");
+            }
+        }
         partial void PlayTests(bool lightCheck)=>StartCoroutine(lightCheck?CheckLight():P1DriveTests());
         partial void EndTests()=>crash8Scripted=false;
         IEnumerator P1DriveTests(){
@@ -182,6 +198,7 @@ namespace Amherst
         // One a line, in alphabetical order, so that two branches can each add one.
         static readonly string[] ownTests={
             "-alloc343Probe",
+            "-climb496Probe",
             "-dents177Probe",
             "-dents217First",
             "-fronts128Probe",
@@ -193,6 +210,8 @@ namespace Amherst
             "-season127Probe",
             "-valley127Probe",
             "-verse127Probe",
+            "-moveProbe",
+            "-peer489Pair",
             "-play308Probe","-playGifs308",
             "-wild127Probe",
             "-campus124Probe",
@@ -225,8 +244,6 @@ namespace Amherst
             "-coop16Probe","-friends85Probe",
             "-coop29Base","-shotsCoop","-lawCoop","-seenCoop","-sceneCoop",
             "-echo17Probe",
-            "-coop28All",
-            "-coop28Extra",
             "-scene31Probe",
             "-events16Probe",
             "-events20Probe",
@@ -526,10 +543,19 @@ namespace Amherst
             if(Valley.Has("-shade145Probe")){yield return ShotGuard(Shade145Probe());Application.Quit();yield break;}
             if(Valley.Has("-day155Probe")){yield return ShotGuard(Day155Probe());Application.Quit(day155Passed?0:3);yield break;}
             if(Valley.Has("-night148Probe")){yield return ShotGuard(Night148Probe());Application.Quit();yield break;}
+            if(Valley.Has("-climb496Probe")){
+                yield return ShotGuard(Move10Probe());
+                Application.Quit(climbFinished496&&move10Fails==0?0:3);yield break;
+            }
+            if(Valley.Has("-peer489Pair")){
+                yield return ShotGuard(PeerPair489());
+                Application.Quit(peerDone489&&coop16Fails==0?0:3);yield break;
+            }
             if(Valley.Has("-play308Probe")||Valley.Has("-playGifs308")){
                 yield return ShotGuard(Move10Probe());
                 Application.Quit(play308Finished&&move10Fails==0?0:3);yield break;
             }
+            if(Valley.Has("-moveProbe")){yield return ShotGuard(Move10Probe());Application.Quit();yield break;}
             if(Valley.Has("-ground96Probe")){
                 Directory.CreateDirectory(TestFolder);
                 yield return ShotGuard(GroundProbe96());
@@ -639,7 +665,6 @@ namespace Amherst
             if(Valley.Has("-dents184Pictures")){yield return ShotGuard(Dent184Pictures());Application.Quit(dent184PicturesDone?0:3);yield break;}
             if(Valley.Has("-crashProbe")){yield return ShotGuard(Crash8Probe());Application.Quit();yield break;}
             if(Valley.Has("-lots10Probe")){yield return ShotGuard(Lots10Probe());Application.Quit();yield break;}
-            if(Valley.Has("-moveProbe")){yield return ShotGuard(Move10Probe());Application.Quit();yield break;}
             if(Valley.Has("-ragProbe")){yield return ShotGuard(Rag10Probe());Application.Quit();yield break;}
             if(Valley.Has("-dealGifs310")){yield return ShotGuard(DealGifs310());Application.Quit(deal310Passed?0:3);yield break;}
             if(Valley.Has("-summon124Probe")){yield return ShotGuard(Summon124Probe());Application.Quit(summon124Fails==0?0:3);yield break;}
@@ -662,7 +687,7 @@ namespace Amherst
 #endif
             Debug.Log("AMHERST -amherstTest requires one of " + string.Join(" ",ownTests) +
                 " -lightCheck -pace17Probe -dayProbe -feelProbe -audioProbe -trafficProbe -folkProbe9 -folkProbe -solidProbe -driveProbe -steer30Probe" +
-                " -cars128Probe -dealGifs310 -summon124Probe -props124Probe -cars124Probe -course18Probe -crashFirst -crashProbe -lots10Probe -moveProbe -ragProbe -phoneProbe -phoneShots" +
+                " -cars128Probe -dealGifs310 -summon124Probe -props124Probe -cars124Probe -course18Probe -crashFirst -crashProbe -lots10Probe -ragProbe -phoneProbe -phoneShots" +
                 " -streamProbe -measure32 -live18 -menuTour -shakeTest -rideTest -groundEdges -gfxBench -gfxDrive -blurProbe -shotTour"
 #if DEVELOPMENT_BUILD
                 + " -traceAmherst"
