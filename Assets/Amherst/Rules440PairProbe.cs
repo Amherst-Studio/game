@@ -37,7 +37,7 @@ namespace Amherst
             internal bool PreviousReject=>length==10&&packet[3]==Net16Session.Version-1&&packet[4]==5;
         }
 
-        void CheckHello440(){
+        void CheckHello440(string probe="rules440Pair"){
             var a=new HelloLink440(1);
             var b=new HelloLink440(2){other=a};a.other=b;
             var host=new Net16Session(a);
@@ -50,7 +50,7 @@ namespace Amherst
             guest.Update(1.1);
             string message=Coop16ReasonText(guest.Reason);
             Coop16Check(ok&&host.Count==1&&guest.State==Net16State.Failed&&guest.Reason==Net16Reason.Version&&
-                message=="The other game speaks a different version","rules440Pair reject previous hello",message);
+                message=="The other game speaks a different version",probe+" reject previous hello",message);
             guest.Close();host.Close();
         }
 
@@ -156,44 +156,47 @@ namespace Amherst
         bool Sample440(int uid,out Vector2 p){
             p=default;
             if(!coop16CarTracks.TryGetValue(uid,out var track)||!track.At(coop16CarsAt,out var q))return false;
+            if(checkingPair505&&(track.Shown<coop16CarsAt||!track.At(track.Shown,out var shown)||
+                LocalCar440(uid) is not Neighbor car||(car.lane-new Vector2(shown.x,shown.z)).sqrMagnitude>.25f))return false;
             p=new Vector2(q.x,q.z);return true;
         }
-        void Claim440(int stamp,Vector2 p,Vector2 q){
-            var w=Coop16Begin16(C16Probe);w.Byte(C16Traffic);w.I32(stamp);w.Byte(secondUid440<0?1:2);
-            w.U16(firstUid440);w.F32(p.x);w.F32(p.y);
-            if(secondUid440>=0){w.U16(secondUid440);w.F32(q.x);w.F32(q.y);}
+        void Claim440(int stamp,int first,Vector2 p,int second=-1,Vector2 q=default){
+            var w=Coop16Begin16(C16Probe);w.Byte(C16Traffic);w.I32(stamp);w.Byte(second<0?1:2);
+            w.U16(first);w.F32(p.x);w.F32(p.y);
+            if(second>=0){w.U16(second);w.F32(q.x);w.F32(q.y);}
             Coop16Send(w);
         }
-        IEnumerator Picture440(int stage,Neighbor a,Neighbor b,bool setup){
+        IEnumerator Picture440(int stage,Neighbor a,Neighbor b,bool setup,float tolerance=1.5f){
+            string label=checkingPair505?"siren505Pair":"rules440Pair";
             yield return Coop16Stage(stage,18);
             int stamp=Coop16Stamp;
             Vector2 p=default,q=default;
             if(!coop16Client){
                 if(setup){firstUid440=a.uid&65535;secondUid440=b==null?-1:b.uid&65535;}
                 p=a.lane;q=b?.lane??default;
-                Claim440(stamp,p,q);
+                Claim440(stamp,firstUid440,p,secondUid440,q);
             }
             if(coop16Client||!setup){
                 yield return Coop16Until(()=>coop16ClaimCars>0,5);
-                Require(coop16Waited,"rules440Pair missing traffic claim");
+                Require(coop16Waited,label+" missing traffic claim");
                 if(setup){
                     firstUid440=coop16ClaimCar[0];secondUid440=coop16ClaimCars==2?coop16ClaimCar[1]:-1;
                     yield return Coop16Until(()=>LocalCar440(firstUid440)!=null&&
                         (secondUid440<0||LocalCar440(secondUid440)!=null),4);
-                    Coop16Check(coop16Waited,"rules440Pair received traffic",$"ids={firstUid440},{secondUid440}");
+                    Coop16Check(coop16Waited,label+" received traffic",$"ids={firstUid440},{secondUid440}");
                 }else{
                     if(coop16Client){
                         stamp=(int)System.Math.Round(coop16CarsAt*1000);
                         yield return Coop16Until(()=>Sample440(firstUid440,out p)&&
                             (secondUid440<0||Sample440(secondUid440,out q)),2);
-                        Claim440(stamp,p,q);
+                        Claim440(stamp,firstUid440,p,secondUid440,q);
                     }
                     bool same=coop16Waited&&System.Math.Abs(coop16CarsAt*1000-stamp)<.5&&
                         coop16ClaimCar[0]==firstUid440&&coop16ClaimCars==(secondUid440<0?1:2)&&
                         (secondUid440<0||coop16ClaimCar[1]==secondUid440);
                     float error=Vector2.Distance(p,coop16ClaimAtCar[0]);
                     if(secondUid440>=0)error=Mathf.Max(error,Vector2.Distance(q,coop16ClaimAtCar[1]));
-                    Coop16Check(same&&error<=1.5f,"rules440Pair within 1.5 m",
+                    Coop16Check(same&&error<=tolerance,$"{label} stage {stage} within {tolerance} m",
                         $"ids={firstUid440},{secondUid440} worst={error:F2}");
                 }
                 coop16ClaimCars=0;

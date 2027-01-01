@@ -585,6 +585,7 @@ namespace Amherst
                         if(Cine351Kept(f.id))continue;
 #endif
                         if(Protected22(i,f)||Rage27Driver(f.id)||Coop29Held(i)||Heat21OnPhone(f))continue;
+                        if((f.hurt||f.treated505)&&SirenActor505(i,f))continue;
                         float d=coop16On&&Coop29OwnCrowd?Mathf.Sqrt(Coop16Nearest2(f.map)):(f.map-eye).magnitude;
                         // The guest can see the crowd we send even when the host
                         // looks away. Let people who walk out of range retire.

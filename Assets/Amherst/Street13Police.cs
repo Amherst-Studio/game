@@ -97,7 +97,7 @@ namespace Amherst
             var c=street13Cops[i];
             if(c.on)Collide16Drop(i);
             CloseCover81(c);
-            c.on=c.sent=false;c.route=null;
+            c.on=c.sent=false;c.route=null;c.block505=0;
             if(c.go!=null)c.go.SetActive(false);
         }
         // Nobody has had a look yet.
@@ -231,7 +231,7 @@ namespace Amherst
                 if((c.map-player).sqrMagnitude>Police30.Leave*Police30.Leave&&(coop29Away||!Valley.Visible(c.at,3))){Coop29Retire(i);continue;}
                 if(Collide16Wrecked(i)||Wreck31Dead(Wreck31Police(i)))continue;
                 // Backing and nudging can reset the speed timer without clearing the block.
-                if(street13Alert<=0||c.sent||(c.map-c.dispatchAt61).sqrMagnitude>Street13CopLength*Street13CopLength){
+                if(street13Alert<=0||c.sent||c.block505>0||(c.map-c.dispatchAt61).sqrMagnitude>Street13CopLength*Street13CopLength){
                     c.dispatchAt61=c.map;c.dispatchStill61=0;
                 }else if((c.dispatchStill61+=dt)>5&&Coop16Nearest2(c.map)>45*45&&
                     (!Valley.Visible(c.at,3)||!coop16On&&!Police30Line(c.map,player))){
@@ -417,7 +417,7 @@ namespace Amherst
                 if(free.route!=null&&free.route.Count>1&&(free.route[1]-q).sqrMagnitude>.01f)free.forward=(free.route[1]-q).normalized;
                 free.scan505=free.block505=0;
                 if(holding505){
-                    free.forward=dir505;free.speed=0;free.block505=9;sirenNextBlock505=Valley.Time+52;
+                    free.forward=dir505;free.speed=0;free.block505=9;sirenNextBlock505[free.who]=Valley.Time+52;
                 }
                 Street13Place(free);
                 return true;

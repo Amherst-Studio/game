@@ -33,6 +33,7 @@ namespace Amherst
             internal Service505 service505;
             internal int heard505;
             internal float notice505;
+            internal bool yelp505;
             public bool Priority => job==Job22.Police || RescueRole505(job)&&service505!=Service505.Quiet;
             internal bool Siren505 => Priority&&service505!=Service505.Scene;
             public bool Special => job==Job22.Bus || job==Job22.Fire || job==Job22.Tractor;

@@ -21,8 +21,9 @@ namespace Amherst
         readonly Solid8Shape[] mannersFootHits22=new Solid8Shape[64];
         int mannersBoarded22,mannersAlighted22;
 
-        void MannersEmpty22(){
-            System.Array.Clear(mannersVisits22,0,mannersVisits22.Length);
+        void MannersEmpty22(bool keepRescue505=false){
+            // A host camera cut can leave the crew working beside another player.
+            System.Array.Clear(mannersVisits22,0,mannersVisits22.Length-(keepRescue505?2:0));
             System.Array.Clear(mannersFootHits22,0,mannersFootHits22.Length);
         }
 
@@ -82,6 +83,7 @@ namespace Amherst
         void MannersStartStep22(ref BusVisit22 v,int slot){
             var f=folks[slot];
             v.person=f.id;v.slot=slot;v.atStep=false;
+            f.walkCorner=null;
             f.act=Doing.Bus;f.state=FolkState.Crossing;f.from=f.map;f.goal=v.walk;
             f.speed=1.48f;f.pace=0;f.vel=default;f.clock=0;
         }

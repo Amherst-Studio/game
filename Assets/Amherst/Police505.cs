@@ -5,7 +5,7 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        float sirenNextBlock505;
+        readonly float[] sirenNextBlock505=new float[Net16.Net16Session.MaxPeers];
 
         static float SirenJunction505(float metres)=>Police30.Before(8,metres-12);
 
@@ -84,7 +84,7 @@ namespace Amherst
         bool SirenBlock505(Vector2 going,out Vector2 at,out Vector2 f){
             at=f=default;
             if(street13Stars<3||!street13Seen||street13Searching||PoliceFoot86||Pace13<8||
-                Valley.Time<sirenNextBlock505||Valley.Hash01(street13Serial,505)>.32f)return false;
+                Valley.Time<sirenNextBlock505[Coop29Quarry]||Valley.Hash01(street13Serial,505)>.32f)return false;
             var ahead=player+going*145;
             if(!RoadNear(ahead,out var road)||road.distance>14)return false;
             f=Direction(road.heading);
@@ -104,7 +104,7 @@ namespace Amherst
 
         bool SirenHold505(Street13Cop c,float dt){
             if(c.block505<=0)return false;
-            if((c.block505-=dt)>0&&street13Stars>=3&&street13Seen&&!street13Searching&&!PoliceFoot86&&
+            if((c.block505-=dt)>0&&c.who==Coop29Quarry&&street13Stars>=3&&street13Seen&&!street13Searching&&!PoliceFoot86&&
                 Vector2.Dot(c.map-player,c.forward)>-6&&SirenOpen505(c.map,c.forward,c)){
                 c.speed=0;
                 Street13Place(c);

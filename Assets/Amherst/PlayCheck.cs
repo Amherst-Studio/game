@@ -237,7 +237,7 @@ namespace Amherst
             "-gloss151Probe",
             "-first31Probe",
             "-manners22Probe",
-            "-siren505Probe",
+            "-siren505Probe","-siren505Pair",
             "-name132Probe","-selfie132Probe","-selfie132Coop","-talk132Coop",
             "-coop16Probe","-weight134Pair","-friends85Probe",
             "-coop29Base","-shotsCoop","-lawCoop","-seenCoop","-sceneCoop",
@@ -611,6 +611,10 @@ namespace Amherst
             if(Valley.Has("-weight134Probe")){
                 yield return ShotGuard(Move10Probe());
                 Application.Quit(Weight134Finished&&move10Fails==0?0:3);yield break;
+            }
+            if(Valley.Has("-siren505Pair")){
+                yield return ShotGuard(SirenPair505());
+                Coop16Done();yield break;
             }
             if(Valley.Has("-siren505Probe")){
                 Directory.CreateDirectory(TestFolder);

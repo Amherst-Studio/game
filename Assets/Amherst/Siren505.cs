@@ -125,6 +125,11 @@ namespace Amherst
         }
 
         enum Service505 : byte { Responding, Scene, Quiet }
+        bool SirenYelp505(Neighbor c){
+            // A mirrored ambulance has no local route to the next intersection.
+            if(coop16Client&&RescueRole505(c.manners22.job))return c.manners22.yelp505;
+            return c.curving||c.planned&&ToNode(c)<16;
+        }
         static bool RescueRole505(Job22 job)=>job==Job22.Ambulance||job==Job22.Fire;
         sealed class Call505 {
             internal Vector2 scene;
@@ -266,7 +271,13 @@ namespace Amherst
             m.move=Move22.Approach;m.stop=bay;m.left=left;m.target=shift;m.delay=.35f;m.dwell=0;
         }
 
-        static void SirenEnd505(Call505 call,Neighbor c){
+        void SirenEnd505(Call505 call,Neighbor c){
+            ref var v=ref SirenVisit505(call==sirenCalls505[0]?Job22.Ambulance:Job22.Fire);
+            if(v.uid!=0&&v.uid==call.uid){
+                if(folkReady&&(uint)v.slot<folks.Length&&folks[v.slot].alive&&folks[v.slot].id==v.person)
+                    SirenRelease505(folks[v.slot]);
+                v=default;
+            }
             if(c!=null&&c.manners22.call505==call){
                 c.manners22.call505=null;c.manners22.service505=Service505.Quiet;
                 if(c.life21==0)c.away23=0;
@@ -276,6 +287,8 @@ namespace Amherst
 
         static void SirenRelease505(Folk f){
             f.life21Pose=Life21Pose.None;f.wear&=~Worker22;
+            if(f.act!=Doing.Bus)return;
+            f.act=Doing.None;f.state=FolkState.Walking;f.walkCorner=null;f.think=0;
         }
 
         ref BusVisit22 SirenVisit505(Job22 job)=>ref mannersVisits22[mannersVisits22.Length-(job==Job22.Fire?1:2)];
@@ -296,7 +309,7 @@ namespace Amherst
         }
 
         bool SirenCanTreat505(int slot,Folk p)=>p.alive&&p.hurt&&p.rag==null&&p.coop29Down<=0&&
-            !p.pinned&&p.flee<=0&&p.bump<=0&&!p.backing&&p.faction28==0&&!Protected22(slot,p);
+            p.shop71==null&&p.park100==null&&!Coop29Held(slot)&&!p.pinned&&p.flee<=0&&p.bump<=0&&!p.backing&&p.faction28==0&&!Protected22(slot,p);
 
         // Leave room to kneel beside the nearest injured survivor.
         bool SirenPatient505(ref BusVisit22 v){
@@ -316,11 +329,21 @@ namespace Amherst
             return true;
         }
 
+        bool SirenActor505(int slot,Folk f){
+            for(int i=mannersVisits22.Length-2;i<mannersVisits22.Length;i++){
+                ref var v=ref mannersVisits22[i];
+                if(v.uid!=0&&(v.slot==slot&&v.person==f.id||v.patientSlot505==slot&&v.patientId505==f.id))return true;
+            }
+            return false;
+        }
+
         void SirenAid505(in BusVisit22 v,Folk worker){
             var p=folks[v.patientSlot505];
             if(coop16Client||p.id!=v.patientId505||!SirenCanTreat505(v.patientSlot505,p)||
                 (p.map-worker.map).sqrMagnitude>1.5f*1.5f)return;
-            p.hurt=false;p.speed=1.3f;
+            p.hurt=false;p.treated505=true;p.speed=1.3f;
+            // Resume on the current mesh after being knocked off the old path.
+            p.walkCorner=null;p.think=0;
             if(p.guns27HurtId==p.id)p.guns27Hurt*=.5f;
         }
 
@@ -354,7 +377,6 @@ namespace Amherst
                     if(v.insideCabin)FolkRemove(v.slot);
                     else if(m.dwell>26||Interrupted22(worker)||worker.act!=Doing.Bus){
                         SirenRelease505(worker);
-                        if(worker.act==Doing.Bus)worker.act=Doing.None;
                     }else{
                         // Let the patient face the medic until the visit ends or something interrupts it.
                         if(v.patientId505!=0&&!v.boarding){
