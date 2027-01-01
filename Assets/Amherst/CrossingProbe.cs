@@ -7,7 +7,33 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
+        // Short free coasts lose speed even on level asphalt. Feed the normal
+        // driving controls while TerrainCoast measures each fixed physics step.
+        IEnumerator CrossingDriveProbe(){
+            Require(!Valley.Headless,"Crossing drives need streamed solids");
+            var rows=ReadShots(System.Environment.GetEnvironmentVariable("AMHERST_SHOTS"));
+            trafficNone=true;mute=true;
+            Time.captureDeltaTime=.05f;
+            testPace=9;
+            yield return Settle(10);
+            foreach(var r in rows){
+                Vector2 d=r.aim-r.eye;
+                Require(r.mode=="coast"&&d.magnitude>=1&&d.magnitude<=24,"Crossing route "+r.name);
+                Place(r.eye,Heading(d));
+                yield return Settle(8);
+                for(int k=0;k<180&&!TerrainReady(r);k++)yield return null;
+                Require(TerrainReady(r)&&solid8!=null,"Crossing solids "+r.name);
+                Solid8Ensure((r.eye+r.aim)*.5f,d.magnitude*.5f+6);
+                testLine=new System.Collections.Generic.List<Vector2>{r.eye,r.aim+d.normalized*12};
+                testVertex=0;testThrottle=true;
+                yield return TerrainCoast(r);
+                testThrottle=false;
+            }
+            Debug.Log($"AMHERST powered crossing survey recorded {rows.Count} segments");
+        }
+
         IEnumerator CrossingWalkProbe(){
+            if(Valley.Has("-crossingDrive")){yield return CrossingDriveProbe();yield break;}
             move10Known=move10On=swim21Known=swim21Live=true;
             int errors=0;
             foreach(var b in Neighborhood.waterSpans){
