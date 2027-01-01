@@ -508,7 +508,6 @@ namespace Amherst
             Homecoming.Ui76("passed");
             game.Side15Tell((place==1?"Won  $":"Finished  $")+pay+"   "+Side15Clock(time));
             Side15RaceClear(false);
-            Feed21.Tell("race",place==1?"win":"loss");   // after the clear, so its banner is not held back
         }
 
         void Side15BuildPathCum(List<Vector2> path){
