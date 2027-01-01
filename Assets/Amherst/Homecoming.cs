@@ -333,16 +333,12 @@ namespace Amherst
         }
         void OnDestroy(){SyncCursor550(false);Props124.Dispose();DealerSiteDispose78();Dispose72();Intro30Dispose();Hud.Paint-=I4Paint;Hud.Paint-=Switch30Caption;EndTests();Actions.Stop();Coop16Dispose();Crash8Dispose();DisposeHooks();ReleaseLights();}
         void OnApplicationQuit(){Save();DriveSave();driveSaving.Wait(500);}
-        bool focusPause550;
         void OnApplicationFocus(bool active){
             Intro30Focus(active);
-            if(!active&&ready&&!testing&&!active72&&!openingOn){
-                Save();
-                if(page==0&&!cleanFrame){focusPause550=true;page=3;}
-            }
-            if(active&&focusPause550){
-                if(page==3)page=0;
-                focusPause550=false;
+            if(!active&&ready&&!active72&&!openingOn&&(!testing||Valley.Probe("-display550Probe"))){
+                if(!testing)Save();
+                // Returning to the window must leave Resume up and the mouse free.
+                if(page==0&&!cleanFrame)page=3;
             }
             SyncCursor550(active);
         }

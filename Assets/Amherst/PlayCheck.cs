@@ -3,7 +3,10 @@ using System;
 using System.IO;
 using System.Collections;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 
 namespace Amherst
 {
@@ -194,8 +197,29 @@ namespace Amherst
             Debug.Log($"AMHERST trace saved {saved} {name} {routeTrace.totalGraphicsStateCount} states {routeTrace.variantCount} variants");
         }
 #endif
-        // Self-tests that bring their own driver. The standard test must not move the player while one of them plays.
-        // One a line, in alphabetical order, so that two branches can each add one.
+#if UNITY_STANDALONE_WIN
+        static class PlayerWindow550 {
+            [DllImport("user32.dll")] static extern IntPtr GetActiveWindow();
+            [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window,out uint process);
+            [DllImport("kernel32.dll")] static extern uint GetCurrentProcessId();
+            [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr window,int command);
+            [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr window);
+            [DllImport("user32.dll")] internal static extern bool IsIconic(IntPtr window);
+
+            static bool Ours(IntPtr window)=>window!=IntPtr.Zero&&
+                GetWindowThreadProcessId(window,out uint process)!=0&&process==GetCurrentProcessId();
+            internal static IntPtr Player(){
+                var window=GetActiveWindow();
+                return Application.isFocused&&Ours(window)?window:IntPtr.Zero;
+            }
+            internal static void Minimize(IntPtr window)=>ShowWindow(window,6); // SW_MINIMIZE
+            internal static void Restore(IntPtr window){
+                if(!Ours(window))return;
+                ShowWindow(window,9); // SW_RESTORE
+                SetForegroundWindow(window);
+            }
+        }
+#endif
         bool passed550;
         IEnumerator DisplayProbe550(){
             if(Valley.Headless||coop16ServerOn||Application.isBatchMode||Application.isEditor){
@@ -207,8 +231,19 @@ namespace Amherst
                 ok&=pass;
                 Debug.Log($"PROBE {(pass?"PASS":"FAIL")} display550 {label}");
             }
+            bool Showing(int expected)=>page==expected&&i2Page==expected&&(expected==0
+                ?Cursor.lockState==CursorLockMode.Locked&&!Cursor.visible
+                :Cursor.lockState==CursorLockMode.None&&Cursor.visible);
             var saved=gfx15.Copy();
+            var host=Pad16.Host;
+            if(!Pad16.On||host.pad16Probe||host.pad16Virtual!=null){
+                Check(false,"needs an available Pad16 host");
+                yield break;
+            }
+            bool wasUsingPad=host.pad16UsingPad,wasStarted=host.pad16ProbeStarted;
             int before=page;
+            int width=Screen.width,height=Screen.height;
+            var mode=Screen.fullScreenMode;
             gfx15.window=1;Gfx15Size();
             yield return Settle(8);
             Check(Screen.fullScreenMode==FullScreenMode.Windowed,"windowed");
@@ -222,24 +257,94 @@ namespace Amherst
             yield return Settle(8);
             var display=Screen.mainWindowDisplayInfo;
             Check(Screen.fullScreenMode==FullScreenMode.FullScreenWindow&&Screen.width==display.width&&Screen.height==display.height,"native full screen");
-            page=0;
-            yield return null;
-            Check(Cursor.lockState==CursorLockMode.Locked&&!Cursor.visible,"play");
-            SyncCursor550(false);
-            Check(Cursor.lockState==CursorLockMode.None&&Cursor.visible,"focus lost");
-            SyncCursor550(true);
-            Check(Cursor.lockState==CursorLockMode.Locked,"focus restored");
-            OpenMap();
-            yield return null;
-            Check(Cursor.lockState==CursorLockMode.None&&Cursor.visible,"map");
-            page=3;
-            yield return null;
-            Check(Cursor.lockState==CursorLockMode.None&&Cursor.visible,"pause");
-            page=before;gfx15=saved;Gfx15Size();
+            var neutral=default(GamepadState);
+            var menu=default(GamepadState).WithButton(GamepadButton.Start);
+            var view=default(GamepadState).WithButton(GamepadButton.Select);
+            var pad=InputSystem.AddDevice<Gamepad>();
+            try{
+                // Use normal pad sampling without starting the separate controller tour.
+                host.pad16ProbeStarted=host.pad16Probe=true;
+                host.pad16Virtual=pad;
+                page=0;
+                yield return null;
+                Check(Application.isFocused&&Showing(0),"focused gameplay");
+#if UNITY_STANDALONE_WIN
+                for(int pass=0;pass<2;pass++){
+                    string start=pass==0?"gameplay":"pause";
+                    if(pass==1){
+                        InputSystem.QueueStateEvent(pad,menu);
+                        yield return null;
+                        InputSystem.QueueStateEvent(pad,neutral);
+                        yield return null;
+                        Check(Showing(3),"Menu opens pause");
+                    }
+                    var window=PlayerWindow550.Player();
+                    Check(window!=IntPtr.Zero,start+" has the player window");
+                    if(window==IntPtr.Zero)break;
+                    int lastLock=lockedFrame550;
+                    try{
+                        PlayerWindow550.Minimize(window);
+                        double until=Time.realtimeSinceStartupAsDouble+5;
+                        while(Application.isFocused&&Time.realtimeSinceStartupAsDouble<until)yield return null;
+                        yield return null;
+                        Check(PlayerWindow550.IsIconic(window)&&!Application.isFocused&&Showing(3),
+                            start+" loses focus with pause open and mouse free");
+                    }finally{PlayerWindow550.Restore(window);}
+                    double deadline=Time.realtimeSinceStartupAsDouble+5;
+                    bool stayed=true;
+                    while(!Application.isFocused&&Time.realtimeSinceStartupAsDouble<deadline){
+                        stayed&=Showing(3);
+                        yield return null;
+                    }
+                    for(int i=0;i<4;i++){
+                        stayed&=Application.isFocused&&Showing(3)&&lockedFrame550==lastLock;
+                        yield return null;
+                    }
+                    Check(stayed&&!PlayerWindow550.IsIconic(window),start+" stays paused on return");
+                    InputSystem.QueueStateEvent(pad,menu);
+                    yield return null;
+                    InputSystem.QueueStateEvent(pad,neutral);
+                    yield return null;
+                    Check(Application.isFocused&&Showing(0),"Menu resumes and locks after "+start);
+                }
+#endif
+                for(int press=0;press<4;press++){
+                    bool hold=press>=2;
+                    int expected=press%2==0?1:0;
+                    // Both edges before Update catch a tap that an IsPressed poll would miss.
+                    InputSystem.QueueStateEvent(pad,view);
+                    if(!hold)InputSystem.QueueStateEvent(pad,neutral);
+                    yield return null;
+                    bool once=page==expected&&host.PadTap(Cmd.Map)&&Actions.Held(Cmd.OpenMap)==hold;
+                    if(hold){
+                        double until=Time.realtimeSinceStartupAsDouble+1;
+                        do{
+                            yield return null;
+                            once&=Actions.Held(Cmd.OpenMap)&&!host.PadTap(Cmd.Map)&&Showing(expected);
+                        }while(Time.realtimeSinceStartupAsDouble<until);
+                        InputSystem.QueueStateEvent(pad,neutral);
+                    }
+                    for(int i=0;i<4;i++){
+                        yield return null;
+                        once&=!Actions.Held(Cmd.OpenMap)&&!host.PadTap(Cmd.Map)&&Showing(expected);
+                    }
+                    Check(once,(hold?"View hold":"View tap")+(expected==1?" opens map once":" closes map once"));
+                }
+            }finally{
+                host.pad16Virtual=null;
+                host.pad16UsingPad=wasUsingPad;
+                host.pad16ProbeStarted=wasStarted;
+                host.pad16Probe=false;
+                InputSystem.RemoveDevice(pad);
+                page=before;gfx15=saved;
+                Screen.SetResolution(width,height,mode);
+            }
             yield return Settle(8);
             passed550=ok;
         }
 
+        // Self-tests that bring their own driver. The standard test must not move the player while one of them plays.
+        // One a line, in alphabetical order, so that two branches can each add one.
         static readonly string[] ownTests={
             "-display550Probe",
             "-alloc343Probe",
