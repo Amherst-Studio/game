@@ -13,6 +13,8 @@ namespace Amherst {
         public float Length=>MathF.Sqrt(Dot(this,this));
         public Vec Unit{get{float m=Length;return m>1e-5f?new Vec(X/m,Y/m,Z/m):default;}}
     }
+// The standalone driving fixtures run without the Unity physics engine.
+#if !UNITY_5_3_OR_NEWER
     public struct Rot {
         public float X,Y,Z,W;public Rot(float x,float y,float z,float w){X=x;Y=y;Z=z;W=w;}
         public static Rot Yaw(float a)=>new Rot(0,MathF.Sin(a/2),0,MathF.Cos(a/2));
@@ -23,6 +25,7 @@ namespace Amherst {
             return new Vec((1-(yy+zz))*v.X+(xy-wz)*v.Y+(xz+wy)*v.Z,(xy+wz)*v.X+(1-(xx+zz))*v.Y+(yz-wx)*v.Z,(xz-wy)*v.X+(yz+wx)*v.Y+(1-(xx+yy))*v.Z);
         }
     }
+#endif
     public enum Ground{Asphalt,Gravel,Grass,Sand,Mud}
     public interface IGround{void At(float x,float z,out float height,out Vec normal,out Ground surface);}
     static class Num {
@@ -110,6 +113,7 @@ namespace Amherst {
         public float Travel,Steer,Omega,Load,SlipX,SlipY,Fx,Fy,Slide,Power,Peak;internal float Ext;internal bool Touched;
         public void Rest(){Omega=Load=SlipX=SlipY=Fx=Fy=Slide=Power=0;}
     }
+#if !UNITY_5_3_OR_NEWER
     public sealed class Body {
         public Vec Position,Velocity,Turning,Force,Torque,Spin;public Rot Rotation=new Rot(0,0,0,1);
         public void Clear(){Force=Torque=Spin=default;}
@@ -234,4 +238,5 @@ namespace Amherst {
         }
         public float Speed=>MathF.Sqrt(Body.Velocity.X*Body.Velocity.X+Body.Velocity.Z*Body.Velocity.Z);
     }
+#endif
 }
