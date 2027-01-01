@@ -148,6 +148,18 @@ def summary(lines):
         stats = (f"median {median(speeds):.2f} mph, best {max(speeds):.2f} mph"
                  if speeds else "no completed speed")
         print(f"{name} | {len(speeds)} finished | {len(trials)-len(speeds)} DNF | {impacts} impacts | {stats}")
+    print("Play Mode evidence matches. 1 paved road, 24 hills, 20 pad tests, 2 service stops, "
+          "2 grid starts, 4 pedal overlaps, 4 powered corners, 22 controls, 6 turns, 44 traffic trials.")
+
+
+def sources(tree):
+    paths = manifest(tree)
+    version = git("show", tree + ":ProjectSettings/ProjectVersion.txt").splitlines()[0].split()[1]
+    return paths, version
+
+
+def report_lines(tree):
+    return git("show", f"{tree}:{REPORT.as_posix()}").splitlines()
 
 
 def main():
@@ -157,18 +169,15 @@ def main():
     parser.add_argument("--project", type=Path, default=Path.cwd())
     args = parser.parse_args()
     tree = git("write-tree").strip() if args.record else args.tree
-    paths = manifest(tree)
-    version = git("show", tree + ":ProjectSettings/ProjectVersion.txt").splitlines()[0].split()[1]
+    paths, version = sources(tree)
     if args.record:
         unity, folder = args.record
         record(unity, Path(folder).resolve(), args.project.resolve(), paths, version)
         lines = REPORT.read_text().splitlines()
     else:
-        lines = git("show", f"{tree}:{REPORT}").splitlines()
+        lines = report_lines(tree)
         validate(lines, paths, version)
     summary(lines)
-    print("Play Mode evidence matches. 1 paved road, 24 hills, 20 pad tests, 2 service stops, "
-          "2 grid starts, 4 pedal overlaps, 4 powered corners, 22 controls, 6 turns, 44 traffic trials.")
 
 
 if __name__ == "__main__":
