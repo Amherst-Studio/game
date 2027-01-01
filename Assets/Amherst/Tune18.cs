@@ -58,8 +58,8 @@ namespace Amherst
         // Fit the chassis to the car about to be driven. Cheap when nothing changed.
         // Fit once: steer30 stock geometry and spring rest -> shop mass/inertia, power, brakes,
         // shifts and springs -> chassis, lowered/raised mounts and gear set. Rally loans stay stock.
-        // Per step: grip-aware rack and slip cap -> manual/auto torque and stability -> burnout
-        // wheel demands -> surface, tyres, ABS and slip -> burnout forces at the advanced contact.
+        // Each step the shared rack and drivetrain request steer and axle torque.
+        // WheelColliders supply the contact forces and slip on every surface.
         // BodySway and Motion18 draw roll from this same fitted row after physics.
         void Tune18Fit(){
             int key=Taken18?DrivenShape56%tune18Kind.Length:FleetOwn78?OwnShape78:touring?-1:-2;
@@ -81,8 +81,6 @@ namespace Amherst
             }
             tune18Gears=key==-1?Upgrades20Box(coupeGears):key==-2?Upgrades20Box(gtGears):new GearSet{idle=row.Idle,redline=row.Redline,cruiseUp=row.CruiseUp,cut=row.ShiftCut,
                 peak=row.Peak,peakAt=row.PeakAt,fall=row.Fall,launch=row.Launch,top=row.Gears,reverse=row.ReverseTop};
-            drive10Tyre.relaxX=row.RelaxX;drive10Tyre.relaxY=row.RelaxY;
-            drive10Tyre.restDamping=row.RestDamping;drive10Tyre.restLoad=row.RestLoad;
             Drive10Rest();
         }
         // Middle of a wheel in the model, and how far below its mount it hangs with the car at rest: the
@@ -106,7 +104,7 @@ namespace Amherst
             motion.steer=(tires[0].steerAngle+tires[1].steerAngle)*.5f;
             for(int i=0;i<4;i++){
                 tires[i].GetWorldPose(out var hub,out _);
-                if(Drive10On)tune18Slip[i]=Mathf.Repeat(tune18Slip[i]+(drive10Wheels[i].omega-speed/tires[i].radius)*dt*Mathf.Rad2Deg,360);
+                tune18Slip[i]=Mathf.Repeat(tune18Slip[i]+(drive10Wheels[i].omega-speed/tires[i].radius)*dt*Mathf.Rad2Deg,360);
                 motion.lift[i]=Mathf.Clamp(car.InverseTransformPoint(hub).y-tires[i].radius,-.2f,.2f);
             }
             motion.slip=tune18Slip;
