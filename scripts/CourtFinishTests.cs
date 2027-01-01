@@ -37,6 +37,13 @@ namespace Amherst {
             }
         }
         static void Main(){
+            if(!BackLane.CastInMesh(27,BackLane.westLid)||
+               !BackLane.CastInMesh(26,BackLane.northInlet)||
+               !BackLane.CastInMesh(26,BackLane.southInlet)||
+               BackLane.CastInMesh(27,BackLane.southInlet)||
+               BackLane.CastInMesh(26,BackLane.northInlet+Vector2.right*.02f)||
+               BackLane.CastInMesh(32,BackLane.westLid))
+                throw new Exception("Decal exclusion");
             var m=new LaneMesh();
             m.Test(new Vector2(-590.2f,1471.4f),false);
             m.Test(new Vector2(-192.6f,1732.5f),false);

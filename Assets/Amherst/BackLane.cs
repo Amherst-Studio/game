@@ -160,7 +160,7 @@ namespace Amherst {
                     float x=-459.6f+(v-.5f)*.68f;
                     Line(new Vector2(x,1535.92f),new Vector2(x+.16f,1536.1f+v*2),.018f,0x534b41,.009f,true);
                 }
-                InspectionCover(-457.8f,1548);
+                InspectionCover(BackLane.westLid.x,BackLane.westLid.y);
                 // Edges on the small parking court north of the shops.
                 for(int k=0;k<3;k++){
                     float s=1484.24f+k*2.92f;

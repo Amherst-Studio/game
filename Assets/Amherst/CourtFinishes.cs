@@ -1,6 +1,19 @@
 using UnityEngine;
 
 namespace Amherst {
+    internal static partial class BackLane {
+        // These three castings also occur in the shipped decal grid.
+        // Share the exact positions between mesh creation and projection.
+        internal static readonly Vector2 westLid=new Vector2(-457.8f,1548);
+        internal static readonly Vector2 southInlet=new Vector2(-428.4f,1711.3f);
+        internal static readonly Vector2 northInlet=new Vector2(-427.4f,1683);
+        internal static bool CastInMesh(int tile,Vector2 p){
+            const float cm2=.0001f;
+            if(tile==27)return (p-westLid).sqrMagnitude<cm2;
+            return tile==26&&((p-southInlet).sqrMagnitude<cm2||(p-northInlet).sqrMagnitude<cm2);
+        }
+    }
+
     public sealed partial class Neighborhood {
         // The downtown kit's drain and manhole, fitted to the existing court
         // marks. Use the lane palette and terrain at each corner. No collider.

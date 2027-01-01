@@ -216,8 +216,8 @@ namespace Amherst {
                     // at the west end remains outside the first divider.
                     Row(new Vector2(-380.09f,1680.68f),new Vector2(2.65f,.032f),Vector2.up,17,4.7f);
                     Row(new Vector2(-380.12f,1696.85f),new Vector2(2.62f,.029f),Vector2.up,17,4.7f);
-                    Inlet(-428.4f,1711.3f);
-                    Inlet(-427.4f,1683);
+                    Inlet(BackLane.southInlet.x,BackLane.southInlet.y);
+                    Inlet(BackLane.northInlet.x,BackLane.northInlet.y);
                     Row(new Vector2(-432,1610.5f),new Vector2(2,2.5f),new Vector2(.781f,-.625f),3);
                 }
                 if(key.x==-4&&key.y==11){
