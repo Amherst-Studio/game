@@ -95,6 +95,7 @@ namespace Amherst
             if(Valley.Has("-walk23Film")){yield return Walk23Film(lane,way);Time.captureDeltaTime=old;yield break;}
             if(Valley.Has("-walk12Strips")){yield return Walk12Strips(lane,way);Time.captureDeltaTime=old;yield break;}
             if(Valley.Has("-moveStrips")){yield return Move10Strips(lane,way);Time.captureDeltaTime=old;yield break;}
+            if(Move10Part("refusals")||Move10Part("boulders"))Move10Exits425(lane+way*3);
             if(Move10Part("keys"))yield return Move10Keys(lane,way);
             if(Move10Part("speeds"))yield return Move10Speeds(lane,way);
             if(Move10Part("jumps"))yield return Move10Jumps(lane,way);
@@ -448,6 +449,54 @@ namespace Amherst
             float expect=up?top:Move10Base(player);
             ok[0]=m10State==M10.Ground&&Mathf.Abs(m10Y-expect)<.25f&&!Move10House(player,0);
         }
+        void Move10Exits425(Vector2 start){
+            var along=Direction(Mathf.PI/8);
+            var side=new Vector2(-along.y,along.x);
+            float ground=Move10Base(start);
+            Solid8Shape Wall(float forward,float across,float length,float width,bool rail=false)=>
+                new Solid8Shape{source=rail?Solid8Source.Rail:Solid8Source.Building,
+                    c=start+along*forward+side*across,axis=along,hx=length/2,hz=width/2,
+                    walk=M10Radius,y0=ground-.3f,y1=ground+(rail?.9f:3)};
+            int resets=m10Resets;
+            // Both faces lie between the eight compass rays.
+            m10Block=Wall(0,.325f,1.4f,.1f);m10HasBlock=true;
+            Weight134Wedge=Wall(0,-.325f,1.4f,.1f);
+            try{
+                Move10Put(start,Heading(along));
+                // Hold the blocked step past the recovery timer before walking out.
+                for(int i=0;i<39;i++)Move10Stuck425(1f/30,true,0);
+                bool exit=m10Stuck<.15f&&Move10Open(start,m10Y,.25f);
+                m10InDir=along;
+                bool clear=true;
+                for(int i=0;i<60&&Vector2.Dot(player-start,along)<1;i++){
+                    Move10Sim(1f/30);
+                    clear&=m10State==M10.Ground&&m10Block.Distance(player,out _)>=M10Radius-.004f&&
+                        Weight134Wedge.Distance(player,out _)>=M10Radius-.004f;
+                }
+                float walked=Vector2.Dot(player-start,along);
+                Move10Line(exit&&clear&&walked>=1&&resets==m10Resets,
+                    Move10F($"diagonal 0.55 m gap exit={exit} walked={walked:F2} resets={m10Resets-resets}"));
+            }finally{
+                m10HasBlock=false;Weight134Wedge=null;m10InDir=default;
+            }
+            Move10Put(start,Heading(along));
+            // A thin rail rules out a mantle. The first landing fits a step but not a vault exit.
+            m10Near[0]=Wall(.50f,0,.10f,2,true);
+            m10Near[1]=Wall(1.1f,.38f,2,.1f);
+            m10Near[2]=Wall(1.1f,-.38f,2,.1f);
+            m10Near[3]=Wall(1.65f,0,.1f,2);
+            m10Count=4;
+            var at=start+along*1.01f;
+            float y=Move10Base(at);
+            bool fits=Move10Room(at,y)&&Move10Open(at,y,.25f)&&!Move10Open(at,y,.60f);
+            int prior=m10Refusals;
+            bool blocked=!Move10Plan(along,true)&&m10Refusals==prior+1&&m10Why=="no room beyond"&&m10State==M10.Ground;
+            Move10Line(fits&&blocked,$"closed vault pocket fits step={fits} refused={blocked}");
+            m10Count=3;
+            bool vault=Move10Plan(along,true)&&m10State==M10.Vault&&Move10Open(m10To,m10ToY,.60f);
+            Move10Line(vault,$"open vault landing accepted={vault}");
+            Move10Put(start,Heading(along));
+        }
         void Move10Overlap(){
             // Two cars closing on a walker leave room to slide, but neither side can push them clear.
             int count=m10Count;
@@ -608,7 +657,10 @@ namespace Amherst
             Move10Line(moves>=190&&house==0&&under==0&&stuck==0,
                 Move10F($"random moves {moves} of 5 s in five districts: in a house {house}, fell through {under}, stuck {stuck}; sent back to safe {m10Resets-resets}; jumps {m10Jumps-jumps} climbs {m10Vaults+m10Mantles-vaults}; {moved} went over 2 m, mean {far/Math.Max(1,moves):F1} m"));
         }
+        float planRise425,planGround425;
+        int highTests425,landingTests425;
         IEnumerator Move10Boulders425(){
+            highTests425=landingTests425=0;
             // Fix the launch lines and exposed tops in map space so both builds get the same jumps.
             var pond=new Vector2(-193.395f,-2877.47f);
             yield return Move10Visit(pond);
@@ -623,6 +675,7 @@ namespace Amherst
             var south=new Vector2(-24,-872.35f);
             yield return Move10Visit(south);
             Move10Group425("eastman-south",south,new Vector2(-23.3877f,-870.8718f),south,14.0423f);
+            Move10Line(highTests425>0&&landingTests425>0,$"rock jumps above limit {highTests425}, reachable {landingTests425}");
         }
         bool Move10Free425(Vector2 p){
             float y=Move10Base(p);
@@ -664,6 +717,8 @@ namespace Amherst
             const float radius=1.6f;
             int starts=0,escaped=0,inside=0,below=0,tremble=0,resets=m10Resets;
             bool landed=false,down=false,ran=false,reached=false,rocks=false;
+            bool jumpOk=false,high=false,climbed=false;
+            string refusal="none";
             M10 takeoff=M10.Ground;
             float maxShake=0,peakSpeed=0;
             Vector2 runStart=default;
@@ -691,16 +746,21 @@ namespace Amherst
                 var outward=-aim;
                 Move10Put(start,Heading(aim));
                 bool entered=false,low=false,back=false,pressed=false,arrived=false;
-                int jumps=m10Jumps,mantles=m10Mantles,turn=run?150:jump?105:75;
-                Vector2 drift=default,last=default;
+                int jumps=m10Jumps,mantles=m10Mantles,vaults=m10Vaults,refusals=m10Refusals,turn=run?150:jump?105:75;
+                Vector2 drift=default,last=default,turnAt=default;
                 float travel=0,headway=0;
                 bool reversed=false;
                 for(int frame=0;frame<turn+16*45;frame++){
+                    if(frame==turn)turnAt=player;
                     if(frame==turn)outward=(player-center).sqrMagnitude>.0001f?(player-center).normalized:-aim;
                     if(frame<turn){
                         if(!jump&&(center-player).sqrMagnitude<.08f*.08f)arrived=true;
                         m10InDir=jump?(landed?default:aim):(arrived?default:(center-player).normalized);
-                        if(jump&&!pressed&&(player-start).sqrMagnitude>=.30f*.30f)pressed=m10InJump=true;
+                        if(jump&&!pressed&&(player-start).sqrMagnitude>=.30f*.30f){
+                            planRise425=planGround425=float.NaN;
+                            refusals=m10Refusals;
+                            pressed=m10InJump=true;
+                        }
                     }else m10InDir=Move10Turn(outward,((frame-turn)/45)*(Mathf.PI/8));
                     m10InRun=run&&frame<turn;
                     var before=player;
@@ -710,6 +770,10 @@ namespace Amherst
                     if(run&&frame<turn&&!reached&&prior==m10Resets&&m10State==M10.Ground){
                         peakSpeed=Mathf.Max(peakSpeed,m10Speed);
                         ran|=m10Speed>2.4f;
+                    }
+                    if(jump){
+                        climbed|=m10Vaults!=vaults||m10Mantles!=mantles||m10State is M10.Vault or M10.Mantle or M10.Hang or M10.Lower;
+                        if(pressed&&m10Refusals>refusals&&m10Refused)refusal=m10Why;
                     }
                     if(jump&&pressed&&takeoff==M10.Ground&&m10State!=M10.Ground)takeoff=m10State;
                     float ground=data.Height(player);
@@ -758,15 +822,23 @@ namespace Amherst
                             tremble++;
                             Failure(trial,frame,Move10F($"tremble {shake:F3}m headway {headway:F3}m"),player);
                         }
-                        if(jump&&!landed)Failure(trial,frame,Move10F($"missed top {top:F3}m jump={takeoff} pressed={pressed} refusal={(pressed&&m10Refused?m10Why:"none")}"),player);
                         if(run&&!ran)Failure(trial,frame,"no run",player);
                         if(run&&!reached)Failure(trial,frame,"run missed rocks",player);
                     }
-                    if(frame>=turn&&m10State==M10.Ground&&(!jump||!onRock)&&(player-center).sqrMagnitude>=radius*radius){
+                    if(frame>=turn&&m10State==M10.Ground&&(!jump||!onRock&&(player-turnAt).sqrMagnitude>=.25f)&&(player-center).sqrMagnitude>=radius*radius){
                         back=true;
                         if(jump)down=landed;
                         break;
                     }
+                }
+                if(jump){
+                    // The nearest face after landing can be lower than the peak at takeoff.
+                    high=pressed&&(planRise425>2.45f||planGround425>2.7f);
+                    if(high)highTests425++;else if(pressed&&!float.IsNaN(planRise425))landingTests425++;
+                    jumpOk=pressed&&back&&!float.IsNaN(planRise425)&&(high
+                        ?m10Refusals==refusals+1&&refusal=="too high"&&!climbed&&!landed&&m10Jumps>jumps
+                        :m10Refusals==refusals&&landed&&down);
+                    if(!jumpOk)Failure(trial,turn,Move10F($"jump pressed={pressed} rise={planRise425:F3} ground={planGround425:F3} refusal={refusal} climbed={climbed}"),player);
                 }
                 if(back)escaped++;else Failure(trial,turn+16*45-1,jump&&landed?"no descent":"trapped",player);
                 if(entered)inside++;
@@ -774,8 +846,8 @@ namespace Amherst
                 m10InDir=default;m10InRun=m10InJump=false;
             }
             int restored=m10Resets-resets;
-            bool pass=rocks&&starts==16&&escaped==18&&ran&&reached&&down&&inside+below+tremble+restored==0;
-            Move10Line(pass,Move10F($"boulders {name} rocks={rocks} starts={starts}/16 returned={escaped}/18 run={ran} speed={peakSpeed:F2}m/s reached={reached} from=({runStart.x:F3},{runStart.y:F3}) jump={takeoff} landed={landed} down={down} inside={inside} below={below} tremble={tremble} maxExcess={maxShake:F3}m resets={restored}"));
+            bool pass=rocks&&starts==16&&escaped==18&&ran&&reached&&jumpOk&&inside+below+tremble+restored==0;
+            Move10Line(pass,Move10F($"boulders {name} rocks={rocks} starts={starts}/16 returned={escaped}/18 run={ran} speed={peakSpeed:F2}m/s reached={reached} from=({runStart.x:F3},{runStart.y:F3}) jump={takeoff} rise={planRise425:F3} aboveGround={planGround425:F3} high={high} refusal={refusal} climbed={climbed} landed={landed} down={down} inside={inside} below={below} tremble={tremble} maxExcess={maxShake:F3}m resets={restored}"));
         }
         // ---------------------------------------------------------------- film strips
         Texture2D move10Sheet;int move10Cell;

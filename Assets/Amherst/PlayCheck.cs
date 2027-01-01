@@ -188,6 +188,7 @@ namespace Amherst
             "-gore80Probe",
             "-weight134Probe",
             "-ground96Probe",
+            "-hadley425Probe",
             "-day155Probe",
             "-night148Probe",
             "-lord124Probe",
@@ -596,6 +597,7 @@ namespace Amherst
                 yield return ShotGuard(Move10Probe());
                 Application.Quit(Weight134Finished&&move10Fails==0?0:3);yield break;
             }
+            if(Valley.Has("-hadley425Probe")){yield return ShotGuard(Hadley425Probe());Application.Quit();yield break;}
             foreach(var own in ownTests)if(Valley.Has(own)){Directory.CreateDirectory(TestFolder);yield break;}
             Directory.CreateDirectory(TestFolder);
             if(Valley.Has("-pace17Probe")){yield return ShotGuard(Pace17Probe());yield break;}

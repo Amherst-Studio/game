@@ -572,13 +572,16 @@ namespace Amherst
             Weight134Fall();
             if(m10State!=M10.Ground||Weight134Motion.Falling)return covered;
             Weight134ObstacleHit(move,player-from,dt,hit,m10Y-wasY);
+            Move10Stuck425(dt,pushing,covered);
+            Weight134Safe(dt);
+            return covered;
+        }
+        void Move10Stuck425(float dt,bool pushing,float covered){
             // Boxed in with nowhere to go at all: back to the last good spot.
             if(pushing&&covered<.002f){
                 m10Stuck+=dt;
                 if(m10Stuck>1.2f){m10Stuck=0;if(!Move10Open(player,m10Y,.25f))Move10Restore("no way out");}
             }else m10Stuck=0;
-            Weight134Safe(dt);
-            return covered;
         }
         // Is there a direction in which a person here can move 'distance'?
         bool Move10Open(Vector2 p,float y,float distance){
@@ -594,8 +597,9 @@ namespace Amherst
             // A narrow gap can run between all eight rays. Test the actual face tangents.
             for(int i=0;i<m10Count;i++){
                 var s=m10Near[i];
-                if(!s.boulder444||!Move10Near56(s,p,s.walk+.01f)||!Move10Blocks(s,p,y,M10Step)||
-                    s.Distance(p,out var normal)>s.walk+.01f)continue;
+                float reach=s.walk+distance;
+                if(!Move10Near56(s,p,reach)||!Move10Blocks(s,p,y,M10Step)||
+                    s.Distance(p,out var normal)>reach)continue;
                 var along=new Vector2(-normal.y,normal.x);
                 if(Clear(along)||Clear(-along))return true;
             }
@@ -784,6 +788,9 @@ namespace Amherst
             }
             for(int i=0;i<m10Count;i++)if(m10Near[i].source==Solid8Source.Car&&m10Near[i].Distance(player+f*(near+.05f),out _)<.1f)car=1;
             float rise=peak-y;
+#if AMHERST_TESTS
+            if(asked){planRise425=rise;planGround425=peak-data.Height(player);}
+#endif
             if(rise>2.45f||peak-data.Height(player)>2.7f)return Move10Refuse("too high",asked);
             // Where the top ends: a third of a metre of lower ground.
             float far=-1,low=-1;
