@@ -18,13 +18,6 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 | Task | Assigned Agent | Locked Files | Status |
 | --- | --- | --- | --- |
 | #126 sidewalk blooms | Codex | `Assets/Amherst/PropField.cs`, `Assets/Amherst/KerbsideProps.cs`, `Assets/Amherst/Autumn21.cs`, `Assets/Amherst/PlanterBlooms.cs`, `Assets/Amherst/PlanterBlooms.cs.meta`, `scripts/check-planter-blooms.py` | In progress |
-| #126 bench wear | Codex | `tools/props32/town/town.py`, `tools/props32/town/bench_wear.py`, `Assets/Resources/Props29/Bench/Bench_Normal.png`, `Assets/Resources/Props29/Bench/Bench_Mask.png`, `scripts/check-bench-wear.py` | In progress |
-| #126 sign relief | Codex | `tools/props32/town/shop.py`, `tools/props32/town/shop_relief.py`, `Assets/Resources/Props32Town/Shop_Normal.png`, `scripts/check-shop-relief.py` | In progress |
-| #126 leaf margins | Codex | `Assets/Amherst/YardCover.cs`, `scripts/check-yard-rim.py` | In progress |
-| #126 wall fittings | Codex | `Assets/Amherst/WallFittings.cs`, `Assets/Amherst/WallFittings.cs.meta`, `scripts/WallFittingTests.cs` | In progress |
-| #126 shop surfaces | Codex | `Assets/Amherst/Front22Art.cs`, `Assets/Amherst/Shops12Data.cs`, `Assets/Amherst/ShopCanopies.cs`, `Assets/Amherst/ShopCanopies.cs.meta`, `scripts/ShopCanopyTests.cs`, `scripts/check-shop-materials.py` | In progress |
-| #126 duplicate covers | Codex | `Assets/Amherst/Marks18.cs` | In progress |
-| #126 town finishes | Codex | `Assets/Amherst/OuterRoads.cs`, `Assets/Amherst/BackLane.cs`, `Assets/Amherst/ServiceCourts.cs`, `Assets/Amherst/CourtFinishes.cs`, `Assets/Amherst/CourtFinishes.cs.meta`, `scripts/CourtFinishTests.cs`, `scripts/OuterRoadsTests.cs` | In progress |
 | #126 asphalt126 | Codex | `Assets/Amherst/GroundPaving.cs` | In progress |
 | #128 arcade128 | Codex | `Assets/Amherst/Fabric.cs` | In progress |
 | #128 arcade-low | Codex | `Assets/Amherst/SolidWorld.cs` | In progress |
