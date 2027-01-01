@@ -17,7 +17,6 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 
 | Task | Assigned Agent | Locked Files | Status |
 | --- | --- | --- | --- |
-| #126 sidewalk blooms | Codex | `Assets/Amherst/PropField.cs`, `Assets/Amherst/KerbsideProps.cs`, `Assets/Amherst/Autumn21.cs`, `Assets/Amherst/PlanterBlooms.cs`, `Assets/Amherst/PlanterBlooms.cs.meta`, `scripts/check-planter-blooms.py` | In progress |
 | #126 asphalt126 | Codex | `Assets/Amherst/GroundPaving.cs` | In progress |
 | #128 arcade128 | Codex | `Assets/Amherst/Fabric.cs` | In progress |
 | #128 arcade-low | Codex | `Assets/Amherst/SolidWorld.cs` | In progress |
