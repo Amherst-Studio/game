@@ -417,7 +417,8 @@ namespace Amherst
                     if(host.Room(i).name=="cvs")entrance=i;
                     if(host.Room(i).name=="diner")diner=i;
                 }
-                if(entrance<0||diner<0){Move10Line(false,"play308 missing CVS or diner");yield break;}
+                if(diner<0||host.Doors(diner).Length==0){Move10Line(false,"play308 camera diner crouch: diner door missing");yield break;}
+                if(entrance<0){Move10Line(false,"play308 missing CVS");yield break;}
                 var door=host.Doors(entrance)[0];
                 var inside=Direction(host.DoorHeading(entrance,0)*Mathf.Deg2Rad);
                 yield return Move10Visit(door-inside*3);
@@ -446,7 +447,7 @@ namespace Amherst
                 door=host.Doors(diner)[0];
                 inside=Direction(host.DoorHeading(diner,0)*Mathf.Deg2Rad);
                 yield return Move10Visit(door-inside*3);
-                if(!WallSpot536(door,inside,out var wall)){Move10Line(false,"play308 missing wall");yield break;}
+                if(!WallSpot536(door,inside,out var wall)){Move10Line(false,"play308 camera diner crouch: diner wall not found");yield break;}
                 Move10Put(wall-inside*.85f,Heading(-inside));
                 yield return Move10Frames(35);
                 view=default;
@@ -456,12 +457,50 @@ namespace Amherst
                     yield return end;
                     view.Read(this);
                 }
-                view.Report(this,"shoulder at wall",footDistance<1.5f&&footDistance<start-.25f);
+                bool pushed=footDistance<1.5f&&footDistance<start-.25f;
+                view.Report(this,"shoulder at wall",pushed);
+                if(!pushed||!Move277OnFoot||(player-wall).sqrMagnitude>1){
+                    Move10Line(false,"play308 camera diner crouch: did not reach the diner wall with the camera pushed in");
+                    yield break;
+                }
+
+                var beside=player;
+                bool stood=false,crouched=false,rose=false;
+                int framed=0,shown=0,hiddenFramed=0,headCuts=0;
+                for(int i=0;i<300;i++){
+                    if(i==12||i==72)Move277Crouched=i==12;
+                    m10InDir=i>=132&&i<264?-inside:default;
+                    yield return end;
+                    if(Move277OnFoot&&footDistance<1.5f){
+                        if(i<12)stood|=Move277Lower<.01f;
+                        else if(i<72)crouched|=Move277Lower>.99f;
+                        else if(i<132)rose|=Move277Lower<.01f;
+                    }
+                    // Use the capsule even when the hidden rig stops animating.
+                    var feet=walker.position;
+                    var head=feet+Vector3.up*((1.62f-.46f*Move277Lower)*PlayerSize);
+                    float radius=.24f*PlayerSize;
+                    bool visible=walker.gameObject.activeInHierarchy;
+                    if(InFrame536(lens.WorldToViewportPoint(feet),lens.nearClipPlane)&&
+                        InFrame536(lens.WorldToViewportPoint(head+Vector3.up*radius),lens.nearClipPlane)){
+                        framed++;
+                        if(!visible)hiddenFramed++;
+                    }
+                    if(visible){
+                        shown++;
+                        if(lens.WorldToViewportPoint(head).z-radius<lens.nearClipPlane)headCuts++;
+                    }
+                }
+                float away=Vector2.Dot(beside-player,inside);
+                Move10Line(stood&&crouched&&rose&&away>1&&footDistance>1.5f&&framed>0&&shown>0&&hiddenFramed==0&&headCuts==0,
+                    Move10F($"play308 camera diner crouch stood={stood} crouched={crouched} rose={rose} away={away:F2}m range={footDistance:F2} framed={framed} shown={shown} hiddenFramed={hiddenFramed} headCuts={headCuts}"));
             }finally{
                 if(traveler!=0)ChooseTraveler(0);
                 m10InDir=default;Move277ClearOrder();SetView33(ViewNormal);
             }
         }
+
+        static bool InFrame536(Vector3 p,float near)=>p.z>near&&p.x>=0&&p.x<=1&&p.y>=0&&p.y<=1;
 
         bool WallSpot536(Vector2 door,Vector2 inside,out Vector2 wall){
             var side=new Vector2(-inside.y,inside.x);
