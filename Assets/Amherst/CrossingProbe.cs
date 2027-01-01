@@ -34,6 +34,9 @@ namespace Amherst
 
         IEnumerator CrossingWalkProbe(){
             if(Valley.Has("-crossingDrive")){yield return CrossingDriveProbe();yield break;}
+            // Road centreline probes must not compete with live cars.
+            bool previousTraffic=trafficNone;
+            trafficNone=true;
             move10Known=move10On=swim21Known=swim21Live=true;
             int errors=0;
             foreach(var b in Neighborhood.waterSpans){
@@ -76,6 +79,7 @@ namespace Amherst
                 }
                 m10InDir=default;move10Scripted=walking=false;parked=car;
             }
+            trafficNone=previousTraffic;
             Debug.Log($"Crossing survey errors={errors}");
             yield return GroffWalk();
             Require(errors==0,"water crossings");
