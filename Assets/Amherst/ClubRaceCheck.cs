@@ -114,6 +114,9 @@ namespace Amherst
                 lane=Mathf.Lerp(.45f,clubExit,room);
                 reach=Mathf.Lerp(.9f,4.5f,room);
             }
+            // At low speed the pilot can pull out around a stopped queue.
+            // Keep scoring solid obstacles and approaching traffic on both sides.
+            reach=Mathf.Lerp(reach,4.5f,Mathf.InverseLerp(17,6,v));
             float Offset(int j)=>(j-10)*.45f;
             for(int j=0;j<clubCosts.Length;j++){
                 float x=Offset(j);
@@ -191,10 +194,14 @@ namespace Amherst
                 if(t>3)continue;
                 float drift=Vector2.Dot(car.velocity,right)*Mathf.Min(t,1.5f);
                 float lateral=Vector2.Dot(rel,right)+drift-Mathf.Clamp(shift,-2*t*t,2*t*t);
-                if(Mathf.Abs(lateral)>.5f*(shellWidth+c*car.width+s*car.length)+.45f)continue;
+                float width=.5f*(shellWidth+c*car.width+s*car.length)+.45f;
+                if(Mathf.Abs(lateral)>width)continue;
                 // Allow 6 m/s² for braking and leave two metres to react.
                 // Don't request reverse when we get to walking pace.
-                float limit=Mathf.Max(1,Mathf.Max(0,lead)+Mathf.Sqrt(12*Mathf.Max(0,room-2)));
+                // At bumper distance t is zero. If the chosen line is clear,
+                // allow a slow pull-out instead of crawling behind the queue.
+                bool passing=Mathf.Abs(Vector2.Dot(rel,right)-shift)>width;
+                float limit=Mathf.Max(passing?4:1,Mathf.Max(0,lead)+Mathf.Sqrt(12*Mathf.Max(0,room-2)));
                 if(limit>=desired)continue;
                 desired=limit;
                 blocker=i;gap=room;seconds=t;
