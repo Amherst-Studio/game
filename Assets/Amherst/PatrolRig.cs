@@ -58,7 +58,14 @@ namespace Amherst {
         internal bool eligible;
         internal bool HasRequest=>request&&!manualControls;
         internal void RestoreTargets(){left.Write();right.Write();}
-        internal float ArmWeight=>wasActive?strength:0;
+        internal interface IContact : System.IDisposable {
+            void Evaluate(PlayableGraph graph);
+        }
+        internal IContact contact;
+        internal void ClearArms(PlayableGraph graph){
+            if(wasActive&&!manualControls&&strength>.999f)contact?.Evaluate(graph);
+        }
+        void OnDestroy(){contact?.Dispose();contact=null;}
         bool request,attached,wasActive;
         public int passes{get;private set;}
         void Attach(PlayableGraph graph){
