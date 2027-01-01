@@ -49,7 +49,9 @@ namespace Amherst
             float saved=Time.captureDeltaTime;
             bool solid=SolidWorldLive,parkedBefore=crash8NoParked;
             try{
-                testing=mute=crash8Scripted=rag10Calm=crash8NoParked=SolidWorldLive=true;
+                // Rag10Launch needs Unity's fixed steps while the probe waits for contact.
+                testing=mute=rag10Calm=crash8NoParked=SolidWorldLive=true;
+                crash8Scripted=false;
                 page=0;Time.captureDeltaTime=1/30f;StreetSetStars(0);
                 // Van Meter Drive meets Frost Lane at a T. Keep the approach behind the camera.
                 var road=data.roads[449];var corner=road.points[0];int node=NodeAt(corner);
@@ -68,15 +70,16 @@ namespace Amherst
                 if(call.uid!=0||call.expires>Valley.Time||traffic.Count!=0){
                     Debug.LogError("PROBE FAIL siren505Dispatch dirty start");yield break;
                 }
-                var victim=Rag10Person(0,0,WorldData.Heading(-crash8Along),0,false);
+                var victim=Rag10Person(0,0,WorldData.Heading(-crash8Along),0,true);
                 int person=victim.id;
                 victim.wear&=~Child22;
                 for(int k=0;k<4;k++)yield return null;
                 Rag10Launch(11.7f);
                 for(int k=0;k<90&&victim.rag==null;k++)yield return null;
+                if(victim.id==person)victim.pinned=false;
                 if(victim.rag==null||victim.id!=person||victim.guns27HurtId!=person||victim.guns27Hurt<=0||
                     Guns27Dead(victim)||call.uid!=0||call.expires<=Valley.Time||(call.scene-crash8Origin).sqrMagnitude>4){
-                    Debug.LogError($"PROBE FAIL siren505Dispatch impact damage={victim.guns27Hurt} uid={call.uid} expires={call.expires}");
+                    Debug.LogError($"PROBE FAIL siren505Dispatch impact damage={victim.guns27Hurt} uid={call.uid} expires={call.expires} hit={victim.rag!=null} speed={speed:F2} gap={(victim.map-player).magnitude:F2}");
                     yield break;
                 }
                 Debug.Log($"PROBE STEP siren505Dispatch injured={person} damage={victim.guns27Hurt:F1} pending uid={call.uid}");
