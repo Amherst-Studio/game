@@ -138,7 +138,10 @@ namespace Amherst
                 if(bump>0)chassis.AddForceAtPosition(chassis.rotation*Vector3.up*bump,wheel.transform.position);
                 float motor=braking?0:torque*ShareDrive21(axle);
                 if(touching&&burnout20Mode==0&&row.TractionControl&&motor>0&&hit.forwardSlip<-.1f){
-                    float capacity=hit.force*wheel.radius*forward.extremumValue*forward.stiffness;
+                    // A spinning tire can carry less torque past the grip peak.
+                    float spin=Mathf.InverseLerp(forward.extremumSlip,forward.asymptoteSlip,-hit.forwardSlip);
+                    float limit=Mathf.Lerp(forward.extremumValue,forward.asymptoteValue,spin);
+                    float capacity=hit.force*wheel.radius*limit*forward.stiffness;
                     motor=Mathf.Min(motor,Mathf.Max(0,capacity));
                 }
                 float demand=brake*row.BrakeShare[axle]+(hand?row.Hand[axle]:0);

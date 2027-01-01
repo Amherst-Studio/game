@@ -89,9 +89,9 @@ namespace Amherst
         static GearSet StreetGears491(VehicleTable row)=>new GearSet{
             idle=row.Idle,redline=row.Redline,cruiseUp=row.CruiseUp,cut=row.ShiftCut,
             peak=row.Peak,peakAt=row.PeakAt,fall=row.Fall,launch=row.Launch,top=row.Gears,reverse=row.ReverseTop};
-        // Middle of a wheel in the model, and how far below its mount it hangs with the car at rest: the
-        // mount goes that much higher, so that every car stands on its wheels as it was drawn.
-        Vector3 Tune18Hub(int key,int i)=>key>=0?Tune18V(Tune18Row(key).Sockets[i]):touring?sockets[i]:Original(i);
+        // Keep axles centered even when the art is asymmetric. The two original
+        // tables measure mounts .155 m above the hubs.
+        Vector3 Tune18Hub(int key,int i)=>Tune18V(tune18.Sockets[i])-(key<0?Vector3.up*.155f:Vector3.zero);
         float Tune18Hang(int axle)=>tune18.Travel[axle]*(1-tune18.Rest[axle]);
         void Tune18Weigh(){
             var com=tune18.Com;
