@@ -96,6 +96,8 @@ namespace Amherst
                     edge=Edge489(set,edge489&15,other);
                     step=Step20.Start;distance=phase=0;
                 }else if(!wants&&step is Step20.Start or Step20.Move){
+                    // The run stop starts at touchdown. Finish the loaded stride as the motor brakes.
+                    if(step==Step20.Move&&speed>M10JogSpeed&&gait.contact!=0)return;
                     bool other=gait.contact==2||gait.contact!=1&&Mathf.Repeat(gait.phase+.25f,1)>=.5f;
                     edge489=(previousSpeed>2.4f?5:4)|(other?32:0);
                     edge=Edge489(set,edge489&15,other);

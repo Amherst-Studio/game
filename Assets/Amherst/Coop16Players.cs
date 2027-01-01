@@ -21,12 +21,13 @@ namespace Amherst
             const int Keep=16;
             readonly int[] ids=new int[Keep];
             readonly byte[] armed34=new byte[Keep];
+            readonly byte[] resets536=new byte[Keep];
             readonly double[] when=new double[Keep];readonly Vector3[] at=new Vector3[Keep];readonly float[] turn=new float[Keep];
             int count,head;double offset;public double Shown;
             int plane79;
             double lastFrame489;
             public void Clear(){count=head=0;Shown=lastFrame489=0;plane79=0;}
-            public void Add(int stamp,double now,Vector3 p,float yaw,int id=-1,int weapon=0,int arc79=0){
+            public void Add(int stamp,double now,Vector3 p,float yaw,int id=-1,int weapon=0,int arc79=0,byte reset536=0){
                 if(count>0&&(ids[head]!=id||plane79!=arc79))Clear();
                 double t=stamp*.001;
                 if(count>0&&t<=when[head]){if(when[head]-t<5)return;Clear();}     // older than what we have
@@ -37,6 +38,7 @@ namespace Amherst
                 if(count==0||Math.Abs(sample-offset)>.5)offset=sample;else offset+=(sample-offset)*.08;
                 head=count==0?0:(head+1)%Keep;ids[head]=id;when[head]=t;at[head]=p;turn[head]=yaw;if(count<Keep)count++;
                 armed34[head]=(byte)weapon;
+                resets536[head]=reset536;
             }
             // What the shooter was at the moment of firing: the pose before it, at most four ticks old. Never search past a down or disarmed pose.
             public bool Shooter34(int stamp,int weapon,double now,Vector3 muzzle){
@@ -77,7 +79,7 @@ namespace Amherst
             void Between79(int a,int b,double t,out Vector3 p,out float yaw){
                 // A teleport takes effect on its own timestamp, including during rewind.
                 if(t>=when[b]){p=at[b];yaw=turn[b];return;}
-                if(t<=when[a]||(at[b]-at[a]).sqrMagnitude>30*30){p=at[a];yaw=turn[a];return;}
+                if(t<=when[a]||resets536[a]!=resets536[b]||(at[b]-at[a]).sqrMagnitude>30*30){p=at[a];yaw=turn[a];return;}
                 float f=(float)((t-when[a])/(when[b]-when[a]));
                 float angle=Mathf.DeltaAngle(turn[a]*Mathf.Rad2Deg,turn[b]*Mathf.Rad2Deg)*Mathf.Deg2Rad;
                 p=Vector3.LerpUnclamped(at[a],at[b],f);
@@ -321,6 +323,7 @@ namespace Amherst
             // Stride is unused behind the wheel. Mark a temporary rally body separately from its reserved grant.
             if((flags&F16Other)!=0)p.stride=InLoan21?rallyLoanId31:0;
             if(foot&&!riding&&!phone)Move277Send(ref p);
+            p.pose.reset536=poseReset536;
             if(phone)p.pose.phase=driverId14>=0?driverId14:(traveler+1)%CandidoRoster;
             // The seat bits identify the empty car on foot.
             if(foot&&!riding){
@@ -470,7 +473,7 @@ namespace Amherst
             guestY73[id]=at.y;
             g.map=map;g.heading=yaw;g.pitch=pitchNow;g.roll=rollNow;g.speed=speedNow;g.steer=steer;
             g.pace=paceNow;g.run=runNow;g.stride=strideNow;g.parkedMap=parkAt;g.parkedHeading=parkYaw;g.lean=lean;g.race=race;g.gate=gate;
-            g.last=Coop16Now;g.track.Add(stamp,Coop16Now,at,yaw,id,weapon,(p.ride&64)!=0?-1:0);
+            g.last=Coop16Now;g.track.Add(stamp,Coop16Now,at,yaw,id,weapon,(p.ride&64)!=0?-1:0,p.pose.reset536);
             Hear85(g,in p);
             g.Move277Track.Read(in p,g,at);
             g.pose=p.pose;g.ride=p.ride;Coop29Protection(id,(flags&F16Down)!=0);Coop29HearPose(id,p.pose);

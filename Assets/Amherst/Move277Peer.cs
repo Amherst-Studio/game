@@ -101,6 +101,7 @@ namespace Amherst
 
         sealed class Move277Peer:Move277Playback {
             Player308 player;
+            byte shownReset536;
             int previous=-1,lastStride321;
             float peak,airTime;
             internal float phase,progress489,blend489;
@@ -151,7 +152,7 @@ namespace Amherst
                     }
                 }
                 if(pose.crouch511)flags|=16;
-                if(Store(p.stamp,p.person,p.speed,stride,flags,feet,action,progress,ledge,p.yaw,at,age,entry,blend,first)){
+                if(Store(p.stamp,p.person,p.speed,stride,flags,feet,action,progress,ledge,p.yaw,at,age,entry,blend,first,pose.reset536)){
                     previous=-1;player=default;direction489=default;
                 }
             }
@@ -166,12 +167,16 @@ namespace Amherst
                 }
                 var delta=root.position-s.at48;
                 bool drop=packet.action==9&&Mathf.Abs(delta.y)<3&&delta.x*delta.x+delta.z*delta.z<1;
-                if(s.frame48!=Time.frameCount-1||delta.sqrMagnitude>1&&!drop){
+                if(shownReset536!=packet.reset536||s.frame48!=Time.frameCount-1||delta.sqrMagnitude>1&&!drop){
                     player=default;previous=-1;delta=direction489=default;
                     // Keep the two marks from the crouch through the last recovery blend.
-                    if(s.move221Rise?.Started489!=true)s.Clear48();
+                    if(s.move221Rise?.Started489!=true){
+                        s.move221Rise?.Move221Cut();
+                        s.Clear48();
+                    }
                     s.gait.Reset48(0,packet.phase);
                 }
+                shownReset536=packet.reset536;
                 s.at48=root.position;s.frame48=Time.frameCount;s.facing48=root.rotation;
                 var set=game.folk9Library.players[rig.person.female?1:0];
                 var pose=game.folk9Blend;

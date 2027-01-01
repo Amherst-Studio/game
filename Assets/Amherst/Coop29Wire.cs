@@ -34,13 +34,17 @@ namespace Amherst
         struct Coop29Pose {
             public int pose,phase,held,aim,lamps,carsClear,menClear;
             internal bool crouch511;
+            internal byte reset536;
             internal bool CanCrouch536=>pose is 0 or 5 or 6 or 7;
             public bool Gun=>held==2||held>=36&&held<=41;
             public void Write(Net16Writer w){
-                w.Byte(pose);w.Byte(phase);w.Byte(held);w.Byte(Math.Clamp(aim,0,180));w.Byte((lamps&15)|(crouch511?16:0));w.Byte(carsClear);w.Byte(menClear);
+                w.Byte(pose);w.Byte(phase);w.Byte(held);w.Byte(Math.Clamp(aim,0,180));
+                w.Byte((lamps&15)|(crouch511?16:0)|(reset536<<5));w.Byte(carsClear);w.Byte(menClear);
             }
             public bool Read(Net16Reader r,bool player85=false){
                 pose=r.Byte();phase=r.Byte();held=r.Byte();aim=r.Byte();lamps=r.Byte();carsClear=r.Byte();menClear=r.Byte();
+                reset536=(byte)(lamps>>5);
+                if(player85)lamps&=31;
                 // Leave the full weapon phase, aim and stride available.
                 crouch511=CanCrouch536&&(lamps&16)!=0;
                 if(crouch511)lamps&=~16;

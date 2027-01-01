@@ -17,6 +17,7 @@ namespace Amherst
         internal float phase,speed,progress,age489,entry489,blend489,first489;
         internal int action;
         internal int flags;
+        internal byte reset536;
         internal Ledge489 ledge;
         internal float yaw;
         internal Vector3 spot;
@@ -31,7 +32,7 @@ namespace Amherst
         protected bool Empty=>count==0;
 
         internal bool Store(int stamp,int person,float speed,int stride,int flags,bool onFoot,int action=0,float progress=0,
-            Ledge489 ledge=default,float yaw=0,Vector3 spot=default,float age=-1,float entry=0,float blend=-1,float first=0){
+            Ledge489 ledge=default,float yaw=0,Vector3 spot=default,float age=-1,float entry=0,float blend=-1,float first=0,byte reset536=0){
             double time=stamp*.001;
             if(onFoot&&person==player&&count>0&&time<=samples[head].time&&samples[head].time-time<5)return false;
             bool reset=!onFoot||player!=person||count>0&&(time<=samples[head].time||time-samples[head].time>.48);
@@ -40,7 +41,7 @@ namespace Amherst
             player=person;
             head=(head+1)&15;
             samples[head]=new Move277Packet{time=time,phase=stride/256f,speed=Math.Abs(speed),flags=flags,action=action,progress=progress,
-                ledge=ledge,yaw=yaw,spot=spot,age489=age,entry489=entry,blend489=blend,first489=first};
+                ledge=ledge,yaw=yaw,spot=spot,age489=age,entry489=entry,blend489=blend,first489=first,reset536=reset536};
             count=Math.Min(16,count+1);
             return reset;
         }
@@ -61,7 +62,8 @@ namespace Amherst
             for(int i=1;i<count&&time<next.time;i++){
                 var prev=samples[(head-i)&15];
                 if(time<prev.time){next=prev;continue;}
-                if(time==prev.time)return prev;
+                // Hold the old stance until the root changes places on the same timestamp.
+                if(time==prev.time||prev.reset536!=next.reset536)return prev;
                 float span=(float)(next.time-prev.time),elapsed=(float)(time-prev.time);
                 float a=elapsed/span;
                 float speed=prev.speed+(next.speed-prev.speed)*a;
@@ -82,7 +84,7 @@ namespace Amherst
                         if(next.action==9)old.takeoffY489=prev.spot.y;
                         if(i+1<count){
                             var before=samples[(head-i-1)&15];
-                            if(Same489(before,prev)){
+                            if(before.reset536==prev.reset536&&Same489(before,prev)){
                                 float period=(float)(prev.time-before.time);
                                 float steps=elapsed/period;
                                 old.phase=Wrap489(prev.phase+Advance489(before.phase,prev.phase,period)*steps);

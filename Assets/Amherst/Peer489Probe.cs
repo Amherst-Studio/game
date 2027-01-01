@@ -247,7 +247,7 @@ namespace Amherst
                     if(g.heard&&!Coop16Newer(p.stamp,g.stamp))continue;
                     g.heard=true;g.stamp=p.stamp;
                     var at=new Vector3(p.x,p.y,p.z);
-                    g.track.Add(p.stamp,arrival,at,p.yaw,p.seat);
+                    g.track.Add(p.stamp,arrival,at,p.yaw,p.seat,reset536:p.pose.reset536);
                     g.Move277Track.Read(p,g,at);g.pose=p.pose;
                 }
                 if(!g.track.Sample(now,out var point,out _,true))continue;
@@ -261,6 +261,17 @@ namespace Amherst
             ok&=previous>.9&&before.action==0&&(before.flags&15)==3;
             ok&=late?after.action==9&&Mathf.Abs(after.progress*.85f-.015f)<.002f:
                 after.action==0&&(after.flags&15)==1&&Mathf.Abs(after.phase-.53f)<1f/256&&Mathf.Abs(after.blend489-6)<.001f;
+            // A short teleport must move the shoes and the body on the same sample.
+            var reset=new Coop29Player{seat=1,flags=F16Walking,stamp=1000,z=5,
+                pose=new Coop29Pose{aim=90,phase=128,lamps=15,crouch511=true,reset536=7}};
+            reset.Write(writer.Reset());
+            ok&=writer.Ok&&writer.Length==bytes&&reset.Read(reader.Set(writer.Data,0,writer.Length))&&
+                reset.pose.lamps==15&&reset.pose.crouch511&&reset.pose.reset536==7;
+            var spot=new Vector3(0,0,reset.z);
+            g.track.Add(reset.stamp,1.03,spot,0,reset.seat,reset536:reset.pose.reset536);
+            g.Move277Track.Read(reset,g,spot);
+            ok&=g.track.At(.999,out var prior)&&Mathf.Abs(prior.z-5.7f)<.001f&&g.Move277Track.Sample(.999).reset536==0&&
+                g.track.At(1,out var nowAt)&&nowAt==spot&&g.Move277Track.Sample(1).reset536==7;
             Coop16Check(ok,late?"peer489 late takeoff":"peer489 dropped stride",
                 Move10F($"bytes={bytes} phase={after.phase:F3} air={after.progress*.85f:F3}s"));
         }

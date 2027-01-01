@@ -21,6 +21,7 @@ namespace Amherst
         float anim124IdleTime,anim124LookYaw;
         enum Step20{Rest,Start,Move,Stop}
         Player308 player308;
+        byte poseReset536;
         readonly Folk9Fade fade308=new();
         Step20 step20=>player308.step;
         Folk9Clip step20Clip=>player308.edge;
@@ -33,6 +34,8 @@ namespace Amherst
             var delta=walker.position-move277Root;
             bool snap=dt>.25f||folk9Traveler!=traveler||delta.sqrMagnitude>1&&player308.air==null;
             if(snap){
+                // Keep the reset visible even if the first packet from the new spot is lost.
+                poseReset536=(byte)((poseReset536+1)&7);
                 folk9Traveler=traveler;folk9Metres=0;anim128Player.Reset();
                 player308=default;fade308.Reset();
                 anim124Floor.Clear();anim124TurnRate=anim124LookTime=folk9TurnWait=0;
