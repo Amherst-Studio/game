@@ -117,7 +117,7 @@ namespace Amherst
                 var outward=(j&1)==0?side:-side;
                 Vector3 point;
                 if(type==-1){
-                    if(motoring&&Drive10On){
+                    if(motoring){
                         if(!drive10Wheels[j].grounded)continue;
                         point=drive10Wheels[j].point;
                     }else{

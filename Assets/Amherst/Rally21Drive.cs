@@ -35,7 +35,7 @@ namespace Amherst
             row.Com=new Vec(0,kind.Com.Y,Mathf.Lerp(axle.w,axle.z,share));
             return rowsDrive21[i]=row;
         }
-        bool RallyDrive21=>tune18.Rally&&Drive10On;
+        bool RallyDrive21=>tune18.Rally;
 
         // ---- pedals: brake and throttle at once (left foot) ----
         float footDrive21,boostDrive21;
@@ -142,11 +142,16 @@ namespace Amherst
             drive+=diffDrive21[i];
             demand+=footDrive21*easeDrive21*tune18.Brake*tune18.BrakeShare[i>>1];
         }
-        // The countdown: the car stays where it is, the engine may rev.
-        void HeldDrive21(ref float drive,ref float demand){
-            if(!Rally21.Held)return;
-            drive=0;demand=tune18.Brake*2;
-            var v=chassis.linearVelocity;chassis.linearVelocity=new Vector3(0,v.y,0);
+        // Freeze horizontal travel once on the grid. Suspension can still settle.
+        RigidbodyConstraints? gridConstraints21;
+        void GridHold21(bool held){
+            if(held&&!gridConstraints21.HasValue){
+                gridConstraints21=chassis.constraints;
+                chassis.constraints|=RigidbodyConstraints.FreezePositionX|RigidbodyConstraints.FreezePositionZ;
+            }else if(!held&&gridConstraints21.HasValue){
+                chassis.constraints=gridConstraints21.Value;
+                gridConstraints21=null;
+            }
         }
         // The last 50 mm of spring travel stiffen: a landing does not go straight into the stop.
         float BumpDrive21(int i,WheelCollider tire,in WheelHit hit,bool grounded){
@@ -309,12 +314,12 @@ namespace Amherst
         }
 
         // ---- the host's calls ----
-        partial void DriveStart21(){Rally21.WheelsOwned=Drive10On;}
+        partial void DriveStart21(){Rally21.WheelsOwned=true;}
         partial void DriveTick21(float dt){
             if(Rally21.WheelsOwned&&(!motoring||walking))LiftedDrive21();
         }
         partial void DriveLate21(float dt){
-            if(!Drive10On||tires[0]==null||!OnSpray18)return;
+            if(tires[0]==null||!OnSpray18)return;
             kitSpray18.Hold21(dt<=0);
             if(motoring&&!walking&&dt>0)SprayDrive21(dt);
         }
