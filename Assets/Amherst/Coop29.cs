@@ -717,6 +717,9 @@ namespace Amherst
                     Coop29Bump bump=default;
                     if(coop16Client)break;
                     if(bump.Read(r))Coop29HearBump(from,bump);
+#if AMHERST_TESTS
+                    else if(checkingPair440)Debug.Log($"AMHERST rules440Pair C29Bump refused=invalid packet seat={from}");
+#endif
                     return;
             }
             r.Ok=false;

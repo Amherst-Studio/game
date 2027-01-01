@@ -40,6 +40,7 @@ namespace Amherst
         readonly List<FortDeck> fortDecks=new();
 
         void ReadFort(){
+            ConteInit();
             using var f=new BinaryReader(File.OpenRead(Path.Combine(Application.streamingAssetsPath,"FortFlow.bytes")));
             if(f.ReadUInt32()!=0x31545246)throw new InvalidDataException("Fort River header");
             int nodes=f.ReadInt32(),plants=f.ReadInt32(),decks=f.ReadInt32();

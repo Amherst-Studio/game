@@ -11,7 +11,7 @@ from statistics import median
 
 REPORT = Path("scripts/driving-evidence.txt")
 CORE = set("""
-Bail70 Handling Drivetrain VehicleHandlingDrive NativeTyreSurface Tune18 Cars18 Drive10 Drive10Tyre
+Bail70 Handling Drivetrain VehicleHandlingDrive NativeTyreSurface Tune18 Cars18 Drive10 Crash8
 Rally21Drive Rally21Rows Burnout20 Manual20 Upgrades20 Upgrades20Shop Pad16 Input/Actions
 ClubHatchProbe ClubRaceCheck DrivingSafetyCheck FleetRaceCheck
 """.split())
@@ -84,6 +84,10 @@ def validate(lines, paths, version):
     for r in rows("DRIVING HILL", 10, 1, [(f"dirt{s}{direction}",) for s in ROADS for direction in "AB"]):
         require(r[1] == "True" and 0 < float(r[3]) <= float(r[2]) and 0 <= float(r[4]) <= 2
                 and r[5] == "0" and min(map(int, r[6:8])) > 0 and r[8:] == ["0", "0"], f"Hill failed {r}")
+    for r in rows("DRIVING PAVED", 7, 0, [()]):
+        require(r[0] == "True" and all(math.isfinite(float(x)) for x in r[1:]) and float(r[1]) >= 58
+                and float(r[2]) >= 20 and float(r[3]) > 1 and int(r[4]) > 100 and int(r[5]) > 5 and int(r[6]) == 0,
+                f"Town road failed {r}")
     pads = list(itertools.product(["ClubHatch"], PROFILES, "01", ("turn", "hand", "brake")))
     pads += list(itertools.product(["ClubHatch"], PROFILES, "2", ["brake"]))
     pads += list(itertools.product(["Coupe", "Pickup", "Van"], ["Arcade"], "01", ["brake"]))
@@ -96,6 +100,17 @@ def validate(lines, paths, version):
             require(float(r[9]) > 1 and abs(float(r[13])) < 15 and abs(float(r[14])) < 12, f"Recovery failed {r}")
     for r in rows("DRIVING SERVICE", 3, 1, [(p,) for p in PROFILES]):
         require(math.isfinite(float(r[1])) and float(r[1]) > 0 and abs(float(r[2])) < .5, f"Menu brake failed {r}")
+    for r in rows("DRIVING GRID", 4, 1, [("0",), ("1",)]):
+        require(r[1] == "True" and 0 <= float(r[2]) < .1 and 3 <= float(r[3]) < math.inf, f"Grid failed {r}")
+    for r in rows("DRIVING OVERLAP", 8, 2, itertools.product("01", ("False", "True"))):
+        require(r[2] == "True" and all(math.isfinite(float(x)) for x in r[3:])
+                and (float(r[3]) >= 9 if r[1] == "True" else abs(float(r[3])) < .6)
+                and float(r[4]) > -.6 and int(r[5]) > 35 and 30 < int(r[6]) <= int(r[5]), f"Pedal overlap failed {r}")
+    for r in rows("DRIVING CORNER", 14, 2, itertools.product("01", ("release", "counter"))):
+        require(r[2] == "True" and all(math.isfinite(float(x)) for x in r[3:])
+                and float(r[3]) >= 40 and float(r[5]) < 180 and abs(float(r[9])) < 12 and abs(float(r[10])) < 15
+                and float(r[11]) > 6.7 and int(r[12]) > 100 and (int(r[13]) > 0 if r[1] == "counter" else int(r[13]) == 0),
+                f"Powered corner failed {r}")
     for r in rows("CONTROL", 9, 1, [(car,) for car in FLEET]):
         require(r[1] == "True" and 0 < float(r[3]) < float(r[4]), f"Control failed {r}")
     for r in rows("TURN", 8, 2, itertools.product(("100", "2"), (*PROFILES, "Street"))):
@@ -133,6 +148,18 @@ def summary(lines):
         stats = (f"median {median(speeds):.2f} mph, best {max(speeds):.2f} mph"
                  if speeds else "no completed speed")
         print(f"{name} | {len(speeds)} finished | {len(trials)-len(speeds)} DNF | {impacts} impacts | {stats}")
+    print("Play Mode evidence matches. 1 paved road, 24 hills, 20 pad tests, 2 service stops, "
+          "2 grid starts, 4 pedal overlaps, 4 powered corners, 22 controls, 6 turns, 44 traffic trials.")
+
+
+def sources(tree):
+    paths = manifest(tree)
+    version = git("show", tree + ":ProjectSettings/ProjectVersion.txt").splitlines()[0].split()[1]
+    return paths, version
+
+
+def report_lines(tree):
+    return git("show", f"{tree}:{REPORT.as_posix()}").splitlines()
 
 
 def main():
@@ -142,17 +169,15 @@ def main():
     parser.add_argument("--project", type=Path, default=Path.cwd())
     args = parser.parse_args()
     tree = git("write-tree").strip() if args.record else args.tree
-    paths = manifest(tree)
-    version = git("show", tree + ":ProjectSettings/ProjectVersion.txt").splitlines()[0].split()[1]
+    paths, version = sources(tree)
     if args.record:
         unity, folder = args.record
         record(unity, Path(folder).resolve(), args.project.resolve(), paths, version)
         lines = REPORT.read_text().splitlines()
     else:
-        lines = git("show", f"{tree}:{REPORT}").splitlines()
+        lines = report_lines(tree)
         validate(lines, paths, version)
     summary(lines)
-    print("Play Mode evidence matches. 24 hills, 20 pad tests, 22 controls, 6 turns, 44 traffic trials.")
 
 
 if __name__ == "__main__":

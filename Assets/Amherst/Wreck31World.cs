@@ -25,7 +25,18 @@ namespace Amherst
         internal void Wreck31LooseContact(int slot,Collision hit){
             if(coop16Client||hit.contactCount==0||hit.rigidbody==chassis)return;
             var s=crash8Cars[slot];
-            if(s==null||!s.active||s.wreck31Wait>0)return;
+            if(s==null||!s.active)return;
+            if(s.car!=null&&s.car.uid==s.uid&&hit.rigidbody!=null&&hit.relativeVelocity.sqrMagnitude>=Rage27Impact*Rage27Impact){
+                // Both cars can be loose before they actually touch. Count the contact once.
+                for(int j=slot+1;j<crash8Cars.Length;j++){
+                    var other=crash8Cars[j];
+                    if(other==null||!other.active||other.body!=hit.rigidbody||other.car==null||other.car.uid!=other.uid)continue;
+                    var normal=-SolidMap(hit.GetContact(0).normal).normalized;
+                    NpcHit440(s.car,other.car,s.car.Facing*s.car.speed,other.car.Facing*other.car.speed,normal);
+                    break;
+                }
+            }
+            if(s.wreck31Wait>0)return;
             var contact=hit.GetContact(0);
             if(contact.normal.y>.8f&&(s.body.rotation*Vector3.up).y>.7f)return;
             float dv=Mathf.Min(hit.impulse.magnitude/s.body.mass,hit.relativeVelocity.magnitude*1.25f);

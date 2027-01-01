@@ -35,7 +35,7 @@ namespace Amherst
         readonly List<float> shotFrame=new List<float>(4096),shotMain=new List<float>(4096),shotGpu=new List<float>(4096);
         readonly FrameTiming[] shotTiming=new FrameTiming[1];
 
-        IEnumerator ShotTour()=>ShotGuard(Valley.Has("-afterSchool")?SchoolOpening():ShotRows());
+        IEnumerator ShotTour()=>ShotGuard(Valley.Has("-conteProbe")?ConteProbe():Valley.Has("-afterSchool")?SchoolOpening():ShotRows());
 
         // Runs a coroutine tree by hand so an exception anywhere inside it is reported instead of silently ending the run.
         IEnumerator ShotGuard(IEnumerator root){
@@ -248,7 +248,7 @@ namespace Amherst
                 // Keep the player's car behind the camera so it is not in the picture.
                 Vector2 behind=row.eye-look*14;
                 if(LaneNear(behind,look,out var lane,out float along))Place(lane,along);
-                else Place(row.eye,bearing);
+                else Place(row.name.StartsWith("lookout",StringComparison.Ordinal)?behind:row.eye,bearing);
                 HoldCamera(data.World(row.eye,row.height),data.World(row.aim,row.height*.35f),row.fov);
             }
             yield return Settle(24);

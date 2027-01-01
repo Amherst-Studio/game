@@ -11,6 +11,7 @@ namespace Amherst
     {
         sealed class Kind{
             public Mesh near,far;
+            public System.Func<Vector2,(Mesh mesh,Material material)> nearDetail;
             public Material own;
             public float reach,range,radius,height;
             public bool madeNear,madeFar;   // ours to destroy; an imported mesh is not
@@ -63,6 +64,9 @@ namespace Amherst
                 if(part!=null)for(int i=0;i<part.Made;i++)if(bucket.items[i].type==type)Paint18(part[i],m);
             }
         }
+        // Optional shared layer. The registering owner supplies and releases the meshes.
+        internal void NearDetail(int type,System.Func<Vector2,(Mesh mesh,Material material)> detail)=>kinds[type].nearDetail=detail;
+        readonly Renderer[] pair18=new Renderer[2];
         internal Material Look(int type)=>kinds[type].own!=null?kinds[type].own:material;
         static void Paint18(GameObject go,Material m){
             go.GetComponent<MeshRenderer>().sharedMaterial=m;
@@ -83,7 +87,15 @@ namespace Amherst
             var m=k.own!=null?k.own:material;
             var near=Solid18.Stand(home,"Prop "+item.type,k.near,m,item.pose,ShadowCastingMode.On);
             var far=Solid18.Stand(near.transform,"Far",k.far,m,item.pose,ShadowCastingMode.Off);
-            Solid18.Reach(near.gameObject,near.transform.InverseTransformPoint(item.center),NearRange*scale,near,k.reach*scale,far);
+            var middle=near.transform.InverseTransformPoint(item.center);
+            (Mesh mesh,Material material) extra=k.nearDetail==null?default:k.nearDetail(new Vector2(item.pose.m03,-item.pose.m23));
+            if(extra.mesh&&extra.material){
+                // Keep Far as child zero for Paint18. Reach copies its renderer arrays into the native LODGroup.
+                pair18[0]=near;
+                pair18[1]=Solid18.Stand(near.transform,"Detail",extra.mesh,extra.material,item.pose,ShadowCastingMode.Off);
+                Solid18.Reach(near.gameObject,middle,NearRange*scale,pair18,k.reach*scale,far);
+                pair18[0]=pair18[1]=null;
+            }else Solid18.Reach(near.gameObject,middle,NearRange*scale,near,k.reach*scale,far);
             if(item.postKey!=0&&Homecoming.Game?.solid8?.broken.Contains(item.postKey)==true)near.gameObject.SetActive(false);
             return near.gameObject;
         });

@@ -77,8 +77,89 @@ namespace Amherst
         readonly Stopwatch watch=new Stopwatch();
         bool announced;
 
+        [Serializable] sealed class FixtureFile{
+            public int version;
+            public string sourceDate;
+            public Fixture[] items;
+        }
+        [Serializable] sealed class Fixture{
+            public long id;
+            public string kind;
+            public float x,z,yaw;
+            public bool hasYaw;
+            [NonSerialized] public bool reported;
+        }
+        readonly Dictionary<Vector2Int,List<Fixture>> fixtures=new Dictionary<Vector2Int,List<Fixture>>();
+        static bool FiniteFixture(float v)=>!float.IsNaN(v)&&!float.IsInfinity(v);
+
+        void LoadFixtures(){
+            var asset=Resources.Load<TextAsset>("StreetFixtures");
+            if(!asset){UnityEngine.Debug.LogWarning("AMHERST missing Resources/StreetFixtures.json");return;}
+            FixtureFile file;
+            try{file=JsonUtility.FromJson<FixtureFile>(asset.text);}
+            catch(ArgumentException e){
+                UnityEngine.Debug.LogWarning("AMHERST invalid StreetFixtures JSON: "+e.Message);
+                return;
+            }
+            if(file==null||file.version!=1||file.items==null||string.IsNullOrWhiteSpace(file.sourceDate)){
+                UnityEngine.Debug.LogWarning("AMHERST expected StreetFixtures v1 with sourceDate and items");
+                return;
+            }
+            // First valid row owns the ID and exact point, even across cell rebuilds.
+            var ids=new HashSet<long>();
+            var pointsUsed=new HashSet<Vector2>();
+            int invalid=0,duplicates=0;
+            foreach(var f in file.items){
+                if(f==null||f.id<=0||(f.kind!="bench"&&f.kind!="hydrant")||
+                   !FiniteFixture(f.x)||!FiniteFixture(f.z)||(f.hasYaw&&!FiniteFixture(f.yaw))){
+                    invalid++;continue;
+                }
+                var p=new Vector2(f.x,f.z);
+                if(ids.Contains(f.id)||pointsUsed.Contains(p)){duplicates++;continue;}
+                ids.Add(f.id);pointsUsed.Add(p);
+                var k=WorldData.Cell(p);
+                if(!fixtures.TryGetValue(k,out var list))fixtures.Add(k,list=new List<Fixture>());
+                list.Add(f);
+            }
+            UnityEngine.Debug.Log("AMHERST StreetFixtures "+file.sourceDate+" indexed="+ids.Count+
+                " invalid="+invalid+" duplicates="+duplicates);
+        }
+
+        void PlaceFixture(Fixture f){
+            var p=new Vector2(f.x,f.z);
+            // Map south is positive. Stand handles the bench mesh reversal.
+            float angle=f.hasYaw?(f.yaw%360f)*Mathf.Deg2Rad:0;
+            var forward=new Vector2(Mathf.Sin(angle),-Mathf.Cos(angle));
+            Clear(p,null,out var street);
+            var kind=f.kind=="bench"?Kind.Bench:Kind.Hydrant;
+            if(!Place(kind,p,forward,Urban(p),street,mapped:true)&&!f.reported){
+                f.reported=true;
+                UnityEngine.Debug.LogWarning("AMHERST StreetFixtures rejected "+f.kind+" "+f.id+" "+lastRejection);
+            }
+        }
+
+#if UNITY_EDITOR
+        internal int CheckStreetEvidence(out int complete,out int benches,out int hydrants){
+            complete=benches=hydrants=0;
+            var seen=new HashSet<long>();
+            foreach(var pair in cells){
+                if(!pair.Value.done)continue;
+                complete++;
+                foreach(var prop in pair.Value.placed){
+                    if(prop.kind!=Kind.Bench&&prop.kind!=Kind.Hydrant)continue;
+                    string kind=prop.kind==Kind.Bench?"bench":"hydrant";
+                    var match=fixtures.TryGetValue(pair.Key,out var list)?
+                        list.Find(f=>f.kind==kind&&prop.position.Equals(new Vector2(f.x,f.z))):null;
+                    if(match==null||!seen.Add(match.id))throw new InvalidOperationException($"Unexpected {kind} at {prop.position}");
+                    if(prop.kind==Kind.Bench)benches++;else hydrants++;
+                }
+            }
+            return seen.Count;
+        }
+#endif
         public KerbsideProps(Homecoming owner,WorldData world,Neighborhood view){
             game=owner;data=world;town=view;current=this;
+            LoadFixtures();
             var material=Valley.NewMaterial("Lit");
             atlas=KerbsideKit.Atlas();
             material.SetTexture("_BaseMap",atlas);
@@ -116,7 +197,64 @@ namespace Amherst
                 half[i]=new Vector2(Mathf.Max(box.max.x,-box.min.x),Mathf.Max(box.max.z,-box.min.z));
                 int type=field.Register(near,far,KerbsideKit.Info[i].reach,madeNear,madeFar);
                 if(own)field.Own(type,own);
+                if(kind==Kind.Planter&&own&&!madeNear&&!madeFar)field.NearDetail(type,PlanterFlowers);
             }
+        }
+        // The imported trough already has a tall centre plant. Fill its two low ends without
+        // reading the trough mesh, changing its clearance or adding another street placement.
+        Mesh[] flowers;
+        Material flowerMaterial;
+        bool triedFlowers;
+        (Mesh,Material) PlanterFlowers(Vector2 p){
+            if(!Urban(p))return default;
+            if(!triedFlowers){
+                triedFlowers=true;
+                try{MakeFlowers();}
+                catch(Exception error){
+                    ReleaseFlowers();
+                    UnityEngine.Debug.LogWarning("Street planter detail unavailable: "+error.Message);
+                }
+            }
+            if(flowers==null)return default;
+            return (flowers[(int)(Valley.Hash01(p.x,p.y,731)*flowers.Length)],flowerMaterial);
+        }
+        void ReleaseFlowers(){
+            if(flowers!=null)foreach(var mesh in flowers)if(mesh)UnityEngine.Object.Destroy(mesh);
+            flowers=null;flowerMaterial=null; // The shared material and original plants belong to Resources.
+        }
+        void MakeFlowers(){
+            flowerMaterial=Resources.Load<Material>("Props29/CornStalks/CornStalks");
+            if(!flowerMaterial)return;
+            var mums=new Mesh[3];
+            for(int i=0;i<mums.Length;i++){
+                Autumn21Mesh.Levels(Autumn21Mesh.MumBase+i,out _,out var plant);
+                if(!plant||!plant.isReadable||plant.subMeshCount!=1||plant.GetIndexCount(0)>159*3)return;
+                mums[i]=plant;
+            }
+            // Opaque earth swatch in the shared foliage atlas. Bury the flowerpots just under the rim.
+            var uv=new Vector2(32f/2048,224f/2048);
+            var tangent=new Vector4(1,0,0,-1);
+            var soil=new Mesh();
+            try{
+                soil.vertices=new[]{new Vector3(-.56f,.40f,-.10f),new Vector3(-.56f,.40f,.22f),
+                                    new Vector3(.56f,.40f,.22f),new Vector3(.56f,.40f,-.10f)};
+                soil.normals=new[]{Vector3.up,Vector3.up,Vector3.up,Vector3.up};
+                soil.tangents=new[]{tangent,tangent,tangent,tangent};
+                soil.uv=new[]{uv,uv,uv,uv};
+                soil.triangles=new[]{0,1,2,0,2,3};
+                var parts=new[]{
+                    new CombineInstance{mesh=soil,transform=Matrix4x4.identity},
+                    new CombineInstance{transform=Matrix4x4.TRS(new Vector3(-.402f,.25f,.06f),Quaternion.identity,Vector3.one*.74f)},
+                    new CombineInstance{transform=Matrix4x4.TRS(new Vector3(.402f,.25f,.06f),Quaternion.Euler(0,180,0),Vector3.one*.74f)}
+                };
+                flowers=new Mesh[mums.Length];
+                for(int i=0;i<flowers.Length;i++){
+                    parts[1].mesh=mums[i];parts[2].mesh=mums[(i+1)%mums.Length];
+                    var mesh=flowers[i]=new Mesh{name="Street flowers "+i,vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
+                    mesh.CombineMeshes(parts,true,true);
+                    mesh.UploadMeshData(true);
+                }
+            }finally{UnityEngine.Object.Destroy(soil);}
         }
         public void Attach(Vector2Int key)=>resident.Add(key);
         // Streaming: cells ahead of travel come first, a cell that is already
@@ -139,6 +277,7 @@ namespace Amherst
             if(current==this)current=null;
             job?.Dispose();job=null;
             field.Destroy();
+            ReleaseFlowers();
             if(field.material!=null)UnityEngine.Object.Destroy(field.material);
             if(atlas!=null)UnityEngine.Object.Destroy(atlas);
         }
@@ -300,6 +439,23 @@ namespace Amherst
             if(tile!=null){
                 if(BackLane.Tile(origin))BackLaneFurniture();
                 stage=3;
+                if(fixtures.TryGetValue(k,out var mappedFixtures)){
+                    foreach(var fixture in mappedFixtures){
+                        PlaceFixture(fixture);
+                        yield return false;
+                    }
+                }
+                // Inferred cafe seating on the plaza after the mapped fixtures.
+                // Keep the two-metre gap and all normal street placement tests.
+                if(k.x==-3&&k.y==10){
+                    var facing=new Vector2(-.17364818f,-.98480775f);
+                    void Table(float east,float south){
+                        var p=new Vector2(east,south);
+                        if(town.Paving(p)==2)Place(Kind.CafeSet,p,facing,true);
+                    }
+                    Table(-333.75f,1544.35f);
+                    Table(-329.95f,1543.75f);
+                }
                 foreach(int id in tile.roadIds){
                     var road=data.roads[id];
                     if(road.type>3||string.IsNullOrEmpty(road.name)||road.points.Length<2)continue;
@@ -427,7 +583,9 @@ namespace Amherst
             }
         }
         // Distance from a point to the nearest painted edge of any road except those called 'skip'.
-        float Clear(Vector2 p,string skip=null){
+        float Clear(Vector2 p,string skip=null)=>Clear(p,skip,out _);
+        float Clear(Vector2 p,string skip,out string street){
+            street=null;
             float best=1000;
             for(int i=0;i<near.Count;i++){
                 var s=near[i];
@@ -435,7 +593,7 @@ namespace Amherst
                 Vector2 ab=s.b-s.a;
                 float t=Mathf.Clamp01(Vector2.Dot(p-s.a,ab)/Mathf.Max(ab.sqrMagnitude,.001f));
                 float d=(s.a+ab*t-p).magnitude-Mathf.Lerp(s.wa,s.wb,t);
-                if(d<best)best=d;
+                if(d<best){best=d;street=s.name;}
             }
             return best;
         }
@@ -448,13 +606,16 @@ namespace Amherst
             }
             return null;
         }
-        bool Reject(Why why){rejected[(int)why]++;return false;}
+        Why lastRejection;
+        bool Reject(Why why){lastRejection=why;rejected[(int)why]++;return false;}
 
         // Try to stand one prop at a map point, its front along 'forward'.
-        bool Place(Kind kind,Vector2 p,Vector2 forward,bool urban,string street=null,bool yard=false){
+        bool Place(Kind kind,Vector2 p,Vector2 forward,bool urban,string street=null,bool yard=false,bool mapped=false){
             if(town.InServiceYard(p))return Reject(Why.Blocked);
-            float thin=Valley.Hash01(p.x,p.y,907);
-            if(thin>Mathf.Lerp(.55f,1f,Mathf.InverseLerp(.35f,1,Valley.Quality)))return false;
+            if(!mapped){
+                float thin=Valley.Hash01(p.x,p.y,907);
+                if(thin>Mathf.Lerp(.55f,1f,Mathf.InverseLerp(.35f,1,Valley.Quality)))return false;
+            }
             var h=half[(int)kind];
             var side=new Vector2(-forward.y,forward.x);
             float round=KerbsideKit.Info[(int)kind].radius;
@@ -557,7 +718,7 @@ namespace Amherst
         IEnumerator<bool> Street(int id,WorldData.Road road){
             var line=road.points;
             float arc=0;
-            const float Step=3.25f,Gap=120;
+            const float Step=3.25f;
             for(int i=1;i<line.Length;i++){
                 Vector2 a=line[i-1],ab=line[i]-a;
                 float length=ab.magnitude;
@@ -586,23 +747,13 @@ namespace Amherst
                             var slot=UrbanSlot(j,p,along,side,width,road,roll,other);
                             while(slot.MoveNext())yield return false;
                         }else if((district==Valley.District.Campus||district==Valley.District.College||district==Valley.District.Commercial)&&k%5==(side<0?2:0)){
-                            var kind=roll<.3f?Kind.Bench:roll<.6f?Kind.LitterBin:roll<.75f?Kind.BikeRack:roll<.9f?Kind.Bollard:Kind.NewsYellow;
-                            Curb(kind,p,along,side,width,false,road.name,kind==Kind.Bench||kind==Kind.NewsYellow?1:-1);
+                            if(roll>=.3f){
+                                var kind=roll<.6f?Kind.LitterBin:roll<.75f?Kind.BikeRack:roll<.9f?Kind.Bollard:Kind.NewsYellow;
+                                Curb(kind,p,along,side,width,false,road.name,kind==Kind.NewsYellow?1:-1);
+                            }
                             yield return false;
                         }
                     }
-                }
-                // Hydrants: one side, every 90 to 150 m along the road.
-                for(int k=Mathf.CeilToInt((arc-70)/Gap);k*Gap+40<arc+length;k++){
-                    float s=k*Gap+40+Valley.Hash01(id,k+7)*30-arc;
-                    if(s<0||s>=length)continue;
-                    var p=a+along*s;
-                    if(WorldData.Cell(p)!=key||!Built(p))continue;
-                    int side=Valley.Hash01(id,31)<.5f?-1:1;
-                    float width=Mathf.Lerp(wa,wb,s/length);
-                    for(int attempt=0;attempt<4;attempt++)
-                        if(Curb(Kind.Hydrant,p,along,side,width,Urban(p),road.name,-1,false,attempt*2.3f))break;
-                    yield return false;
                 }
                 // Utility cabinets and a blue box now and then out of town.
                 for(int k=Mathf.CeilToInt(arc/170);k*170<arc+length;k++){
@@ -632,8 +783,6 @@ namespace Amherst
                 else if(!main&&roll<.3f)Curb(Kind.Bollard,p,along,side,width,true,name,-1);
             }else if(j==1){
                 if(roll<.75f)Curb(Kind.LitterBin,p,along,side,width,true,name,1);
-            }else if(j==2){
-                if(roll<.75f)Curb(Kind.Bench,p,along,side,width,true,name,other<.5f?1:-1,other<.5f);
             }else if(j==4){
                 if(roll<.8f)Curb(Kind.Planter,p,along,side,width,true,name,-1,other<.5f);
             }else if(j==5){
@@ -732,6 +881,16 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         internal KerbsideProps kerbside;
+#if UNITY_EDITOR
+        public void VisitStreetEvidenceDowntown(){
+            if(!Application.isBatchMode||ClubHatchSession!=this)throw new InvalidOperationException("Requires isolated test drive");
+            Teleport(new Vector2(-398.6f,1593.7f),0);
+        }
+        public int CheckStreetEvidence(out int complete,out int benches,out int hydrants){
+            if(kerbside==null)throw new InvalidOperationException("Kerbside streaming is disabled");
+            return kerbside.CheckStreetEvidence(out complete,out benches,out hydrants);
+        }
+#endif
         partial void KerbsideStart(){
             if(town==null||data==null)return;
             kerbside=new KerbsideProps(this,data,town);

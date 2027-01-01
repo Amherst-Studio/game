@@ -36,6 +36,7 @@ namespace Amherst
             return Mathf.Lerp(Mathf.Max(grade,ground),ground,Mathf.SmoothStep(0,1,(d-37)/5));
         }
         bool FortFloor(Vector2 p,out float y){
+            if(ConteSurface(p,0,out y,out _))return true;
             y=0;
             if(!FortLocal(p,out float t,out float w)||w>1.92f)return false;
             y=FortPath(p,t);return true;
@@ -43,6 +44,7 @@ namespace Amherst
         internal static bool FortUnder(Vector2 p,float y)=>
             y< -42.5f&&FortLocal(p,out float t,out float w)&&Mathf.Abs(t)<FortEnd-1&&w<3;
         bool FortBarrier(Vector2 p,float margin,out bool blocked){
+            if(ConteSurface(p,margin,out _,out blocked))return true;
             blocked=false;
             if(FortLocal(p,out float t,out float w)&&Mathf.Abs(t)<=FortEnd+.3f&&w<=FortRail+.1f+margin){
                 blocked=margin>=.6f||w+margin>=FortRail-.08f;
@@ -60,12 +62,14 @@ namespace Amherst
         };
         static float FortLevel(int i)=>-48.27f+(630+9*i-828)*.003f-Mathf.Max(0,5-i)*.48f;
         bool FortCleared(Vector2 p){
+            if(ConteClear(p))return true;
             if(FortLocal(p,out _,out float w)&&w<4.2f)return true;
             return FortWater(p,out float level)&&Data.Height(p)<level+.55f;
         }
         void FortCrossing(Block block){
             var cell=block.tile.cell;
             FortTile(block);
+            ConteAttach(block);
             if(cell.x<4||cell.x>6||cell.y<23||cell.y>25)return;
             block.grove.RemoveAll(tree=>FortCleared(new Vector2(tree.pose.m03,-tree.pose.m23)));
             if(Valley.Headless)return;

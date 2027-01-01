@@ -92,7 +92,7 @@ namespace Amherst
             coop29Testing=testing&&Coop29ProbeSelected;
             coop16Probing=testing&&(Valley.Has("-coop16Probe")||coop29Testing);
             if(testing&&Valley.Has("-wreck31Probe")&&!coop16Probing)StartCoroutine(Wreck31Probe());
-            if(coop16Probing)StartCoroutine(Coop16ProbeTake());
+            if(coop16Probing&&!Valley.Has("-rules440Pair"))StartCoroutine(Coop16ProbeTake());
         }
         IEnumerator Coop16ProbeTake(){
             while(!ready)yield return null;
@@ -167,7 +167,7 @@ namespace Amherst
                 var body=walking?walker.position:car.position;var at=new Vector2(body.x,-body.z);
                 w.F32(at.x);w.F32(at.y);Coop16Send(w);
             }
-            if(coop16ClaimCars>0&&Time.realtimeSinceStartup>coop16CarsDue){
+            if(!checkingPair440&&coop16ClaimCars>0&&Time.realtimeSinceStartup>coop16CarsDue){
                 for(int i=0;i<coop16ClaimCars;i++){
                     if(!coop16CarTracks.TryGetValue(coop16ClaimCar[i],out var track)||!track.At(coop16CarsAt,out var q))continue;
                     float error=Vector2.Distance(new Vector2(q.x,q.z),coop16ClaimAtCar[i]);
