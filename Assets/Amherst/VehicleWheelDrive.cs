@@ -65,8 +65,13 @@ namespace Amherst
                 var damage=Wreck31Current;
                 if(damage!=null)tyreGrip*=damage.wheel[i]>=1?.36f:1-.2f*damage.wheel[i];
                 float sidePeak=axle==1&&surface==Drive10Surface.Asphalt?row.RearPeakSlip:.18f;
+                // Leave the holding axle at full grip. The driven tires use base traction
+                // without the profile bonus, and lose side bite only as they spin.
+                bool overlap=burnout20Mode!=0&&!braking&&!held&&Burnout20Driven(i);
+                float longitudinal=overlap?.9f:.9f+settings.grip*.0075f;
+                float side=overlap&&touching?Mathf.Lerp(lateral,.3f,Mathf.InverseLerp(.24f,.76f,-hit.forwardSlip)):lateral;
                 float grip=NativeTyreSurface.Apply(wheel,surface,drive10Wetness,tyreGrip,
-                    .9f+settings.grip*.0075f,lateral,row,axle,sidePeak);
+                    longitudinal,side,row,axle,sidePeak);
                 var forward=wheel.forwardFriction;
                 if(touching){
                     w.point=hit.point;w.normal=hit.normal;
@@ -91,8 +96,8 @@ namespace Amherst
                     var fx=wheel.forwardFriction;var fy=wheel.sidewaysFriction;
                     fx.extremumSlip=.24f*peak;fx.asymptoteSlip=.76f*peak;
                     fy.extremumSlip=sidePeak*peak;fy.asymptoteSlip=.60f*peak;
-                    fx.stiffness=soilGrip*tyreGrip*(.9f+settings.grip*.0075f);
-                    fy.stiffness=soilGrip*tyreGrip*lateral;
+                    fx.stiffness=soilGrip*tyreGrip*longitudinal;
+                    fy.stiffness=soilGrip*tyreGrip*side;
                     fy.asymptoteValue=fy.extremumValue*Mathf.Clamp01(1-tail);
                     wheel.forwardFriction=forward=fx;wheel.sidewaysFriction=fy;
                     w.peak83=peak;

@@ -221,12 +221,26 @@ namespace Amherst
                 Cars20Take(id);
                 yield return Drive10Start(0);
                 var from=chassis.position;int n=0,puffs=burnout20Puffs;float buzz=0,back=0;
+                float spinning=0,drive=0,capacity=0;int paired=0,asleep=0;
+                int axle=Burnout20Driven(2)?2:0;
                 for(float t=0;t<3.5f;t+=Step){
                     burnout20Go=burnout20Stop=1;Cars20Drive(0,0);buzz=Mathf.Max(buzz,Burnout20Buzz);back=Mathf.Min(back,Cars20Along);
+                    if(burnout20Mode!=0){
+                        var w=drive10Wheels[axle];var tire=tires[axle];
+                        if(chassis.IsSleeping())asleep++;
+                        if(gear==1&&w.drive>0&&w.demand==0&&drive10Wheels[2-axle].demand>0)paired++;
+                        if(w.grounded&&w.omega*tire.radius-w.vx>2.5f)spinning+=Step;
+                        if(w.grounded&&w.drive>drive){
+                            var curve=tire.forwardFriction;
+                            drive=w.drive;capacity=w.load*tire.radius*curve.stiffness*curve.extremumValue;
+                        }
+                    }
                     if(Course18Rest(ref n)){Burnout20Smoke(.1f);Drive10Late(.1f);yield return null;}
                 }
                 float moved=Vector3.Distance(from,chassis.position);
                 Cars20Line(back>-.5f&&moved<12&&(who=="hatchback"||buzz>.3f),who+" both pedals at a standstill",$"moved {F1(moved)} m, never back faster than {F2(-back)} m/s, spin {F2(buzz)}, {burnout20Puffs-puffs} puffs");
+                Cars20Line(paired>100&&(who=="hatchback"?spinning<.25f:spinning>1&&burnout20Puffs>puffs),
+                    who+" driven tire under brake hold",$"peak drive {drive:F0} Nm vs grip {capacity:F0} Nm, spin {F2(spinning)} s, paired {paired} steps, asleep {asleep}");
                 if(who!="hatchback"){
                     Cars20Look(new Vector3(-6,2.2f,-4),new Vector3(0,.6f,-1));
                     for(int i=0;i<40;i++){burnout20Go=burnout20Stop=1;Cars20Drive(0,0);Burnout20Smoke(.02f);yield return null;}

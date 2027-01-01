@@ -262,11 +262,7 @@ namespace Amherst
                 if(street13Other){flags|=F16Other;type=street13Type;paint=street13Paint;}
                 else if(missions13LoanActor>=0){flags|=F16Other;type=missions13LoanShape;paint=3;}
                 else if(FleetOwn78){type=OwnShape78;paint=FleetPaint78(enamel);}
-                if(braking)flags|=F16Braking;
-                if(Burnout20Smoking){
-                    if(Burnout20Driven(2))flags|=F16Smoke1;
-                    if(Burnout20Driven(0))flags|=F16Smoke2;
-                }
+                if(braking||burnout20Mode!=0)flags|=F16Braking;
                 if(Held(Key.E))flags|=F16Horn;
             }
             if(!active72&&(Move10Limp||street13Outcome!=0))flags|=F16Down;
@@ -282,10 +278,11 @@ namespace Amherst
             // Personal cars use finish for color. FleetPaint78 never emits 11.
             if(loaned78&&!street13Other&&!missions13Lent)paint=11;
             if(Coop29Safe(Coop16Me))flags|=F16Safe;
-            if(motoring&&!walking&&!Burnout20Smoking&&drive10Wetness<.5f){
+            if(motoring&&!walking){
                 for(int i=0;i<4;i++){
                     ref var wheel=ref drive10Wheels[i];
-                    if(wheel.grounded&&wheel.surface==Drive10Surface.Asphalt&&wheel.power>9000)
+                    if(wheel.grounded&&wheel.surface==Drive10Surface.Asphalt&&
+                       (burnout20Mode!=0&&wheel.slideSpeed>=2.5f||drive10Wetness<.5f&&wheel.power>9000))
                         flags|=i<2?F16Smoke2:F16Smoke1;
                 }
             }

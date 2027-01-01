@@ -59,7 +59,7 @@ namespace Amherst
         // ---- engine: wheelspin, turbo, centre differential on the handbrake ----
         // Road speed as the driven wheels have it: for the power limit, the revs and the gear.
         float DrivenDrive21(float v){
-            if(!RallyDrive21||!motoring)return v;
+            if(!motoring||(!RallyDrive21&&burnout20Mode==0))return v;
             var row=tune18;float sum=0,share=0;
             for(int i=0;i<4;i++){float d=row.Drive[i>>1];sum+=Mathf.Abs(drive10Wheels[i].omega)*row.Radius[i>>1]*d;share+=d;}
             return share>0?sum/share:v;
