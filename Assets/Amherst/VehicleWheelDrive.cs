@@ -49,7 +49,7 @@ namespace Amherst
             DiffsDrive21(torque,hand);
             bool held=motoring&&Rally21.Held;
             GridHold21(held);
-            float rated=row.LoadRef[1]*row.Radius[1]*row.RearDriveLoad;
+            float rated=row.RearDriveLoad*row.RearDriveLoad;
             float share=HandlingProfile==VehicleHandling.Profile.Simulation?.65f:
                 HandlingProfile==VehicleHandling.Profile.Street?.8f:1f;
             float powerScale=share*Mathf.Lerp(1,.4f,drive10Wetness);
@@ -72,15 +72,18 @@ namespace Amherst
                 // Use the measured WheelCollider contact for sound, skid
                 // marks, spray, wheel animation and the gearbox.
                 ref var w=ref drive10Wheels[i];
-                // The hit comes from the last step, after traction control and the differential.
-                // Keep full side grip until this tire spins past its forward peak.
+                // Pair the last delivered torque with the contact and curve it used.
                 float driveUse=0;
-                if(axle==1&&touching&&surface==Drive10Surface.Asphalt&&!held&&!braking&&
-                    burnout20Mode==0&&torque>0&&w.drive>0&&rated>0){
-                    float peakSlip=wheel.forwardFriction.extremumSlip;
-                    float spin=Mathf.InverseLerp(peakSlip,2*peakSlip,-hit.forwardSlip);
-                    float use=Mathf.Clamp01(w.drive/rated);
-                    driveUse=Mathf.Min(spin,use*use)*powerScale;
+                if(axle==1&&touching&&surface==Drive10Surface.Asphalt&&w.grounded&&w.surface==surface&&
+                    !held&&!braking&&burnout20Mode==0&&torque>0&&w.drive>0&&rated>0&&hit.force>0){
+                    var curve=wheel.forwardFriction;
+                    float capacity=hit.force*wheel.radius*curve.extremumValue*curve.stiffness;
+                    float use=Mathf.Clamp01(w.drive/Mathf.Max(1,capacity));
+                    // Leave the rolling peak alone at light loads. Save some grip for actual slip.
+                    float spent=1-Mathf.Sqrt(1-use*use);
+                    float rolling=Mathf.InverseLerp(.12f*rated,.34f*rated,spent);
+                    float skid=Mathf.InverseLerp(curve.extremumSlip,2*curve.extremumSlip,Mathf.Abs(hit.forwardSlip));
+                    driveUse=(Mathf.SmoothStep(0,.70f,rolling)+.10f*skid)*powerScale;
                 }
                 float heat=w.heat491;
                 w=default;
@@ -147,7 +150,10 @@ namespace Amherst
                     float spin=Mathf.InverseLerp(forward.extremumSlip,forward.asymptoteSlip,-hit.forwardSlip);
                     float limit=Mathf.Lerp(forward.extremumValue,forward.asymptoteValue,spin);
                     float capacity=hit.force*wheel.radius*limit*forward.stiffness;
-                    motor=Mathf.Min(motor,Mathf.Max(0,capacity));
+                    // Let rear drive reach the asphalt peak before traction control takes up the excess.
+                    float control=surface==Drive10Surface.Asphalt&&row.Layout==AxleDrive.RWD
+                        ?Mathf.InverseLerp(forward.extremumSlip,1.3f*forward.extremumSlip,-hit.forwardSlip):1;
+                    motor=Mathf.Lerp(motor,Mathf.Min(motor,Mathf.Max(0,capacity)),control);
                 }
                 float demand=brake*row.BrakeShare[axle]+(hand?row.Hand[axle]:0);
                 WheelDrive21(i,ref motor,ref demand);

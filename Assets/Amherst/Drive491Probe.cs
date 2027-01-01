@@ -252,6 +252,7 @@ namespace Amherst
         }
 
         IEnumerator RearGrip125(){
+            float cleanTorque=0;
             for(int run=0;run<2;run++){
                 yield return Start491(60);
                 float entry=Drive10Flat*3.6f,rolling=tune18.GripY[1];
@@ -259,34 +260,49 @@ namespace Amherst
                 const int approach=40;
                 for(int i=0;i<approach;i++)Motor(Step,.25f,1,false);
                 float gas=run==0?.25f:1;
-                int samples=0,spinning=0,at=-1;
+                int samples=0,spinning=0,at=-1,exitGear=0,settled=0;
                 bool valid=Drive10Flat>3&&tires[0].steerAngle>0;
-                float worst=float.PositiveInfinity;
+                float worst=float.NegativeInfinity,totalTorque=0;
                 var right=tires[2];var left=tires[3];
-                (float torque,float slip,float peak) rearRight=default,rearLeft=default;
+                (float torque,float slip,float peak,float load) rearRight=default,rearLeft=default;
                 for(int i=0;i<PowerRelease491-approach;i++){
                     // Pair the torque that produced the hit with the curve it selects.
                     float lm=left.motorTorque,rm=right.motorTorque;
                     bool ld=left.GetGroundHit(out var lh),rd=right.GetGroundHit(out var rh);
-                    bool ls=-lh.forwardSlip>left.forwardFriction.extremumSlip;
-                    bool rs=-rh.forwardSlip>right.forwardFriction.extremumSlip;
+                    bool steady=i>0&&Mathf.Approximately(throttle,gas);
+                    int drivenGear=gear;
                     Motor(Step,gas,1,false);
                     if(!ld||!rd||lm+rm<=0)continue;
                     float lp=left.sidewaysFriction.extremumValue,rp=right.sidewaysFriction.extremumValue;
-                    valid&=ls&&lm>0?lp<rolling:Mathf.Approximately(lp,rolling);
-                    valid&=rs&&rm>0?rp<rolling:Mathf.Approximately(rp,rolling);
+                    // A locked tire can also pass the slip peak. Only a faster tread counts as spin.
+                    float ls=drive10Wheels[3].omega*left.radius-drive10Wheels[3].vx;
+                    float rs=drive10Wheels[2].omega*right.radius-drive10Wheels[2].vx;
+                    bool spunLeft=lm>0&&ls>0&&Mathf.Abs(lh.forwardSlip)>left.forwardFriction.extremumSlip;
+                    bool spunRight=rm>0&&rs>0&&Mathf.Abs(rh.forwardSlip)>right.forwardFriction.extremumSlip;
+                    if(run==0)valid&=Mathf.Approximately(lp,rolling)&&Mathf.Approximately(rp,rolling);
+                    if(spunLeft)valid&=lp<rolling;
+                    if(spunRight)valid&=rp<rolling;
+                    if(spunLeft||spunRight)spinning++;
                     samples++;
-                    if((ls&&lm>0)||(rs&&rm>0))spinning++;
-                    float slip=Mathf.Min(lh.forwardSlip,rh.forwardSlip);
-                    if(slip>=worst)continue;
-                    worst=slip;at=i;
-                    rearLeft=(lm,lh.forwardSlip,lp);rearRight=(rm,rh.forwardSlip,rp);
+                    // Compare torque only once both runs have reached the requested throttle.
+                    if(!steady)continue;
+                    settled++;totalTorque+=lm+rm;
+                    float slip=Mathf.Max(ls,rs);
+                    if(slip<=worst)continue;
+                    worst=slip;at=i;exitGear=drivenGear;
+                    rearLeft=(lm,lh.forwardSlip,lp,lh.force);rearRight=(rm,rh.forwardSlip,rp,rh.force);
                 }
-                Check491(valid&&motoring&&Drive10Sane&&samples>(PowerRelease491-approach)/2&&(run==0?spinning==0:spinning>0),
+                float mean=totalTorque/Mathf.Max(1,settled);
+                if(run==0)cleanTorque=mean;
+                Motor(Step,0,1,false);
+                valid&=Mathf.Approximately(left.sidewaysFriction.extremumValue,rolling)&&
+                    Mathf.Approximately(right.sidewaysFriction.extremumValue,rolling);
+                Check491(valid&&motoring&&Drive10Sane&&samples>(PowerRelease491-approach)/2&&
+                    (run==0?spinning==0:spinning>0&&cleanTorque>0&&mean>2*cleanTorque),
                     $"coupe {HandlingProfile} {(run==0?"clean bend":"spinning exit")} entry={entry:F2}km/h gas={gas:F2} "+
-                    $"spinSteps={spinning}/{samples} exitStep={at} motorNm/forwardSlip/lateralPeak "+
-                    $"rearLeft={rearLeft.torque:F1}/{rearLeft.slip:F4}/{rearLeft.peak:F4} "+
-                    $"rearRight={rearRight.torque:F1}/{rearRight.slip:F4}/{rearRight.peak:F4}");
+                    $"spinSteps={spinning}/{samples} meanRearNm={mean:F1} exitStep={at} gear={exitGear} treadExcess={worst:F2}m/s "+
+                    $"motorNm/forwardSlip/lateralPeak/loadN rearLeft={rearLeft.torque:F1}/{rearLeft.slip:F4}/{rearLeft.peak:F4}/{rearLeft.load:F0} "+
+                    $"rearRight={rearRight.torque:F1}/{rearRight.slip:F4}/{rearRight.peak:F4}/{rearRight.load:F0}");
             }
         }
 
