@@ -196,6 +196,7 @@ namespace Amherst
                     if(action is 10 or 11&&lip.forward!=default&&(lip.edge-g.at).sqrMagnitude<36)
                         game.Edge308(rig,clip,t,lip.edge,lip.forward,action==11,lip.edge.y-lip.height,
                             lip.hands,false,lip.depth,lip.landing,dt,true,player.Support(pose),lip.palm);
+                    else if(action==9)game.ReleaseAir536(rig,dt,true);
                     else s.soles.Clear();
                 }else{
                     bool follow=!Empty&&g.elapsed52<0&&action is >=0 and <=8;

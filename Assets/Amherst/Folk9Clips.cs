@@ -405,12 +405,14 @@ namespace Amherst
         internal Quaternion takeoff450,landing450;
         internal float progress450,roll450,pitch450;
         internal float liftPhase489;
+        internal const float StairSwing536=.16f;
 #if AMHERST_TESTS
         internal Vector3 target489;
 #endif
         internal bool brace443;
         internal bool sampled321;
         internal Vector3 pole321,liftLine496;
+        internal Vector3 liftRate536;
         internal float liftTime496;
         Quaternion rollDelta496;
         float rollTime496;
@@ -439,6 +441,7 @@ namespace Amherst
             var point=onToe?toe:ankle;
             rawNow328=ankle;rawTurnNow328=sample;
             if(!locked){
+                liftLine496=liftRate536=default;
                 if(flight450){
                     carry=tread450-ankle;
                     carry.y=level-sole;
@@ -479,18 +482,22 @@ namespace Amherst
             if(swing308<=0)return ankle;
             liftTime496+=dt;
             swing308=Mathf.Max(0,swing308-dt/Mathf.Lerp(.12f,.24f,slip328.magnitude/.3f));
+            if(flight450)return ankle;
             float w=Mathf.SmoothStep(0,1,swing308);
+            // The clip already rolls the ankle. Release only the offset from the pin.
             rotation=Quaternion.Slerp(Quaternion.identity,turn328,w)*rotation;
             return ankle+SwingOffset443(hips,w,stage);
         }
-        // Let the toe finish rolling when a sprint leaves the ground.
-        internal Quaternion RollOff496(Quaternion rotation){
-            if(!heel&&rollTime496>0&&liftTime496<.075f){
-                float t=1-liftTime496/.075f;
-                var roll=Quaternion.SlerpUnclamped(Quaternion.identity,rollDelta496,liftTime496/rollTime496);
-                return Quaternion.Slerp(rotation,roll*facing308,t*t*t);
-            }
-            return rotation;
+        // The stair arc replaces the clip. Start it at the toe's last rolling speed.
+        internal Quaternion StairRoll536(Quaternion land){
+            float t=progress450;
+            var rotation=Quaternion.Slerp(takeoff450,land,Mathf.SmoothStep(0,1,t));
+            if(heel||rollTime496<=0||t>=.5f)return rotation;
+            float tail=1-2*t;
+            // A held network sample must hold the toe as well.
+            float seconds=StairSwing536*t*tail*tail;
+            var delta=Quaternion.RotateTowards(Quaternion.identity,rollDelta496,540*rollTime496);
+            return Quaternion.SlerpUnclamped(Quaternion.identity,delta,seconds/rollTime496)*rotation;
         }
         internal void Solved308(Vector3 ankle,Vector3 toe,Quaternion rotation,float dt){
             if(!locked)return;
@@ -535,7 +542,7 @@ namespace Amherst
             error443=rate443=shelfFlex443=entryRate443=0;
             flight450=down478=false;roll450=pitch450=0;
             brace443=false;
-            liftTime496=rollTime496=0;liftLine496=default;
+            liftTime496=rollTime496=0;liftLine496=liftRate536=default;
         }
         // The clip twists a planted shoe round its ankle, which sweeps the toe over the ground: hold it still.
         // Call before Solve, and give Solve the turned toe.

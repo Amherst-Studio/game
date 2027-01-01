@@ -104,7 +104,7 @@ namespace Amherst
             if(m10State!=was||m10State==M10.Air&&m10Time<=dt&&m10Vy>1){
                 m10Leapt=m10State==M10.Air&&m10Vy>1;
                 leap308=m10Leapt&&m10Vel.sqrMagnitude>4;
-                if(m10State is not (M10.Mantle or M10.Vault))anim124Floor.Clear();
+                if(m10State is not (M10.Air or M10.Mantle or M10.Vault))anim124Floor.Clear();
                 anim124LookTime=0;
                 folk9Turning=false;folk9TurnWait=anim124TurnRate=0;
             }
@@ -123,7 +123,8 @@ namespace Amherst
                 Edge308(rig,clip,t,m10Edge,Hit132World(m10Dir),!vault,
                     m10FromY,arms29Held==0&&!(vault&&m10NoHands),true,m10Depth,m10ToY,dt,down:player308.Support(folk9Me),
                     palm:vault&&m10HasPalm?m10Palm:(Vector3?)null);
-            }else if(m10State is M10.Lower or M10.Hang)
+            }else if(m10State==M10.Air)ReleaseAir536(rig,dt,false);
+            else if(m10State is M10.Lower or M10.Hang)
                 Move10Hung(rig,walker.position,walker.forward,walker.right,Vector3.up,.94f*body.ratio,m10State==M10.Hang?1:t);
             return true;
         }
