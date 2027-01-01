@@ -242,11 +242,6 @@ namespace Amherst {
                 starts[8]=n;
             }
         }
-        // How many crowns were drawn last, by either way (AuditForest).
-        int Forest21Drawn(){
-            if(Burst21.On)return forest21Count>0&&forest21Starts.IsCreated?forest21Starts[8]:0;
-            int n=0;foreach(var list in canopyDraw)n+=list.Count;return n;
-        }
 
         void Trees21Release(){
             grove21Job.Complete();forest21Job.Complete();grove21Out=forest21Out=false;grove21Stale=true;

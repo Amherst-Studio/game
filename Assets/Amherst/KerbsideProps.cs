@@ -46,7 +46,6 @@ namespace Amherst
             public readonly List<Placed> placed=new List<Placed>(64);
             public bool floors;          // built knowing where the porch floors and steps are
             public byte[] solid;          // baked geometry between .35 and 2.2 m above ground, half metre grid
-            public float urbanRoad,otherRoad;
             public bool done;
         }
         const int Grid=300;
@@ -63,17 +62,10 @@ namespace Amherst
         public readonly int[] totals=new int[(int)Kind.Count];
         public readonly int[] rejected=new int[4];
         public int built,maxPerCell,instances;
-        public double worstSlice,worstStep;
-        // Totals per build stage (read back, landmark raster, context, streets, yards) for the probe.
-        public readonly double[] stageTime=new double[5],stageWorst=new double[5];
-        public long triangles,busySlices;
-        public int slow,slowWithCollect;
-        int stage;
         Texture2D atlas;
         IEnumerator<bool> job;
         Vector3[] points=new Vector3[1024];
         int[] order=Array.Empty<int>();
-        public int scanned,unscanned;
         Vector2Int jobKey;
         readonly Stopwatch watch=new Stopwatch();
         bool announced;
@@ -314,21 +306,13 @@ namespace Amherst
                 job=Build(jobKey);
             }
             watch.Restart();
-            int collections=GC.CollectionCount(0);
             while(job!=null){
-                double before=watch.Elapsed.TotalMilliseconds;
                 bool more=job.MoveNext();
                 double now=watch.Elapsed.TotalMilliseconds;
-                worstStep=Math.Max(worstStep,now-before);
-                stageTime[stage]+=now-before;stageWorst[stage]=Math.Max(stageWorst[stage],now-before);
                 if(!more){job.Dispose();job=null;break;}
                 // 2.5 ms only while a new cell within sight of the player is still bare.
                 if(job.Current||now>(urgent13&&!game.Flight275High&&Gap13(jobKey,player)<170?2.5:.75))break;
             }
-            busySlices++;
-            double spent=watch.Elapsed.TotalMilliseconds;
-            worstSlice=Math.Max(worstSlice,spent);
-            if(spent>2){slow++;if(GC.CollectionCount(0)!=collections)slowWithCollect++;}
         }
         void Announce(){
             var line=new System.Text.StringBuilder("AMHERST kerbside ready: types ").Append((int)Kind.Count)
@@ -349,7 +333,6 @@ namespace Amherst
         Vector2Int key;
 
         IEnumerator<bool> Build(Vector2Int k){
-            stage=0;
             // A cell first built without its porch floors is built again once they load, which happens
             // farther off than its props are drawn.
             spare13=null;
@@ -400,11 +383,9 @@ namespace Amherst
                         }
                     }
                 }
-                if(count==0)unscanned++;
-                else{
+                if(count!=0){
                     if(!town.Resident(k))yield break;
                     record.solid=new byte[Grid*Grid];
-                    stage=1;triangles+=count/3;
                     var from=WorldData.Origin(k);
                     if(worker){
                         faces21=Faces21(record.solid,from,points,indexed?order:null,count,n);
@@ -417,11 +398,9 @@ namespace Amherst
                         if(i%300==0)yield return false;
                         Face(record.solid,from,points[ia],points[ib],points[ic]);
                     }
-                    scanned++;
                 }
             }
             // ---- context
-            stage=2;
             key=k;cell=record;origin=WorldData.Origin(k);
             Gather(k);
             yield return false;
@@ -440,7 +419,6 @@ namespace Amherst
             var tile=town.Tile(origin+Vector2.one*72);
             if(tile!=null){
                 if(BackLane.Tile(origin))BackLaneFurniture();
-                stage=3;
                 if(fixtures.TryGetValue(k,out var mappedFixtures)){
                     foreach(var fixture in mappedFixtures){
                         PlaceFixture(fixture);
@@ -465,7 +443,6 @@ namespace Amherst
                     while(urbanWalk.MoveNext())yield return false;
                 }
                 // Yards: one pass over the buildings whose centre is in this cell.
-                stage=4;
                 record.floors=town.FabricFloorsReady(k);
                 var houses=town.Houses(k);
                 if(houses!=null)for(int i=0;i<houses.Count;i++){
@@ -732,12 +709,6 @@ namespace Amherst
                 var along=ab/length;
                 float wa=road.widths!=null?road.widths[i-1]*.5f:WorldData.HalfWidths[road.type];
                 float wb=road.widths!=null?road.widths[i]*.5f:wa;
-                // Road length per zone, for the density report.
-                for(float s=1;s<length;s+=2){
-                    var p=a+along*s;
-                    if(WorldData.Cell(p)!=key)continue;
-                    if(Urban(p))cell.urbanRoad+=2;else cell.otherRoad+=2;
-                }
                 for(int k=Mathf.CeilToInt(arc/Step);k*Step<arc+length;k++){
                     float s=k*Step-arc;
                     var p=a+along*s;
