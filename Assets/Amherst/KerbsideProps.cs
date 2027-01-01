@@ -170,35 +170,21 @@ namespace Amherst
             field.material=material;
             for(int i=0;i<(int)Kind.Count;i++){
                 var kind=(Kind)i;
-                bool authored=Props32Town.Furniture(kind,out var bounds);
-                Mesh near=null,far=null;
-                bool madeNear=false,madeFar=false;
-                string name="Props29/"+kind+"/"+kind;
-                var model=Valley.Headless?null:Resources.Load<GameObject>(name);
-                if(model){
-                    foreach(var part in model.GetComponentsInChildren<MeshFilter>(true)){
-                        if(part.name.EndsWith("_LOD0"))near=part.sharedMesh;
-                        else if(part.name.EndsWith("_LOD1"))far=part.sharedMesh;
-                    }
-                }
-                var own=model?Resources.Load<Material>(name):null;
-                if(authored){
-                    if(!Valley.Headless&&(!near||!far||!own))UnityEngine.Debug.LogError("Incomplete town prop "+name);
-                    // Draw the imported meshes themselves. A copy of one that scripts cannot read has bounds and
-                    // counts but nothing to draw: benches, bins and firewood were invisible that way.
-                    if(!near||!far||!own){
-                        near=new Mesh{bounds=bounds};far=new Mesh{bounds=bounds};
-                        madeNear=madeFar=true;
-                    }
-                }else{
-                    if(!near){near=KerbsideKit.Build(kind,false);madeNear=true;}
-                    if(!far){far=KerbsideKit.Build(kind,true);madeFar=true;}
-                }
-                var box=authored?bounds:near.bounds;
+                Mesh near,far;
+                Material own=null;
+                bool generated=kind==Kind.Pumpkins||Valley.Headless;
+                if(kind==Kind.Pumpkins){
+                    near=KerbsideKit.Pumpkins(false);
+                    far=KerbsideKit.Pumpkins(true);
+                }else if(Valley.Headless){
+                    near=new Mesh{bounds=KerbsideKit.HostBounds(kind)};
+                    far=near;
+                }else own=KerbsideKit.Import(kind,out near,out far);
+                var box=Props32Town.Furniture(kind,out var bounds)?bounds:near.bounds;
                 half[i]=new Vector2(Mathf.Max(box.max.x,-box.min.x),Mathf.Max(box.max.z,-box.min.z));
-                int type=field.Register(near,far,KerbsideKit.Info[i].reach,madeNear,madeFar);
+                int type=field.Register(near,far,KerbsideKit.Info[i].reach,generated,generated&&near!=far);
                 if(own)field.Own(type,own);
-                if(kind==Kind.Planter&&own&&!madeNear&&!madeFar)field.NearDetail(type,PlanterFlowers);
+                if(kind==Kind.Planter&&own)field.NearDetail(type,PlanterFlowers);
             }
         }
         // The imported trough already has a tall centre plant. Fill its two low ends without
