@@ -33,7 +33,9 @@ namespace Amherst
         Vector2Int ridgeCell;
         Task<Bounds> pendingRidge;
         void InitHorizon(Texture2D distant){
-            InitForest();
+            // Nearby tree placement still needs the woodland atlas on a headless host.
+            InitForest(distant!=null);
+            if(distant==null&&Valley.Headless)return;
             InitApproachPaint();
             land=distant;
             if(land.width!=8192||land.height!=8192)throw new System.IO.InvalidDataException("Incomplete town background");
@@ -109,7 +111,7 @@ namespace Amherst
         Vector2Int intro32PublishedCell;
         Task<Bounds> StartHorizon(Vector2Int cell)=>Task.Run(()=>Mountains(cell));
         void UpdateHorizon(Vector2Int cell,bool move,bool jump,bool covered){
-            if(!move&&pendingRidge==null)return;
+            if(ridge==null||(!move&&pendingRidge==null))return;
             // Place immediately follows a covered load. Its horizon is already on the GPU.
             if(jump&&pendingRidge==null&&ridgePublished31&&ridgeCell==cell)return;
             if(pendingRidge!=null&&ridgeCell!=cell){
