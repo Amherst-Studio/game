@@ -55,6 +55,7 @@ namespace Amherst
 
         void Awake(){
             if(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)return;
+            Sun.TownLight();
             for(int i=0;i<stops.Length;i++)skies[i]=Resources.Load<Cubemap>("TownLight/Skies/"+stops[i].name);
             grey=Resources.Load<Cubemap>("TownLight/Skies/Overcast");
             int side=grey.width;

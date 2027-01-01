@@ -7,7 +7,10 @@ using Object=UnityEngine.Object;
 namespace Amherst {
     // Traffic car pictures.
     public sealed partial class Neighborhood {
-        public struct Car10Pose { public Matrix4x4 objectToWorld,prevObjectToWorld; }
+        public struct Car10Pose {
+            public Matrix4x4 objectToWorld,prevObjectToWorld;
+            public uint renderingLayerMask; // Unity reads this per instance, even in a mixed street/garage batch.
+        }
         // The picture harness puts its own cars on the road in place of the traffic.
         internal List<PassingCar> car10Feed;
         internal string Car10Stats=>FormattableString.Invariant(

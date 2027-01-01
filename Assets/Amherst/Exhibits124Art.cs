@@ -86,8 +86,8 @@ namespace Amherst
             internal bool Sit215Ready=>root&&root.gameObject.activeInHierarchy;
             MeshFilter[] meshes;
             Material finish;
-            Renderer[] near,far;
-            int built;
+            QuestLod84 lod;
+            int nHigh,nLow;
             ResourceRequest model,atlas;
             readonly ResourceRequest[] clips=new ResourceRequest[3];
             readonly Voice76.Line76[] sounds=new Voice76.Line76[3];
@@ -110,9 +110,9 @@ namespace Amherst
             // Build at most four moving parts per frame. Neither input nor settlement waits for art.
             bool Prepare(){
                 if(root&&meshes==null)return true;
-                if(!root&&built>0){
+                if(!root&&nHigh+nLow>0){
                     // A scene unload also releases the pooled hierarchy.
-                    built=nHigh=nLow=0;pivots.Clear();model=null;
+                    nHigh=nLow=0;pivots.Clear();model=null;
                 }
                 if(model==null){
                     model=Resources.LoadAsync<GameObject>(Folder+File);
@@ -128,32 +128,14 @@ namespace Amherst
                     finish=Valley.NewMaterial("Lit");
                     finish.SetTexture("_BaseMap",(Texture2D)atlas.asset);
                     finish.SetFloat("_Smoothness",.29f);
-                    near=new Renderer[meshes.Length/2];far=new Renderer[near.Length];
+                    lod=new QuestLod84(root,pivots,meshes.Length);
                     for(int i=0;i<3;i++)sounds[i]=new Voice76.Line76{voice=820,group=names[i],near=3,gain=.56f};
                     return false;
                 }
-                for(int i=0;i<8&&built<meshes.Length;i++,built++){
-                    var filter=meshes[built];string label=filter.name;
-                    bool high=label.EndsWith("Near",System.StringComparison.Ordinal);
-                    string key=label.Substring(0,label.Length-(high?4:3));
-                    if(!pivots.TryGetValue(key,out var pivot)){
-                        pivot=new GameObject(key).transform;
-                        pivot.SetParent(root,false);pivots.Add(key,pivot);
-                    }
-                    var go=new GameObject(label);
-                    go.transform.SetParent(pivot,false);
-                    go.AddComponent<MeshFilter>().sharedMesh=filter.sharedMesh;
-                    var renderer=go.AddComponent<MeshRenderer>();
-                    renderer.sharedMaterial=finish;
-                    if(high)near[nHigh++]=renderer;else far[nLow++]=renderer;
-                }
-                if(built<meshes.Length)return false;
-                var group=root.gameObject.AddComponent<LODGroup>();
-                group.SetLODs(new[]{new LOD(.21f,near),new LOD(.013f,far)});
-                group.localReferencePoint=new Vector3(0,1,0);group.size=9;
+                if(!lod.Build(meshes,finish,8,ref nHigh,ref nLow))return false;
+                lod.Finish(.21f,.013f,1,9);
                 meshes=null;return true;
             }
-            int nHigh,nLow;
             protected virtual int Cue=>-1;
             void Listen(WorldData data){
                 if(heard!=host.events16Say&&host.events16SayLeft>0){
@@ -180,13 +162,7 @@ namespace Amherst
                 Listen(data);
             }
             void ResetArt(){
-                if(root){
-                    root.gameObject.SetActive(false);
-                    foreach(var p in pivots.Values){
-                        p.SetLocalPositionAndRotation(Vector3.zero,Straight);
-                        p.localScale=Vector3.one;p.gameObject.SetActive(true);
-                    }
-                }
+                if(root)ResetQuestParts84(root,pivots);
                 last=-1;heard=null;
                 Voice76.Hush76(124490);Voice76.Hush76(124491);
             }

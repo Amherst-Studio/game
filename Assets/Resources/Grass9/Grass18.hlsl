@@ -2,7 +2,7 @@
 #pragma target 4.5
 #ifndef GRASS18_INCLUDED
 #define GRASS18_INCLUDED
-// Grass blades of Grass18.cs: Grass9.hlsl's shapes and colours, with each tuft's place read from the patch's buffer.
+// Grass blades of Grass18.cs: the original blade shapes and colours, with each tuft's place read from the patch's buffer.
 // A blade is so small that its colour is worked out at its three to five points and not again in every pixel.
 // Mesh: POSITION the blade's centre line, uv0 (kind, height 0..1), uv1 the root (x,z), uv2 half the width (x,z),
 // colour (random, close blade, dryness, unused). kind: 0 mown, 1 verge, 2 field, 3 woods, 4 broad leaf.

@@ -254,7 +254,7 @@ namespace Amherst {
             }
             var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name=name,indexFormat=n>65535?IndexFormat.UInt32:IndexFormat.UInt16};
             mesh.vertices=pos;mesh.normals=nrm;mesh.uv=uv;mesh.colors=col;mesh.triangles=idx;
-            mesh.RecalculateBounds();mesh.RecalculateTangents();
+            mesh.RecalculateTangents();
             return mesh;
         }
 

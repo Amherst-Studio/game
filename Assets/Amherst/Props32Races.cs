@@ -109,7 +109,7 @@ namespace Amherst
             {
                 if (!lantern)
                 {
-                    lantern = new GameObject("Rail lantern").AddComponent<Light>();
+                    lantern = new GameObject("Rail lantern").AddComponent<Light>().TownLight();
                     lantern.type = LightType.Point;
                     lantern.color = new Color(1, .58f, .23f);
                     lantern.intensity = 2.3f;

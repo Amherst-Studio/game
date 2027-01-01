@@ -36,13 +36,13 @@ namespace Amherst
             }
             const int n=128;
             mask=new Texture2D(n,n,TextureFormat.RGBA32,true,true){name=ink.name,wrapMode=TextureWrapMode.Clamp};
-            var pixels=new Color32[n*n];
+            var pixels=mask.GetPixelData<Color32>(0);
             for(int j=0;j<n;j++)for(int i=0;i<n;i++){
                 float x=(i+.5f)*2/n-1,v=(j+.5f)/n;
                 float a=Coverage(shape,x,v);
                 pixels[j*n+i]=new Color(1,1,1,Mathf.Clamp01(a));
             }
-            mask.SetPixels32(pixels);mask.Apply(true,true);
+            mask.Apply(true,true);
             material.SetTexture("_BaseMap",mask);
         }
         static float Coverage(Shape shape,float x,float v){
@@ -134,10 +134,10 @@ namespace Amherst
         sealed class Slot{
             public MeshRenderer view;public MeshFilter form;
             public Mesh mesh;public Material first,second,hasFirst,hasSecond;
-            public readonly Material[] one=new Material[1],two=new Material[2];
             public Matrix4x4 pose;
         }
         readonly List<Slot> slots=new List<Slot>();
+        readonly List<Material> materials=new(2);
         int used;
 
         // It goes with its owner; without one the caller destroys its gameObject.
@@ -189,9 +189,9 @@ namespace Amherst
                 if(slot.form.sharedMesh!=slot.mesh)slot.form.sharedMesh=slot.mesh;
                 if(slot.hasFirst!=slot.first||slot.hasSecond!=slot.second){
                     slot.hasFirst=slot.first;slot.hasSecond=slot.second;
-                    var set=slot.second?slot.two:slot.one;
-                    set[0]=slot.first;if(slot.second)set[1]=slot.second;
-                    slot.view.sharedMaterials=set;
+                    materials.Add(slot.first);if(slot.second)materials.Add(slot.second);
+                    slot.view.SetSharedMaterials(materials);
+                    materials.Clear();
                 }
                 if(!slot.view.enabled)slot.view.enabled=true;
             }

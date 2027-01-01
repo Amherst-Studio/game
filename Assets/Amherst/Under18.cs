@@ -1,4 +1,6 @@
+#if UNITY_EDITOR
 using System.Collections.Generic;
+#endif
 using UnityEngine;
 
 // Ferns, nettles and clover between the grass and the trees.
@@ -15,47 +17,35 @@ namespace Amherst {
         // Height of each model file in metres, in case an importer setting ever changes its size.
         static readonly float[] under18Tall={.426f,.805f,.089f};
         static readonly int[] under18Caps={44,24,64,4,4,4,16,8,4};     // the most in a patch of 8 m
-        bool under18Ready,under18Failed;
-        Material under18Material;
+        bool under18Ready;
         Plants18 under18;
         readonly float[] under18Unit=new float[Under18Kinds];
 
-        bool Under18Init(){
+        void Under18Init(){
             under18Ready=true;
             var template=Resources.Load<Material>("Yard/Under18");
             string missing=template==null||!template.shader||!template.shader.isSupported||!SystemInfo.supportsComputeShaders?" Under18.mat or shader/compute support":"";
+            var set=PlantDetailMeshes.Load();
+            if(!set)missing+=" Grass9/DetailMeshes";
             var meshes=new Mesh[Under18Kinds*2];
             for(int kind=0;kind<under18Names.Length;kind++)for(int far=0;far<2;far++){
                 string name="Under18"+under18Names[kind]+(far>0?"Far":"Near");
                 var found=Resources.LoadAll<Mesh>("Yard/"+name);
                 if(found.Length==0)missing+=" "+name;else meshes[kind*2+far]=found[0];
             }
-            if(missing!=""){under18Failed=true;Debug.LogError("AMHERST under18 unavailable. Missing:"+missing);return false;}
-            under18Material=new Material(template);
+            if(missing!=""){Debug.LogError("AMHERST under18 unavailable. Missing:"+missing);return;}
             // Reuse the low fern and both woody silhouettes for the forest interior.
-            under18=new Plants18(this,"under18",under18Material,new[]{39f,30f,30f,38f,22f,52f,98f,98f,94f},under18Caps,8,14,.5f,.2,Under18Place);
-            for(int id=Sapling40*2;id<Woods156Fern*2;id++)meshes[id]=WoodMesh40(id/2,id%2);
+            System.Array.Copy(set.wood,0,meshes,Sapling40*2,set.wood.Length);
             meshes[Woods156Fern*2]=meshes[Woods156Fern*2+1]=meshes[Under18Fern*2+1];
             System.Array.Copy(meshes,Sapling40*2,meshes,Woods156Sapling*2,4);
-            for(int id=0;id<meshes.Length;id++){under18.meshes[id]=meshes[id];under18.weight[id]=(int)(meshes[id].GetIndexCount(0)/3);}
+            var weight=new int[meshes.Length];
+            for(int id=0;id<meshes.Length;id++)weight[id]=(int)(meshes[id].GetIndexCount(0)/3);
+            under18=new Plants18(this,"under18",template,meshes,weight,new[]{39f,30f,30f,38f,22f,52f,98f,98f,94f},under18Caps,8,14,.5f,.2,Under18Place);
             for(int kind=0;kind<under18Names.Length;kind++)under18Unit[kind]=under18Tall[kind]/Mathf.Max(.001f,meshes[kind*2].bounds.size.y);
             Debug.Log("AMHERST under18 ready");
-            return true;
-        }
-        // Only the generated meshes belong to us.
-        void Under18Release(){
-            if(under18!=null)for(int i=Sapling40*2;i<Woods156Fern*2;i++)Destroy(under18.meshes[i]);
-            under18?.Release();
-            if(under18Material)Destroy(under18Material);
-            under18=null;under18Failed=true;
-        }
-        void Under18Draw(Camera cam){
-            if(!under18Ready)Under18Init();
-            if(under18Failed)return;
-            Grass9Globals();
-            under18.Draw(cam);
         }
 
+#if UNITY_EDITOR
         // Two silhouettes per kind. The patch keeps its choice at every distance.
         static Mesh WoodMesh40(int kind,int variant){
             var points=new List<Vector3>();
@@ -120,9 +110,10 @@ namespace Amherst {
             }
             var mesh=new Mesh{name="Underwood "+kind+"-"+variant};
             mesh.SetVertices(points);mesh.SetUVs(0,uv);mesh.SetTriangles(faces,0);
-            mesh.RecalculateNormals();mesh.UploadMeshData(true);
+            mesh.RecalculateNormals();
             return mesh;
         }
+#endif
 
         void WoodPlace40(Vector2Int cell,Block block,Vector2 lo,bool wild){
             float pick=Valley.Hash01(lo.x,lo.y,403);
@@ -240,15 +231,9 @@ namespace Amherst {
         }
         // One 4 m square: every half metre a plant may stand, where its kind grows in a group.
         void Under18Place(Vector2Int key,Vector2Int cell){
-            var block=active[cell];
+            var (block,lo,centre,gap,outward,wild)=PlantSquare18(key,cell);
             var tile=block.tile;
-            var lo=(Vector2)key*4;var centre=lo+Vector2.one*2;
-            GatherSolid(cell,lo,lo+Vector2.one*4);
-            GatherTrunks(centre);
-            var nearest=Data.Nearest(tile,centre);
-            bool road=nearest.distance-nearest.width<9,wild=Grass9Around(cell,centre),lake=Data.lakes.Nearby(cell);
-            float gap=nearest.distance-nearest.width;
-            var outward=(centre-nearest.point).normalized;
+            bool road=gap<9,lake=Data.lakes.Nearby(cell);
             bool interior=gap>13&&Under18Woods(tile,centre)&&!WoodEdge40(tile,centre)&&!Woods156Clearing(centre);
             if(under18.lush)WoodPlace40(cell,block,lo,wild);
             if(interior){

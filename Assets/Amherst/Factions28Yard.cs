@@ -368,7 +368,7 @@ namespace Amherst
             for(int i=0;i<factions28Lights.Length;i++){
                 var go=new GameObject(i==0?"Yard barrel":"Yard string lights");
                 factions28Made.Add(go);
-                var light=factions28Lights[i]=go.AddComponent<Light>();
+                var light=factions28Lights[i]=go.AddComponent<Light>().TownLight();
                 light.enabled=false;light.type=LightType.Point;light.shadows=LightShadows.None;
                 light.range=i==0?6:14;
                 light.color=i==0?new Color(1,.44f,.14f):new Color(1,.82f,.56f);
@@ -401,7 +401,7 @@ namespace Amherst
                 for(int i=k;i<k+4;i++)v[i]+=new Vector3(0,.001f,.005f*side);
             }
             var quad=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name="Factions28 words",vertices=v,uv=uv,triangles=t};
-            quad.RecalculateNormals();quad.RecalculateBounds();
+            quad.RecalculateNormals();
             factions28Words=quad;factions28Ink=ink;
             factions28Made.Add(quad);factions28Made.Add(ink);
         }
@@ -594,7 +594,7 @@ namespace Amherst
             if(!on){if(factions28Lamp)factions28Lamp.enabled=false;return;}
             if(!factions28Lamp){
                 var go=new GameObject("Factions28 headlamp");
-                factions28Lamp=go.AddComponent<Light>();
+                factions28Lamp=go.AddComponent<Light>().TownLight();
                 factions28Lamp.type=LightType.Spot;factions28Lamp.shadows=LightShadows.None;
                 factions28Lamp.spotAngle=64;factions28Lamp.innerSpotAngle=34;factions28Lamp.range=24;
                 factions28Lamp.color=new Color(1,.93f,.82f);factions28Lamp.intensity=LampLight(9000);

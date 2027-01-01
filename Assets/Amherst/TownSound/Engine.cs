@@ -5,21 +5,17 @@ namespace Amherst.TownSound
     // What an engine is made of. Angles are parts of one full cycle (two turns of the crank).
     public sealed class EngineKind
     {
-        public string Name;public float[] Fire;public int[] Pipe;       // when each cylinder fires, and into which exhaust
-        public float PipeLength=3.2f,Muffle=700,Echo=.45f,Body=120;     // metres; Hz at rest; reflection; Hz of the boom
-        public float Rasp=.25f,Intake=.2f,Clatter=.1f,Knock,Whistle;    // shares of noise, induction, valve gear, diesel knock, turbo
-        public float Uneven=.12f,Idle=-33,Full=-17,Rough=.012f;         // cylinder to cylinder; LUFS at 3 m standing and flat out
+        public string Name;public float[] Fire;public float Rough=.012f;
         static float[] Even(int n){var a=new float[n];for(int i=0;i<n;i++)a[i]=(float)i/n;return a;}
         public static readonly EngineKind
-            Four=new EngineKind{Name="four",Fire=Even(4),Pipe=new[]{0,0,0,0},PipeLength=3.4f,Muffle=620,Body=135,Idle=-36,Full=-19},
-            Hybrid=new EngineKind{Name="hybrid",Fire=Even(4),Pipe=new[]{0,0,0,0},PipeLength=3.4f,Muffle=420,Body=120,Idle=-42,Full=-23,Rasp=.15f},
-            Six=new EngineKind{Name="six",Fire=Even(6),Pipe=new[]{0,1,0,1,0,1},PipeLength=2.9f,Muffle=760,Body=115,Idle=-34,Full=-16.5f,Rasp=.3f,Uneven=.09f},
-            // Crossplane V8: an even beat, but each bank gets its pulses at 90, 180, 270 degrees. That is the burble.
-            Eight=new EngineKind{Name="eight",Fire=Even(8),Pipe=new[]{0,1,1,0,1,0,0,1},PipeLength=3.0f,Muffle=640,Body=95,Idle=-31,Full=-15,Rasp=.34f,Uneven=.16f,Echo=.5f},
-            Diesel=new EngineKind{Name="diesel",Fire=Even(6),Pipe=new[]{0,0,0,0,0,0},PipeLength=4.5f,Muffle=480,Body=82,Idle=-28,Full=-16,Rasp=.25f,Clatter=.2f,Knock=.5f,Whistle=.08f,Uneven=.1f,Rough=.006f},
+            Four=new EngineKind{Name="four",Fire=Even(4)},
+            Hybrid=new EngineKind{Name="hybrid",Fire=Even(4)},
+            Six=new EngineKind{Name="six",Fire=Even(6)},
+            Eight=new EngineKind{Name="eight",Fire=Even(8)},
+            Diesel=new EngineKind{Name="diesel",Fire=Even(6),Rough=.006f},
             // Parallel twin with a 270 degree crank: fires at 0 and 270, then waits 450.
-            Twin=new EngineKind{Name="twin",Fire=new[]{0f,.375f},Pipe=new[]{0,0},PipeLength=1.5f,Muffle=1100,Body=150,Idle=-29,Full=-16.5f,Rasp=.4f,Intake=.3f,Clatter=.16f,Uneven=.14f,Rough=.02f},
-            Single=new EngineKind{Name="single",Fire=new[]{0f},Pipe=new[]{0},PipeLength=1.0f,Muffle=1250,Body=210,Idle=-34,Full=-18,Rasp=.3f,Intake=.25f,Clatter=.22f,Uneven=.12f,Rough=.02f};
+            Twin=new EngineKind{Name="twin",Fire=new[]{0f,.375f},Rough=.02f},
+            Single=new EngineKind{Name="single",Fire=new[]{0f},Rough=.02f};
         static EngineKind Copy75(EngineKind src,string name){
             var k=(EngineKind)src.MemberwiseClone();k.Name=name;return k;
         }

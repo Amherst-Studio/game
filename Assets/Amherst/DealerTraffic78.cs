@@ -98,6 +98,8 @@ namespace Amherst
             item.used78=true;
             if(burned!=item.burnt78)Wreck31Char(item.views78,item.burnt78=burned);
             if(!item.root78.gameObject.activeSelf)item.root78.gameObject.SetActive(true);
+            bool aisle=BoltwoodAisle(pose.GetPosition());
+            foreach(var view in item.views78)view.AisleLight(aisle);
             item.root78.SetPositionAndRotation(pose.GetColumn(3),pose.rotation);
             for(int i=0;i<4;i++){
                 var at=model==0?sockets[i]:Original(i);

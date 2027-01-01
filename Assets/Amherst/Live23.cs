@@ -112,7 +112,7 @@ namespace Amherst
             bool fadingOut,loaned;int act;                             // 1 take part, 2 put back, 3 give back
             public float Fade=>fade;
             public float Along,Across,OffTime,StopTime;
-            int joinedMeet=-1,startWeather=-1;
+            int joinedMeet=-1;
             Task<Race23> made23;int madeFor;bool placeDue;
             public float Clock;                                        // of the player's race or timed run
             float stuckTime;

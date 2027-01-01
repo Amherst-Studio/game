@@ -229,7 +229,7 @@ namespace Amherst
             else if(f.lead<0&&f.state==FolkState.Walking&&!f.jogger&&!f.cine132Wait){
                 // Alone, people look at a window or across the street now and then.
                 float glance=Mathf.Sin(f.look2*.55f+f.id*1.7f);
-                yaw=Mathf.Sign(glance)*Mathf.SmoothStep(0,1,Mathf.InverseLerp(.72f,.95f,Mathf.Abs(glance)))*Mathf.Lerp(18,40,Valley.Hash01(f.id,62));weight=1;
+                yaw=Mathf.Sign(glance)*Move10Ease(.72f,.95f,Mathf.Abs(glance))*Mathf.Lerp(18,40,Valley.Hash01(f.id,62));weight=1;
             }
             Vector2 you=player-f.map;
             if(walking&&you.sqrMagnitude<5*5&&!waiting&&f.act!=Doing.Phone){
@@ -238,7 +238,7 @@ namespace Amherst
             }
             if(memory22!=null)try{TalkLook22(f,ref yaw,ref weight,dt);}catch(System.Exception e){TalkFault22(e);}
             if(Life21On){Life21Head(f,ref yaw,ref weight,dt);f.life21Yaw=weight>0?yaw:0;}
-            if(weight>0)rig.head.rotation=Quaternion.AngleAxis(yaw,Vector3.up)*rig.head.rotation;
+            if(weight>0)rig.head.Rotate(Vector3.up,yaw,Space.World);
         }
         static bool InView48(Vector3 at)=>!Valley.Headless&&(at-Valley.CamPos).sqrMagnitude<=1600&&Valley.Visible(at+Vector3.up*.9f,1.2f);
 
@@ -358,7 +358,7 @@ namespace Amherst
                 float under59=1-s.gait.Walking;
                 left59.Blend(rig.left,under59);right59.Blend(rig.right,under59);
             }
-            if(s.brake48>0)rig.spine.rotation=Quaternion.AngleAxis(-8*s.brake48,root.right)*rig.spine.rotation;
+            if(s.brake48>0)rig.spine.Rotate(root.right,-8*s.brake48,Space.World);
             if(!stride128)s.anim128Guest?.Reset();
             if(!grounded||seat||special!=null){s.soles.Clear();s.anim124Weight=default;}
             // Boarding blends the incoming pose before it plants the shoes.
@@ -400,7 +400,7 @@ namespace Amherst
                 return;
             }
             if(Has(f,StreetKit.Item.Umbrella))StreetPose(rig,rig.body,FolkLooks.FirstUmbrella,f.scale);
-            if(f.flinch>0)rig.spine.rotation=Quaternion.AngleAxis(-17*Mathf.Sin(f.flinch*Mathf.PI),rig.body.right)*rig.spine.rotation;
+            if(f.flinch>0)rig.spine.Rotate(rig.body.right,-17*Mathf.Sin(f.flinch*Mathf.PI),Space.World);
             FolkHead48(f,rig,dt);
         }
 
@@ -435,7 +435,7 @@ namespace Amherst
             float surface=folkWalks==null||folkWalks.Kind(p)==FolkWalks.None?baseHeight:data.Height(p)+folkWalks.Lift(p)+.004f;
             if(Mathf.Abs(surface-baseHeight)>.25f)surface=baseHeight;      // a porch or a floor above that walk
             float clear=Mathf.Min(heelClear,toeClear);
-            float stance=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.018f,.13f,clear));
+            float stance=1-Move10Ease(.018f,.13f,clear);
             on=new Folk9Step{ground=Mathf.Clamp(foot.Ground(surface,dt)-baseHeight,-.17f,.17f),near=stance,clear=clear,stands=foot.Planted};
             goal.y+=foot.lift;
             // Flat on the ground while the clip has it down.

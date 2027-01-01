@@ -13,7 +13,6 @@ namespace Amherst.TownSound
         public float Hour=12,Wind=2.5f,Gust=.5f,Rain,Wet;public int Day;
         public float Fallen=.35f;                                   // share of the leaves that are down: .1 early October, .9 mid November
         public string District="Residential";public float Canopy=-1; // Canopy 0..1 from the game's ground, -1 if unknown
-        public int People;public float Talk=1;                      // people within 40 m; 0..1 how many of them speak
         public Ear Ear;public string Room;public string Space;      // Room: cafe, shop, hall, home. Space: a name from reverb.json to force it
         public float WallLeft=99,WallRight=99;                      // metres to the walls beside the listener, for the slap of a street
         // the player's own vehicle; Kind null on foot
@@ -45,7 +44,7 @@ namespace Amherst.TownSound
         readonly Spot[] spots;readonly float[] spotClock;
         struct Pending{public int sound;public float wait,x,y,h,gain,rate;public bool own,scene;}
         readonly Pending[] pending=new Pending[MaxPending];int waiting;
-        struct Held{public int key,sound;public float x,y,h,gain,score,rate,block,blockAsked;public bool own,once,scene;}
+        struct Held{public int key,sound;public float x,y,h,gain,score,rate,block,blockAsked;public bool own,scene;}
         readonly Held[] held=new Held[Mixer.Slots];                   // what each slot plays
         struct Candidate{public int key,sound;public float x,y,h,gain,score,rate;public bool own;}
         readonly Candidate[] list=new Candidate[512];int count;
@@ -286,11 +285,6 @@ namespace Amherst.TownSound
             float dusk=Dsp.Hours(hour,18.3f,25.5f)*(1-.6f*Dsp.Smooth(hour<6?hour+24:hour,22,26));
             Set(2,-38,L(Layer.Insects)*dusk,-12*w.Rain-6*Dsp.Smooth(now,4,9)-2*lullNow,dt,2);
         }
-        // Lectures end shortly before the hour and begin shortly after: the paths fill for a quarter of an hour.
-        public static float Class(float hour){
-            float m=(hour-MathF.Floor(hour))*60;float change=m>45?Dsp.Smooth(m,46,52):1-Dsp.Smooth(m,6,13);
-            return -30+30*Dsp.Sat(Dsp.Hours(hour,8,18.5f)*(.45f+.55f*change)+.18f*Dsp.Hours(hour,18.5f,23));
-        }
         void Set(int i,float level,float share,float more,float dt,float seconds){
             float to=share<.004f||level<-85?-90:level+more-duck*.8f+20*MathF.Log10(share);
             if(snap)bedGain[i]=to;
@@ -432,7 +426,7 @@ namespace Amherst.TownSound
             // tick and tock are the even and the odd variants
             int free=Slot(0);if(free<0)return;
             var s=bank.Sounds[tick];int v=(int)(r.Unit()*3)%3*2+tickSide;tickSide^=1;
-            float g=Dsp.Db(s.Level-s.Lufs)*.707f;mix.Play(free,s,v,false,g*1.1f,g*.9f,20000,1,0);held[free]=new Held{key=-2,sound=tick,own=true,once=true,score=0,gain=0,rate=1};
+            float g=Dsp.Db(s.Level-s.Lufs)*.707f;mix.Play(free,s,v,false,g*1.1f,g*.9f,20000,1,0);held[free]=new Held{key=-2,sound=tick,own=true,score=0,gain=0,rate=1};
         }
         internal Func<SoundMap.Point,bool> firstBell80;
         void Events(float dt){
@@ -697,12 +691,12 @@ namespace Amherst.TownSound
         // Ten times a second: the best continuous sounds get the voices, with a little loyalty to those already playing.
         void Choose(){
             const int most=21;                                                // eight voices stay for single sounds
-            for(int i=0;i<count;i++)for(int j=0;j<held.Length;j++)if(held[j].key==list[i].key&&held[j].sound==list[i].sound&&!held[j].once)list[i].score+=4;
+            for(int i=0;i<count;i++)for(int j=0;j<held.Length;j++)if(held[j].key==list[i].key&&held[j].sound==list[i].sound)list[i].score+=4;
             int keep=Math.Min(most,count);
             for(int i=0;i<keep;i++){int b=i;for(int j=i+1;j<count;j++)if(list[j].score>list[b].score)b=j;var t=list[i];list[i]=list[b];list[b]=t;}
             Culled=count-keep;
             for(int j=0;j<held.Length;j++){
-                if(held[j].key<0||held[j].once)continue;
+                if(held[j].key<0)continue;
                 bool stay=false;for(int i=0;i<keep;i++)if(list[i].key==held[j].key&&list[i].sound==held[j].sound){stay=true;break;}
                 if(!stay){mix.Stop(j);held[j].key=-3;}                        // fading; the slot comes back by itself
             }
@@ -746,7 +740,7 @@ namespace Amherst.TownSound
                 int slot=Slot(score);
                 if(slot<0){pending[n++]=p;continue;}
                 float block=p.own||d<4?0:world.Blocked(world.X,world.Y,p.x,p.y);
-                held[slot]=new Held{key=-2,sound=p.sound,x=p.x,y=p.y,h=p.h,gain=p.gain,rate=p.rate,own=p.own,scene=p.scene,once=true,score=score,block=block,blockAsked=time};
+                held[slot]=new Held{key=-2,sound=p.sound,x=p.x,y=p.y,h=p.h,gain=p.gain,rate=p.rate,own=p.own,scene=p.scene,score=score,block=block,blockAsked=time};
                 Aim(ref held[slot],out float l,out float rr,out float hz,out float send);
                 int v=bank.Draw(p.sound,ref r);
                 mix.Play(slot,s,v,false,l,rr,hz,p.rate,send,p.scene);
@@ -755,16 +749,16 @@ namespace Amherst.TownSound
             waiting=n;
         }
         // Where it is, turned into two gains, a dulling and a share for the reverb.
-        void Aim(ref Held q,out float left,out float right,out float hz,out float send){
+        float Aim(ref Held q,out float left,out float right,out float hz,out float send){
             var s=bank.Sounds[q.sound];
             if(q.key>=0&&q.key<Beds){
                 float level=q.gain;hz=20000;Shell(ref level,ref hz);
                 float pan=q.key==1?roadPan:0,g=Dsp.Db(level-s.Lufs);
-                left=g*(1-MathF.Max(0,pan)*.7f)*.75f;right=g*(1+MathF.Min(0,pan)*.7f)*.75f;send=0;return;
+                left=g*(1-MathF.Max(0,pan)*.7f)*.75f;right=g*(1+MathF.Min(0,pan)*.7f)*.75f;send=0;return level;
             }
             float heard=Heard(q.sound,q.x,q.y,q.h,q.gain,q.block,q.own,out float d,out hz);
             float amp=Dsp.Db(heard-s.Lufs);
-            if(q.own){left=right=amp*.707f;send=world.Ear==Ear.Car?0:amp*.3f;hz=q.key==4001&&world.Ear==Ear.Car?2500:20000;return;}
+            if(q.own){left=right=amp*.707f;send=world.Ear==Ear.Car?0:amp*.3f;hz=q.key==4001&&world.Ear==Ear.Car?2500:20000;return heard;}
             float dx=q.x-world.X,dy=q.y-world.Y,flat=MathF.Sqrt(dx*dx+dy*dy)+1e-3f,sin=MathF.Sin(world.Heading),cos=MathF.Cos(world.Heading);
             float side=(dx*cos+dy*sin)/flat,ahead=(dx*sin-dy*cos)/flat;
             side*=Dsp.Smooth(flat,.05f,2.2f)*.85f+.1f;                         // what is at one's feet is in the middle
@@ -772,6 +766,7 @@ namespace Amherst.TownSound
             if(ahead<0)hz=MathF.Min(hz,20000+9500*ahead);                      // behind the head
             // near: mostly the thing itself; far: mostly the place
             send=amp*Dsp.Sat(.22f+.55f*Dsp.Smooth(d,4,120)+.25f*q.block);
+            return heard;
         }
         void Steer(float dt){
             Playing=0;int asked=0;float loudest=-60;
@@ -782,11 +777,10 @@ namespace Amherst.TownSound
                 Playing++;
                 if(q.key==-3||q.sound==tick&&q.own)continue;
                 if(q.key>=0)for(int i=0;i<count;i++)if(list[i].key==q.key&&list[i].sound==q.sound){q.x=list[i].x;q.y=list[i].y;q.h=list[i].h;q.gain=list[i].gain;q.rate=list[i].rate;break;}
-                if(q.key<0||q.key>=Beds){
-                    if(!q.own&&asked<4&&time-q.blockAsked>.3f){asked++;q.blockAsked=time;q.block+=(world.Blocked(world.X,world.Y,q.x,q.y)-q.block)*.7f;}
-                    loudest=MathF.Max(loudest,Heard(q.sound,q.x,q.y,q.h,q.gain,q.block,q.own,out _,out _));
-                }
-                Aim(ref q,out float l,out float rr,out float hz,out float send);
+                bool bed=q.key>=0&&q.key<Beds;
+                if(!bed&&!q.own&&asked<4&&time-q.blockAsked>.3f){asked++;q.blockAsked=time;q.block+=(world.Blocked(world.X,world.Y,q.x,q.y)-q.block)*.7f;}
+                float level=Aim(ref q,out float l,out float rr,out float hz,out float send);
+                if(!bed)loudest=MathF.Max(loudest,level);
                 ref var s=ref mix.slots[j];s.left=l;s.right=rr;s.hz=hz;s.rate=q.rate;s.send=send;
                 if(q.key>=MoverKeys&&q.key<MoverKeys+4*world.Movers.Length&&bank.Sounds[q.sound].Set75!=null){
                     ref var m75=ref world.Movers[(q.key-MoverKeys)/4];

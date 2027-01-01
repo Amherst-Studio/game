@@ -2,7 +2,6 @@ using Unity.Burst;
 using Unity.Collections;
 using Unity.Jobs;
 using Unity.Jobs.LowLevel.Unsafe;
-using Unity.Mathematics;
 using UnityEngine;
 
 // Loops of plain arithmetic that ran on the main thread and now run on the other cores, compiled by Burst.
@@ -17,8 +16,8 @@ namespace Amherst {
     static class Burst21{
         internal static bool On=true;      // only the probe turns it off, to compare with the old loops
         // Persistent arrays: made once, made again larger when the town needs it, freed in OnDestroy.
-        internal static void Renew<T>(ref NativeArray<T> array,int length) where T:unmanaged{
-            Free(ref array);array=new NativeArray<T>(length,Allocator.Persistent,NativeArrayOptions.ClearMemory);
+        internal static void Renew<T>(ref NativeArray<T> array,int length,NativeArrayOptions options=NativeArrayOptions.ClearMemory) where T:unmanaged{
+            Free(ref array);array=new NativeArray<T>(length,Allocator.Persistent,options);
         }
         internal static void Free<T>(ref NativeArray<T> array) where T:unmanaged{
             if(array.IsCreated)array.Dispose();
@@ -44,22 +43,22 @@ namespace Amherst {
     }
 
     public sealed partial class Neighborhood{
-        NativeArray<float4> burst21Clip;     // the planes PrepareGrove made: canopy, shade, and the camera's own
-        // From Draw, after PrepareGrove. False: the old loops have to run.
+        NativeArray<Plane> burst21Clip;     // expanded canopy and shadow planes from PrepareGrove
         bool Burst21Begin(Vector3 eye){
             Burst21.Tell();
             // A Draw that broke off half way may have left these.
             grove21Job.Complete();forest21Job.Complete();grove21Out=forest21Out=false;
             if(!Burst21.On)return false;
-            if(!burst21Clip.IsCreated)Burst21.Renew(ref burst21Clip,18);
-            for(int i=0;i<6;i++){
-                burst21Clip[i]=canopyPlanes[i];burst21Clip[6+i]=shadePlanes[i];
-                Vector3 v=planes[i].normal;burst21Clip[12+i]=new float4(v.x,v.y,v.z,planes[i].distance);
-            }
             if(testHideTrees)return true;
+            if(!burst21Clip.IsCreated)Burst21.Renew(ref burst21Clip,12);
+            for(int i=0;i<6;i++){
+                var plane=planes[i];
+                plane.distance=canopyPlanes[i].w;burst21Clip[i]=plane;
+                plane.distance=shadePlanes[i].w;burst21Clip[6+i]=plane;
+            }
             Grove21Begin(eye);
             if(!testHideDistance)Forest21Begin(eye);
-            JobHandle.ScheduleBatchedJobs();     // start now, not when the main thread first waits
+            if(grove21Out||forest21Out)JobHandle.ScheduleBatchedJobs();
             return true;
         }
         void Burst21Release(){

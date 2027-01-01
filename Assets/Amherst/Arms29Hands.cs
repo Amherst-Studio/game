@@ -160,7 +160,8 @@ namespace Amherst
             float weight=1,Vector3 forward=default,Vector3 trigger=default,float aim=0,float flare=0,int row79=0,Vector3 shaft79=default,Transform view79=null,float short79=0){
             if(weight<=0)return;
             var wrist=hand.wrist;
-            var a=hand.upper.localRotation;var b=hand.lower.localRotation;var c=wrist.localRotation;
+            Life21ArmPose under=default;
+            if(weight<1)under.Capture(hand);
             var frame=Quaternion.LookRotation(Across77(hand),Along77(hand));
             var delta=Quaternion.LookRotation(axis,along)*Quaternion.Inverse(frame);
             var rotation=delta*wrist.rotation;
@@ -200,10 +201,7 @@ namespace Amherst
             hand.lower.rotation=Quaternion.Slerp(Quaternion.identity,roll,.55f)*hand.lower.rotation;
             wrist.rotation=rotation;
             Close77(hand,Center77(hand,radius),axis,radius,weight,forward,trigger,aim,flare,row79,shaft79,short79);
-            if(weight>=1)return;
-            hand.upper.localRotation=Quaternion.Slerp(a,hand.upper.localRotation,weight);
-            hand.lower.localRotation=Quaternion.Slerp(b,hand.lower.localRotation,weight);
-            wrist.localRotation=Quaternion.Slerp(c,wrist.localRotation,weight);
+            if(weight<1)under.Blend(hand,weight);
         }
         static Matrix4x4 Attach77(CastRig rig,int row){
             ref readonly var g=ref WeaponGrip81(row);
@@ -377,7 +375,10 @@ namespace Amherst
         // Short arms meet the same fore-end closer to the receiver.
         static float Slide79(int row,float small)=>small*(row==11?.075f:.05f);
         static float Short79(CastRig rig)=>Mathf.Clamp01((.56f-ArmLength79(rig.right)/rig.WorldSize)/.12f);
-        static float ArmLength79(BodySide h)=>Vector3.Distance(h.upper.position,h.lower.position)+Vector3.Distance(h.lower.position,h.wrist.position);
+        static float ArmLength79(BodySide h){
+            var elbow=h.lower.position;
+            return Vector3.Distance(h.upper.position,elbow)+Vector3.Distance(elbow,h.wrist.position);
+        }
         Matrix4x4 Gun77(CastRig rig,int row,Vector3 aim,float aimed,float run,float reload,float kick){
             ref readonly var g=ref WeaponGrip81(row);
             var r=rig.body.right;var f=rig.body.forward;var u=Vector3.up;
@@ -424,15 +425,15 @@ namespace Amherst
             float scale=rig.WorldSize;
             float hit=Arms29.Rows[row].lands/Arms29.Rows[row].swing;
             float wind=Mathf.SmoothStep(0,1,t/(hit*.45f));
-            float strike=Mathf.SmoothStep(0,1,Mathf.InverseLerp(hit*.35f,hit,t));
-            float follow=Mathf.SmoothStep(0,1,Mathf.InverseLerp(hit,hit+.21f,t));
-            float weight=wind*(1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(hit+.19f,1,t)));
+            float strike=Move10Ease(hit*.35f,hit,t);
+            float follow=Move10Ease(hit,hit+.21f,t);
+            float weight=wind*(1-Move10Ease(hit+.19f,1,t));
             if(weight>0){
                 float twist=(22-30*strike-22*follow)*weight;
                 var a=rig.left.thigh.rotation;var b=rig.right.thigh.rotation;var head=rig.head.rotation;
-                rig.pelvis.rotation=Quaternion.AngleAxis(twist*.3f,u)*rig.pelvis.rotation;
+                rig.pelvis.Rotate(u,twist*.3f,Space.World);
                 rig.left.thigh.rotation=a;rig.right.thigh.rotation=b;
-                rig.spine.rotation=Quaternion.AngleAxis(twist*.7f,u)*rig.spine.rotation;
+                rig.spine.Rotate(u,twist*.7f,Space.World);
                 rig.head.rotation=head;
             }
             var chest=(rig.right.upper.position+rig.left.upper.position)*.5f;

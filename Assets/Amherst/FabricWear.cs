@@ -56,7 +56,7 @@ namespace Amherst {
             runs.vertices=built.sillPosition;runs.normals=built.sillNormal;runs.tangents=null;
             runs.SetUVs(0,built.sillUv);
             runs.triangles=built.sillIndex;
-            runs.RecalculateBounds();runs.UploadMeshData(true);
+            runs.UploadMeshData(true);
             var child=FabricWearChild(near,runs,new[]{fabricWearSill});
             child.AddComponent<FabricWearOwned>().mesh=runs;
         }

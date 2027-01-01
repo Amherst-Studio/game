@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.UIElements;
+using static Amherst.ScreenLayer;
 
 // The live races' screen (UI/Resources/Live23Hud.uxml and .uss): the card at the grid, the lights, place, lap and gap,
 // names over the two nearest cars at a pass, a driver's line, the results and the fade. Words are built when they change.
@@ -22,16 +23,7 @@ namespace Amherst
             bool Open(){
                 if(page)return true;
                 if(missing||Valley.Headless)return false;
-                var panel=Resources.Load<PanelSettings>("AmherstPanel");
-                var layout=Resources.Load<VisualTreeAsset>("Live23Hud");
-                if(!panel||!layout){missing=true;Debug.LogError("AMHERST live races: UI/Resources/Live23Hud.uxml or the panel is missing");return false;}
-                var host=new GameObject("Circuit HUD");
-                host.SetActive(false);
-                host.transform.SetParent(g.transform,false);
-                page=host.AddComponent<UIDocument>();
-                page.panelSettings=panel;page.visualTreeAsset=layout;page.sortingOrder=-1;
-                host.SetActive(true);
-                page.rootVisualElement.StretchToParentSize();
+                if(!OpenHud(ref page,ref missing,g,"Circuit HUD","Live23Hud","live races"))return false;
                 root=page.rootVisualElement.Q("live");
                 card=root.Q("card");run=root.Q("run");lampRow=root.Q("lamps");result=root.Q("result");say=root.Q("say");fade=root.Q("fade");
                 for(int i=0;i<5;i++)lamps[i]=root.Q("lamp-"+i);
@@ -42,10 +34,6 @@ namespace Amherst
                 return true;
             }
             Label L(string name)=>root.Q<Label>(name);
-            static void Show(VisualElement part,bool on){
-                var want=on?DisplayStyle.Flex:DisplayStyle.None;
-                if(part.style.display!=want)part.style.display=want;
-            }
             public void Hide(){if(page)Show(root,false);}
             public void Drop(){if(page)Object.Destroy(page.gameObject);page=null;}
             // For the probe: is the card really laid out?

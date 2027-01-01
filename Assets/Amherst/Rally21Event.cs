@@ -616,7 +616,7 @@ namespace Amherst
                 int i=f*4,o=f*6;
                 t[o]=i;t[o+1]=i+1;t[o+2]=i+2;t[o+3]=i;t[o+4]=i+2;t[o+5]=i+3;
             }
-            cube.vertices=v;cube.triangles=t;cube.RecalculateNormals();cube.RecalculateBounds();
+            cube.vertices=v;cube.triangles=t;cube.RecalculateNormals();
             white=Glow(new Color(.9f,.9f,.85f),12);
             red=Glow(new Color(1,.1f,.05f),90);green=Glow(new Color(.15f,.9f,.3f),60);
             lampRoot=new GameObject("Rally start lamps");lampRoot.SetActive(false);

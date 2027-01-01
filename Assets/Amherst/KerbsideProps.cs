@@ -42,6 +42,7 @@ namespace Amherst
 
         public sealed class CellData{
             internal CellData previous;
+            internal Mesh uncut;         // identifies the uncut landmark raster on a porch rebuild
             public readonly List<Placed> placed=new List<Placed>(64);
             public bool floors;          // built knowing where the porch floors and steps are
             public byte[] solid;          // baked geometry between .35 and 2.2 m above ground, half metre grid
@@ -71,7 +72,7 @@ namespace Amherst
         Texture2D atlas;
         IEnumerator<bool> job;
         Vector3[] points=new Vector3[1024];
-        int[] order=new int[1024];
+        int[] order=Array.Empty<int>();
         public int scanned,unscanned;
         Vector2Int jobKey;
         readonly Stopwatch watch=new Stopwatch();
@@ -261,11 +262,7 @@ namespace Amherst
         // close enough to be seen gets a larger slice, and a rebuild keeps the old props on screen until it is done.
         PropField.Bucket spare13;
         bool urgent13;
-        static float Gap13(Vector2Int k,Vector2 p){
-            var d=p-WorldData.Origin(k)-Vector2.one*72;
-            float x=Mathf.Max(0,Mathf.Abs(d.x)-72),y=Mathf.Max(0,Mathf.Abs(d.y)-72);
-            return Mathf.Sqrt(x*x+y*y);
-        }
+        static float Gap13(Vector2Int k,Vector2 p)=>Mathf.Sqrt(Neighborhood.Gap2(k,p));
         public void Retire(Vector2Int key){
             resident.Remove(key);field.Drop(key);
             if(cells.TryGetValue(key,out var cell)){
@@ -362,60 +359,65 @@ namespace Amherst
             }
             var record=new CellData{previous=spare13!=null?old:null};
             cells[k]=record;
-            // ---- baked landmark geometry, read back without stalling the frame
-            var mesh=town.KerbsideDetails(k);
-            if(game.CpuKerbs22)mesh=null; // No graphics readback on the routine server.
-            if(mesh!=null&&mesh.vertexCount>0){
-                GraphicsBuffer vertexBuffer=null,indexBuffer=null;
-                try{
-                    int vertexCount=mesh.vertexCount;
-                    bool wide=mesh.indexFormat==IndexFormat.UInt32;
-                    vertexBuffer=mesh.GetVertexBuffer(0);
-                    indexBuffer=mesh.GetIndexBuffer();
-                    int indexCount=indexBuffer.count;
-                    bool have=false;
-                    // A cell that was given up may still be reading points and order (Faces21).
-                    while(faces21!=null&&!faces21.IsCompleted)yield return true;
-                    var first=AsyncGPUReadback.Request(vertexBuffer);
-                    for(int i=0;i<90&&!first.done;i++)yield return true;
-                    if(first.done&&!first.hasError){
-                        var data0=first.GetData<Vector3>();
-                        if(data0.Length>=vertexCount){
-                            if(points.Length<vertexCount)points=new Vector3[vertexCount*5/4];
-                            NativeArray<Vector3>.Copy(data0,0,points,0,vertexCount);
-                            have=true;
+            var mesh=game.CpuKerbs22?null:town.KerbsideDetails(k);
+            if(mesh!=null&&Burst21.On&&ReferenceEquals(record.previous?.uncut,mesh)&&
+               Rooms19Host.Live?.Cut==null&&Rooms19Host.Live?.Fading!=true){
+                // Only the porch changed. The finished grid is read-only until the cell retires.
+                record.solid=old.solid;
+                record.uncut=mesh;
+            }else if(mesh!=null&&mesh.vertexCount>0){
+                // A retired cell's worker may still own the scratch arrays.
+                while(faces21!=null&&!faces21.IsCompleted)yield return true;
+                int n=mesh.vertexCount,count=n;
+                using(var buffer=mesh.GetVertexBuffer(0)){
+                    var read=AsyncGPUReadback.Request(buffer);
+                    for(int i=0;i<90&&!read.done;i++)yield return true;
+                    var raw=read.done&&!read.hasError?read.GetData<Vector3>():default;
+                    if(!raw.IsCreated||raw.Length<n)count=0;
+                    else{
+                        if(points.Length<n)points=new Vector3[n*5/4];
+                        NativeArray<Vector3>.Copy(raw,0,points,0,n);
+                    }
+                }
+                // BlockUpload.Collect puts private corners in draw order. Only Rooms19Cut
+                // folds the live indices. Recheck after waiting, and keep the scalar probe independent.
+                bool worker=Burst21.On;
+                bool indexed=!worker||Rooms19Host.Live?.Cut!=null||Rooms19Host.Live?.Fading==true;
+                if(count>0&&indexed){
+                    using var buffer=mesh.GetIndexBuffer();
+                    var read=AsyncGPUReadback.Request(buffer);
+                    for(int i=0;i<90&&!read.done;i++)yield return true;
+                    if(!read.done||read.hasError)count=0;
+                    else{
+                        count=buffer.count;
+                        if(order.Length<count)order=new int[count*5/4+2];
+                        if(mesh.indexFormat==IndexFormat.UInt32){
+                            NativeArray<int>.Copy(read.GetData<int>(),0,order,0,count);
+                        }else{
+                            var raw=read.GetData<ushort>();
+                            count=Mathf.Min(count,raw.Length);
+                            for(int i=0;i<count;i++)order[i]=raw[i];
                         }
                     }
-                    var second=AsyncGPUReadback.Request(indexBuffer);
-                    for(int i=0;i<90&&!second.done;i++)yield return true;
-                    if(have&&second.done&&!second.hasError){
-                        if(order.Length<indexCount)order=new int[indexCount*5/4+2];
-                        if(wide){
-                            var raw=second.GetData<int>();
-                            NativeArray<int>.Copy(raw,0,order,0,indexCount);
-                        }else{
-                            var raw=second.GetData<ushort>();
-                            indexCount=Mathf.Min(indexCount,raw.Length);
-                            for(int i=0;i<indexCount;i++)order[i]=raw[i];
-                        }
-                        if(!town.Resident(k))yield break;
-                        record.solid=new byte[Grid*Grid];
-                        stage=1;triangles+=indexCount/3;
-                        var from=WorldData.Origin(k);
-                        if(Burst21.On){
-                            faces21=Faces21(record.solid,from,points,order,indexCount,vertexCount);
-                            while(!faces21.IsCompleted)yield return true;
-                            faces21.GetAwaiter().GetResult();
-                        }else for(int i=0;i+2<indexCount;i+=3){
-                            int ia=order[i],ib=order[i+1],ic=order[i+2];
-                            if(ia>=vertexCount||ib>=vertexCount||ic>=vertexCount)continue;
-                            if((i%300)==0)yield return false;
-                            Face(record.solid,from,points[ia],points[ib],points[ic]);
-                        }
-                        scanned++;
-                    }else unscanned++;
-                }finally{
-                    vertexBuffer?.Dispose();indexBuffer?.Dispose();
+                }
+                if(count==0)unscanned++;
+                else{
+                    if(!town.Resident(k))yield break;
+                    record.solid=new byte[Grid*Grid];
+                    stage=1;triangles+=count/3;
+                    var from=WorldData.Origin(k);
+                    if(worker){
+                        faces21=Faces21(record.solid,from,points,indexed?order:null,count,n);
+                        while(!faces21.IsCompleted)yield return true;
+                        faces21.GetAwaiter().GetResult();
+                        if(!indexed)record.uncut=mesh;
+                    }else for(int i=0;i+2<count;i+=3){
+                        int ia=order[i],ib=order[i+1],ic=order[i+2];
+                        if(ia>=n||ib>=n||ic>=n)continue;
+                        if(i%300==0)yield return false;
+                        Face(record.solid,from,points[ia],points[ib],points[ic]);
+                    }
+                    scanned++;
                 }
             }
             // ---- context
@@ -493,6 +495,10 @@ namespace Amherst
         // height of the ground is worked out from many managed tables; the readers of the town ask it from theirs as well.
         Task faces21;
         Task Faces21(byte[] grid,Vector2 from,Vector3[] at,int[] list,int indices,int vertices)=>Task.Run(()=>{
+            if(list==null){
+                for(int i=0;i+2<vertices;i+=3)Face(grid,from,at[i],at[i+1],at[i+2]);
+                return;
+            }
             for(int i=0;i+2<indices;i+=3){
                 int ia=list[i],ib=list[i+1],ic=list[i+2];
                 if(ia<vertices&&ib<vertices&&ic<vertices)Face(grid,from,at[ia],at[ib],at[ic]);

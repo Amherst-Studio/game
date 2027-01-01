@@ -1,4 +1,4 @@
-// The large-scale colour of turf, shared by the ground (GroundLayers.hlsl) and the blades (Grass9.hlsl),
+// The large-scale colour of turf, shared by the ground (GroundLayers.hlsl) and the blades (Patch18.hlsl),
 // so that the blades and the ground beyond them agree. Needs GroundNoise-like noise of its own.
 float Grass9Hash(float2 p){ float3 a=frac(float3(p.xyx)*.1031); a+=dot(a,a.yzx+33.33); return frac((a.x+a.y)*a.z); }
 float Grass9Noise(float2 p){
