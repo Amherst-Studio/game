@@ -10,6 +10,7 @@ import subprocess
 from statistics import median
 
 REPORT = Path("scripts/driving-evidence.txt")
+OFFLINE = "scripts/VehicleSim.cs"
 CORE = set("""
 Bail70 Handling Drivetrain VehicleHandlingDrive NativeTyreSurface Tune18 Cars18 Drive10 Crash8
 Rally21Drive Rally21Rows Burnout20 Manual20 Upgrades20 Upgrades20Shop Pad16 Input/Actions
@@ -27,7 +28,7 @@ def git(*args):
 
 
 def tracked(path):
-    if path in SETTINGS or path == RUNNER:
+    if path in SETTINGS or path in (RUNNER, OFFLINE):
         return True
     if not path.startswith("Assets/Amherst/") or not path.endswith(".cs"):
         return False
@@ -37,7 +38,7 @@ def tracked(path):
 
 def manifest(tree):
     paths = {}
-    for row in git("ls-tree", "-r", tree, "Assets/Amherst", RUNNER, "ProjectSettings").splitlines():
+    for row in git("ls-tree", "-r", tree, "Assets/Amherst", RUNNER, OFFLINE, "ProjectSettings").splitlines():
         meta, path = row.split("\t", 1)
         if tracked(path):
             paths[path] = meta.split()[-1]

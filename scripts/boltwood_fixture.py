@@ -1,13 +1,15 @@
-"""Run from an isolated game tree at #134 with this patch, .NET 8.0.408,
+"""Run in Bash from the game root with the Unity .NET 10 SDK,
 Python 3.11+ and NumPy. Set DOTNET_ROOT, W (workspace 09bb935e), D (flat
 locked survey/grading/reservoirs/overpasses/index/world/campus10 .bin,
 rural.json at c64059be and #416 boltwood.json), T (existing scratch output).
 
-python -B scripts/boltwood_fixture.py "$D" Assets/Amherst "$W" "$T"
-sdk=$DOTNET_ROOT/sdk/8.0.408
+# The terrain reference is pinned to the original WorldData, not the current map.
+git cat-file blob b0fd2495beeaa05b91d8724231a1046d3f0a910c > "$T/WorldData.cs"
+python3 -B scripts/boltwood_fixture.py "$D" "$T" "$W" "$T"
+sdk="$DOTNET_ROOT/sdk/$("$DOTNET_ROOT/dotnet" --version)"
 refs=()
-for f in "$DOTNET_ROOT"/packs/Microsoft.NETCore.App.Ref/8.0.15/ref/net8.0/*.dll; do refs+=("-r:$f"); done
-"$DOTNET_ROOT/dotnet" "$sdk/Roslyn/bincore/csc.dll" -langversion:9 -warnaserror -deterministic -out:"$T/contact.dll" "${refs[@]}" Assets/Amherst/{BoltwoodSupport,BoltwoodContact,Vehicles13/{Vehicle,VehicleTables,Bike}}.cs scripts/BoltwoodContactTests.cs
+for f in "$DOTNET_ROOT"/packs/Microsoft.NETCore.App.Ref/10.*/ref/net10.0/*.dll; do refs+=("-r:$f"); done
+"$DOTNET_ROOT/dotnet" "$sdk/Roslyn/bincore/csc.dll" -langversion:latest -warnaserror -deterministic -out:"$T/contact.dll" "${refs[@]}" Assets/Amherst/{BoltwoodSupport.cs,BoltwoodContact.cs,Rally21Rows.cs,Vehicles13/*.cs} scripts/{VehicleSim,BoltwoodContactTests}.cs
 "$DOTNET_ROOT/dotnet" exec --runtimeconfig "$sdk/dotnet.runtimeconfig.json" "$T/contact.dll" "$D/boltwood.json" "$T/grid.bin" "$T/overlays.bin"
 """
 import gzip, zlib
