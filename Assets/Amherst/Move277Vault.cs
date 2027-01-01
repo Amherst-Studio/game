@@ -63,8 +63,7 @@ namespace Amherst
             return wrist;
         }
 
-        // Near extension a small shift turns the elbow fast. During release let the hand give way
-        // toward the clip's hand without cutting through the wall or ledge.
+        // Near extension a small shift turns the elbow fast. Let the wrist yield as the grip opens.
         static Vector3 ReleaseElbow374(BodySide arm,in EdgeHand374 hand,Vector3 clipWrist,Vector3 goal,
             float w,Vector3 padOffset,Vector3 edge,Vector3 forward,float depth,out bool behind){
             behind=false;
@@ -79,26 +78,8 @@ namespace Amherst
             behind=held!=flex;
             if(!behind)return ClearWall374(desired,padOffset,shoulder,far,false,edge,forward,depth);
             float target=Mathf.Sqrt(Mathf.Max(0,u*u+v*v+2*u*v*Mathf.Cos(held*Mathf.Deg2Rad)));
-            Vector3 eased;
-            if(held>flex){
-                // Arm would open too fast: give way from desired toward the clip's hand.
-                var toClip=clipWrist-desired;
-                float clipSq=(clipWrist-shoulder).sqrMagnitude;
-                float bb=toClip.sqrMagnitude;
-                if(clipSq<=target*target&&bb>1e-8f){
-                    float ab=Vector3.Dot(line,toClip);
-                    float c=far*far-target*target;
-                    float s=(-ab-Mathf.Sqrt(Mathf.Max(0,ab*ab-bb*c)))/bb;
-                    eased=desired+toClip*Mathf.Clamp01(s);
-                }else{
-                    var toward=clipSq<far*far?clipWrist-shoulder:line;
-                    float len=toward.magnitude;
-                    eased=len>.0001f?shoulder+toward*(target/len):desired;
-                }
-            }else{
-                // Arm would close too fast: extend radially like FreeKnee347 so the upper arm stays smooth.
-                eased=shoulder+line*(target/far);
-            }
+            // Stay on the release arc. Switching to the clip ray near full reach flips the shoulder.
+            var eased=shoulder+line*(target/far);
             return ClearWall374(eased,padOffset,shoulder,target,held<flex,edge,forward,depth);
         }
 
@@ -217,7 +198,7 @@ namespace Amherst
             float right=0,total=0;
             for(int i=(int)frame-4;i<=(int)frame+5;i++){
                 byte feet=clip.contact[Mathf.Clamp(i,first,clip.contact.Length-1)];
-                float weight=Mathf.Max(0,5-Mathf.Abs(i-frame));
+                float weight=1-Move10Ease(0,5,Mathf.Abs(i-frame));
                 if((feet&1)!=0)total+=weight;
                 if((feet&2)!=0){right+=weight;total+=weight;}
             }
@@ -291,7 +272,11 @@ namespace Amherst
                 float load=ShelfLoad478(clip,frame);
                 var support=Vector3.Lerp(ShelfFoot478(rig.left,scale),ShelfFoot478(rig.right,scale),load);
                 var correction=up*((climb?edge.y:end)-support.y);
-                if(climb)correction+=forward*Mathf.Max(0,Mathf.Min(.12f,depth*.5f)-Vector3.Dot(support-edge,forward));
+                if(climb){
+                    float gap=Mathf.Min(.12f,depth*.5f)-Vector3.Dot(support-edge,forward);
+                    // Ease off as the shoe clears the lip.
+                    correction+=forward*MoveGap496(gap,.04f);
+                }
                 body.position+=correction*(shoe*(1-Move10Ease(.92f,1,t)));
             }
             // The shelf can move the shoulder past full reach while the palm is still loaded.

@@ -182,6 +182,7 @@ namespace Amherst
         // One a line, in alphabetical order, so that two branches can each add one.
         static readonly string[] ownTests={
             "-alloc343Probe",
+            "-climb496Probe",
             "-dents177Probe",
             "-dents217First",
             "-fronts128Probe",
@@ -519,6 +520,10 @@ namespace Amherst
             if(Valley.Has("-shade145Probe")){yield return ShotGuard(Shade145Probe());Application.Quit();yield break;}
             if(Valley.Has("-day155Probe")){yield return ShotGuard(Day155Probe());Application.Quit(day155Passed?0:3);yield break;}
             if(Valley.Has("-night148Probe")){yield return ShotGuard(Night148Probe());Application.Quit();yield break;}
+            if(Valley.Has("-climb496Probe")){
+                yield return ShotGuard(Move10Probe());
+                Application.Quit(climbFinished496&&move10Fails==0?0:3);yield break;
+            }
             if(Valley.Has("-play308Probe")||Valley.Has("-playGifs308")){
                 yield return ShotGuard(Move10Probe());
                 Application.Quit(play308Finished&&move10Fails==0?0:3);yield break;

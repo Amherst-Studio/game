@@ -67,7 +67,8 @@ namespace Amherst
             float old=Time.captureDeltaTime;Time.captureFramerate=30;
             Valley.RequestHour(13,true);Valley.RequestWeather(0,true);
             page=0;Navigate(-1);
-            if(Valley.Has("-play308Probe")||Valley.Has("-playGifs308"))ChooseTraveler(0);
+            bool climb496=Valley.Has("-climb496Probe");
+            if(climb496||Valley.Has("-play308Probe")||Valley.Has("-playGifs308"))ChooseTraveler(0);
             yield return Move10Visit(move10Areas[0]);
             FolkClear();folkCheck=1e9f;anchorClock=1e9f;folkTarget=0;
             Debug.Log($"AMHERST move10 probe start on={Move10On} folk9={folk9On} clips={folk9Library.players[0].clips.ContainsKey("own_walk")}");
@@ -86,8 +87,13 @@ namespace Amherst
             }
             yield return Move10Visit(lane);
             Debug.Log(Move10F($"AMHERST move10 clear line {best:F0} m at ({lane.x:F1},{lane.y:F1}) heading {Heading(way):F2}"));
-            if(Valley.Has("-play308Probe")||Valley.Has("-playGifs308")){
-                yield return Play308Probe(lane,way);
+            if(climb496||Valley.Has("-play308Probe")||Valley.Has("-playGifs308")){
+                yield return Play308Probe(lane,way,climb496);
+                if(climb496&&play308Finished){
+                    Time.captureFramerate=30;
+                    yield return Move10Refusals();
+                    climbFinished496=true;
+                }
                 Time.captureDeltaTime=old;yield break;
             }
             if(Valley.Has("-movePose")){
@@ -612,7 +618,7 @@ namespace Amherst
                     }
                 }
             }
-            Move10Line(tried>=10&&good==tried,$"refusals at houses, trees and poles {good} of {tried}");
+            Move10Line(tried>=(Valley.Has("-climb496Probe")?16:10)&&good==tried,$"refusals at houses, trees and poles {good} of {tried}");
         }
         // Dropped straight onto rails and fence tops: never left standing on one.
         IEnumerator Move10Rails(){

@@ -191,18 +191,22 @@ namespace Amherst
             if(time<length&&olds>0){
                 float t=time/length;
                 float k=Mathf.SmoothStep(0,1,t),sum=0;
-                // Keep the shoulder swing at a steady speed through the middle of the reach.
                 if(pose.player&&pose.layers[0].clip.name=="own_climb"){
-                    float ramp=Mathf.Min(t,1-t);
-                    float weight=ramp<.3f?ramp*ramp/.42f:(ramp-.15f)/.7f;
-                    k=t<.5f?weight:1-weight;
+                    // Start reaching early so the shoulders can slow down as the palms turn over.
+                    const float rise=.33f,fall=.5f,cruise=1/(1-(rise+fall)*.5f);
+                    float reach=t<rise?t*t/(2*rise)*cruise:t>1-fall?
+                        1-(1-t)*(1-t)/(2*fall)*cruise:(t-rise*.5f)*cruise;
+                    k=Mathf.Lerp(reach,t,.2f);
                 }
+                bool pivot=pose.player&&pose.layers[0].clip.name is "own_pivot_180" or "own_pivot_180_other";
                 for(int i=0;i<olds;i++)sum+=old[i].weight;
                 for(int i=0;i<pose.count;i++)pose.layers[i].weight*=k;
                 for(int i=0;i<olds;i++){
                     ref var o=ref old[i];
                     // Keep outgoing strides in step with the two new speed samples.
                     if(stride>=0&&o.clip.Loops&&o.clip.cycle>0)o.phase=o.clip.Phase(stride);
+                    // The trailing leg is still folding when the motor starts to turn.
+                    else if(pivot&&o.clip.cycle>0)o.phase+=o.rate*dt*(1-k);
                     else if(pose.player&&o.clip.turn!=null&&o.clip.turn.Length>1&&o.rate>0&&o.phase<1){
                         // The last few degrees can consume the whole pivot tail in two frames.
                         float tail=1-o.phase;
@@ -252,7 +256,7 @@ namespace Amherst
         public float speed;        // smoothed, picks the clips
         public byte contact;
         internal float stairRun450,stairRise450;
-        internal bool turn478;
+        internal bool turn478,pivot496;
         Folk9Clip anim128Lead;
         internal void Anim128Phase(float feet){
             phase=feet;
@@ -266,7 +270,7 @@ namespace Amherst
         }
         public void Reset48(float initial,float stride){
             move=initial>.1f?1:0;speed=initial;phase=stride;contact=3;refill48=true;
-            stairRun450=stairRise450=0;turn478=false;
+            stairRun450=stairRise450=0;turn478=pivot496=false;
         }
         // Where a speed lies among the clips: 'high' of the way from clip 'low' to the next.
         static void Place(Folk9Clip[] gaits,float speed,out int low,out float high){
@@ -402,7 +406,10 @@ namespace Amherst
         internal float progress450,roll450,pitch450;
         internal bool brace443;
         internal bool sampled321;
-        internal Vector3 pole321;
+        internal Vector3 pole321,liftLine496;
+        internal float liftTime496;
+        Quaternion rollDelta496;
+        float rollTime496;
         bool missed308;
         Quaternion facing308,rawTurn328,turn328;
         Vector3 raw328,rawNow328,slip328;
@@ -460,18 +467,31 @@ namespace Amherst
             if(locked){
                 locked=false;
                 swing308=1;
+                liftTime496=0;
                 // Keep the swing relative to the hips as the other shoe takes the weight.
                 slip328=ankleWas-raw328-(stage?Vector3.zero:hips);
                 turn328=facing308*Quaternion.Inverse(rawTurn328);
             }
             if(swing308<=0)return ankle;
+            liftTime496+=dt;
             swing308=Mathf.Max(0,swing308-dt/Mathf.Lerp(.12f,.24f,slip328.magnitude/.3f));
             float w=Mathf.SmoothStep(0,1,swing308);
             rotation=Quaternion.Slerp(Quaternion.identity,turn328,w)*rotation;
             return ankle+SwingOffset443(hips,w,stage);
         }
-        internal void Solved308(Vector3 ankle,Vector3 toe,Quaternion rotation){
+        // Let the toe finish rolling when a sprint leaves the ground.
+        internal Quaternion RollOff496(Quaternion rotation){
+            if(!heel&&rollTime496>0&&liftTime496<.075f){
+                float t=1-liftTime496/.075f;
+                var roll=Quaternion.SlerpUnclamped(Quaternion.identity,rollDelta496,liftTime496/rollTime496);
+                return Quaternion.Slerp(rotation,roll*facing308,t*t*t);
+            }
+            return rotation;
+        }
+        internal void Solved308(Vector3 ankle,Vector3 toe,Quaternion rotation,float dt){
             if(!locked)return;
+            rollDelta496=rotation*Quaternion.Inverse(facing308);
+            rollTime496=dt;
             Anim124Solved(ankle,toe);facing308=rotation;
             raw328=rawNow328;rawTurn328=rawTurnNow328;
         }
@@ -511,6 +531,7 @@ namespace Amherst
             error443=rate443=shelfFlex443=entryRate443=0;
             flight450=down478=false;roll450=pitch450=0;
             brace443=false;
+            liftTime496=rollTime496=0;liftLine496=default;
         }
         // The clip twists a planted shoe round its ankle, which sweeps the toe over the ground: hold it still.
         // Call before Solve, and give Solve the turned toe.

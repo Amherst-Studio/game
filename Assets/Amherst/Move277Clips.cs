@@ -54,7 +54,7 @@ namespace Amherst
                 float last=clip.TurnPhase(Mathf.SmoothStep(0,1,.75f));
                 float rate=2*(last-first);
                 // Spread the knee fold over more of the turn. The exit accounts for the remaining clip time.
-                t-=.055f*Move10Ease(.55f,.95f,t);
+                t-=.082f*Move10Ease(.60f,.91f,t);
                 float tail=Mathf.Max(0,t-.75f);
                 return first+rate*(t-.25f)+2*tail*tail*(duration/clip.length-rate);
             }
@@ -196,6 +196,7 @@ namespace Amherst
                 }else Transition(set,fade,ref gait,speed,metres,size,dt,wants,fast);
                 lastTurn478=turnPhase;
                 gait.turn478=turn!=null;
+                gait.pivot496=turn!=null&&(turn==set.clips["own_pivot_180"]||turn==set.clips["own_pivot_180_other"]);
                 previousSpeed=speed;
                 if(peer!=null)gait.phase=peer.phase;
 

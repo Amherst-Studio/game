@@ -135,12 +135,19 @@ namespace Amherst
             rig.spine.rotation=Quaternion.AngleAxis(degrees,right)*rig.spine.rotation;
             rig.head.rotation=Quaternion.AngleAxis(-degrees*.55f,right)*rig.head.rotation;
         }
+        // Ease into a constraint so the shelf foot doesn't feel a sudden stop.
+        static float MoveGap496(float gap,float band){
+            if(gap>=band)return gap;
+            float near=Mathf.Max(0,gap+band);
+            return near*near/(4*band);
+        }
         // An edge out of arm's length draws the body to it (before the feet are placed).
         static void Move10Draw(CastRig rig,BodySide side,Vector3 goal,float weight,float most){
             var to=goal-side.upper.position;
             float arm=Vector3.Distance(side.upper.position,side.lower.position)+Vector3.Distance(side.lower.position,side.wrist.position);
             float excess=to.magnitude-arm*.95f;
-            if(excess>0&&weight>0)rig.body.position+=to.normalized*(Mathf.Min(excess,most)*weight);
+            float pull=MoveGap496(excess,most*.3f)-MoveGap496(excess-most,most*.3f);
+            if(pull>0)rig.body.position+=to.normalized*(pull*weight);
         }
         void Move10Measure(float error){
             m10HandError=error;

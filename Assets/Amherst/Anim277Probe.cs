@@ -9,7 +9,8 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        bool play308Finished;
+        bool play308Finished,climbFinished496;
+        int climbSnaps496;
         static readonly string[] names308={
             "own_idle","own_idle_b","own_walk_start","own_run_start","own_walk_stop","own_run_stop",
             "own_walk","own_jog","own_run","own_sprint","own_turn_90_l","own_turn_180_l","own_pivot_180",
@@ -95,6 +96,8 @@ namespace Amherst
             readonly Transform[] joints,reference;
             readonly Quaternion[] previous,from,turned;    // turned: what each joint turned in the frame before
             readonly Quaternion[] before;
+            readonly Quaternion[] climbMix496,climbDelta496;
+            readonly float[] climbHit496;
             readonly float[] naturalSnap;                // and its largest change of speed there
             readonly float[] natural;                    // each joint's own largest step in the source clips
             readonly Folk9Pose prior=new(),single=new();
@@ -126,6 +129,9 @@ namespace Amherst
             internal Film308(Folk9Body source,Folk9Body actor){
                 this.actor=actor;joints=source.joints;
                 reference=new Transform[joints.Length];
+                climbMix496=new Quaternion[joints.Length];
+                climbDelta496=new Quaternion[joints.Length];
+                climbHit496=new float[joints.Length];
                 previous=new Quaternion[joints.Length];from=new Quaternion[joints.Length];turned=new Quaternion[joints.Length];natural=new float[joints.Length];
                 before=new Quaternion[joints.Length];naturalSnap=new float[joints.Length];
                 for(int i=0;i<joints.Length;i++){
@@ -134,6 +140,16 @@ namespace Amherst
                 }
             }
             internal void Sample(Folk9Pose pose,int state){
+                // Measure the mixer before the wall, pelvis and limb targets move the bones.
+                for(int i=0;i<joints.Length;i++){
+                    var q=joints[i].localRotation;
+                    if(samples>0){
+                        var delta=q*Quaternion.Inverse(climbMix496[i]);
+                        if(samples>1)climbHit496[i]=Quaternion.Angle(climbDelta496[i],delta);
+                        climbDelta496[i]=delta;
+                    }
+                    climbMix496[i]=q;
+                }
                 key=state;samples++;support=pose.Support();lead=null;
                 System.Array.Clear(natural,0,natural.Length);System.Array.Clear(naturalSnap,0,naturalSnap.Length);
                 float weight=0;
@@ -176,6 +192,8 @@ namespace Amherst
                 Move10F($"{(f.Planted?(f.OnToe?"down/toe":"down/heel"):f.Swing308?"swing":"free")}{(f.Missed308?"!":"")} raw={f.rawFlex321:F1} bend={f.flex321:F1} may={f.change347:F1} level={f.Level308:F3} settle={f.Settle335:F3} shoe={f.Ankle364.y:F3} clip={f.Raw370:F3}");
             static string Snap433(in Folk9Foot f)=>
                 Move10F($"{(f.Planted?(f.OnToe?"toe":"heel"):f.Swing308?"swing":"free")}/{f.rawFlex321:F1}/{f.flex321:F1}");
+            static int ClimbBrace496(in Folk9Soles feet)=>
+                (feet.left.Planted&&feet.left.brace443?1:0)|(feet.right.Planted&&feet.right.brace443?2:0);
             static Hand374 ReadHand374(BodySide arm){
                 if(arm.edge374.frame==Time.frameCount)
                     return new Hand374{w=arm.edge374.weight,raw=arm.edge374.rawFlex,bend=arm.edge374.flex};
@@ -199,7 +217,9 @@ namespace Amherst
                         turned[i]=turn;
                         if(hit>6&&hit-naturalSnap[i]>4&&!joints[i].name.EndsWith("_Eye",System.StringComparison.Ordinal)){
                             snaps++;
-                            Debug.Log(Move10F($"play308 snap frame={frames} {joints[i].name} game={hit:F1} source={naturalSnap[i]:F1} speed={Quaternion.Angle(Quaternion.identity,turn):F1} clip={lead?.name} L {Snap433(soles348.left)}>{Snap433(game.anim124Floor.left)} R {Snap433(soles348.right)}>{Snap433(game.anim124Floor.right)} sink={soles348.sink347:F3}>{game.anim124Floor.sink347:F3}"));
+                            var rig=game.activePerson;
+                            var feet=game.anim124Floor;
+                            Debug.Log(Move10F($"play308 snap frame={frames} {joints[i].name} game={hit:F1} source={naturalSnap[i]:F1} speed={Quaternion.Angle(Quaternion.identity,turn):F1} clip={lead?.name} L {Snap433(soles348.left)}>{Snap433(game.anim124Floor.left)} R {Snap433(soles348.right)}>{Snap433(game.anim124Floor.right)} sink={soles348.sink347:F3}>{feet.sink347:F3} mix={climbHit496[i]:F2} grip={leftHand374.w:F2}>{ReadHand374(rig.left).w:F2}/{rightHand374.w:F2}>{ReadHand374(rig.right).w:F2} brace={ClimbBrace496(soles348)}>{ClimbBrace496(feet)} hips={(feet.shift443-soles348.shift443).magnitude*100:F2}cm"));
                             if(hit>snap){snap=hit;snapJoint=joints[i];snapFrame=frames;}
                         }
                     }
@@ -317,8 +337,9 @@ namespace Amherst
             return clear;
         }
 
-        IEnumerator Play308Probe(Vector2 lane,Vector2 way){
-            bool film=Valley.Has("-playGifs308");
+        IEnumerator Play308Probe(Vector2 lane,Vector2 way,bool climb496){
+            bool film=!climb496&&Valley.Has("-playGifs308");
+            climbSnaps496=0;
             if(Valley.Headless||coop16On){Move10Line(false,"play308 needs offline graphics");yield break;}
             Time.captureFramerate=60;yield return null;
             Debug.Log(Move10F($"play308 timestep {Time.deltaTime*1000:F2} ms"));
@@ -360,16 +381,17 @@ namespace Amherst
                         if(!town.Move277Flight(out lane,out way,out _)){Move10Line(false,"play308 stairs missing");break;}
                     }
                     if(scene=="down"){lane=player;way=-way;}
-                    yield return Take308(scene,lane,way,false,actor,take);
+                    yield return Take308(scene,lane,way,false,actor,take,climb496);
                     if(film)yield return Take308(scene,lane,way,true,actor,take);
                 }
                 if(!film)for(int i=0;i<names308.Length;i++)Move10Line(shown308[i],"play308 led "+names308[i]);
+                if(climb496)Move10Line(climbSnaps496<=30,$"climb496 total snaps={climbSnaps496} limit=30");
                 play308Finished=true;
             }finally{
                 film308=null;gfx15.blur=blur;Destroy(host);
             }
         }
-        IEnumerator Take308(string scene,Vector2 lane,Vector2 way,bool side,Folk9Body actor,Gif235Take take){
+        IEnumerator Take308(string scene,Vector2 lane,Vector2 way,bool side,Folk9Body actor,Gif235Take take,bool climb496=false){
             bool vault=scene is "vault" or "low-vault",climb=scene is "climb" or "low-climb",stairs=scene is "stairs" or "down",stop=scene=="sprint-stop";
             bool still=scene=="idle",turn=scene is "turn90" or "turn180",strafe=scene is "back" or "side";
             float since=street13SinceSwing;
@@ -452,8 +474,15 @@ namespace Amherst
                     "fall-hard"=>measure.Saw("own_fall")&&measure.Saw("own_land_hard"),
                     "climb" or "low-climb"=>measure.Saw("own_climb"),"vault" or "low-vault"=>measure.Saw("own_vault"),_=>false
                 };
-                Move10Line(expected&&action&&clean&&measure.samples>=frames-1&&measure.changes>0&&measure.Holds>0&&measure.Slide<=.02f&&measure.added<=4&&measure.camera==0,
-                    Move10F($"play308 {name} expected={expected} action={action} clean={clean} jpg={count} samples={measure.samples} holds={measure.Holds} slide={100*measure.Slide:F3}cm hold={measure.Hold} extra={measure.added:F2}deg {measure.worst?.name} frame={measure.worstFrame} game={measure.gameStep:F2} source={measure.sourceStep:F2} snap={measure.snap:F1}deg {measure.snapJoint?.name} frame={measure.snapFrame} snaps={measure.snaps} changes={measure.changes} jump={measure.jump:F2}deg camera={measure.camera*1000:F3}mm"));
+                // The climb probe checks changes in angular speed. Play308 keeps its peak step check.
+                bool motion=measure.Slide<=.02f&&measure.added<=4;
+                if(climb496){
+                    climbSnaps496+=measure.snaps;
+                    int limit=scene switch{"climb"=>7,"low-climb"=>10,"reverse"=>7,"stairs"=>6,_=>30};
+                    motion=measure.Slide<.01f&&measure.snaps<=limit;
+                }
+                Move10Line(expected&&action&&clean&&measure.samples>=frames-1&&measure.changes>0&&measure.Holds>0&&motion&&measure.camera==0,
+                    Move10F($"{(climb496?"climb496":"play308")} {name} expected={expected} action={action} clean={clean} jpg={count} samples={measure.samples} holds={measure.Holds} slide={100*measure.Slide:F3}cm hold={measure.Hold} extra={measure.added:F2}deg {measure.worst?.name} frame={measure.worstFrame} game={measure.gameStep:F2} source={measure.sourceStep:F2} snap={measure.snap:F1}deg {measure.snapJoint?.name} frame={measure.snapFrame} snaps={measure.snaps} changes={measure.changes} jump={measure.jump:F2}deg camera={measure.camera*1000:F3}mm"));
                 if(take!=null){
                     string path=Path.Combine(TestFolder,"play308",name);
                     Directory.CreateDirectory(path);
