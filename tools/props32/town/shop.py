@@ -6,6 +6,7 @@ from town import *
 import farm
 from farm import Farm,tilt,X,Y,Z
 from market import patch
+from shop_relief import card_rules, shop_normal
 
 # Tube centerlines in millimeters. Each letter has its own return to the backing.
 def loops():
@@ -21,7 +22,7 @@ def shop_atlas():
     letters=source('shoptype')
     base=np.full((512,1024,3),45,'u1')
     mask=np.zeros((512,1024,4),'u1');mask[:]=[0,246,0,128]
-    normal=np.zeros_like(base);normal[:]=[128,128,252]
+    normal=shop_normal()
     glow=np.zeros_like(base)
     def tile(key,x,y,w,h,c,ink=None,metal=0,gloss=110,emit=None):
         r=np.s_[y:y+h,x:x+w];yy,xx=np.indices((h,w))
@@ -41,9 +42,7 @@ def shop_atlas():
             core=np.exp(-((yy-h/2)/8)**2)
             glow[r]=np.clip(emit*(.46+.54*core[:,:,None])+core[:,:,None]*[25,38,37],0,255)
     tile('card',0,0,512,200,[217,206,181],[130,39,38])
-    for n in [11,16]:
-        for x in [n,511-n]:base[n:200-n,x:x+2]=[134,44,39]
-        for y in [n,199-n]:base[y:y+2,n:512-n]=[134,44,39]
+    for stroke in card_rules():base[stroke]=[134,44,39]
     for key,x,y,w,h in [('hours',0,250,320,70),('seven',0,341,320,115),('dash',324,341,62,115),('colon',389,341,62,115)]+[
             ('d'+str(i),512+64*(i%5),245+i//5*122,64,122) for i in range(10)]:
         tile(key,x,y,w,h,[34,52,70],[221,210,181],45,151)
