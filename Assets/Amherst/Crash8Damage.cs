@@ -60,7 +60,6 @@ namespace Amherst
         readonly Crash8Shape_[] crash8Bodies=new Crash8Shape_[2];
         readonly Queue<Crash8Blow> crash8Blows=new Queue<Crash8Blow>();
         readonly Queue<Crash8Fold> crash8Folds=new Queue<Crash8Fold>();
-        readonly Vector3[][] crash8FleetRest=new Vector3[Crash8Slots][];
         Task crash8Task;
         Crash8Shape_ crash8Busy;
         Crash8Fold crash8Folding;

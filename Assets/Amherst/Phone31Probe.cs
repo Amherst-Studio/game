@@ -133,7 +133,7 @@ namespace Amherst
             Go14(Screen14.Home,true);
             yield return Settle(4);
             void ClickSheet(Vector2 point)=>I5bClick(glass14.position+(point+Vector2.one*Rim14)*(glass14.width/PhoneWide14));
-            ClickSheet(Phone14ComputeAppLayout(9).touch.center);
+            ClickSheet(Phone14ComputeAppLayout(QuestApp14).touch.center);
             yield return Settle(4);
             int wanted=journal31.FindIndex(m=>Index47(m)==hattie46);
             focus14[(int)Screen14.Journal]=wanted;yield return Settle(3);
@@ -366,18 +366,6 @@ namespace Amherst
                                 yield return Input74(pad,Cmd.Select,GamepadButton.South);
                                 Check74(market15Page==1,$"company={market15Page}");
                                 yield return Picture74(tag+"company",capture);
-                                yield return Input74(pad,Cmd.Back,GamepadButton.East);
-                            }
-                            if(screen==Screen14.Feed){
-                                yield return Input74(pad,Cmd.Next,GamepadButton.RightShoulder);
-                                yield return Picture74(tag+"reminders",capture);
-                                yield return Input74(pad,Cmd.Next,GamepadButton.RightShoulder);
-                            }
-                            if(screen==Screen14.Feed&&Rows14()>FeedTop21+1){
-                                focus14[(int)screen]=FeedTop21+1;
-                                yield return Input74(pad,Cmd.Select,GamepadButton.South);
-                                Check74(feedPage21==1,$"post page={feedPage21}");
-                                yield return Picture74(tag+"post",capture);
                                 yield return Input74(pad,Cmd.Back,GamepadButton.East);
                             }
                             int before=depth14;

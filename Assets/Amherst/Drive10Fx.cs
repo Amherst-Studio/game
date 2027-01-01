@@ -1,4 +1,6 @@
+#if AMHERST_TESTS
 using System.Diagnostics;
+#endif
 using UnityEngine;
 
 namespace Amherst
@@ -7,9 +9,10 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         readonly float[] drive10Owed=new float[12];
-        const int drive10Laid=0; // Drive10Probe counts legacy mesh quads.
         int drive10Seed;
+#if AMHERST_TESTS
         long drive10LateTicks,drive10LateWorst;int drive10LateCount;
+#endif
 
         void Drive10Mark(){
             if(Valley.Headless||!Marks18.Live)return;
@@ -52,7 +55,9 @@ namespace Amherst
         }
         void Drive10Late(float dt){
             if(Valley.Headless||tires[0]==null)return;
+#if AMHERST_TESTS
             long began=Stopwatch.GetTimestamp();
+#endif
             bool live=motoring&&!walking;
             // The sound and the other systems read the real slip.
             if(live)for(int i=0;i<4;i++){
@@ -79,8 +84,10 @@ namespace Amherst
                 }
                 TyreFrameSpray18(dt);
             }
+#if AMHERST_TESTS
             long spent=Stopwatch.GetTimestamp()-began;
             drive10LateTicks+=spent;drive10LateCount++;if(drive10LateCount>30&&spent>drive10LateWorst)drive10LateWorst=spent;
+#endif
         }
         void Drive10Sources(float dt){
             var carried=chassis.linearVelocity;
