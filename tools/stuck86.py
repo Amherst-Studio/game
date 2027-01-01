@@ -93,6 +93,10 @@ using M = Math86;
 struct Vector2 {
  public float x,y;
  public Vector2(float a,float b){x=a;y=b;}
+ public static bool operator ==(Vector2 a,Vector2 b)=>(a-b).sqrMagnitude<1e-10f;
+ public static bool operator !=(Vector2 a,Vector2 b)=>!(a==b);
+ public override bool Equals(object obj)=>obj is Vector2 v&&x==v.x&&y==v.y;
+ public override int GetHashCode()=>HashCode.Combine(x,y);
  public static Vector2 operator -(Vector2 a)=>new(-a.x,-a.y);
  public static Vector2 operator +(Vector2 a,Vector2 b)=>new(a.x+b.x,a.y+b.y);
  public static Vector2 operator -(Vector2 a,Vector2 b)=>new(a.x-b.x,a.y-b.y);
@@ -132,7 +136,6 @@ class Cars18 {
 }
 class Valley {public const float Wet=0,Time=0;public static float Hash01(int id,int seed)=>.999f;}
 enum Drive10Surface {Asphalt}
-class Drive10Pacejka {public static float Curve79(float shape,float ratio)=>1;}
 class Wreck31Damage { public float Power=1,steeringOffset=0;public int Flats=0;public float[] wheel=new float[4]; }
 class Homecoming {
  public float rain=0,Shape=1,LooseRear=0,GripX=1,Mass=1500,Brake=1800,SteerMax=34,ReverseTorque=520,Torque=800,ReverseFade=10,Fade=50,Power=120000;
@@ -178,6 +181,10 @@ support += r"""
   public bool curving=false,braking;
   public bool held=false,gone=false;public float holdFor=0;
   public int life21=0,waitUid62;
+  public float recover79=0,pull22=0,hornIn=0,stops127Back,stops128Wait,stops128Refused;
+  public int stops128Site,stops128Passes;
+  public bool stops127Lead;
+  public Vector2 stops127Exit,stops127Way;
   public string waitReason62;
   public TrafficWait meeting;
 
@@ -414,6 +421,14 @@ support += r"""
  bool OwnRound16(Neighbor c)=>false;
  bool Unloading22(Neighbor c)=>c.manners22.move==Move22.Dwell;
  bool Parked86(Neighbor c)=>Unloading22(c)||c.gone;
+ // Empty road fixture. No crash pair, pedestrians or audio listeners.
+ enum Life21Stage { Idle }
+ readonly Life21Stage life21Stage=Life21Stage.Idle;
+ readonly Vector2 life21At=default;
+ readonly (Neighbor car,int uid)[] life21Pair=new (Neighbor,int)[2];
+ bool Life21Paired(Neighbor c)=>false;
+ static Vector2 Life21Right(Vector2 dir)=>new Vector2(-dir.y,dir.x);
+ static void Sound(Neighbor c,int sound,float volume){}
  bool Life21Leaving(Neighbor c)=>false;
  bool Life21Beside(Neighbor a,Neighbor b)=>false;
  float Life21Extra(Neighbor c)=>0;
