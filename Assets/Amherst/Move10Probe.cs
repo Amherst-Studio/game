@@ -59,6 +59,7 @@ namespace Amherst
             return most;
         }
         IEnumerator Move10Probe(){
+            if(Valley.Has("-lensProbe")){yield return PlayerLensProbe();yield break;}
             mute=true;
             if(auditTarget==null){auditTarget=TestPicture(1920,1080);lens.targetTexture=auditTarget;}
             Directory.CreateDirectory(TestFolder);

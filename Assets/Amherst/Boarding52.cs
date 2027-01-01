@@ -92,9 +92,11 @@ namespace Amherst
                 bones.Clear();source.Clear();last.Clear();destination.Clear();
                 foreach(var b in rig.named.Values){
                     if(!b||bones.Contains(b))continue;
-                    bones.Add(b);source.Add(b.localRotation);last.Add(b.localRotation);destination.Add(b.localRotation);
+                    var rotation=b.localRotation;
+                    bones.Add(b);source.Add(rotation);last.Add(rotation);destination.Add(rotation);
                 }
-                start=rig.pelvis.position;startRoot=rig.body.position;startTurn=rig.body.rotation;startSize=rig.body.lossyScale.y;
+                rig.body.GetPositionAndRotation(out startRoot,out startTurn);
+                start=rig.pelvis.position;startSize=rig.body.lossyScale.y;
                 leftPalm55=Arms29Palm(rig.left);rightPalm55=Arms29Palm(rig.right);
                 leftFoot=rig.left.ankle.position;rightFoot=rig.right.ankle.position;
             }
@@ -154,15 +156,12 @@ namespace Amherst
                 seatSize=rig.body.lossyScale.y;
                 first=Local(inner.ankle.position);second=Local(outer.ankle.position);
             }
+            // Short ramps leave more time for the long doors to travel at steady speed.
+            const float Ramp=.18f,Rate=1/(1-Ramp),Rise=Ramp*Rate*.5f;
+            static readonly AnimationCurve sweep53=new(new(0,0),new(Ramp,Rise,Rate,Rate),
+                new(1-Ramp,1-Rise,Rate,Rate),new(1,1));
+            internal static float Sweep53(float k)=>sweep53.Evaluate(Mathf.Clamp01(k));
             // Reserve the first and last frames for taking and releasing the grip.
-            internal static float Sweep53(float k){
-                // Short ramps leave more time for the long doors to travel at steady speed.
-                const float r=.18f;
-                k=Mathf.Clamp01(k);
-                if(k<r)return k*k/(2*r*(1-r));
-                if(k>1-r)return 1-(1-k)*(1-k)/(2*r*(1-r));
-                return (k-r*.5f)/(1-r);
-            }
             internal float Swing(float t)=>Sweep53((t-Take55)/(Open18Long-Take55))*
                 (1-Sweep53((t-Close)/(Shut18Long-Release55)));
             internal void ReadPanel(Neighborhood.Open18 open){
@@ -322,8 +321,9 @@ namespace Amherst
                 if(outside>0)Lean(inner,Handle(true,swing53),outside);
                 if(within>0)Lean(outer,Handle(false,swing53),within);
                 float crown=(rig==game.activePerson?game.TravelerCrown/game.driver.localScale.y:.239f*rig.stature)*rig.body.lossyScale.y;
-                float edge=Mathf.Abs(Local(rig.head.position).x*side-width);
-                float drop=Mathf.Max(0,Local(rig.head.position).y+crown-roof+.035f);
+                var head=Local(rig.head.position);
+                float edge=Mathf.Abs(head.x*side-width);
+                float drop=Mathf.Max(0,head.y+crown-roof+.035f);
                 rig.body.position-=frame*Vector3.up*(drop*(1-Ease(.16f,.32f,edge))*Ease(0,.21f,inside)*(1-Ease(.90f,1,inside)));
                 outerDown=innerDown=false;
                 if(settle>0||entering&&farSet){
@@ -421,8 +421,7 @@ namespace Amherst
             void Lean(BodySide arm,Vector3 point,float weight)=>Lean94(rig,arm,point,weight,true);
             internal static void Lean94(CastRig rig,BodySide arm,Vector3 point,float weight,bool shift){
                 var shoulder=arm.upper.position;
-                float reach=Vector3.Distance(shoulder,arm.lower.position)+
-                    Vector3.Distance(arm.lower.position,arm.wrist.position)+Vector3.Distance(arm.wrist.position,Arms29Palm(arm))-.065f;
+                float reach=ArmLength79(arm)+Vector3.Distance(arm.wrist.position,Arms29Palm(arm))-.065f;
                 var line=point-shoulder;
                 float over=line.magnitude-reach;
                 if(over<=0)return;
@@ -518,8 +517,9 @@ namespace Amherst
                     float turn=Vector3.SignedAngle(pole,aim,line);
                     pole=Quaternion.AngleAxis(Mathf.Clamp(turn,-140*dt,140*dt),line)*pole;
                 }
-                state.line55=Quaternion.Inverse(frame)*line;
-                state.pole55=Quaternion.Inverse(frame)*pole.normalized;
+                var back=Quaternion.Inverse(frame);
+                state.line55=back*line;
+                state.pole55=back*pole.normalized;
 
                 // Use the palm as the end of the forearm. A wrist offset from the previous
                 // pose misses the latch when the forearm rotates through a large angle.

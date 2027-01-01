@@ -10,7 +10,7 @@ namespace Amherst
         Texture2D heat21Ring,heat21Phone,heat21Face,heat21Car;
         float nextCall76;
 
-        void Heat21ArtStart(){
+        static Texture2D Heat21StarArt(bool hollow){
             var corner=new Vector2[10];
             for(int i=0;i<10;i++){
                 float a=i*Mathf.PI/5,r=i%2==0?23:10;
@@ -24,8 +24,11 @@ namespace Amherst
                 }
                 return inside;
             }
+            return Heat21Art(p=>Star(p)&&(!hollow||!Star(p*1.5f)));
+        }
+        void Heat21ArtStart(){
             // Points are measured from the middle of a 48 pixel square, y up.
-            heat21Ring=Heat21Art(p=>Star(p)&&!Star(p*1.5f));
+            heat21Ring=Heat21StarArt(hollow:true);
             heat21Phone=Heat21Art(p=>Mathf.Abs(p.x)<11&&Mathf.Abs(p.y)<20&&!(Mathf.Abs(p.x)<8&&p.y>-12&&p.y<15)&&(p-new Vector2(0,-16)).sqrMagnitude>6);
             // A head with a fringe over a pair of shoulders.
             heat21Face=Heat21Art(p=>(p-new Vector2(0,8)).sqrMagnitude<100&&!(p.y<10&&p.y>7&&Mathf.Abs(p.x)<7)
@@ -37,13 +40,13 @@ namespace Amherst
         static Texture2D Heat21Art(System.Func<Vector2,bool> inside){
             const int size=48;
             var tex=new Texture2D(size,size,TextureFormat.RGBA32,false){wrapMode=TextureWrapMode.Clamp};
-            var pixels=new Color32[size*size];
+            var pixels=tex.GetPixelData<Color32>(0).AsSpan();
             for(int y=0;y<size;y++)for(int x=0;x<size;x++){
                 int hit=0;
                 for(int s=0;s<4;s++)if(inside(new Vector2(x+.25f+.5f*(s%2)-size*.5f,y+.25f+.5f*(s/2)-size*.5f)))hit++;
                 pixels[y*size+x]=new Color32(255,255,255,(byte)(hit*255/4));
             }
-            tex.SetPixels32(pixels);tex.Apply(false,true);
+            tex.Apply(false,true);
             return tex;
         }
         void Heat21ArtDispose(){

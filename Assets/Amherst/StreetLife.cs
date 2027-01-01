@@ -352,16 +352,7 @@ namespace Amherst
         }
 
         // ------------------------------------------------------------ furniture
-        // Cut what stands on the pavement out of the walk raster, one cell a tick,
-        // once the street furniture of that cell has been placed.
-        // Static helper keeps StreetFurnish free of per-iteration closure allocations.
-        static void StreetCut(FolkWalks.Cell walk,Vector2 origin,Vector2 p,float r){
-            const int side=FolkWalks.Side;
-            int x0=Mathf.Max(0,Mathf.FloorToInt((p.x-r-origin.x)*2)),x1=Mathf.Min(side-1,Mathf.FloorToInt((p.x+r-origin.x)*2));
-            int y0=Mathf.Max(0,Mathf.FloorToInt((p.y-r-origin.y)*2)),y1=Mathf.Min(side-1,Mathf.FloorToInt((p.y+r-origin.y)*2));
-            for(int y=y0;y<=y1;y++)for(int x=x0;x<=x1;x++)
-                if((origin+new Vector2(x+.5f,y+.5f)*.5f-p).sqrMagnitude<r*r)walk.kind[y*side+x]=FolkWalks.None;
-        }
+        // Feed native exclusions once per newly furnished neighbourhood.
         void StreetFurnish(Vector2 eye){
             if(kerbside==null)return;
             var mid=Cell(eye);
@@ -369,51 +360,33 @@ namespace Amherst
                 var key=mid+new Vector2Int(i,j);
                 var walk=folkWalks.Get(key);
                 if(walk==null||!kerbside.cells.TryGetValue(key,out var built)||!built.done)continue;
-                // Again whenever a neighbour has since been furnished: its things reach over the edge.
                 int around=0;
                 for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)
                     if(kerbside.cells.TryGetValue(key+new Vector2Int(x,y),out var next)&&next.done)around++;
                 if(walk.furnished>=around)continue;
                 float began=Time.realtimeSinceStartup;
                 int collections=System.GC.CollectionCount(0);
-                walk.furnished=around;
-                var origin=WorldData.Origin(key);
-                const int side=FolkWalks.Side;
-                if(built.solid!=null)for(int y=0;y<side;y++)for(int x=0;x<side;x++)
-                    if(built.solid[(y+6)*300+x+6]!=0)walk.kind[y*side+x]=FolkWalks.None;
-                propScratch.Clear();KerbsideProps.Near(origin+Vector2.one*72,104,propScratch);
-                foreach(var prop in propScratch)StreetCut(walk,origin,prop.position,prop.radius+.22f);
-                // A bench is longer than its footprint circle.
-                benchScratch.Clear();KerbsideProps.Benches(origin+Vector2.one*72,104,benchScratch);
-                foreach(var bench in benchScratch){
-                    var along=new Vector2(-bench.forward.y,bench.forward.x);
-                    StreetCut(walk,origin,bench.position+along*.65f,.55f);StreetCut(walk,origin,bench.position-along*.65f,.55f);
-                }
-                float cut=Time.realtimeSinceStartup;
+                var centre=WorldData.Origin(key)+Vector2.one*72;
+                propScratch.Clear();KerbsideProps.Near(centre,104,propScratch);
+                benchScratch.Clear();KerbsideProps.Benches(centre,104,benchScratch);
                 trunkScratch.Clear();town.LifeTrunks(key,trunkScratch);
-                float listed=Time.realtimeSinceStartup;
-                foreach(var trunk in trunkScratch)StreetCut(walk,origin,trunk,.55f);
-                // Compact in place instead of RemoveAll with a capturing lambda that allocates 9 closures per frame.
-                int kept=0;
-                for(int k=0;k<walk.spots.Count;k++){
-                    var p=walk.spots[k];
-                    if(walk.kind[Mathf.FloorToInt((p.y-origin.y)*2)*side+Mathf.FloorToInt((p.x-origin.x)*2)]!=FolkWalks.None)
-                        walk.spots[kept++]=p;
-                }
-                if(kept<walk.spots.Count)walk.spots.RemoveRange(kept,walk.spots.Count-kept);
+                folkWalks.Furnish(walk,around,built.solid,propScratch,benchScratch,trunkScratch);
                 furnished++;
                 float took=(Time.realtimeSinceStartup-began)*1000;
-                if(took>6)Debug.Log($"AMHERST life furnish {key} {took:F1} ms: props {(cut-began)*1000:F1} trunks {(listed-cut)*1000:F1} ({trunkScratch.Count}) gc {System.GC.CollectionCount(0)-collections}");
+                if(took>6)Debug.Log($"AMHERST life furnish {key} {took:F1} ms: props {propScratch.Count} trunks {trunkScratch.Count} gc {System.GC.CollectionCount(0)-collections}");
                 furnishWorst=System.Math.Max(furnishWorst,(Time.realtimeSinceStartup-began)*1000);
-                // Anyone standing where something turned out to be steps off it.
-                for(int k=0;k<folks.Length;k++){
-                    var f=folks[k];
-                    if(!f.alive||f.park100!=null||f.state!=FolkState.Standing||folkWalks.Kind(f.map)!=FolkWalks.None||Cell(f.map)!=key)continue;
-                    if(Protected22(k,f))continue;
-                    if(!CrowdSeen99(f.map)&&!Coop29Keeps(f.map,90))FolkRemove(k);
-                    else{f.state=FolkState.Walking;f.act=Doing.None;f.pace=0;f.think=0;}
-                }
                 return;
+            }
+        }
+        // Only displace people after the native update has finished.
+        internal void FolkFurnished(FolkWalks.Cell walk){
+            var key=walk.key;
+            for(int k=0;k<folks.Length;k++){
+                var f=folks[k];
+                if(!f.alive||f.park100!=null||f.state!=FolkState.Standing||Cell(f.map)!=key||folkWalks.Kind(f.map)!=FolkWalks.None)continue;
+                if(Protected22(k,f))continue;
+                if(!CrowdSeen99(f.map)&&!Coop29Keeps(f.map,90))FolkRemove(k);
+                else{f.state=FolkState.Walking;f.act=Doing.None;f.pace=0;f.think=0;}
             }
         }
         void StreetTick(Vector2 eye,float dt,bool filled){
@@ -429,34 +402,44 @@ namespace Amherst
             if(f.lead<0)return false;
             var g=folks[f.lead];
             if(!g.alive||g.id!=f.leadId||(g.map-f.map).sqrMagnitude>9*9){f.lead=-1;f.think=0;return false;}
-            // Strayed into the carriageway off a crossing: go their own way.
-            if(g.state!=FolkState.Crossing&&f.state!=FolkState.Crossing&&folkWalks.Kind(f.map)==FolkWalks.None&&FolkOnRoad(f.map)){f.lead=-1;f.think=0;return false;}
-            var ahead=Direction(g.heading);var right=new Vector2(-ahead.y,ahead.x);
-            // A companion may reach the curb after the light changes.
-            if(f.state==FolkState.Crossing){
-                if((f.goal-f.map).sqrMagnitude<.3f||folkWalks.Kind(f.map)==FolkWalks.Walk&&(f.goal-f.map).sqrMagnitude<2)f.state=FolkState.Walking;
-                else{f.heading=FolkTurn(f.heading,Heading(f.goal-f.map),5*dt);wanted=1.12f;return true;}
+            if(g.state==FolkState.Crossing&&f.state!=FolkState.Crossing){
+                if(!folkWalks.CanEnter(f.map,g.goal)){f.lead=-1;f.think=0;return false;}
+                f.walkCorner=null;f.goal=g.goal;f.from=f.map;f.state=FolkState.Crossing;folkCrossings++;
             }
-            if(f.state==FolkState.Waiting)return false;
-            if((g.state==FolkState.Crossing||g.state==FolkState.Waiting&&!g.cine132Wait&&(g.map-f.map).sqrMagnitude<2.25f)
-               &&(g.goal-f.map).sqrMagnitude>4&&WalkersNear497(f.map)){
-                var landing=g.goal+Right22((g.goal-g.from).normalized)*f.beside;
-                if(folkWalks.Kind(landing)!=FolkWalks.Walk||town.Paving(landing)==1)landing=g.goal;
-                WalkersCurb497(f,landing);
+            // Finish an admitted crossing even if the signal changes or the leader stops.
+            if(f.state==FolkState.Crossing){
+                var to=f.goal-f.map;
+                if(to.sqrMagnitude>=.3f&&(to.sqrMagnitude>=2||folkWalks.Kind(f.map)!=FolkWalks.Walk)){
+                    f.heading=FolkTurn(f.heading,Heading(to),5*dt);
+                    wanted=g.state==FolkState.Crossing?1.14f:1.12f;
+                    return true;
+                }
+                if(g.state==FolkState.Crossing){wanted=0;return true;}
+                f.state=FolkState.Walking;f.think=0;
+            }
+            if(g.cine132Wait){wanted=0;return true;}
+            // A short landing uses the same off-surface recovery as a solo walker.
+            if(folkWalks.Kind(f.map)==FolkWalks.None){
+                if(FolkOnRoad(f.map))f.lead=-1;
+                if(!f.walkCorner.HasValue)f.think=0;
                 return false;
             }
-            if(g.state==FolkState.Waiting||g.cine132Wait){
-                wanted=(g.map-f.map).sqrMagnitude>1.2f*1.2f&&!g.cine132Wait?.7f:0;
-                if(!g.cine132Wait)f.heading=FolkTurn(f.heading,wanted>0?Heading(g.map-f.map):Heading(g.goal-f.map),4*dt);
-                return true;
+            var ahead=Direction(g.heading);
+            var target=g.map+new Vector2(-ahead.y,ahead.x)*f.beside;
+            if(f.think<=0&&folkWalks.RoutesReady){
+                f.think=.2f;
+                var corner=f.map;
+                if(!folkWalks.Near(target,1.85f,out var beside)||!folkWalks.WalkLine(g.map,beside)||
+                    (beside-f.map).sqrMagnitude>=.16f&&!folkWalks.Corner(f.map,beside,out corner)){
+                    f.lead=-1;f.think=0;return false;
+                }
+                f.walkCorner=corner;
+                f.want=(corner-f.map).sqrMagnitude<.16f?g.heading:Heading(corner-f.map);
             }
-            var target=g.map+right*f.beside;
-            // Where the walk narrows, fall in behind.
-            if(folkWalks.Kind(target)==FolkWalks.None)target=g.map-ahead*(f.beside>0?.95f:1.85f);
-            var gap=target-f.map;
-            float along=Vector2.Dot(gap,ahead),across=Vector2.Dot(gap,right);
-            f.heading=FolkTurn(f.heading,g.heading+Mathf.Clamp(across*.45f,-.6f,.6f),4*dt);
-            wanted=g.pace<.2f&&gap.sqrMagnitude<.5f?0:Mathf.Clamp(g.pace+along*.55f,0,1.3f);
+            f.heading=FolkTurn(f.heading,f.want,4*dt);
+            wanted=g.state==FolkState.Waiting?((g.map-f.map).sqrMagnitude>1.44f?.7f:0):
+                g.pace<.2f&&(target-f.map).sqrMagnitude<.5f?0:
+                Mathf.Clamp(g.pace+Vector2.Dot(target-f.map,ahead)*.55f,0,1.3f);
             return true;
         }
     }

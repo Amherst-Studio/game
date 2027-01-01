@@ -1,10 +1,8 @@
 {
  "chassisForce": {
-  "Assets/Amherst/Burnout20.cs": 5,
-  "Assets/Amherst/Drive10.cs": 4,
   "Assets/Amherst/Handling.cs": 1,
   "Assets/Amherst/Rally21Drive.cs": 2,
-  "Assets/Amherst/VehicleWheelDrive.cs": 4
+  "Assets/Amherst/VehicleWheelDrive.cs": 3
  },
  "chassisWrite": {
   "Assets/Amherst/Breakaway30.cs": 1,
@@ -12,7 +10,7 @@
   "Assets/Amherst/Crash8.cs": 10,
   "Assets/Amherst/Handling.cs": 5,
   "Assets/Amherst/Rally21Dress.cs": 1,
-  "Assets/Amherst/Rally21Drive.cs": 6,
+  "Assets/Amherst/Rally21Drive.cs": 5,
   "Assets/Amherst/Wild22Signals.cs": 1
  },
  "devices": {
@@ -24,20 +22,14 @@
   "Assets/Amherst/Street13Fight.cs": 1
  },
  "drawing": {
-  "Assets/Amherst/Fleet.cs": 2,
+  "Assets/Amherst/Fleet.cs": 1,
   "Assets/Amherst/Grass18.cs": 1,
-  "Assets/Amherst/Neighborhood.cs": 1,
-  "Assets/Amherst/Radar15.cs": 2,
   "Assets/Amherst/RidgeForest.cs": 1,
-  "Assets/Amherst/Roadside.cs": 1,
   "Assets/Amherst/SmallEffects.cs": 1,
-  "Assets/Amherst/Townsfolk.cs": 1,
-  "Assets/Amherst/Trees18.cs": 1,
-  "Assets/Amherst/YardCover.cs": 2
+  "Assets/Amherst/Trees18.cs": 1
  },
- "imgui": {
-  "Assets/Amherst/Radar15.cs": 5
- },
+ "handlingAssist": {},
+ "imgui": {},
  "physics": {
   "Assets/Amherst/Handling.cs": 1
  },
@@ -56,18 +48,9 @@
   "Assets/Amherst/Rag10.cs": 2,
   "Assets/Amherst/StreetLife.cs": 1
  },
- "tyreSolver": {
-  "Assets/Amherst/Drive10.cs": 6,
-  "Assets/Amherst/Handling.cs": 2
- },
- "wheelDisabled": {
-  "Assets/Amherst/Crash8.cs": 1,
-  "Assets/Amherst/Drive10.cs": 2
- },
+ "tyreSolver": {},
+ "wheelDisabled": {},
  "wheelOverride": {
-  "Assets/Amherst/Crash8.cs": 1,
-  "Assets/Amherst/Drive10.cs": 2,
-  "Assets/Amherst/Handling.cs": 4,
   "Assets/Amherst/NativeTyreSurface.cs": 2,
   "Assets/Amherst/VehicleWheelDrive.cs": 2
  }

@@ -61,15 +61,15 @@ namespace Amherst
                 var level=levels[l]=new Piece[r.ReadUInt16()];
                 for(int k=0;k<level.Length;k++){
                     int part=r.ReadByte(),look=r.ReadByte();
-                    var at=new Vector3[r.ReadUInt32()];var order=new int[r.ReadUInt32()];
-                    var normal=new Vector3[at.Length];var uv=new Vector2[at.Length];
-                    for(int i=0;i<at.Length;i++)at[i]=Point();
-                    for(int i=0;i<at.Length;i++)normal[i]=Point();
-                    for(int i=0;i<at.Length;i++)uv[i]=new Vector2(r.ReadSingle(),r.ReadSingle());
-                    for(int i=0;i<order.Length;i++)order[i]=r.ReadUInt16();
-                    var mesh=new Mesh{name=$"Lake {name} {parts[part]} {l}",vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
-                    mesh.vertices=at;mesh.normals=normal;mesh.uv=uv;mesh.triangles=order;
-                    mesh.RecalculateTangents();mesh.RecalculateBounds();mesh.UploadMeshData(true);
+                    int count=checked((int)r.ReadUInt32()),indices=checked((int)r.ReadUInt32());
+                    var at=r.ReadMeshData<Vector3>(count);
+                    var normal=r.ReadMeshData<Vector3>(count);
+                    var uv=r.ReadMeshData<Vector2>(count);
+                    var order=r.ReadMeshData<ushort>(indices);
+                    var mesh=new Mesh{name=$"Lake {name} {parts[part]} {l}",vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,
+                        vertices=at,normals=normal,uv=uv};
+                    mesh.SetIndices(order,MeshTopology.Triangles,0);
+                    mesh.RecalculateTangents();mesh.UploadTextured();
                     level[k]=new Piece{part=part,look=look,mesh=mesh};
                 }
             }

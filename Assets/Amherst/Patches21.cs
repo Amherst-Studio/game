@@ -133,6 +133,15 @@ namespace Amherst {
         // For the probe: is what the workers laid out exactly what the main thread lays out at the same place?
         internal string Patches21Check(){
             Patches21Stop();
+#if AMHERST_TESTS
+            var views=new HashSet<MeshRenderer>();
+            foreach(var (piece,scale) in yardLast.Values)
+                if(!views.Add(piece.view)||!piece.view.enabled||!piece.form.sharedMesh||!piece.view.sharedMaterial||
+                    piece.view.shadowCastingMode!=UnityEngine.Rendering.ShadowCastingMode.Off||!piece.view.receiveShadows||scale<=0||scale>1)
+                    throw new InvalidOperationException("Invalid or duplicate yard renderer");
+            if(yardStore!=null)foreach(var view in yardStore.Root.GetComponentsInChildren<MeshRenderer>())
+                if(view.enabled&&!views.Contains(view))throw new InvalidOperationException("Unclaimed yard renderer");
+#endif
             int yards=0,wrong=0;
             foreach(var patch in new List<YardPatch>(yardPatches.Values)){
                 if(!active.TryGetValue(patch.cell,out var block)||block.tile!=patch.tile)continue;

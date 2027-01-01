@@ -28,21 +28,5 @@ namespace Amherst {
             float right=Mathf.Min(Corner(3.76f,1),Corner(9.78f,-1));
             return Mathf.Min(maximum,Mathf.Min(left,right));
         }
-
-        // When the boom is compressed, lift the lens and center the
-        // angular interval from shoes to crown without changing the FOV.
-        static void GalleryAim(Vector3 feet,float range,ref Vector3 eye,ref Vector3 aim){
-            if(range>=3.08f)return;
-            var d=new Vector2(feet.x-662,-feet.z+1016);
-            if(d.sqrMagnitude>17*17)return;
-            float v=d.y*Mathf.Cos(-2.851f)-d.x*Mathf.Sin(-2.851f);
-            float blend=Mathf.SmoothStep(0,1,(3.08f-range)/1.88f)*
-                        Mathf.SmoothStep(0,1,v-5.4f)*Mathf.SmoothStep(0,1,12-v);
-            if(blend<=0)return;
-            eye.y+=.55f*blend;
-            var boots=(feet-Vector3.up*.05f-eye).normalized;
-            var head=(feet+Vector3.up*1.92f-eye).normalized;
-            aim=eye+Vector3.Slerp((aim-eye).normalized,(boots+head).normalized,blend);
-        }
     }
 }

@@ -109,9 +109,7 @@ namespace Amherst
         public int starts;
         // road
         public float Switch30Air;
-        public float speed,looseLeft,looseRight,hardLeft=1,hardRight=1,wood,water,skid,skidLoose,wet,roofRain,openTop=1,windNoise,rolling;
-        public int thuds;
-        public float thudStrength;
+        public float speed,looseLeft,looseRight,hardLeft=1,hardRight=1,wood,water,skid,skidLoose,wet,openTop=1,windNoise,rolling;
         // ambience (gains 0..1)
         public float cutoff=16000,air=1;
     }
@@ -142,7 +140,6 @@ namespace Amherst
         public Noise(int seed){s=Valley.Hash(unchecked((uint)seed*2654435761u+17u))|1u;}
         uint Next(){s^=s<<13;s^=s>>17;s^=s<<5;return s;}
         public float White()=>(int)Next()*(1f/2147483648f);
-        public float Unit()=>(Next()>>8)*(1f/16777216f);
     }
 
     // Topology-preserving state variable filter.

@@ -77,29 +77,5 @@ namespace Amherst {
             float garage=Limit(2.6693f-q.x,4.0624f-q.y);
             return Mathf.Min(maximum,Mathf.Min(parked,garage));
         }
-        internal static void EastAim(Vector3 feet,float range,ref Vector3 eye,ref Vector3 aim){
-            if(range>=3.1f||feet.x<693||feet.x>705||feet.z<1016||feet.z>1027)return;
-            var q=EastLot(new Vector2(feet.x,-feet.z));
-            float k=Mathf.SmoothStep(0,1,(3.10f-range)/1.20f)*
-                    Mathf.SmoothStep(0,1,q.y-3.15f)*Mathf.SmoothStep(0,1,10-q.y);
-            eye.y+=.44f*k;
-            var back=new Vector3(eye.x-feet.x,0,eye.z-feet.z).normalized;
-            var boots=(feet+back*.44f-Vector3.up*.06f-eye).normalized;
-            var head=(feet+Vector3.up*1.92f-eye).normalized;
-            aim=eye+Vector3.Slerp((aim-eye).normalized,(boots+head).normalized,k);
-        }
-    }
-
-    public sealed partial class Homecoming {
-        // The .445 m upper landing leaves no space between the door and
-        // the traveler for an exterior camera on descent. Switch once on
-        // entry, then leave enough room to turn clear of the post on exit.
-        bool onEastStoop;
-        bool EastEyes(Vector2 p){
-            if(p.x<707||p.x>712||p.y< -1025||p.y> -1019)return onEastStoop=false;
-            var q=Neighborhood.EastLot(p);
-            float dx=Mathf.Abs(q.x+4.4412482f);
-            return onEastStoop=q.y>=3.7f&&(onEastStoop?dx<1.03f&&q.y<5.76f:dx<.66f&&q.y<4.77f);
-        }
     }
 }

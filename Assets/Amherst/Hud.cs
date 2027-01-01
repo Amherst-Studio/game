@@ -80,14 +80,9 @@ namespace Amherst
                 enabled=false;
                 return;
             }
-            var host=new GameObject("Hud");
-            host.SetActive(false);
-            host.transform.SetParent(transform,false);
-            document=host.AddComponent<UIDocument>();
-            document.panelSettings=panel;
-            document.visualTreeAsset=layout;
+            ScreenLayer.CreateDocument(out document,transform,"Hud",panel,layout);
             document.sortingOrder=-10;
-            host.SetActive(true);
+            document.gameObject.SetActive(true);
             var root=document.rootVisualElement;
             root.styleSheets.Add(styles);
             root.Query(className:"layer").ForEach(layer=>{

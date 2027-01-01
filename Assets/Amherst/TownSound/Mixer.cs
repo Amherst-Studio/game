@@ -16,7 +16,7 @@ namespace Amherst.TownSound
             internal float Load75,scale75;
             internal bool Far75;
             internal int started;public volatile int ended;
-            internal short[] pcm;internal int from,length;internal double at,at2;internal float gl,gr,gs,cut,low,low2,rlow,rlow2,step,fade,fadeTo;internal bool playing,loop,two;internal int bus,stopped;
+            internal short[] pcm;internal int from,length;internal double at,at2;internal float gl,gr,gs,cut,low,low2,rlow,rlow2,step,fade,fadeTo;internal bool playing,loop,two;internal int bus;
         }
         public readonly Slot[] slots=new Slot[Slots];
         public readonly EngineVoice Engine=new EngineVoice(11);public readonly RoadVoice Road=new RoadVoice();public readonly Reverb Reverb=new Reverb();
@@ -85,7 +85,7 @@ namespace Amherst.TownSound
                 // A bed begins somewhere in the middle and is read at two places: two ears, one mono file.
                 v.at=s.Loop?(double)(((uint)start*7919u+(uint)(v.rate*1000003))%(uint)v.length):0;v.at2=(v.at+v.length*.47)%v.length;
                 v.gl=v.left;v.gr=v.right;v.gs=v.send;v.step=v.rate;v.cut=Dsp.Coef(v.hz);v.low=v.low2=v.rlow=v.rlow2=0;
-                v.fade=s.Loop?0:1;v.fadeTo=1;v.playing=true;v.stopped=0;
+                v.fade=s.Loop?0:1;v.fadeTo=1;v.playing=true;
             }
             if(!v.playing)return false;
             float block=(float)n/Dsp.Rate;

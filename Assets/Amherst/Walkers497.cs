@@ -6,57 +6,16 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         partial class Folk {
-            internal Streets.Approach signal497;
+            internal Streets.Cycle crossing497;
             internal float startledUntil497;
         }
 
         bool WalkersNear497(Vector2 p)=>(p-folkCentre).sqrMagnitude<=60*60||coop16On&&Coop16Nearest2(p)<=60*60;
 
-        // The nearest stop line often faces across the walk. Use the parallel
-        // approach in that same signal group, including the return direction.
-        Streets.Approach WalkersSignal497(Vector2 from,Vector2 to){
-            var mid=(from+to)*.5f;
-            var key=Cell(mid);
-            var way=(to-from).normalized;
-            Streets.Approach nearest=null,parallel=null;
-            float best=16*16,alignment=-1;
-            for(int pass=0;pass<2;pass++){
-                for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++){
-                    var area=data.controls.Get(key+new Vector2Int(x,y));
-                    if(area==null)continue;
-                    foreach(var b in area.bars){
-                        if(b.kind!=3)continue;
-                        float d=(mid-b.point).sqrMagnitude;
-                        if(pass==0){
-                            if(d<best){best=d;nearest=b;}
-                        }else if(b.group==nearest.group&&d<45*45){
-                            float a=Mathf.Abs(Vector2.Dot(way,b.forward));
-                            if(a>alignment){alignment=a;parallel=b;}
-                        }
-                    }
-                }
-                if(nearest==null)return null;
-            }
-            // At skewed junctions every head can share one phase.
-            return parallel.phase==nearest.phase?nearest:parallel;
-        }
-
-        void WalkersCurb497(Folk f,Vector2 landing){
+        void WalkersCurb497(Folk f,Vector2 landing,Streets.Cycle cycle){
+            f.walkCorner=null;f.crossing497=cycle;
             f.goal=landing;f.from=f.map;f.state=FolkState.Waiting;
-            f.signal497=WalkersSignal497(f.map,landing);
             f.pace=0;f.clock=1.15f+Valley.Hash01(f.id,4971)*.5f;f.think=.2f;
-        }
-
-        // A single vehicle phase leaves the other half of the cycle for walkers.
-        readonly Streets.Approach walkersOpposite497=new Streets.Approach{kind=3};
-        bool WalkersGreen497(Streets.Approach b,Vector2 walk,float clock){
-            if(b==null||b.cycle?.At(clock)==Streets.Indication.Walk)return true;
-            float along=Vector2.Dot(walk,b.forward);
-            if(along*along>=.36f*walk.sqrMagnitude)return b.Aspect(clock)==2;
-            walkersOpposite497.group=b.group;
-            walkersOpposite497.phase=1-b.phase;
-            walkersOpposite497.cycle=b.cycle;
-            return walkersOpposite497.Aspect(clock)==2;
         }
 
         // One disposition per person. A long red must not give everyone a winning roll.
@@ -73,10 +32,13 @@ namespace Amherst
                 f.lead=-1;f.state=FolkState.Walking;f.want=aim+Mathf.PI;f.think=.5f;
                 return;
             }
-            var b=f.signal497;
-            bool green=WalkersGreen497(b,f.goal-f.from,town.RoadTime);
+            var cycle=f.crossing497;
+            if(cycle==null){f.state=FolkState.Walking;f.think=0;return;}
+            // Ask again if traffic blocked the entire WALK interval.
+            cycle.Call(town.RoadTime);
+            bool green=cycle.At(town.RoadTime)==Streets.Indication.Walk;
             if(!green&&(!WalkersRisk497(f.id,true)||f.clock> -1))return;
-            if(!WalkersClear497(f.map,f.goal,out bool quiet)||!green&&!WalkersRisk497(f.id,quiet))return;
+            if(!folkWalks.CanEnter(f.map,f.goal,green?null:f.id))return;
             f.state=FolkState.Crossing;f.from=f.map;f.clock=0;folkCrossings++;
         }
 
@@ -95,8 +57,8 @@ namespace Amherst
             return near<.45f||pace>.4f&&near<2+pace*3;
         }
 
-        bool WalkersClear497(Vector2 from,Vector2 to,out bool quiet){
-            quiet=true;
+        bool WalkersClear497(Vector2 from,Vector2 to,int? risk){
+            bool quiet=true;
             Vector2 mid=(from+to)*.5f;
             for(int i=0;i<Valley.CarCount;i++){
                 ref readonly var car=ref Valley.Cars[i];
@@ -108,13 +70,13 @@ namespace Amherst
             if(coop16On)for(int i=0;i<coop16Guests.Length;i++){
                 if(i==Coop16Me||!Coop29Present(i))continue;
                 var g=coop16Guests[i];
-                if((g.flags&(F16Walking|F16Riding|F16Indoors))!=0)continue;
-                int shape=(g.flags&F16Other)!=0?g.type:g.shape78;
+                if((g.flags&(F16Walking|F16Riding|F16Indoors))!=0&&!Coop29Phone(g)||g.pose.pose==Lake27BoatPose)continue;
+                int shape=(g.flags&F16Other)!=0||Coop29Phone(g)?g.type:g.shape78;
                 bool known=(uint)shape<Valley.CarLength.Length;
                 if(WalkersThreat497(from,to,g.map,Direction(g.heading),g.speed,known?Valley.CarLength[shape]*.5f:2.5f,
                     known?Valley.CarWidth[shape]*.5f:1,ref quiet))return false;
             }
-            return !FolkCarAcross(from,to);
+            return (!risk.HasValue||WalkersRisk497(risk.Value,quiet))&&!FolkCarAcross(from,to);
         }
 
         // The body can still face the old lane when the route starts turning.
@@ -129,7 +91,7 @@ namespace Amherst
 
         // Only confirmed red runners reach this hook. Reuse the short backward step.
         void WalkersStartle497(Vector2 p,Vector2 velocity){
-            if(velocity.sqrMagnitude<4||!WalkersNear497(p))return;
+            if(!Coop29OwnCrowd||velocity.sqrMagnitude<4||!WalkersNear497(p))return;
             var dir=velocity.normalized;
             int witness=-1;
             float best=12*12;
@@ -169,21 +131,46 @@ namespace Amherst
             }
             var bar=Stripe440(2851,7,1);
             if(bar==null||bar.kind!=3){Debug.LogError("PROBE FAIL walkers497 missing signal");yield break;}
-            var side=Right22(bar.forward);
-            var along=WalkersSignal497(bar.point-bar.forward*5,bar.point+bar.forward*5);
-            var across=WalkersSignal497(bar.point-side*5,bar.point+side*5);
-            bool directions=along!=null&&across!=null&&along.group==bar.group&&along.phase==bar.phase&&
-                across.group==bar.group&&across.phase!=bar.phase;
-            if(!directions){Debug.LogError("PROBE FAIL walkers497 directional signal");yield break;}
-            var single=new Streets.Approach{kind=3,forward=Vector2.up,cycle=new Streets.Cycle{clearance=7}};
-            directions&=!WalkersGreen497(single,Vector2.right,2)&&WalkersGreen497(single,Vector2.right,21);
-            single.cycle.Call(1);
-            directions&=WalkersGreen497(single,Vector2.right,single.cycle.WalkAt)&&
-                !WalkersGreen497(single,Vector2.right,single.cycle.CountAt);
             var road=data.roads[2036];var dir=(road.points[2]-road.points[1]).normalized;
             page=0;mute=true;walking=false;crash8Scripted=true;
             int slot=-1;
             try{
+                var post=new Vector2(-390.74f,1558.69f);
+                Place(post+Vector2.right*19,0);
+                yield return Settle(25);
+                Vector2 start,goal;
+                Streets.Cycle cycle;
+                while(!folkWalks.ProbeLink497(post,out start,out goal,out cycle)){
+                    if(Time.realtimeSinceStartupAsDouble>end){Debug.LogError("PROBE FAIL walkers497 missing NavMesh crossing");yield break;}
+                    yield return null;
+                }
+                EmptyRoad22();Valley.CarCount=0;
+                slot=FolkSlot();
+                if(slot<0){Debug.LogError("PROBE FAIL walkers497 no walker");yield break;}
+                var test=FolkMake(slot,start,Heading(goal-start));
+                float saved=cycle.start;
+                bool looks,waits,breaks,goes;
+                try{
+                    test.id=ordinary;
+                    folkWalks.ProbePhase497(cycle,town.RoadTime);
+                    WalkersCurb497(test,goal,cycle);
+                    void Decide(float clock){
+                        test.think=0;test.clock=clock;WalkersWait497(test,.1f);
+                    }
+                    Decide(.95f);float first=test.heading;Decide(.5f);
+                    looks=test.state==FolkState.Waiting&&Mathf.Abs(Angle(first,test.heading))>.2f;
+                    Decide(-3);
+                    waits=test.state==FolkState.Waiting;
+                    folkWalks.ProbePhase497(cycle,town.RoadTime-10);
+                    Decide(-3);waits&=test.state==FolkState.Waiting;
+                    test.id=jay;Decide(-3);
+                    breaks=test.state==FolkState.Crossing;
+                    test.id=ordinary;WalkersCurb497(test,goal,cycle);
+                    folkWalks.ProbePhase497(cycle,town.RoadTime-3);
+                    Decide(-3);
+                    goes=test.state==FolkState.Crossing;
+                }finally{folkWalks.ProbePhase497(cycle,saved);}
+                FolkRemove(slot);slot=-1;
                 Place(road.points[1]+dir*92-Right22(dir)*19,Heading(dir));
                 yield return Settle(25);
                 EmptyRoad22();
@@ -194,31 +181,13 @@ namespace Amherst
                 var stripe=car.lane+dir*21;
                 var curb=stripe-Right22(dir)*5;
                 var f=FolkMake(slot,curb,Heading(Right22(dir)));
-                WalkersCurb497(f,stripe+Right22(dir)*5);
-                int id=f.id;
-                var head=Mathf.Abs(Vector2.Dot(bar.forward,Right22(dir)))>.65f?bar:across;
-                f.id=ordinary;f.signal497=head;
-                void Decide(float clock){
-                    f.think=0;f.clock=clock;WalkersWait497(f,.1f);
-                }
-                void Phase(float t)=>town.TickRoads(Mathf.Repeat(t-town.RoadTime-head.group*4.71f+head.phase*19,38));
-                Phase(22);Decide(-3);
-                bool waits=f.state==FolkState.Waiting;
-                Phase(16);Decide(-3);waits&=f.state==FolkState.Waiting;
-                Phase(3);PublishCars();Decide(-3);
-                bool looks=f.state==FolkState.Waiting;
-                Valley.CarCount=0;Decide(-3);
-                bool goes=f.state==FolkState.Crossing;
-                f.state=FolkState.Waiting;f.signal497=null;f.from=curb;
-                Decide(.95f);float first=f.heading;Decide(.5f);
-                looks&=f.state==FolkState.Waiting&&Mathf.Abs(Angle(first,f.heading))>.2f;
-                PublishCars();Decide(-1);looks&=f.state==FolkState.Waiting;
-                Valley.CarCount=0;Decide(-1);looks&=f.state==FolkState.Crossing;
-                f.id=jay;f.state=FolkState.Waiting;f.signal497=head;
-                Phase(22);PublishCars();Decide(-3);
-                bool breaks=f.state==FolkState.Waiting;
-                Valley.CarCount=0;Decide(-3);breaks&=f.state==FolkState.Crossing;
-                f.id=id;f.map=stripe;f.vel=default;
+                var landing=stripe+Right22(dir)*5;
+                PublishCars();
+                looks&=!WalkersClear497(curb,landing,null);
+                breaks&=!WalkersClear497(curb,landing,jay);
+                Valley.CarCount=0;
+                looks&=WalkersClear497(curb,landing,null);
+                f.state=FolkState.Crossing;f.map=stripe;f.vel=default;
                 peopleNear22.frame=-1;
                 CutOff440(car,0,stripe-dir*6,dir*8,bar);
                 bool startled=f.bump>0&&f.flinch>0;
@@ -239,9 +208,9 @@ namespace Amherst
                 FolkRemove(slot);slot=-1;
                 for(int i=0;i<40;i++)Step();
                 bool restart=car.speed>1;
-                walkersPassed497=risk>=500&&risk<=700&&quiet>risk&&directions&&waits&&looks&&goes&&breaks&&
+                walkersPassed497=risk>=500&&risk<=700&&quiet>risk&&waits&&looks&&goes&&breaks&&
                     startled&&stopped&&honk&&restart;
-                Debug.Log($"PROBE {(walkersPassed497?"PASS":"FAIL")} walkers497 risk={risk}/10000 quiet={quiet} directions={directions} waits={waits} looks={looks} green={goes} jay={breaks} startled={startled} stopped={stopped} horn={honk} restart={restart}");
+                Debug.Log($"PROBE {(walkersPassed497?"PASS":"FAIL")} walkers497 risk={risk}/10000 quiet={quiet} waits={waits} looks={looks} green={goes} jay={breaks} startled={startled} stopped={stopped} horn={honk} restart={restart}");
             }finally{
                 if(slot>=0&&folks[slot].alive)FolkRemove(slot);
                 crash8Scripted=false;

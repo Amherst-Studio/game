@@ -119,16 +119,13 @@ namespace Amherst
             void Restart()
             {
                 ready=false;
-                job=null;
-                if(Lost)return;
-                int count=0;
-                foreach(var door in doors)count+=door.openings.Length;
-                var cuts=new Opening[count];
-                int i=0;
+                if(Lost){job=null;return;}
+                // Doors can join or leave during the read. Once clipping starts the worker owns its cuts.
+                if(job==null||!job.Reading)job=new Geometry(original);
+                job.cuts.Clear();
                 foreach(var door in doors)
                     foreach(var bounds in door.openings)
-                        cuts[i++]=new Opening(door,filter.transform,bounds);
-                job=new Geometry(original,cuts);
+                        job.cuts.Add(new Opening(door,filter.transform,bounds));
             }
             internal void Tick()
             {
@@ -140,7 +137,7 @@ namespace Amherst
                     return;
                 }
                 try{
-                    if(!job.Finished(original))return;
+                    if(!job.Finished())return;
                     var replacement=job.Upload(original);
                     filter.sharedMesh=replacement?replacement:original;
                     if(clipped)UnityEngine.Object.Destroy(clipped);
@@ -159,29 +156,29 @@ namespace Amherst
         // use Unity's default layout. Preserve descriptors, UV sets and submeshes.
         sealed class Geometry
         {
-            readonly Opening[] cuts;
+            internal readonly List<Opening> cuts=new();
+            internal bool Reading=>work==null&&error==null;
             readonly VertexAttributeDescriptor[] attributes;
             readonly int[] offsets,strides;
             readonly SubMeshDescriptor[] sub;
             readonly int position,offset;
             readonly bool wide;
-            readonly byte[][] streams;
+            readonly byte[][] buffers;
+            readonly IEnumerator<bool> read;
             readonly int vertexCount;
             readonly List<Vertex> added=new();
             readonly List<int> indices=new();
-            byte[] raw;
-            int stream=-1,start,pending;
             Task work;
             bool changed;
             internal string error;
 
-            internal Geometry(Mesh mesh,Opening[] cuts)
+            internal Geometry(Mesh mesh)
             {
-                this.cuts=cuts;
                 vertexCount=mesh.vertexCount;
                 wide=mesh.indexFormat==IndexFormat.UInt32;
-                streams=new byte[mesh.vertexBufferCount][];
-                strides=new int[streams.Length];
+                strides=new int[mesh.vertexBufferCount];
+                buffers=new byte[strides.Length+1][];
+                read=Rooms19Cut.Read(mesh,buffers);
                 for(int i=0;i<strides.Length;i++)strides[i]=mesh.GetVertexBufferStride(i);
                 attributes=mesh.GetVertexAttributes();
                 offsets=new int[attributes.Length];
@@ -203,42 +200,20 @@ namespace Amherst
                     error="unavailable vertex data";
             }
 
-            // Only read a bounded block per frame. No mesh readback on the
-            // render thread during a crossing, and no waits for the GPU.
-            internal bool Finished(Mesh mesh)
+            internal bool Finished()
             {
-                if(stream<streams.Length){
-                    using var buffer=stream<0?mesh.GetIndexBuffer():mesh.GetVertexBuffer(stream);
-                    int size=buffer.count*buffer.stride;
-                    byte[] target=stream<0?(raw??=new byte[size]):(streams[stream]??=new byte[size]);
-                    int at=start;
-                    int count=Math.Min(1<<20,size-start);
-                    pending++;
-                    void Copy(AsyncGPUReadbackRequest got){
-                        pending--;
-                        if(got.hasError){error="mesh readback failed";return;}
-                        Unity.Collections.NativeArray<byte>.Copy(got.GetData<byte>(),0,target,at,count);
-                    }
-                    if(count==size)AsyncGPUReadback.Request(buffer,Copy);
-                    else AsyncGPUReadback.Request(buffer,count,start,Copy);
-                    start+=count;
-                    if(start==size){stream++;start=0;}
-                    return false;
+                if(work==null){
+                    if(read.MoveNext())return false;
+                    if(buffers[0]==null){error="mesh readback failed";return false;}
+                    work=Task.Run(Clip);
                 }
-                if(pending!=0)return false;
-                if(work==null){work=Task.Run(Clip);return false;}
                 if(!work.IsCompleted)return false;
                 if(work.IsFaulted){error=work.Exception.GetBaseException().Message;return false;}
                 return true;
             }
 
-            int Index(int i)=>wide?BitConverter.ToInt32(raw,i*4):BitConverter.ToUInt16(raw,i*2);
-            Vector3 Point(int i)
-            {
-                int k=i*strides[position]+offset;
-                var v=streams[position];
-                return new Vector3(BitConverter.ToSingle(v,k),BitConverter.ToSingle(v,k+4),BitConverter.ToSingle(v,k+8));
-            }
+            int Index(int i)=>Rooms19Cut.Index(buffers[0],i,wide);
+            Vector3 Point(int i)=>Rooms19Cut.Point(buffers[position+1],i*strides[position]+offset);
 
             // Barycentric weights always refer to the original triangle. Do
             // the rounding of packed channels only once, at the final edge.
@@ -330,13 +305,13 @@ namespace Amherst
                     sub[k]=s;
                 }
                 if(!changed)return;
-                for(int i=0;i<streams.Length;i++)Array.Resize(ref streams[i],(vertexCount+added.Count)*strides[i]);
+                for(int i=0;i<strides.Length;i++)Array.Resize(ref buffers[i+1],(vertexCount+added.Count)*strides[i]);
                 for(int i=0;i<added.Count;i++){
                     var v=added[i];
                     for(int j=0;j<attributes.Length;j++){
                         var attr=attributes[j];
                         int stride=strides[attr.stream];
-                        var data=streams[attr.stream];
+                        var data=buffers[attr.stream+1];
                         bool packed=attr.format==VertexAttributeFormat.SNorm8;
                         for(int z=0;z<attr.dimension;z++){
                             int at=offsets[j]+z*(packed?1:4);
@@ -356,12 +331,12 @@ namespace Amherst
                 var mesh=new Mesh{name=original.name+" (entrance)",vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
                 try{
                     mesh.SetVertexBufferParams(vertexCount+added.Count,attributes);
-                    for(int i=0;i<streams.Length;i++)mesh.SetVertexBufferData(streams[i],0,0,streams[i].Length,i);
+                    for(int i=0;i<strides.Length;i++)mesh.SetVertexBufferData(buffers[i+1],0,0,buffers[i+1].Length,i);
                     mesh.SetIndexBufferParams(indices.Count,IndexFormat.UInt32);
                     mesh.SetIndexBufferData(indices,0,0,indices.Count);
                     mesh.SetSubMeshes(sub,0,sub.Length);
                     mesh.bounds=original.bounds;
-                    mesh.UploadMeshData(true);
+                    mesh.UploadTextured();
                     return mesh;
                 }catch{
                     UnityEngine.Object.Destroy(mesh);

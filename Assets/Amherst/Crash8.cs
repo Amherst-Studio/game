@@ -27,7 +27,6 @@ namespace Amherst
         // Read by the probe.
         int crash8Impacts,crash8Scrapes,crash8RuleHits,crash8Righted,crash8Broken;
         float crash8LastDv,crash8PeakDv;
-        long crash8StepTicks,crash8StepWorst;int crash8StepCount;
 
         bool Crash8On=>true; // Other partials still read this value.
         const float Crash8Damping=1.54f,Crash8LooseDamping=.22f;
@@ -90,15 +89,9 @@ namespace Amherst
             var up=chassis.rotation*Vector3.up;
             int grounded=0;
             for(int i=0;i<4;i++)if(tires[i].isGrounded)grounded++;
-            var f=chassis.rotation*Vector3.forward;
-            float along=Vector3.Dot(crash8PreVelocity,f),flat=new Vector2(crash8PreVelocity.x,crash8PreVelocity.z).magnitude;
-            bool sliding=flat>7&&Mathf.Abs(along)<flat*.78f;
-            bool loose=crash8Hot>0||grounded<2||up.y<.6f||sliding;
+            // A turn or slide on the road keeps the car's normal Unity damping.
+            bool loose=crash8Hot>0||grounded<2||up.y<.6f;
             chassis.angularDamping=Mathf.MoveTowards(chassis.angularDamping,loose?Crash8LooseDamping:Crash8Damping,Step*(loose?30:3));
-            // Tyres let go for a moment after a hard hit so the car can spin.
-            if(crash8Hot>1.7f&&crash8LastDv>3)for(int i=0;i<4;i++){
-                var side=tires[i].sidewaysFriction;side.stiffness*=.55f;tires[i].sidewaysFriction=side;
-            }
             Crash8CarsStep(true);
             Rag10PreStep();
         }
@@ -154,7 +147,9 @@ namespace Amherst
         // Right after physics.
         void Crash8PostStep(){
             Rag10PostStep();
+#if AMHERST_TESTS
             long began=Stopwatch.GetTimestamp();
+#endif
             if(crash8Break!=null){
                 var item=crash8Break;crash8Break=null;
                 // Keep the speed: only the strength of the thing is paid.
@@ -170,8 +165,10 @@ namespace Amherst
             if(crash8Window>0&&!crash8Kicked&&crash8Sum>6){crash8Kicked=true;Crash8Kick(crash8Point,crash8Normal,crash8Sum);}
             if(crash8Window>0&&(crash8Window-=Step)<=0&&crash8Sum>.7f)Crash8Impact(crash8Point,crash8Normal,crash8Sum,crash8Other&&crash8Other.attachedRigidbody?(byte)1:(byte)0);
             Crash8Upright();
+#if AMHERST_TESTS
             long spent=Stopwatch.GetTimestamp()-began;
             crash8StepTicks+=spent;crash8StepCount++;if(spent>crash8StepWorst)crash8StepWorst=spent;
+#endif
         }
         // A hit off the centre line throws the car round: the solver's friction at
         // the corner otherwise eats most of the turn. Given in the same step as

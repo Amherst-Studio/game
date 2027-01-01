@@ -14,15 +14,14 @@ namespace Amherst {
             const int Shapes=Cars18.Count,Levels=3;
             sealed class Parts {
                 public Mesh shell,windows,tire;
-                public bool moving,sheet;                    // sheet: wheels and trim are on the texture sheet
+                public bool sheet;                           // sheet: wheels and trim are on the texture sheet
                 public Material alloy;                       // wheels of a car with its own palette (Rally21Cars.cs)
-                public readonly List<Car10Pose>[] trim={new List<Car10Pose>(),new List<Car10Pose>(),new List<Car10Pose>()};    // standing, rolling, braking
-                public readonly List<Car10Pose> burnt=new List<Car10Pose>();
-                public readonly List<Car10Pose> panes=new List<Car10Pose>();
-                public readonly List<Car10Pose> tires=new List<Car10Pose>();
-                public readonly Dictionary<int,List<Car10Pose>> paint=new Dictionary<int,List<Car10Pose>>(16);
+                public readonly List<Car10Pose>[] trim={new(),new()};    // rolling, braking
+                public readonly List<Matrix4x4> standing=new();
+                public readonly List<Car10Pose> tires=new(),panes=new();
+                public readonly Dictionary<int,List<Car10Pose>> paint=new();
                 public void Clear(){
-                    moving=false;burnt.Clear();panes.Clear();tires.Clear();foreach(var items in trim)items.Clear();
+                    standing.Clear();panes.Clear();tires.Clear();foreach(var items in trim)items.Clear();
                     foreach(var items in paint.Values)items.Clear();
                 }
             }
@@ -35,12 +34,12 @@ namespace Amherst {
             // Moving car detail distances in meters.
             const float MovingNear=24,MovingMiddle=68;
             readonly List<Matrix4x4> contact=new List<Matrix4x4>();
-            // Cars with their own dented shell, or with a door open (Board18.cs), stand as ordinary objects.
             Transform home18;
             Transform Home18=>home18?home18:home18=new GameObject("Street cars").transform;
-            sealed class Dented18 { public Mesh shell;public int finish=-1,state=-1;public bool wanted;public MeshRenderer view; }
-            readonly List<(Mesh shell,int finish,int state,Matrix4x4 pose)> dented=new List<(Mesh,int,int,Matrix4x4)>(8);
-            readonly List<Dented18> dents18=new List<Dented18>(8);
+            FarStore18 parked18;
+            // Key on the complete pose, independent of collection order. A unique dent mesh follows its car instead.
+            Dictionary<(Mesh,Matrix4x4,bool),(FarPiece18 part,Material paint,Material trim)> last18=new(),shown18=new();
+            readonly Material[] single18=new Material[1],pair18=new Material[2];
             public Mesh Crash8Shell(int type)=>parts[Cars18.Have21(type%Shapes)*Levels].shell;
             readonly List<Object> owned=new List<Object>();
             readonly Material[] colors;
@@ -62,8 +61,6 @@ namespace Amherst {
             readonly int garageStart78;
             int Finish18(int body,int color)=>Homecoming.FleetFinish78(color,out int shade78)?GarageFinish124(body,shade78):own18[body]>=0?own18[body]+(own18n[body]>1?Mathf.Abs(color)%own18n[body]:0):color<0?stock+(-1-color)%Mathf.Max(1,friends18):color%stock;
             readonly int liveries,stock;         // stock: the town's own paints; those of the phone's friends come after
-            readonly Matrix4x4[] matrices=new Matrix4x4[511];
-            readonly Car10Pose[] poses=new Car10Pose[200];
             public int near,middle,far,rolling,lit;
             T Keep<T>(T asset) where T:Object {owned.Add(asset);return asset;}
             Texture2D Table(Color32[] cells,bool linear){
@@ -239,7 +236,7 @@ namespace Amherst {
                 paint165Count=0;
                 Paint165Tick();
                 Homecoming.Game?.BeginBodies78();
-                near=middle=far=rolling=lit=0;contact.Clear();dented.Clear();opened18.Clear();
+                near=middle=far=rolling=lit=0;contact.Clear();opened18.Clear();
                 requested38=Player18.preparing38=false;
                 foreach(var m in pieces18)m.wanted=false;
                 Car10Turn();
@@ -264,16 +261,18 @@ namespace Amherst {
                 if(braking)lit++;
                 int state=moving?braking?2:1:0,finish=Finish18(id,color)+state*liveries;
                 var q=parts[id*Levels+lod+(far2cast?Shapes*Levels:0)];
-                if(!q.paint.TryGetValue(finish,out var group))q.paint[finish]=group=new List<Car10Pose>();
-                // Where this car was one frame ago, so that temporal anti-aliasing follows it.
                 Matrix4x4 was=pose;float rolled=travel;
                 Motion18 now=default,past=default;                     // steering and lean (Motion18.cs)
-                if(moving){Car10Previous(id,color,pose,travel,ref was,ref rolled,ref past,ref now,rack79);q.moving=true;}
+                // A pooled transform cannot supply Car10's matched previous pose for motion vectors.
+                if(moving)Car10Previous(id,color,pose,travel,ref was,ref rolled,ref past,ref now,rack79);
                 Matrix4x4 body=now.Body(in pose),bodyWas=past.Body(in was);
                 // A parked car with changed springs: the body stands higher or lower, the wheels stay on the road.
                 if(lift!=0){var raise=Matrix4x4.Translate(Vector3.up*lift);body=raise*body;bodyWas=raise*bodyWas;}
                 if(moving&&paint165Count<paint165Bodies.Length)paint165Bodies[paint165Count++]=body.GetPosition();
-                var at=new Car10Pose{objectToWorld=body,prevObjectToWorld=bodyWas};
+                bool aisle=Homecoming.BoltwoodAisle(pos);
+                uint layers=RenderingLayerMask.defaultRenderingLayerMask;
+                if(aisle)layers|=LitMesh.Aisle;
+                var at=new Car10Pose{objectToWorld=body,prevObjectToWorld=bodyWas,renderingLayerMask=layers};
                 var open52=lod==0?OpenAt52(pos):null;
                 bool pieces=open52!=null;
                 // A dented car is cut while somebody walks up to it, not when the door already swings. Shut, it is drawn
@@ -293,7 +292,15 @@ namespace Amherst {
                 }
                 if(show128>0)cars128Kit.Body(id,body,style128,show128);
                 if(damage!=null)flat|=(byte)damage.Flats;
-                if(damage!=null&&damage.exploded)q.burnt.Add(at);
+                if(damage?.exploded==true){
+                    if(!wreck31Char){
+                        wreck31Char=Keep(new Material(paint165Alloy));
+                        wreck31Char.SetColor("_BaseColor",new Color(.045f,.036f,.032f));
+                        wreck31Char.SetFloat("_Smoothness",.12f);
+                        wreck31Char.SetColor("_EmissionColor",Color.black);
+                    }
+                    Stand18(q.shell,body,!far2cast,wreck31Char,wreck31Char);
+                }
                 else if(pieces&&Prepare38(id,dent) is Pieces18 ready){
                     opened18.Add((id,finish,state,body,ready,open52,fabric128));
                     if(open52.Wide<=0)Queue64(id,fabric128,at,open52==Player18);
@@ -301,78 +308,76 @@ namespace Amherst {
                 else{
                     if(pieces)open52.preparing38=true;
                     if(d<196||open52!=null)Queue64(id,fabric128,at,open52==Player18);
-                    if(dent!=null)dented.Add((dent,finish,state,body));
-                    else{group.Add(at);if(q.shell.subMeshCount>1)q.trim[state].Add(at);}
-                    q.panes.Add(at);
+                    if(dent!=null)Stand18(dent,body,true,colors[finish],trims[state],dent:true);
+                    else if(!moving)Stand18(q.shell,body,!far2cast,colors[finish],trims[0]);
+                    else{
+                        if(!q.paint.TryGetValue(finish,out var group))q.paint[finish]=group=new List<Car10Pose>();
+                        group.Add(at);
+                        if(q.shell.subMeshCount>1)q.trim[state-1].Add(at);
+                    }
+                    if(moving)q.panes.Add(at);
+                    else if(q.windows.vertexCount>1)Stand18(q.windows,body,false,glass);  // Cars18 packs missing glass as one corner.
                 }
                 var size=sizes[id];
                 if(lod<2)contact.Add(pose*Matrix4x4.TRS(new Vector3(0,.042f,0),Quaternion.identity,new Vector3(size.width,1,size.length)));
                 var rotation=Quaternion.AngleAxis(travel/size.radius*Mathf.Rad2Deg,Vector3.right);
-                var before=Quaternion.AngleAxis(rolled/size.radius*Mathf.Rad2Deg,Vector3.right);
+                var before=moving?Quaternion.AngleAxis(rolled/size.radius*Mathf.Rad2Deg,Vector3.right):default;
                 for(int wheel=0;wheel<4;wheel++){
                     bool right=wheel%2==0;
                     var center=new Vector3(right?size.track:-size.track,size.radius,wheel<2?-size.front:-size.back);
                     var spin=right?rotation:rotation*Quaternion.Euler(0,180,0);
-                    var turned=right?before:before*Quaternion.Euler(0,180,0);
                     var tire=pose*Matrix4x4.TRS(center+Vector3.up*now.lift[wheel],now.Lead(wheel)*spin,Vector3.one);
                     // A slashed tire (wheels here run right, left: the other way round from the bits) is squat and bulging.
                     if((flat&(1<<(wheel^1)))!=0)tire=pose*Matrix4x4.TRS(center,Quaternion.identity,new Vector3(1.3f,.72f,1.08f))*Matrix4x4.Rotate(now.Lead(wheel)*spin);
                     if(show128>0)cars128Kit.Wheel(id,tire,style128,show128);
-                    q.tires.Add(new Car10Pose{objectToWorld=tire,
+                    if(!moving&&!aisle){q.standing.Add(tire);continue;}
+                    var turned=right?before:before*Quaternion.Euler(0,180,0);
+                    q.tires.Add(new Car10Pose{objectToWorld=tire,renderingLayerMask=layers,
                         prevObjectToWorld=moving?was*Matrix4x4.TRS(center+Vector3.up*past.lift[wheel],past.Lead(wheel)*turned,Vector3.one):tire});
                 }
             }
-            void Render(List<Matrix4x4> batch,Material material,Mesh mesh,bool shadows,int part=0){
-                var rp=new RenderParams(material){shadowCastingMode=shadows?ShadowCastingMode.On:ShadowCastingMode.Off,receiveShadows=true};
-                for(int at=0;at<batch.Count;at+=matrices.Length){
-                    int count=Math.Min(matrices.Length,batch.Count-at);
-                    batch.CopyTo(at,matrices,0,count);
-                    Graphics.RenderMeshInstanced(rp,mesh,part,matrices,count);
-                }
-            }
-            // Cars: each instance carries last frame's pose too. Parked ones repeat their own.
-            void Render(List<Car10Pose> batch,Material material,Mesh mesh,bool shadows,bool moving,int part=0){
+            // Lots10 and contact patches are outside Car10's submission and triangle totals.
+            void Render(List<Matrix4x4> batch,Material material,Mesh mesh,bool shadows,int part=0)=>
+                Render(batch,material,mesh,shadows,false,part,false);
+            void Render<T>(List<T> batch,Material material,Mesh mesh,bool shadows,bool moving,int part=0,bool countCars=true) where T:unmanaged {
+                if(batch.Count==0)return;
                 var rp=new RenderParams(material){shadowCastingMode=shadows?ShadowCastingMode.On:ShadowCastingMode.Off,receiveShadows=true,
                     motionVectorMode=moving?MotionVectorGenerationMode.Object:MotionVectorGenerationMode.Camera};
-                for(int at=0;at<batch.Count;at+=poses.Length){
-                    int count=Math.Min(poses.Length,batch.Count-at);
-                    batch.CopyTo(at,poses,0,count);
-                    Car10Count(mesh,count,part);
-                    Graphics.RenderMeshInstanced(rp,mesh,part,poses,count);
+                int limit=typeof(T)==typeof(Car10Pose)?200:511;
+                for(int at=0;at<batch.Count;at+=limit){
+                    int count=Math.Min(limit,batch.Count-at);
+                    if(countCars)Car10Count(mesh,count,part);
+                    Graphics.RenderMeshInstanced(rp,mesh,part,batch,count,at);
                 }
             }
-            // The shell of a struck car as an object, in one of the town's finishes.
-            public MeshRenderer Dented(Transform home,Mesh shell,int finish,int state){
-                var view=Doors18.Stand(home,shell,ShadowCastingMode.On);
-                Wear18(view,shell,finish,state);return view;
+            // sharedMaterials copies the slots. Neither a change of finish nor a new renderer needs its own materials.
+            Material[] FinishSlots18(Mesh mesh,Material paint,Material trim){
+                if(trim==null||mesh.subMeshCount==1){single18[0]=paint;return single18;}
+                pair18[0]=paint;pair18[1]=trim;return pair18;
             }
-            void Wear18(MeshRenderer view,Mesh shell,int finish,int state)=>
-                view.sharedMaterials=shell.subMeshCount>1?new[]{colors[finish],trims[state]}:new[]{colors[finish]};
-            void Dented18Pose(){
-                foreach(var d in dents18)d.wanted=false;
-                foreach(var car in dented){
-                    Car10Count(car.shell,1);
-                    Dented18 d=null;
-                    foreach(var one in dents18)if(one.shell==car.shell){d=one;break;}
-                    if(d==null){
-                        dents18.Add(d=new Dented18{shell=car.shell});
-                        d.view=Dented(Home18,car.shell,car.finish,car.state);
-                        d.view.gameObject.SetActive(false);d.finish=car.finish;d.state=car.state;
+            public MeshRenderer Dented(Transform home,Mesh shell,int finish,int state)=>
+                Doors18.Stand(home,shell,ShadowCastingMode.On,FinishSlots18(shell,colors[finish],trims[state]));
+
+            void Stand18(Mesh mesh,in Matrix4x4 pose,bool shadows,Material paint,Material trim=null,bool dent=false){
+                var key=(mesh,dent?default:pose,shadows);
+                if(!last18.Remove(key,out var car)){
+                    if(shown18.ContainsKey(key))return;
+                    parked18??=new FarStore18(Home18,"Parked cars",int.MaxValue);
+                    var lot=new FarLot18{mesh=mesh,coat=FinishSlots18(mesh,paint,trim)};
+                    car.part=parked18.Take(lot,pose,shadows?ShadowCastingMode.On:ShadowCastingMode.Off,true,true);
+                    if(dent)car.part.view.transform.localScale=Vector3.one;
+                    Doors18.Moves(car.part.view,false);
+                }else{
+                    if(car.paint!=paint||car.trim!=trim)car.part.view.sharedMaterials=FinishSlots18(mesh,paint,trim);
+                    if(dent){
+                        Doors18.Moves(car.part.view,true);
+                        car.part.view.transform.SetPositionAndRotation(pose.GetPosition(),pose.rotation);
                     }
-                    d.wanted=true;
-                    var view=d.view;
-                    if(d.finish!=car.finish||d.state!=car.state)Wear18(view,car.shell,d.finish=car.finish,d.state=car.state);
-                    bool first=!view.gameObject.activeSelf;
-                    Doors18.Moves(view,!first);
-                    view.transform.SetPositionAndRotation(car.pose.GetPosition(),car.pose.rotation);
-                    if(first)view.gameObject.SetActive(true);
                 }
-                for(int i=dents18.Count-1;i>=0;i--){
-                    var d=dents18[i];if(d.wanted)continue;
-                    if(d.view.gameObject.activeSelf)d.view.gameObject.SetActive(false);
-                    // Its dents went with the wreck.
-                    if(!d.shell){Object.Destroy(d.view.gameObject);dents18.RemoveAt(i);}
-                }
+                car.part.view.AisleLight(Homecoming.BoltwoodAisle(pose.GetPosition()));
+                shown18.Add(key,(car.part,paint,trim));
+                Car10Count(mesh,1);
+                if(!dent&&trim!=null&&mesh.subMeshCount>1)Car10Count(mesh,1,1);
             }
             public void Draw(Matrix4x4 playerContact){
                 Homecoming.Game?.EndBodies78();
@@ -386,23 +391,20 @@ namespace Amherst {
                     new Vector3(0,0,.087f),Quaternion.identity,new Vector3(1.15f,1,2.35f)));
                 for(int i=0;i<parts.Length;i++){
                     var q=parts[i];
-                    if(q.tires.Count==0)continue;
+                    if(q.tires.Count==0&&q.standing.Count==0)continue;
                     bool shadows=i<Shapes*Levels;
-                    if(q.burnt.Count!=0){
-                        if(!wreck31Char){
-                            wreck31Char=Keep(new Material(paint165Alloy));
-                            wreck31Char.SetColor("_BaseColor",new Color(.045f,.036f,.032f));
-                            wreck31Char.SetFloat("_Smoothness",.12f);
-                            wreck31Char.SetColor("_EmissionColor",Color.black);
-                        }
-                        for(int part=0;part<q.shell.subMeshCount;part++)Render(q.burnt,wreck31Char,q.shell,shadows,false,part);
-                    }
-                    foreach(var entry in q.paint)Render(entry.Value,colors[entry.Key],q.shell,shadows,q.moving);
-                    for(int k=0;k<3;k++)if(q.trim[k].Count>0)Render(q.trim[k],trims[k],q.shell,shadows,q.moving,1);
-                    Render(q.tires,q.sheet?trims[0]:q.alloy??paint165Alloy,q.tire,shadows,q.moving);
+                    var alloy=q.sheet?trims[0]:q.alloy??paint165Alloy;
+                    // Four wheels per car, including flattened tyres. Keep the equal meshes together.
+                    Render(q.standing,alloy,q.tire,shadows,false);
+                    if(q.tires.Count==0)continue;
+                    foreach(var entry in q.paint)Render(entry.Value,colors[entry.Key],q.shell,shadows,true);
+                    for(int k=0;k<q.trim.Length;k++)Render(q.trim[k],trims[k+1],q.shell,shadows,true,1);
+                    Render(q.tires,alloy,q.tire,shadows,true);
                     Render(q.panes,glass,q.windows,false,false);
                 }
-                Dented18Pose();
+                foreach(var car in last18.Values)parked18.Give(car.part);
+                last18.Clear();
+                (last18,shown18)=(shown18,last18);
 #if AMHERST_TESTS
                 long begin64=System.Diagnostics.Stopwatch.GetTimestamp();
 #endif
@@ -417,7 +419,7 @@ namespace Amherst {
                 if(shadeContact18!=painted)shade.SetColor("_BaseColor",new Color(0,0,0,shadeContact18=painted));
                 if(shadeContact18>0)Render(contact,shade,ground,false);
             }
-            public void Release(){Clear38();if(home18)Object.Destroy(home18.gameObject);foreach(var obj in owned)Object.Destroy(obj);}
+            public void Release(){Clear38();if(home18){home18.gameObject.SetActive(false);Object.Destroy(home18.gameObject);}foreach(var obj in owned)Object.Destroy(obj);}
         }
         public struct PassingCar {
             public int type,paint;

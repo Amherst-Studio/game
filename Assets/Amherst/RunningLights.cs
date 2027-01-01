@@ -24,7 +24,7 @@ namespace Amherst
         }
         void RearLighting(Transform parent){
             running=new Material(CarFinish(13));reverse=new Material(CarFinish(14));
-            LitGlow.Set(running,new Color(1100,8,1));
+            StockLens(1,running,new Color(1100,8,1));StockLens(3,reverse);
             void Rib(float sign,float start,float end,float height,float thickness,float rise,float depth,Material mat){
                 var vertices=new List<Vector3>();var indices=new List<int>();
                 for(int k=0;k<=32;k++){
@@ -35,7 +35,7 @@ namespace Amherst
                     if(k<32)indices.AddRange(sign>0?new[]{b,b+2,b+1,b+1,b+2,b+3}:new[]{b,b+1,b+2,b+1,b+3,b+2});
                 }
                 var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};mesh.SetVertices(vertices);mesh.SetTriangles(indices,0);
-                mesh.RecalculateNormals();mesh.RecalculateBounds();fascia.Add(mesh);
+                mesh.RecalculateNormals();fascia.Add(mesh);
                 var piece=new GameObject("Rear lamp");piece.transform.SetParent(parent,false);
                 piece.AddComponent<MeshFilter>().sharedMesh=mesh;piece.AddComponent<MeshRenderer>().Unbounced().sharedMaterial=mat;
             }
@@ -48,6 +48,9 @@ namespace Amherst
             }
         }
         void ReleaseLights(){
+            LampRelease();
+            doors18.Stop();
+            if(fascia.Count>0)Doors18.Clear();
             ReleaseGarage();
             foreach(var mesh in fascia)Destroy(mesh);
             foreach(var mat in finish.Values)Destroy(mat);

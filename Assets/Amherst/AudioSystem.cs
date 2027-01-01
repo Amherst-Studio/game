@@ -69,8 +69,6 @@ namespace Amherst
         float pressure83;
         partial void AudioImpact(in Valley.Impact impact){
             if(mix==null)return;
-            mix.state.thudStrength=Mathf.Clamp(.25f+Mathf.Abs(impact.forwardSpeed)/14,0,1);
-            mix.state.thuds++;
             if(townAudio!=null&&townAudio.Live)
                 townAudio.Director23.Impact83(Mathf.Abs(impact.forwardSpeed),impact.bridge?3:contact83);
         }
@@ -177,7 +175,7 @@ namespace Amherst
             w.Tune75=build?.engine??0;
             w.Boost75=w.Kind==TownSound.EngineKind.Rally75?1:build?.turbo??0;
             w.Burn75=walking?0:Burnout20Squeal;
-            if(w.Kind==null||bike||!Drive10On||!drive10Ready){grounded75=0;return;}
+            if(w.Kind==null||bike||!drive10Ready){grounded75=0;return;}
             w.Idle=Gears.idle;w.Redline=Gears.redline;
             float load=0;int mask=0,touch83=0;
             w.SlipFront=w.SlipRear=0;

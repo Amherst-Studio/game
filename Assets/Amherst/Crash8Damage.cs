@@ -351,7 +351,6 @@ namespace Amherst
             mesh.Clear();
             mesh.SetVertices(layer.points);mesh.SetNormals(layer.normals);mesh.SetUVs(0,layer.uv);
             mesh.SetTriangles(layer.indices,0);
-            mesh.RecalculateBounds();
         }
 
         // ---- worker thread: no Unity objects from here to Crash8Lamps ----

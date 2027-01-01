@@ -154,13 +154,12 @@ namespace Amherst {
                     float s=1532+i*1.85f;
                     Line(new Vector2(-453.52f,s),new Vector2(-450.82f,s),.021f,iron);
                 }
-                // Silt streaks at the existing inlet and a flush inspection cover.
+                // Silt streaks at the existing inlet.
                 for(int i=0;i<15;i++){
                     float v=Valley.Hash01(i,1535,121);
                     float x=-459.6f+(v-.5f)*.68f;
                     Line(new Vector2(x,1535.92f),new Vector2(x+.16f,1536.1f+v*2),.018f,0x534b41,.009f,true);
                 }
-                InspectionCover(BackLane.westLid.x,BackLane.westLid.y);
                 // Edges on the small parking court north of the shops.
                 for(int k=0;k<3;k++){
                     float s=1484.24f+k*2.92f;
@@ -272,7 +271,7 @@ namespace Amherst {
             internal Mesh Build(){
                 var m=new Mesh{name="Back lane",vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
                 m.SetVertices(points);m.SetUVs(0,uv);m.SetTriangles(faces,0);
-                m.RecalculateNormals();m.RecalculateBounds();
+                m.RecalculateNormals();
                 return m;
             }
         }
@@ -287,7 +286,7 @@ namespace Amherst {
                 if(key.x==-4)mesh.Yard();
                 if(key.x==-3)mesh.Court();
             }
-            if(central)mesh.ServiceMarks(key);
+            if(central){mesh.ServiceMarks(key);mesh.WallFittings(key);}
             foreach(var item in laneItems)if(WorldData.Cell(item.p)==key)mesh.Item(item);
             if(mesh.Empty)return;
             block.laneMesh=mesh.Build();

@@ -30,11 +30,11 @@ namespace Amherst
                 return n;
             }
             internal bool PreviousHello(){
-                if(length<5||packet[3]!=12||packet[4]!=3)return false;
-                packet[3]=11;
+                if(length<5||packet[3]!=Net16Session.Version||packet[4]!=3)return false;
+                packet[3]=Net16Session.Version-1;
                 return true;
             }
-            internal bool PreviousReject=>length==10&&packet[3]==11&&packet[4]==5;
+            internal bool PreviousReject=>length==10&&packet[3]==Net16Session.Version-1&&packet[4]==5;
         }
 
         void CheckHello440(){
@@ -50,8 +50,60 @@ namespace Amherst
             guest.Update(1.1);
             string message=Coop16ReasonText(guest.Reason);
             Coop16Check(ok&&host.Count==1&&guest.State==Net16State.Failed&&guest.Reason==Net16Reason.Version&&
-                message=="The other game speaks a different version","rules440Pair reject v11 hello",message);
+                message=="The other game speaks a different version","rules440Pair reject previous hello",message);
             guest.Close();host.Close();
+        }
+
+        static bool BumpOrder440(){
+            var track=new Coop16Track(true);
+            var c=new Neighbor{type=Cars18.Sedan,forward=Vector2.right,lane=new Vector2(4.5f,0),speed=2};
+            var bump=new Coop29Bump{stamp=1020,x=5.6f};
+            track.Add(1000,1,default,Heading(Vector2.right),1,driving440:10);
+            for(int pass=0;pass<2;pass++){
+                if(!track.BeforeBump440(bump.stamp,out var map,out float yaw,out float speed))return false;
+                float closing=BumpClosing440(c,bump,map,yaw,speed,out float into);
+                if(Mathf.Abs(closing-8)>.01f||closing<Rage27Impact||into<=0)return false;
+                track.Add(1050,1.05,new Vector3(.2f,0,0),Heading(Vector2.right),1,driving440:0);
+            }
+            return !track.BeforeBump440(999,out _,out _,out _)&&BumpPush440(bump,0).magnitude<=2.001f;
+        }
+
+        bool FullSnapshot440(){
+            ClearRoad440();
+            int serial=carSerial;
+            var road=data.roads[857];var origin=road.points[4];
+            var f=(road.points[5]-origin).normalized;
+            try{
+                carSerial=100;
+                for(int i=0;i<PoolCars-2;i++){
+                    var c=Life21TestCar(road,5,1,origin+f*(42+i*6),4,1);
+                    if(c==null||i<14&&!Crash8Wake(c))return false;
+                }
+                // Both chase cars would fall beyond the byte limit in list order.
+                carSerial=16;
+                rage27Car=Life21TestCar(road,5,1,origin+f*18,4,1);
+                carSerial=65552;
+                target440=Life21TestCar(road,5,1,origin+f*30,4,2);
+                if(rage27Car==null||target440==null)return false;
+                rage27Uid=rage27Car.uid;targetId440=target440.uid;rage27Stage=Rage27Stage.Chase;
+                carSerial=65535;
+                if(rage27Uid!=17||targetId440!=65554||(NextCar440()&65535)==0)return false;
+                var w=CarSnapshot440(origin);
+                if(!w.Ok||w.Length>Net16Session.Part)return false;
+                var r=new Net16Reader().Set(w.Data,0,w.Length);
+                if(r.Byte()!=C16Cars||r.I32()<0||r.Byte()!=255||r.U16()!=17||r.U16()!=18)return false;
+                int count=r.Byte(),driver=0,quarry=0,thrown=0;
+                for(int i=0;i<count;i++){
+                    int id=r.U16();r.Byte();int flags=r.Byte();
+                    if(id==17)driver++;
+                    if(id==18)quarry++;
+                    if((flags&2)!=0)thrown++;
+                    r.At+=(flags&2)!=0?23:14;
+                }
+                return r.Ok&&r.Left==count&&count<PoolCars&&thrown==14&&driver==1&&quarry==1;
+            }finally{
+                Rage27Reset();ProbeQuiet();carSerial=serial;
+            }
         }
 
         void CheckTarget440(string kind,int driver,int target){
@@ -214,7 +266,43 @@ namespace Amherst
             if(lead!=null&&tail!=null)yield return Picture440(stage+7,lead,tail,false);
         }
 
-        IEnumerator Breaker440(){
+        Streets.Approach pairBar440;
+        bool pairWalker440;
+
+        // FolkPublish refreshes the list before traffic. Keep walker and owner slots together.
+        void PrepareCrossing440(){
+            var bar=pairBar440;
+            int n=0;
+            for(int i=0;i<Valley.WalkerCount;i++){
+                var w=Valley.Walkers[i];
+                var d=w.map-bar.point;
+                if(bar.Occupied(w.map)||w.crossing&&d.sqrMagnitude<16*16&&
+                   Mathf.Abs(Vector2.Dot(d,bar.forward))<10&&Mathf.Abs(Vector2.Dot(d,Right22(bar.forward)))<bar.width+2)continue;
+                Valley.Walkers[n]=w;
+                published100[n++]=published100[i];
+            }
+            if(pairWalker440){
+                var at=bar.point+bar.forward*2;
+                published100[n]=null;
+                Valley.Walkers[n++]=new Valley.Walker{map=at,pos=data.World(at),crossing=true};
+            }
+            Valley.WalkerCount=n;
+            peopleNear22.frame=-1;
+        }
+
+        IEnumerator Breaker440(int stage,bool pedestrian){
+            try{
+                yield return MeasureBreaker440(stage,pedestrian);
+            }finally{
+                if(pairBar440!=null){
+                    pairBar440=null;pairWalker440=false;
+                    FolkPublish();
+                }
+                boost440=false;
+            }
+        }
+
+        IEnumerator MeasureBreaker440(int stage,bool pedestrian){
             var bar=Stripe440(600,10,1);
             Neighbor runner=null;
             if(!coop16Client){
@@ -224,18 +312,19 @@ namespace Amherst
                 Require(Pick440(runner,bar,true),"rules440Pair no breaker");
                 Phase440(bar,18.05f);
             }
-            yield return Picture440(12,runner,null,true);
+            yield return Picture440(stage,runner,null,true);
             runner=LocalCar440(firstUid440);
             bool approach=runner!=null&&GapPair440(runner,bar)>0;
             yield return Coop16Until(()=>bar.Aspect(town.RoadTime)==0,3);
             Coop16Check(coop16Waited,"rules440Pair breaker approaches red");
             if(!coop16Client){
-                // A fresh red never gives the driver permission to hit a pedestrian.
+                pairBar440=bar;
+                PrepareCrossing440();
                 RedTrace440("setup",runner,bar);
                 yield return Coop16Until(()=>RedClear440(runner)&&!Crossing440(bar,runner),4);
                 Coop16Check(coop16Waited,"rules440Pair clear crossing");
             }
-            yield return Coop16Stage(14,6);
+            yield return Coop16Stage(stage+2,6);
             if(!coop16Client){
                 Phase440(bar,18.05f);
                 Coop16Check(Break440(runner,bar)&&runner.speed==8&&RedClear440(runner)&&!Crossing440(bar,runner),
@@ -243,11 +332,21 @@ namespace Amherst
                 frozenTraffic=false;
             }
             RedTrace440("release",runner,bar);
-            bool first=true,blocked=false;
+            bool first=true,blocked=false,braked=false;
             yield return Coop16Until(()=>{
                 var c=LocalCar440(firstUid440);
                 if(c==null)return false;
-                if(GapPair440(c,bar)<0)return true;
+                float gap=GapPair440(c,bar);
+                if(gap<0)return true;
+                if(pedestrian){
+                    // Step out only after the driver commits to running the red.
+                    if(!coop16Client&&c.driver.run440)pairWalker440=true;
+                    float red=bar.RedAge440(town.RoadTime);
+                    if(red>=0&&red<1.65f&&c.braking&&c.speed<8&&
+                       (coop16Client||pairWalker440&&Crossing440(bar,c)&&c.driver.waiting==bar&&
+                        c.driver.held440&&!c.driver.run440&&RedClear440(c)))braked=true;
+                    if(braked&&gap<1.3f&&Mathf.Abs(c.speed)<.05f)return true;
+                }
                 if(!coop16Client&&c.driver.waiting!=null){
                     if(first)RedTrace440("first step",c,bar);
                     first=false;
@@ -261,11 +360,16 @@ namespace Amherst
             runner=LocalCar440(firstUid440);
             float age=bar.RedAge440(town.RoadTime);
             RedTrace440("result",runner,bar);
-            Coop16Check(approach&&coop16Waited&&runner.speed>1&&(coop16Client||runner.violation440==bar)&&
-                bar.Aspect(town.RoadTime)==0&&age>=0&&age<1.65f,
-                "rules440Pair ran fresh red",$"id={firstUid440} red={age:F2}s");
-            boost440=false;
-            yield return Picture440(15,runner,null,false);
+            if(pedestrian){
+                Coop16Check(approach&&coop16Waited&&braked&&GapPair440(runner,bar)>=0&&
+                    bar.Aspect(town.RoadTime)==0&&(coop16Client||runner.violation440!=bar),
+                    "rules440Pair braked for walker on fresh red",$"id={firstUid440} red={age:F2}s");
+            }else{
+                Coop16Check(approach&&coop16Waited&&runner.speed>1&&(coop16Client||runner.violation440==bar)&&
+                    bar.Aspect(town.RoadTime)==0&&age>=0&&age<1.65f,
+                    "rules440Pair ran fresh red",$"id={firstUid440} red={age:F2}s");
+            }
+            yield return Picture440(stage+3,runner,null,false);
         }
 
         void RedTrace440(string step,Neighbor c,Streets.Approach bar){
@@ -450,14 +554,17 @@ namespace Amherst
             yield return Coop16Until(Coop29Connected,30);
             Coop16Check(coop16Waited,"rules440Pair connected","seat="+Coop16Me);
             if(!coop16Waited)yield break;
-            Debug.Log("AMHERST rules440Pair C16Cars v12 header: stamp i32, target u8 (0 none, seat+1 player, 255 driver), pursuer u16 if chasing, target uid u16 if driver, count u8");
+            Debug.Log($"AMHERST rules440Pair C16Cars v{Net16Session.Version} header: stamp i32, target u8 (0 none, seat+1 player, 255 driver), pursuer u16 if chasing, target uid u16 if driver, count u8");
             Debug.Log("AMHERST rules440Pair C16Cars records: uid u16, look u8, flags u8, road u24, lane x/z i32 + yaw i16 + speed u8 or thrown xyz i32 + quaternion i16, then one duty/flash/horn/empty/door byte per car");
             CheckHello440();
             crash8Scripted=trafficNone=true;
+            Coop16Check(BumpOrder440(),"rules440Pair same closing speed in both packet orders");
+            if(!coop16Client)Coop16Check(FullSnapshot440(),"rules440Pair distinct wrapped IDs in a full chase snapshot");
             StreetSetStars(0);street13Health=Street13MaxHealth;
             yield return Lines440(1,true);
-            yield return Breaker440();
-            yield return Lines440(20,false);
+            yield return Breaker440(12,false);
+            yield return Breaker440(17,true);
+            yield return Lines440(22,false);
             yield return GuestHit440(30,Response440.Horn,false);
             yield return GuestHit440(40,Response440.Chase,false);
             yield return Npcs440();

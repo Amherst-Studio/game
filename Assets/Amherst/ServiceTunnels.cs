@@ -116,7 +116,7 @@ namespace Amherst {
             internal Mesh Build(string name){
                 var m=new Mesh{name=name,vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
                 m.SetVertices(vertices);m.SetUVs(0,uv);m.SetTriangles(faces,0);
-                m.RecalculateNormals();m.RecalculateTangents();m.RecalculateBounds();
+                m.RecalculateNormals();m.RecalculateTangents();
                 return m;
             }
         }
@@ -188,7 +188,7 @@ namespace Amherst {
                     float s=Mathf.Lerp(u,last,(k+.5f)/count);
                     fixtures.Quad(At(s-.14f,-.75f,h-.03f),At(s+.14f,-.75f,h-.03f),
                         At(s+.14f,.75f,h-.03f),At(s-.14f,.75f,h-.03f),Vector3.down);
-                    var light=new GameObject("Service light").AddComponent<Light>();
+                    var light=new GameObject("Service light").AddComponent<Light>().TownLight();
                     light.transform.SetParent(root,false);light.transform.position=At(s,0,h-.24f);
                     light.type=LightType.Spot;light.transform.rotation=Quaternion.LookRotation(Vector3.down,forward);
                     light.range=7;light.spotAngle=144;light.innerSpotAngle=110;
@@ -198,6 +198,7 @@ namespace Amherst {
             Panel(Data.tunnels.east);Panel(Data.tunnels.south);
             void Finish(TunnelPanels panels,string name,Material material,bool solid){
                 var mesh=panels.Build(name);
+                if(panels==asphalt||panels==concrete)mesh.SetMipMetrics();
                 (block.bridgeMeshes??=new List<Mesh>()).Add(mesh);
                 var go=Make(root,name,mesh,material);
                 if(!solid)return;

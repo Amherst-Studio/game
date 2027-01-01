@@ -200,8 +200,7 @@ namespace Amherst
             internal void Move132Torso(CastRig rig,Transform root){
                 float inhale=Mathf.Sin(cycle)*breath;
                 float pitch=lean+grade*(grade>0?16:10)+breath*3+2.7f*inhale;
-                var yaw=Quaternion.AngleAxis(9*turn,Vector3.up);
-                rig.pelvis.rotation=yaw*rig.pelvis.rotation;
+                rig.pelvis.Rotate(Vector3.up,9*turn,Space.World);
                 var chest=Quaternion.AngleAxis(pitch,root.right)*Quaternion.AngleAxis(-5*turn,root.forward);
                 rig.spine.rotation=chest*Quaternion.AngleAxis(-6*turn,Vector3.up)*rig.spine.rotation;
                 rig.head.rotation=Quaternion.Slerp(Quaternion.identity,Quaternion.Inverse(chest),.68f)*rig.head.rotation;
@@ -215,9 +214,9 @@ namespace Amherst
             static void Move132Tuck(BodySide side,Transform root,float tucked,float inhale){
                 if(tucked<=0&&inhale==0)return;
                 // Close the elbow toward the ribs and bring the wrist ahead of the hip.
-                side.upper.rotation=Quaternion.AngleAxis(side.sign*(1.7f*inhale-7*tucked),root.forward)*side.upper.rotation;
-                side.lower.rotation=Quaternion.AngleAxis(-32*tucked,root.right)*side.lower.rotation;
-                side.wrist.rotation=Quaternion.AngleAxis(12*tucked*side.sign,root.forward)*side.wrist.rotation;
+                side.upper.Rotate(root.forward,side.sign*(1.7f*inhale-7*tucked),Space.World);
+                side.lower.Rotate(root.right,-32*tucked,Space.World);
+                side.wrist.Rotate(root.forward,12*tucked*side.sign,Space.World);
             }
         }
         readonly Solid8Shape[] move132Nearby=new Solid8Shape[128];
@@ -365,8 +364,8 @@ namespace Amherst
         }
         static void Move10Pelvis(CastRig rig,Vector3 to)=>rig.body.position+=to-rig.pelvis.position;
         void Move10Bend(CastRig rig,Vector3 right,float degrees){
-            rig.spine.rotation=Quaternion.AngleAxis(degrees,right)*rig.spine.rotation;
-            rig.head.rotation=Quaternion.AngleAxis(-degrees*.55f,right)*rig.head.rotation;
+            rig.spine.Rotate(right,degrees,Space.World);
+            rig.head.Rotate(right,-degrees*.55f,Space.World);
         }
         // goal is where the ankle goes; the shoe is laid level.
         void Move10Foot(CastRig rig,BodySide side,Vector3 goal,float pitch,float weight=1){
@@ -395,7 +394,7 @@ namespace Amherst
         // An edge out of arm's length draws the body to it (before the feet are placed).
         static void Move10Draw(CastRig rig,BodySide side,Vector3 goal,float weight,float most){
             var to=goal-side.upper.position;
-            float arm=Vector3.Distance(side.upper.position,side.lower.position)+Vector3.Distance(side.lower.position,side.wrist.position);
+            float arm=ArmLength79(side);
             float excess=to.magnitude-arm*.95f;
             if(excess>0&&weight>0)rig.body.position+=to.normalized*(Mathf.Min(excess,most)*weight);
         }

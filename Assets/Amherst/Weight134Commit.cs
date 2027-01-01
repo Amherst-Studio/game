@@ -107,10 +107,9 @@ namespace Amherst
         float Weight134Lower=>Weight134Order.Low;
         float Weight134Load=>Weight134Take;
 
-        void Weight134Eyes(float dt,bool eyes){
+        void Weight134Eyes(float dt){
             float height=Weight134OnFoot?Weight134Lower*.295f:0;
             Weight134Eye=Mathf.MoveTowards(Weight134Eye,height,dt*1.35f);
-            if(eyes&&walking&&Weight134Eye>0)lens.transform.position-=Vector3.up*Weight134Eye;
         }
     }
 }

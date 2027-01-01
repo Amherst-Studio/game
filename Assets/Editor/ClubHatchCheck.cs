@@ -38,7 +38,7 @@ namespace AmherstEditor
             var editor=Editor.CreateEditor(build);
             var tree=editor.CreateInspectorGUI();
             foreach(var key in new[]{"Daily","Sport","Gravel","Race","engine","wheels","tires","springs","gearbox","brakes","drive","race","startRace",
-                "profile","resetHandling","response","highSpeed","grip","yaw","stability","drift","recovery"})
+                "profile","resetHandling","response","highSpeed","grip"})
                 if(tree.Q(key)==null)throw new Exception("Inspector missing "+key);
             if(build.handling.profile!=VehicleHandling.Profile.Arcade)throw new Exception("Expected Arcade default");
             UnityEngine.Object.DestroyImmediate(editor);

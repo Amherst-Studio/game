@@ -40,7 +40,7 @@ namespace Amherst
         Bike triumphBike;
         Transform triumphModel,triumphBare,triumphFork,triumphFront,triumphRear,triumphStand,triumphThrottle,triumphSpeedo,triumphTach;
         TriumphPose triumphWas,triumphNow,triumphShown;
-        float triumphBank,triumphSpinFront,triumphSpinRear,triumphSearch,triumphMissing,triumphCamYaw,triumphLie;
+        float triumphBank,triumphSpinFront,triumphSpinRear,triumphSearch,triumphMissing,triumphLie;
         bool triumphPlaced,triumphEnter,triumphClaim,triumphOnFootBefore,triumphDoll,triumphOldKnown,triumphOldMove10,triumphMove10Held,triumphViewBefore;
         // What the frame began with, to take the car's F back.
         Vector2 triumphFrom,triumphSeat;float triumphFacing;Overpasses.Deck triumphDeck;bool triumphView;
@@ -259,7 +259,7 @@ namespace Amherst
             move10Known=true;move10On=false;move10Live=false;
             triumphState=TriumphState.Riding;triumphBank=0;
             triumphBike.Reset();triumphWas=triumphNow=TriumphTake();
-            triumphCamYaw=triumphBike.Heading;triumphViewBefore=onFootView;onFootView=false;
+            triumphViewBefore=onFootView;onFootView=false;
             player=lastPose=triumphSeat=TriumphBikeMap;
             cruise=false;gaze=pitch=0;
             Tell(Pad16Hints.Either("{Forward} Throttle  /  {ReverseDrop} Brake  /  {Left} {Right} Lean  /  {JumpBrake} Rear brake  /  {Run} Edge  /  {Camera} View  /  {EnterExit} Get off","{Gas} Throttle / {Brake} Brake / {Move} Lean / {RearBrake} Rear brake / {Wheel} Push / {BikeView} View / {Dismount} Get off"),6);
@@ -485,21 +485,15 @@ namespace Amherst
         }
         void TriumphCamera(){
             var p=triumphShown;
-            float dt=Time.unscaledDeltaTime;
-            triumphCamYaw=Mathf.LerpAngle(triumphCamYaw*Mathf.Rad2Deg,p.heading*Mathf.Rad2Deg,1-Mathf.Exp(-dt*6))*Mathf.Deg2Rad;
-            var turn=Quaternion.Euler(-p.pitch*Mathf.Rad2Deg,p.heading*Mathf.Rad2Deg,-p.lean*Mathf.Rad2Deg);
             if(onFootView){
+                var turn=Quaternion.Euler(-p.pitch*Mathf.Rad2Deg,p.heading*Mathf.Rad2Deg,-p.lean*Mathf.Rad2Deg);
                 var eye=p.at+turn*new Vector3(0,.87f+.63f*PlayerSize,-.18f);
                 HoldCamera(eye,eye+Quaternion.Euler(4-p.pitch*Mathf.Rad2Deg,p.heading*Mathf.Rad2Deg,0)*Vector3.forward*10,72);
                 return;
             }
-            var back=Direction(triumphCamYaw);
-            var at=TriumphMap(p.at);
             float range=4.3f+Mathf.Min(1.5f,triumphBike.Speed*.04f);
-            for(float d=.8f;d<range;d+=.4f)if(town.InBuilding(at-back*d)){range=d-.4f;break;}
-            var cam=p.at+new Vector3(-back.x*range,1.75f,back.y*range);
-            cam.y=Mathf.Max(cam.y,data.Height(at-back*range)+.8f);
-            HoldCamera(cam,p.at+new Vector3(back.x*1.6f,.95f,-back.y*1.6f),58+Mathf.Min(14,triumphBike.Speed*.3f));
+            HoldRide67(p.at,p.heading,new Vector3(0,1.75f,-range),new Vector3(0,.95f,1.6f),
+                58+Mathf.Min(14,triumphBike.Speed*.3f));
         }
         int i4BikePace=-1,i4BikeGear=-99;
         string i4BikeText;

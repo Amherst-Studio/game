@@ -309,7 +309,8 @@ namespace Amherst
                     var delta=b.point-p;
                     if(delta.sqrMagnitude>55*55)continue;
                     float along=Vector2.Dot(delta,b.forward);
-                    if(along<=0||b.Gap440(p,f,half,width)<0)continue;
+                    // Keep a held sign while only the bumper is over the stripe.
+                    if(along<=0||b.Gap440(p,f,half,width)<0&&!(path!=null&&b==previous&&b.kind==1))continue;
                     var side=new Vector2(-b.forward.y,b.forward.x);
                     float span=b.width+width;
                     float dot=Vector2.Dot(f,b.forward);
@@ -401,7 +402,10 @@ namespace Amherst
                     }
                 }
                 held440=true;
-                return Mathf.Sqrt(7.4f*Mathf.Max(0,gap440-.55f));
+                float room=Mathf.Max(0,gap440-.55f);
+                // At a known stop, allow 2.7 m/s^2 and the speed lost during pedal response.
+                if(bar.kind==1)return Mathf.Max(0,Mathf.Sqrt(5.4f*room)-.25f);
+                return Mathf.Sqrt(7.4f*room);
             }
         }
     }

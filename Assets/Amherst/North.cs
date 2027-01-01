@@ -60,16 +60,9 @@ namespace Amherst {
             while(reader.BaseStream.Position<reader.BaseStream.Length){
                 int n=reader.ReadInt32();
                 if(n<=0||n%3!=0||n>200000)throw new InvalidDataException("North section");
-                var v=new Vector3[n];var uv=new Vector2[n];var indices=new int[n];
-                for(int i=0;i<n;i++){
-                    v[i]=new Vector3(reader.ReadSingle(),reader.ReadSingle(),-reader.ReadSingle());
-                    indices[i]=i+(i%3==0?0:i%3==1?1:-1);
-                }
-                for(int i=0;i<n;i++)uv[i]=new Vector2(reader.ReadSingle(),reader.ReadSingle());
-                var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,indexFormat=n>65535?IndexFormat.UInt32:IndexFormat.UInt16,vertices=v,uv=uv};
+                var mesh=ReadPlanes(reader,n,out _,out _,out var indices);
                 mesh.SetTriangles(indices,0);
-                mesh.RecalculateNormals();mesh.RecalculateTangents();mesh.RecalculateBounds();
-                mesh.UploadMeshData(true);
+                mesh.RecalculateNormals();mesh.RecalculateTangents();mesh.UploadTextured();
                 if(shapes.Count>=12){
                     var view=Make(transform,"North walls",mesh,northStone).GetComponent<MeshRenderer>();
                     view.gameObject.SetActive(false);northWalls.Add((view,mesh.bounds));
