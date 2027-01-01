@@ -76,6 +76,28 @@ def atlas(name):
         bolt=y>980
         rgb[bolt]=np.array([135,126,107])+mottled[bolt,None]
         metal[bolt]=208;smooth[bolt]=158
+        # Nine 80 px wooden strips. Fade the added relief to zero before
+        # plank bevels and the 0.009 UV radius end caps made by close().
+        def feather(distance):
+            t=np.clip((distance-3)/8,0,1)
+            return t*t*(3-2*t)
+        across=np.abs(y%80-40)
+        board=wood*feather(24-across)*feather(np.minimum(x-15,1008-x))
+        for u in (.46,.5):
+            board*=feather(np.hypot(x-1024*u,across)-10)
+        # Follow the existing rings and knots rather than carving through
+        # them. Lower dark fibres and polish the slat centres by contact.
+        pores=np.clip((-veins+fine*4-2)/22,0,1)
+        polish=worn*np.clip(.63+noise(95,14)*.25,0,1)
+        relief-=board*(pores**2*.22+pores*.11)
+        smooth+=board*(34*polish-22*pores)
+        # The cast legs and arms share one island. Keep its seam, the
+        # closing faces and the separate bolt strip untouched.
+        iron=feather(np.minimum(x-52,368-x))*feather(np.minimum(y-738,943-y))
+        pits=np.clip((-grain-fine*.16-1.)*.9,0,1)
+        burnish=np.clip(noise(14,46)*.4+.2,0,1)
+        relief+=iron*(cast*.22-pits*.20)
+        smooth+=iron*(34*burnish-22*pits)
     if name=='Firewood':
         bark=source('Bark')
         a=bark[(x.astype(int)*2)%len(bark),(y.astype(int)*2)%bark.shape[1]]

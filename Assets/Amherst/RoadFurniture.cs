@@ -248,7 +248,7 @@ namespace Amherst
             foreach(var bar in area.bars){
                 var f=bar.forward;var s=new Vector2(-f.y,f.x);
                 if(bar.kind!=3){
-                    var q=bar.point+f*bar.span+s*bar.reach;
+                    var q=bar.PostBase;
                     var t=Frame(parent,Data.World(q),f);
                     Shape(t,0,metal,0,1.33f,0,.084f,2.92f,.061f);
                     if(bar.kind==1){
@@ -270,14 +270,23 @@ namespace Amherst
                     }
                     var q=bar.point+f*bar.span;
                     float span=bar.reach;
-                    Vector3 ground=Data.World(q+s*span);
+                    var post=bar.PostBase;
+                    if(bar.surveyBase.HasValue){
+                        // Local +X is geographic right. Keep the heads over
+                        // their lanes and sample grade at the new arm station.
+                        var right=s.normalized;
+                        span=Vector2.Dot(post-bar.point,right);
+                        q=post-right*span;
+                    }
+                    Vector3 ground=Data.World(post);
                     var mast=Frame(parent,ground,f);
-                    bool wire=bar.source==66764005;
+                    bool wire=bar.EastmanCable;
                     float h=wire?CableHeight(bar):Mathf.Max(6.76f,Data.Height(q)-ground.y+6.93f);
                     Shape(mast,1,metal,0,h/2,0,.198f,h+.46f,.198f);
                     block.Add(Footing,mast.localToWorldMatrix);
                     if(!wire)block.Add(Bracket,mast.localToWorldMatrix*Matrix4x4.Translate(Vector3.up*h));
-                    float length=span+(Data.controls.direction[bar.road]==0?.27f:bar.width*.58f);
+                    bool twoWay=Data.controls.direction[bar.road]==0;
+                    float length=span+bar.ArmExtra(twoWay);
                     Vector3 far=default;
                     Vector3 Mount(float x){
                         if(!wire)return new Vector3(x,h,0);
@@ -308,7 +317,7 @@ namespace Amherst
                         }
                     }else Shape(mast,1,metal,-length/2,h,0,.134f,length,.134f,true);
                     for(int j=0;j<2;j++){
-                        float u=-length+.47f+j*(Data.controls.direction[bar.road]==0?2.94f:bar.width*.88f);
+                        float u=-length+.47f+j*bar.HeadSpacing(twoWay);
                         var pin=Mount(u);
                         block.Add(Hanger,mast.localToWorldMatrix*Matrix4x4.Translate(pin));
                         Head(mast,bar,pin+new Vector3(0,-.865f,0),false);

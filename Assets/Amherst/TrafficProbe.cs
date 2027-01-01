@@ -642,6 +642,7 @@ namespace Amherst
         }
         long tickBytes,tickBegan;
         partial void TrafficTimed(){
+            if(pairBar440!=null)PrepareCrossing440();
             tickBytes=probing?System.GC.GetTotalMemory(false):0;tickBegan=System.Diagnostics.Stopwatch.GetTimestamp();
             if(probing){markMine=System.GC.GetAllocatedBytesForCurrentThread();markBytes=tickBytes;markTime=tickBegan;markCollections=System.GC.CollectionCount(0);}
         }

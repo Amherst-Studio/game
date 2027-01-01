@@ -64,7 +64,9 @@ namespace Amherst
             if(!mannersLive22 || c.duty22!=Duty22.None)return 0;
             // QueueSpeed already budgets .45 s and 7.25 m. Keep the leader in view.
             float horizon=(PathSteps-1)*PathStep-9-.45f*lead;
-            return Mathf.Max(0,Mathf.Min(horizon,(c.manners22.headway71-.45f)*lead));
+            // As the queue starts, build the extra gap at the follower's speed.
+            float pace=Mathf.Min(c.speed,lead);
+            return Mathf.Max(0,Mathf.Min(horizon,(c.manners22.headway71-.45f)*pace));
         }
         static float Cruise71(Neighbor c,int mph){
             // Keep a full stop inside the 36 m path, including pedal travel.
@@ -170,8 +172,7 @@ namespace Amherst
             m.late71=fast||m.driver==Driver22.Student&&Valley.Hash01(c.uid,720)<.42f;
             m.brake71=(m.late71?7.5f:6.4f)+Valley.Hash01(c.uid,715);
             m.forget71=m.job==Job22.Car&&Valley.Hash01(c.uid,716)<1f/6;
-            c.driver.reaction71=.3f+2.2f*Valley.Hash01(c.uid,717);
-            c.driver.rolls71=m.job==Job22.Car&&(m.reckless71||fast&&Valley.Hash01(c.uid,718)<.55f);
+            c.driver.reaction71=.3f+1.1f*Valley.Hash01(c.uid,717);
             EndCost22(mark);
         }
 
@@ -260,7 +261,7 @@ namespace Amherst
                 var c=traffic[i];
                 ref var m=ref c.manners22;
                 if(c.duty22!=Duty22.None)continue;
-                if(c.crash8!=0 || c.gone || c.life21!=0){
+                if(c.crash8!=0 || c.gone || c.life21!=0&&c.life21!=TargetHeld440){
                     m.move=Move22.Lane;m.shift=m.rate=m.door=0;m.offset=default;
                     Indicate22(ref m,c.gone?3:0,dt);
                     m.passing=0;m.flash=m.arm=0;continue;
@@ -377,7 +378,7 @@ namespace Amherst
         static void Mirror22(Neighbor c,int flags,float dt){
             if(!mannersLive22)return;
             ref var m=ref c.manners22;
-            m.arm=0;
+            m.arm=c.horn23.Active23(Valley.Time)&&!DriverOut23(c)?1:Mathf.Max(0,m.arm-dt);
             int role=(flags>>4)&7;
             m.job=role==7?Job22.Bus:(Job22)role;
             m.door=Mathf.MoveTowards(m.door,role==7?1:0,dt*1.25f);

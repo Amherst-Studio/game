@@ -51,7 +51,7 @@ namespace Amherst
             Wreck31Check(Wreck31Repair(),"shop repair");
             var second=FreeCar();
             if(second==null){Wreck31Check(false,"traffic slot");Application.Quit(3);yield break;}
-            second.Fresh();second.uid=++carSerial;second.type=1;second.color=2;second.road=data.roads[street.id];
+            second.Fresh();second.uid=NextCar440();second.type=1;second.color=2;second.road=data.roads[street.id];
             second.lane=second.position=baseMap+side*3.3f;second.forward=guns27Along;
             second.step=second.to=1;traffic.Add(second);
             yield return null;

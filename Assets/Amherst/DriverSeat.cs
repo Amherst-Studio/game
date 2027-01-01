@@ -207,7 +207,7 @@ namespace Amherst {
                 Vector3 moved=pivot+Turned(eye-pivot,-lag)-forward*surge-side*(camLean*.018f);
                 Vector3 target=pivot+Turned(aim-pivot,-lag*.4f);
                 if(!town.InBuilding(new Vector2(moved.x,-moved.z))){eye=moved;aim=target;}
-                fov+=4.5f*Mathf.SmoothStep(0,1,(v-9)/32)+Mathf.Clamp(swayAccel,0,8)*.16f-(Drive10On?Mathf.Clamp(-swayAccel,0,11)*.22f:0);
+                fov+=4.5f*Mathf.SmoothStep(0,1,(v-9)/32)+Mathf.Clamp(swayAccel,0,8)*.16f-Mathf.Clamp(-swayAccel,0,11)*.22f;
                 handled=true;
             }
             feelTicks+=System.Diagnostics.Stopwatch.GetTimestamp()-began;

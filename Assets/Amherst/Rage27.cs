@@ -28,10 +28,11 @@ namespace Amherst
         const float Rage27FootLimit=25,Rage27Stall=5,Rage27ContactAge=1;
         const float Rage27Predict=.5f,Rage27Yield=1.4f,Rage27StandBack=1,Rage27HeadingBias=7;
         const float Rage27GuestLength=4.3f,Rage27GuestWidth=1.93f;
-        enum Rage27Stage { Idle, Chase, Door, Fight, Back, Left }        // Left: the car stands without its driver
+        enum Rage27Stage { Idle, Chase, Door, Fight, Back, Left, Argument440 }        // Left: the car stands without its driver
         struct Rage27Crash {
             public Neighbor car;
-            public int uid,number;
+            public int uid;
+            internal Response440 response440;
             public Coop16Guest guest;
             public float age,stopped;
         }
@@ -42,9 +43,9 @@ namespace Amherst
         Neighbor rage27Car;
         Coop16Guest rage27Guest;
         int rage27Peer,rage27Mirror=-1;
-        Vector2 Rage27Target=>rage27Guest?.map??player;
-        float Rage27Velocity=>rage27Guest?.speed??speed;
-        bool Rage27Feet=>rage27Guest==null?Feet13:(rage27Guest.flags&F16Walking)!=0;
+        Vector2 Rage27Target=>target440?.lane??rage27Guest?.map??player;
+        float Rage27Velocity=>target440?.speed??rage27Guest?.speed??speed;
+        bool Rage27Feet=>target440==null&&(rage27Guest==null?Feet13:(rage27Guest.flags&F16Walking)!=0);
         bool Rage27Down=>rage27Guest==null?street13Outcome==1||street13Health<=0:(rage27Guest.flags&F16Down)!=0;
         Rage27Stage rage27Stage;
         Vector2 rage27SeenAt;
@@ -87,25 +88,34 @@ namespace Amherst
             foreach(var p in street13People)if(p.id==id&&p.mode==3&&p.swing>0)return flags|Rage27Swing;
             return flags;
         }
-        bool Rage27Driving(Neighbor c)=>c==rage27Car&&c.uid==rage27Uid&&!coop16Client;
-        bool Rage27Busy(Coop16Guest guest)=>!street13On||coop16Client||Events16MissionBusy||
+        bool Rage27Driving(Neighbor c)=>!coop16Client&&(c==rage27Car&&c.uid==rage27Uid||
+            c==target440&&c.uid==targetId440&&rage27Stage==Rage27Stage.Argument440);
+        bool Rage27Busy(Coop16Guest guest)=>!street13On||coop16Client||SceneBusy440||
             NearOdd84(guest?.map??player)||(guest==null?SceneLive46||Life21Dedicated||aboard14||Coop16Riding||Lake27Mounted||street13Outcome!=0||
                 street13Stars!=0||RaceBusy23||Side15Host.Events16SideBusy:
                 !coop16On||!guest.here||!guest.heard||guest.stars!=0||guest.loan>=0||guest.race>=0||
-                (guest.flags&(F16Triumph|F16Riding|F16Down|Rage27Occupied))!=0||
-                !Coop29RoadGuest(guest));
+                (guest.flags&(F16Triumph|F16Riding|F16Down|Rage27Occupied))!=0);
         bool Coop29RoadGuest(Coop16Guest guest){
             int seat=System.Array.IndexOf(coop16Guests,guest);
             return seat>0&&Coop29Keeper(seat)==255;
         }
-        static bool Rage27Eligible(Neighbor c)=>!c.gone&&!c.ride14&&c.duty22==Duty22.None&&
+        static bool Rage27Eligible(Neighbor c)=>!c.gone&&!c.ride14&&c.bus30Leg<0&&c.duty22==Duty22.None&&
             c.manners22.job==Job22.Car&&c.type!=Cars18.Police&&c.type!=Cars18.Ambulance&&(c.type<Cars18.WhiteSedan||c.type>=Cars18.Juniper124);
-        static bool Rage27Draw(int uid,int number)=>Valley.Hash01(uid,number)<Rage27Odds;
+        static bool Rage27Draw(int uid,int number,float temper=1,bool impact=true)=>
+            Valley.Hash01(uid,number)<temper*(impact?Rage27Odds:.08f);
 
         // Crash8 converts a lane car to a loose body several steps BEFORE a possible
         // impact. Wait for contact with that body so a last-second miss never counts.
         void Rage27ContactBody(Rigidbody body,float closing,float into){
-            if(body==null||coop16Client)return;
+            if(body==null)return;
+            if(coop16Client){
+                foreach(var box in solids){
+                    if(box==null||box.body!=body||box.car==null||box.car.uid!=box.uid)continue;
+                    Coop29Push(box.car,closing,into);
+                    break;
+                }
+                return;
+            }
             if(rage27Car!=null){
                 foreach(var box in solids)if(box!=null&&box.body==body&&box.car==rage27Car)rage27Nudged=true;
                 return;
@@ -119,12 +129,26 @@ namespace Amherst
         }
         // Remember each car once, including in a pile-up. Never roll again on a later tick.
         void Rage27Hit(Neighbor c,float closing,float into,int peer=0){
-            if(closing<Rage27Impact||into<=0)return;
             var guest=peer>0?coop16Guests[peer]:null;
-            if((guest==null&&(walking||cruise))||rage27Car!=null||Valley.Time<rage27Ready||
-                Rage27Busy(guest)||!Rage27Eligible(c)||DriverOut23(c)||c.life21!=0||rage27Count==rage27Hits.Length)return;
-            for(int i=0;i<rage27Count;i++)if(rage27Hits[i].uid==c.uid)return;
-            rage27Hits[rage27Count++]=new Rage27Crash{car=c,uid=c.uid,guest=guest,number=++rage27Serial};
+            string refused=closing<Rage27Impact?"closing speed":into<=0?"moving away":
+                guest==null&&(walking||cruise)?"not driving":rage27Car!=null?"pursuit active":
+                Valley.Time<rage27Ready?"cooldown":Rage27Busy(guest)?"busy":!Rage27Eligible(c)?"ineligible":
+                DriverOut23(c)?"empty":c.life21!=0?"reserved":rage27Count==rage27Hits.Length?"full":null;
+            for(int i=0;refused==null&&i<rage27Count;i++)if(rage27Hits[i].uid==c.uid)refused="duplicate";
+            if(refused!=null){
+#if AMHERST_TESTS
+                if(checkingPair440&&guest!=null)Refused440(c,guest,refused,closing,into);
+#endif
+                return;
+            }
+            int number=++rage27Serial;
+            if(c.driver.waiting!=null)number=Key440(c.driver.waiting)^44039;
+            rage27Hits[rage27Count++]=new Rage27Crash{car=c,uid=c.uid,guest=guest,
+                response440=Reaction440(c,number,true)};
+#if AMHERST_TESTS
+            if(checkingPair440&&guest!=null)
+                Debug.Log($"AMHERST rules440Pair response={rage27Hits[rage27Count-1].response440} driver={c.uid} seat={peer} closing={closing:F2} into={into:F2}");
+#endif
         }
         void Rage27Watch(float dt){
             for(int i=rage27Count-1;i>=0;i--){
@@ -138,19 +162,10 @@ namespace Amherst
                     h.stopped=d<=Rage27Near&&(foot||Mathf.Abs(guest?.speed??speed)<Rage27Stop)?h.stopped+dt:0;
                     if(h.stopped<Rage27Stay){
                         if(d<=Rage27Away)continue;
-                        bool chase=Rage27Draw(h.uid,h.number);
+                        bool chase=h.response440==Response440.Chase;
                         Rage27Force(ref chase);
-                        if(d<=Rage27Range&&chase){
-                            rage27Guest=guest;rage27Peer=guest==null?0:System.Array.IndexOf(coop16Guests,guest);
-                            if(rage27Peer<0){rage27Count=0;return;}
-                            rage27Car=c;rage27Uid=h.uid;rage27Stage=Rage27Stage.Chase;
-                            rage27Ready=Valley.Time+Rage27Cooldown;
-                            rage27Pace=Mathf.Abs(Rage27Velocity);rage27SeenAt=Rage27Target;
-                            rage27Time=rage27Lost=rage27Scan=rage27Horn=0;
-                            rage27Nudged=rage27Handled=false;
-                            rage27Pilot.repath=0;rage27Pilot.route=null;rage27Pilot.steer79=default;
-                            collide16PassKey[Collide16Movers]=0;
-                            rage27Count=0;return;
+                        if(d<=Rage27Range&&(chase||h.response440==Response440.Follow)){
+                            Begin440(c,null,guest,!chase);return;
                         }
                     }
                 }
@@ -166,9 +181,16 @@ namespace Amherst
                 if(coop16Client||!Life21Valid(c,rage27Uid)||!Rage27Eligible(c)){
                     Rage27Finish(false);return;
                 }
-                if(rage27Guest!=null&&(!coop16On||coop16Guests[rage27Peer]!=rage27Guest)){
-                    if(rage27Slot>=0)Rage27Leave();else if(rage27Stage!=Rage27Stage.Left)Rage27Finish(true);
-                    rage27Guest=null;rage27Peer=0;return;
+                if(target440!=null){
+                    if(PairBusy440(c,target440)){Rage27Finish(true);return;}
+                    if(rage27Stage==Rage27Stage.Argument440){Talk440(dt);return;}
+                    if(!Ready440(target440)){
+                        if(rage27Car!=null&&(rage27Time+=dt)>30)Rage27Finish(true);
+                        return;
+                    }
+                }else if(SceneBusy440||Rage27Down||rage27Guest!=null&&
+                    (!coop16On||!rage27Guest.here||!rage27Guest.heard||coop16Guests[rage27Peer]!=rage27Guest)){
+                    Rage27Finish(true);return;
                 }
                 if(rage27Stage!=Rage27Stage.Chase){Rage27Outside(c,dt);return;}
                 float d=(Rage27Target-c.lane).magnitude;
@@ -178,7 +200,8 @@ namespace Amherst
                 }
                 rage27Lost=rage27Sight?0:rage27Lost+dt;
                 rage27Time+=dt;
-                if(Rage27Busy(rage27Guest)||rage27Time>=Rage27Limit||d>Rage27Range||rage27Lost>=Rage27Blind){
+                float limit=following440?9:target440!=null?30:Rage27Limit;
+                if(target440==null&&Rage27Busy(rage27Guest)||rage27Time>=limit||d>Rage27Range||rage27Lost>=Rage27Blind){
                     Rage27Finish(true);return;
                 }
                 // The solver keeps the car until it settles. Never drive a wreck or teleport it to its old lane.
@@ -202,7 +225,11 @@ namespace Amherst
                 bool planned=false;
                 Street13Drive(pilot,Collide16Movers,dt,ref planned,c);
                 if(rage27Sight&&d<=Rage27Exit&&Mathf.Abs(c.speed)<=Rage27Park&&(Rage27Feet||Mathf.Abs(Rage27Velocity)<Rage27Stop))
-                    Rage27StepOut(c);
+                {
+                    if(following440)Rage27Finish(true);
+                    else if(target440!=null)Argue440(c);
+                    else Rage27StepOut(c);
+                }
             }finally{Rage27Measure(false);}
         }
 
@@ -232,13 +259,14 @@ namespace Amherst
             var right=Life21Right(dir);
             // Only the first approach squarely behind a rolling car may touch its bumper.
             SolidShell();
-            var noseDir=rage27Guest==null?shellForward:Direction(rage27Guest.heading);
-            float gap=BoxGap(c.lane,dir,half*2,width*2,rage27Guest?.map??shellMap,noseDir,
-                rage27Guest==null?shellLength:Rage27GuestLength,rage27Guest==null?shellWidth:Rage27GuestWidth,out var normal);
+            var noseDir=target440?.Facing??(rage27Guest==null?shellForward:Direction(rage27Guest.heading));
+            float gap=BoxGap(c.lane,dir,half*2,width*2,target440?.lane??rage27Guest?.map??shellMap,noseDir,
+                target440!=null?BodyLength(target440):rage27Guest==null?shellLength:Rage27GuestLength,
+                target440!=null?BodyWidth(target440):rage27Guest==null?shellWidth:Rage27GuestWidth,out var normal);
             if(gap<Rage27Exit&&Vector2.Dot(normal,dir)>0){
                 bool rear=!Rage27Feet&&Rage27Velocity>Rage27Stop&&Vector2.Dot(dir,noseDir)>Rage27Aligned&&
                     Vector2.Dot(normal,noseDir)>Rage27Aligned;
-                bool tap=rear&&!rage27Nudged;
+                bool tap=rear&&!following440&&target440==null&&!rage27Nudged;
                 float lead=rear?Rage27Velocity:0;
                 float allowance=tap?Mathf.Min(Rage27Nudge,Mathf.Max(Rage27Bump,gap)):gap-Rage27Buffer;
                 pace=Mathf.Min(pace,Mathf.Max(0,lead+allowance));
@@ -253,7 +281,16 @@ namespace Amherst
                 Rage27BrakeFor(walker.map,c.lane,dir,right,half,width,ref pace);
                 if(walker.vel!=default)Rage27BrakeFor(walker.map+walker.vel*Rage27Predict,c.lane,dir,right,half,width,ref pace);
             }
-            Pursue79(pilot,Collide16Movers,target,pace,dt,c);
+            c.driver.rolls71=false;
+            var bar=data.controls.Ahead440(c.lane,dir,half,width,previous:c.driver.waiting);
+            float signal=c.driver.Limit440(bar,c.lane,dir,half,width,Mathf.Abs(c.speed),town.RoadTime,dt,
+                bar!=null&&Crossing440(bar,c),false,false);
+            var steer=pilot.steer79;
+            Pursue79(pilot,Collide16Movers,target,Mathf.Min(pace,signal),dt,c);
+            if(c.driver.held440&&bar.Gap440(pilot.map,pilot.forward,half,width)<0||
+               !PedestrianClear440(c.lane,pilot.map,pilot.forward,half,width)){
+                pilot.steer79=steer;pilot.map=c.lane;pilot.forward=dir;pilot.travel=c.traveled;pilot.speed=0;
+            }
             c.braking=pilot.speed<c.speed;c.speed=pilot.speed;c.forward=c.facing18=pilot.forward;
             c.lane=c.at18=pilot.map;c.traveled=pilot.travel;c.steer79=pilot.steer79;
         }
@@ -266,7 +303,7 @@ namespace Amherst
 
         static Vector2 Rage27Seat(Neighbor c)=>c.lane-Life21Right(c.forward)*(BodyWidth(c)*.5f+Rage27Door);
         void Rage27StepOut(Neighbor c){
-            if(!folkReady||rage27Guest==null&&Board18Busy)return;
+            if(!folkReady||rage27Guest==null&&Board18Busy||rage27Guest!=null&&!Coop29RoadGuest(rage27Guest))return;
             var door=Rage27Seat(c);
             if(town.Blocked(door,Rage27Radius)||ParkedAt(door,Rage27Radius)||!FolkFree(door,Rage27Radius)||
                 FolkCarStep(c.lane,door)||Swim21Holds(door))return;
@@ -282,7 +319,7 @@ namespace Amherst
         void Rage27Outside(Neighbor c,float dt){
             if(rage27Stage==Rage27Stage.Left){
                 if(c.crash8!=0)Rage27Finish(false);
-                else if(Life21Hidden(c.lane))Rage27Finish(true);
+                else if((rage27Time+=dt)>=Rage27Limit||Life21Hidden(c.lane))Rage27Finish(true);
                 return;
             }
             var f=folks[rage27Slot];
@@ -377,6 +414,7 @@ namespace Amherst
         }
         void Rage27Reset(){
             rage27Count=0;
+            System.Array.Clear(drivers440,0,drivers440.Length);
             if(rage27Car!=null)Rage27Finish(Life21Valid(rage27Car,rage27Uid));
         }
         // The driver goes on as an ordinary person, or stays where they lie.
@@ -395,11 +433,12 @@ namespace Amherst
         void Rage27Finish(bool resume){
             var c=rage27Car;
             Rage27LetGo();
+            ReleasePair440();
             if(c.uid==rage27Uid){
                 c.away23=0;
                 if(c.life21==Rage27Held){
                     c.life21=0;
-                    if(resume)Rage27Rejoin(c);
+                    if(resume&&c.crash8==0)Rage27Rejoin(c);
                 }
             }
             rage27Car=null;rage27Guest=null;rage27Peer=0;rage27Slot=-1;rage27Stage=Rage27Stage.Idle;rage27Line=null;
@@ -427,6 +466,7 @@ namespace Amherst
                     best=score;c.road=road;c.position=p;c.step=step;c.to=step>0?index:index-1;
                 }
             }
+            c.driver.Reset();
             c.holding=c.want=c.planAt=c.planNode=-1;c.planned=c.held=c.curving=false;c.exit=null;
             c.crash8Past=0;c.crash8Want=c.crash8Swerve=c.crash8Back=c.stuck=c.holdFor=0;c.meeting=default;
             c.offset=SideOffset(c.road);

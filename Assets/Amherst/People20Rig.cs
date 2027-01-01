@@ -31,6 +31,7 @@ namespace Amherst
         void Awake(){if(cloth)cloth.enabled=false;}
         // Bones no clip moves (eyes, lids) go back to rest before every pose.
         Transform[] still;Quaternion[] stillTurn;Vector3[] stillAt;
+        internal PatrolRig patrol;
         PlayableGraph graph;
         AnimationMixerPlayable mixer;
         struct Port { public Folk9Clip clip;public AnimationClipPlayable play;public float weight; }
@@ -54,6 +55,7 @@ namespace Amherst
             if(pose.count==0)return;
             Ready();
             last=pose;
+            int previousPorts=ports.Count;
             // The walking pose resets the face immediately after the speaker's arm sample.
             if(!armsOnly66)for(int i=0;i<still.Length;i++)still[i].SetLocalPositionAndRotation(stillAt[i],stillTurn[i]);
             float total=0;
@@ -77,7 +79,15 @@ namespace Amherst
                 ports[at]=port;
             }
             for(int i=0;i<ports.Count;i++)mixer.SetInputWeight(i,ports[i].weight);
+            // Adding a new clip can rebind the animator and clear scene controls.
+            // Resolve new bindings before supplying wrist and pole controls.
+            if(patrol&&patrol.HasRequest&&ports.Count!=previousPorts){
+                graph.Evaluate(0);
+                patrol.RestoreTargets();
+            }
+            if(patrol)patrol.Sync(graph);
             graph.Evaluate(0);
+            if(patrol)patrol.ClearArms(graph);
             float close=0;
             for(int i=0;i<pose.count;i++){
                 float own=pose.layers[i].clip.close;
@@ -226,7 +236,9 @@ namespace Amherst
                 var shoe=feet[k].rotation;float y=feet[k].position.y;
                 thighs[k].rotation=turn*thighs[k].rotation;feet[k].rotation=shoe;
                 sunk+=(y-feet[k].position.y)*.5f;
-                if(degrees>0)arms[k].rotation=turn*arms[k].rotation;
+                // Fitted patrol arms use their authored poses, even during a partial blend.
+                // Keep the legacy stance correction for the other avatars.
+                if(!patrol&&degrees>0)arms[k].rotation=turn*arms[k].rotation;
             }
             hips.position+=Vector3.up*sunk;     // straighter legs reach lower
         }

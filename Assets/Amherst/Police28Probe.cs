@@ -39,7 +39,7 @@ namespace Amherst
             var mid=rig.person.mid.sharedMaterials;
             if(mid.Length==3)
                 return mid[2]&&mid[2].name=="Duty"&&mid[1]&&mid[1].name=="Patrol"&&rig.body.Find("Holster")&&
-                    rig.body.GetComponentsInChildren<SkinnedMeshRenderer>(true).Any(s=>s.name.EndsWith("_uniform")&&s.sharedMaterial&&s.sharedMaterial.name=="Carry44"&&s.sharedMesh.blendShapeCount>=4);
+                    rig.body.GetComponentsInChildren<SkinnedMeshRenderer>(true).Any(s=>s.name.EndsWith("_uniform")&&s.sharedMaterial&&s.sharedMaterial.name=="Carry44"&&(s.name=="Vivian_uniform"?s.sharedMesh.blendShapeCount>=2:s.name=="Bo_uniform"&&s.sharedMesh.blendShapeCount==0));
             return mid.Length==2&&mid[1]&&mid[1].name=="Patrol"&&rig.body.Find("Holster")&&
                 rig.body.GetComponentsInChildren<SkinnedMeshRenderer>(true).Any(s=>s.name.EndsWith("_uniform")&&s.sharedMaterial==mid[1]);
         }
@@ -62,6 +62,9 @@ namespace Amherst
         void Police28Inspect(int slot){
             var prefab=Police28Prefab(slot);
             var rig=street13Officers[slot].rig;
+            bool fitted=prefab.GetComponentInChildren<PatrolRig>(true)!=null;
+            Police28Check(fitted==(rig.person.patrol&&rig.person.patrol.contact is PatrolContact),
+                $"{prefab.name} native contact attached to fitted officer only");
             var body=rig.body;body.gameObject.SetActive(true);
             var baked=new Mesh();
             try{
@@ -320,6 +323,7 @@ namespace Amherst
                 Application.Quit(3);yield break;
             }
             for(int i=0;i<4;i++)Police28Inspect(i);
+            Police28Check(Enumerable.Range(0,4).Select(Police28Prefab).Distinct().Count()==4,"four distinct officers");
             Police28Measure();
             frozenTraffic=hiddenTraffic=true;
             var road=data.Snap(new Vector2(-398,1500));

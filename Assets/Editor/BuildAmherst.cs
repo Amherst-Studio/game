@@ -39,21 +39,29 @@ public static class BuildAmherst {
             ||!AssetDatabase.LoadAssetAtPath<StyleSheet>(root+"Screens.uss"))
             throw new BuildFailedException("Missing Amherst menu layout or styles in "+root);
 
+        // Both panels render private-use characters from PadGlyph. A fresh checkout
+        // must work without first regenerating the icon font in BuildPadGlyphs.
+        var text=AssetDatabase.LoadAssetAtPath<PanelTextSettings>(root+"Glyphs/PadGlyphText.asset");
+        var font=AssetDatabase.LoadAssetAtPath<UnityEngine.TextCore.Text.FontAsset>(root+"Glyphs/PadGlyphFont.asset");
+        if(!text||!font||text.fallbackFontAssets==null||text.fallbackFontAssets.Count==0||text.fallbackFontAssets[0]!=font)
+            throw new BuildFailedException("Missing control icons. Check PadGlyphText and its first fallback PadGlyphFont in "+root+"Glyphs/");
+
         var panel=AssetDatabase.LoadAssetAtPath<PanelSettings>(path);
         if(!panel){
             panel=ScriptableObject.CreateInstance<PanelSettings>();
             AssetDatabase.CreateAsset(panel,path);
         }
         panel.themeStyleSheet=theme;
+        panel.textSettings=text;
         panel.scaleMode=PanelScaleMode.ScaleWithScreenSize;
         panel.referenceResolution=new Vector2Int(1280,720);
         panel.screenMatchMode=PanelScreenMatchMode.Expand;
         EditorUtility.SetDirty(panel);
         AssetDatabase.SaveAssetIfDirty(panel);
-        I5bPreparePhonePanel(root,theme);
+        I5bPreparePhonePanel(root,theme,text);
     }
 
-    static void I5bPreparePhonePanel(string root,ThemeStyleSheet theme){
+    static void I5bPreparePhonePanel(string root,ThemeStyleSheet theme,PanelTextSettings text){
         if(!AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(root+"Phone14.uxml")
             ||!AssetDatabase.LoadAssetAtPath<StyleSheet>(root+"Phone14Styles.uss"))
             throw new BuildFailedException("Missing phone layout or styles in "+root);
@@ -64,6 +72,7 @@ public static class BuildAmherst {
             AssetDatabase.CreateAsset(panel,path);
         }
         panel.themeStyleSheet=theme;
+        panel.textSettings=text;
         panel.scaleMode=PanelScaleMode.ConstantPixelSize;
         panel.scale=2;
         panel.clearColor=true;
