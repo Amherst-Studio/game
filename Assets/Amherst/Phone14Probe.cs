@@ -151,7 +151,7 @@ namespace Amherst
             var at=track14.Sample(s14+ahead,out _,out int leg,out _);var l=track14.legs[leg];
             var road=data.roads[l.road];int index=l.step>0?l.to:l.to+1;
             Vector2 a=road.points[index-1],ab=road.points[index]-a;
-            car.Fresh();car.uid=++carSerial;
+            car.Fresh();car.uid=NextCar440();
             car.road=road;car.step=same?l.step:-l.step;car.to=car.step>0?index:index-1;
             car.position=a+ab*Mathf.Clamp01(Vector2.Dot(at-a,ab)/Mathf.Max(.01f,ab.sqrMagnitude));
             car.type=2;car.color=4;car.factor=.9f;car.offset=SideOffset(road);

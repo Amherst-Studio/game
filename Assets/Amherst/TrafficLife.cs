@@ -72,7 +72,18 @@ namespace Amherst
         float trafficClock,spawnClock,densityClock,retireClock;
         // Cost probe only: cars hold still while draw settings are compared.
         bool frozenTraffic,hiddenTraffic;
-        int spawnSerial,carSerial,trafficTarget;
+        int spawnSerial,carSerial,carDraw440,trafficTarget;
+        int NextCar440(){
+            // At most one skip per live car, plus the zero reserved on the wire.
+            while(true){
+                carSerial=unchecked(carSerial+1)&int.MaxValue;
+                int id=carSerial&65535;
+                if(id==0||rideCar14!=null&&(rideCar14.uid&65535)==id)continue;
+                bool used=false;
+                foreach(var car in traffic)if((car.uid&65535)==id){used=true;break;}
+                if(!used)return carSerial;
+            }
+        }
         // Running totals, read by the probe.
         int wentStraight,wentLeft,wentRight,retiredCars,spawnedCars;
         Vector2 countAt;float countRadius=float.PositiveInfinity;
@@ -346,11 +357,11 @@ namespace Amherst
             if(na>=0&&roadNodes[na].legs>=3&&Vector2.Distance(p,a)<14)return false;
             if(nb>=0&&roadNodes[nb].legs>=3&&Vector2.Distance(p,b)<14)return false;
             if(!streamed&&DeadEnd(road,from,step))return false;
-            int uidGuess=carSerial+flight325Count+1;
-            int seed=unchecked(road.id*8317+uidGuess*2381)&int.MaxValue;
+            int draw=unchecked(carDraw440+flight325Count+1)&int.MaxValue;
+            int seed=unchecked(road.id*8317+draw*2381)&int.MaxValue;
             int type=Cars18.Pick(seed),color=(seed/23)%12;
             var layout=lanes71[road.id];
-            float shift71=layout.count71>1&&Valley.Hash01(uidGuess,731)<.35f?layout.pitch71*(1+uidGuess%(layout.count71-1)):0;
+            float shift71=layout.count71>1&&Valley.Hash01(draw,731)<.35f?layout.pitch71*(1+draw%(layout.count71-1)):0;
             float offset=SideOffset(road);
             carProbe.road=road;carProbe.step=step;carProbe.to=to;carProbe.position=p;
             carProbe.type=type;carProbe.duty22=Duty22.None;carProbe.offset=offset;
@@ -406,7 +417,7 @@ namespace Amherst
                     var car=FreeCar();
                     if(car==null)break;
                     car.Fresh();
-                    car.uid=++carSerial;
+                    carDraw440++;car.uid=NextCar440();
                     car.road=s.road;car.step=s.step;car.to=s.to;car.position=s.position;
                     car.type=s.type;car.color=s.color;car.factor=1;
                     car.target71=car.shift71=s.shift71;
@@ -510,14 +521,15 @@ namespace Amherst
             var car=FreeCar();
             if(car==null)return null;
             car.Fresh();
-            car.uid=++carSerial;
+            // Rejected sites can draw a different body without consuming a network ID.
+            int draw=unchecked(++carDraw440)&int.MaxValue;
             car.road=road;car.step=step;car.to=to;car.position=p;
-            int seed=unchecked(road.id*8317+carSerial*2381)&int.MaxValue;
+            int seed=unchecked(road.id*8317+draw*2381)&int.MaxValue;
             car.type=Cars18.Pick(seed);car.color=(seed/23)%12;
             car.factor=1;
             var layout=lanes71[road.id];
-            if(!scheduled&&duty==Duty22.None&&layout.count71>1&&Valley.Hash01(car.uid,731)<.35f)
-                car.target71=car.shift71=layout.pitch71*(1+car.uid%(layout.count71-1));
+            if(!scheduled&&duty==Duty22.None&&layout.count71>1&&Valley.Hash01(draw,731)<.35f)
+                car.target71=car.shift71=layout.pitch71*(1+draw%(layout.count71-1));
             car.offset=SideOffset(road);
             car.stream=streamed;
             car.lane=TrafficLane(car,p,to,out car.forward);
@@ -542,6 +554,7 @@ namespace Amherst
             }
             foreach(var cop in street13Cops)if(cop!=null&&cop.on&&(cop.map-car.lane).sqrMagnitude<12*12)return null;
             if(data.boltwood?.Opening(car.lane,3)==true||Rally21Closed(car.lane,6))return null;
+            car.uid=NextCar440();
             car.speed=car.startSpeed=streamed?10:7;
             car.deck=data.spans.ForRoad(car.lane,road.id);
             car.duty22=duty;

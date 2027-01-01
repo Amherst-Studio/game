@@ -55,9 +55,10 @@ namespace Amherst
         }
 
         static bool Approaching440(Vector2 node,Vector2 at,Vector2 f,float speed,float seconds){
+            if(speed<.2f)return false;
             var d=node-at;
             float along=Vector2.Dot(d,f);
-            return along>=-3&&along<5+Mathf.Max(0,speed)*seconds&&Mathf.Abs(Vector2.Dot(d,Right22(f)))<6;
+            return along>=-3&&along<5+speed*seconds&&Mathf.Abs(Vector2.Dot(d,Right22(f)))<6;
         }
 
         // A permissive turn has no claim on a gap in the through stream.
@@ -67,11 +68,10 @@ namespace Amherst
                 if(o==c||o.deck!=c.deck||(o.lane-node).sqrMagnitude>60*60)continue;
                 float facing=Vector2.Dot(c.forward,o.forward);
                 if(facing>.7f||!right&&(facing>-.55f||o.planned&&o.turnKind==1))continue;
-                if(o.speed<.2f&&o.holding<0&&(o.lane-node).sqrMagnitude>36)continue;
                 if(Approaching440(node,o.lane,o.forward,o.speed,right?3:2.6f))return false;
             }
-            if(!coop16ServerOn&&c.deck==floor&&!aboard14&&!Coop16Riding&&
-               (right||walking||Vector2.Dot(Direction(heading),c.forward)<-.55f)&&Approaching440(node,player,Direction(heading),speed,3))return false;
+            if(!coop16ServerOn&&!walking&&c.deck==floor&&!aboard14&&!Coop16Riding&&
+               (right||Vector2.Dot(Direction(heading),c.forward)<-.55f)&&Approaching440(node,player,Direction(heading),speed,3))return false;
             for(int i=0;i<coop29SolidCount;i++){
                 ref var b=ref coop29Solids[i];
                 if((right||Vector2.Dot(b.forward,c.forward)<-.55f)&&Approaching440(node,b.map,b.forward,b.speed,3))return false;
@@ -95,14 +95,20 @@ namespace Amherst
         }
 
         float Signal440(Neighbor c,int slot,float dt){
-            var d=c.driver;
             float half=Nose440(c),width=BodyWidth(c)*.5f;
-            var bar=data.controls.Ahead440(c.lane,c.Facing,half,width,c.road.id,pathPoint,slot*PathSteps,PathSteps,d.waiting);
+            var bar=data.controls.Ahead440(c.lane,c.Facing,half,width,c.road.id,pathPoint,slot*PathSteps,PathSteps,c.driver.waiting);
+            return Signal440(c,bar,dt,half,width);
+        }
+        float Signal440(Neighbor c,Streets.Approach bar,float dt,float half,float width){
+            var d=c.driver;
             bool risk=bar!=null&&Break440(c,bar);
             // Check the exit once before committing to a roll or skip. A distant queue
             // rules out the shortcut but doesn't block a normal turn after stopping.
             if(risk&&bar.kind==1)
-                risk=d.waiting==bar?d.run440||d.rolls71:ExitBlocker99(c,52)==0;
+                risk=d.waiting==bar?d.run440||d.rolls71:
+                    c.planned&&!c.curving&&c.planNode>=0&&c.exit!=null&&c.road.id==bar.road&&
+                    (c.nodePoint-bar.point).sqrMagnitude<22*22&&Vector2.Dot(c.nodePoint-bar.point,bar.forward)>0&&
+                    ExitBlocker99(c,52)==0;
             d.rolls71=risk&&bar.kind==1&&Roll440(c,bar);
             if(risk&&bar.kind==3&&bar.Aspect(town.RoadTime)==0)
                 risk=c.speed>1&&bar.RedAge440(town.RoadTime)<1.65f&&RedClear440(c);
@@ -167,10 +173,11 @@ namespace Amherst
             bool stopA=a.waiting?.kind==1,stopB=b.waiting?.kind==1;
             if(stopA&&stopB&&a.waiting.allWay&&b.waiting.allWay&&a.stopped440&&b.stopped440){
                 float diff=a.arrival440-b.arrival440;
+                // Once a tie lasts this long, every turn uses the same order.
+                if(other.waited>4||c.waited>4)return diff!=0?diff<0:other.uid<c.uid;
                 if(Mathf.Abs(diff)>.08f)return diff<0;
                 if(Vector2.Dot(other.forward,c.forward)<-.55f&&(other.turnKind==1)!=(c.turnKind==1))
                     return c.turnKind==1;
-                if(other.waited>4||c.waited>4)return other.uid<c.uid;
                 return TrafficFirst(false,other.forward,other.uid,false,c.forward,c.uid);
             }
             if(stopA!=stopB)return stopB;

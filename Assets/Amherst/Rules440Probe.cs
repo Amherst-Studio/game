@@ -195,6 +195,116 @@ namespace Amherst
             return false;
         }
 
+        // Straight approaches isolate right of way from bends in the town roads.
+        Road Axis440(Vector2 node,Vector2 f){
+            return new Road{id=525,type=3,points=new[]{node-f*90,node,node+f*90}};
+        }
+        Neighbor AtStop440(Road road,int step,Road exit,int way){
+            var node=road.points[1];
+            var f=(node-road.points[1-step]).normalized;
+            var c=Life21TestCar(road,1,step,node-f*9,0,1);
+            c.type=Cars18.Sedan;c.lane=c.position+Right22(f)*1.65f;
+            c.manners22.cap=c.manners22.contour=float.PositiveInfinity;
+            c.planned=true;c.planAt=c.exitTo=1;c.nodePoint=node;c.planNode=NodeAt(node);
+            c.exit=exit;c.exitStep=way;c.turnKind=exit==road?0:1;
+            return c;
+        }
+
+        float Sign440(Neighbor c,Streets.Approach bar,float dt)=>
+            Signal440(c,bar,dt,Nose440(c),BodyWidth(c)*.5f);
+
+        bool FourWay440(){
+            ProbeQuiet();
+            var node=data.roads[525].points[15];
+            ProbeMove(node+new Vector2(20,20),0);Pose(1);SolidShell();
+            var x=Axis440(node,Vector2.right);var y=Axis440(node,Vector2.up);
+            var first=AtStop440(x,1,y,-1);
+            var mail=AtStop440(y,1,y,1);
+            mail.type=Cars18.Van;mail.duty22=Duty22.Mail;
+            AtStop440(x,-1,x,-1);AtStop440(y,-1,y,-1);
+            if(first.planNode<0||TrafficCanYield(mail))return false;
+            const float dt=.05f;
+            for(int i=0;i<4;i++){
+                var c=traffic[i];
+                var bar=new Streets.Approach{kind=1,allWay=true,road=x.id,forward=c.forward,width=2,
+                    point=c.lane+c.forward*(Nose440(c)+.55f)};
+                c.manners22.job=Job22.Delivery;
+                c.signal440=Sign440(c,bar,1.5f);
+                if(!c.driver.stopped440||c.held)return false;
+                c.want=c.planNode;
+                TracePath(c,i);
+            }
+            for(int tick=0;tick<240;tick++){
+                for(int i=0;i<4;i++){
+                    var c=traffic[i];
+                    c.signal440=Sign440(c,c.driver.waiting,dt);
+                    if(c.holding<0)Junction(c,i,dt);
+                    if(c.holding>=0){
+                        if(tick<80||c!=first)return false;
+                        // A reservation alone does not clear the intersection.
+                        for(int k=0;k<140;k++){
+                            TracePath(c,i);DriveCar(c,i,dt);
+                            if(c.crash8!=0)return false;
+                            if(!c.curving&&c.road==y&&c.lane.y<node.y-10)return true;
+                        }
+                        return false;
+                    }
+                }
+            }
+            return false;
+        }
+
+        bool LeftTurn440(){
+            ProbeQuiet();
+            var node=data.roads[525].points[15];
+            var c=AtStop440(Axis440(node,Vector2.right),1,Axis440(node,Vector2.up),-1);
+            ProbeMove(node+Vector2.up*5.5f,Heading(Vector2.right));
+            walking=true;floor=c.deck;
+            int saved=coop29SolidCount;
+            var original=coop29Solids[saved];
+            try{
+                if(!ClearTurn440(c,false))return false;
+                heading=Heading(Vector2.down);
+                if(!ClearTurn440(c,false))return false;
+                ref var b=ref coop29Solids[coop29SolidCount++];
+                b.map=node+Vector2.up*5.5f;b.forward=Vector2.left;b.speed=0;b.size=new Vector3(1.93f,1,4.3f);
+                if(!ClearTurn440(c,false)||ExitBlocker99(c)!=0)return false;
+                b.map=node+Vector2.down*6+Vector2.right*1.65f;
+                if(ExitBlocker99(c)!=OwnUid16)return false;
+                b.map=node+Vector2.right*12;b.speed=8;
+                if(ClearTurn440(c,false))return false;
+                coop29SolidCount=saved;
+                if(Junction(c,0,.05f)==0||c.holding!=c.planNode)return false;
+                player=node;
+                var bar=new Streets.Approach{kind=1,point=node,forward=c.forward,width=2};
+                return Crossing440(bar,c)&&!PedestrianClear440(c.lane,node,c.forward,Nose440(c),BodyWidth(c)*.5f);
+            }finally{walking=false;coop29Solids[saved]=original;coop29SolidCount=saved;}
+        }
+
+        bool ExitQueue440(int distance){
+            ProbeQuiet();
+            var node=data.roads[525].points[15];var f=Vector2.right;
+            var road=Axis440(node,f);
+            var bar=new Streets.Approach{kind=1,road=road.id,point=node-f*10,forward=f,width=2};
+            ProbeMove(node+Vector2.up*45,0);
+            var c=Life21TestCar(road,1,1,node-f*distance,8,1);
+            var block=Life21TestCar(road,2,1,node+f*25,0,2);
+            if(!Pick440(c,bar,true))return false;
+            PlanWay(c);
+            if(c.planned!=(distance==59))return false;
+            if(c.planned){c.exit=road;c.exitTo=c.exitStep=1;c.turnKind=0;}
+            Sign440(c,bar,.05f);
+            if(!c.driver.held440||c.driver.run440||c.driver.rolls71)return false;
+            Life21TestLane(c,road,1,1,node-f*58);
+            if(!c.planned)PlanWay(c);
+            c.exit=road;c.exitTo=c.exitStep=1;c.turnKind=0;
+            Sign440(c,bar,.05f);
+            if(ExitBlocker99(c,52)!=block.uid||!c.driver.held440)return false;
+            traffic.Remove(block);c.driver.Reset();
+            Sign440(c,bar,.05f);
+            return c.driver.run440;
+        }
+
         bool Hits440(){
             var r=data.roads[857];var dir=(r.points[5]-r.points[4]).normalized;
             var start=r.points[4]+dir*36;
@@ -224,7 +334,7 @@ namespace Amherst
         bool Pick440(Neighbor c,Streets.Approach b,bool run){
             for(int i=0;i<128;i++){
                 if(Break440(c,b)==run&&(!run||b.kind!=1||!Roll440(c,b)))return true;
-                c.uid=++carSerial;
+                c.uid=NextCar440();
             }
             return false;
         }
@@ -314,6 +424,8 @@ namespace Amherst
                 }
                 queue=Queue440();order=Order440();
                 bool gap=RedGap440();
+                bool four=FourWay440(),left=LeftTurn440(),near=ExitQueue440(59),far=ExitQueue440(61);
+                Debug.Log($"AMHERST rules440 fourWay={four} left={left} exit59={near} exit61={far}");
                 ProbeQuiet();
                 Teleport(data.roads[857].points[5],0);
                 for(int i=0;(i<30||town.Queued>0)&&Time.realtimeSinceStartupAsDouble<deadline;i++)yield return null;
@@ -323,7 +435,7 @@ namespace Amherst
                 walking=false;
                 hits=Hits440();pair=Pair440();
                 int total=counts.red+counts.sign;
-                passed440=Verdict440(counts,hits&&pair&&queue&&order&&gap&&Free440()&&Time.realtimeSinceStartupAsDouble<deadline);
+                passed440=Verdict440(counts,hits&&pair&&queue&&order&&gap&&four&&left&&near&&far&&Free440()&&Time.realtimeSinceStartupAsDouble<deadline);
                 Debug.Log($"AMHERST rules440 {(passed440?"PASS":"FAIL")} red={counts.red} stoppedRed={counts.stoppedRed} signs={counts.sign} stoppedSigns={counts.stoppedSign} rights={counts.rights} breakers={counts.breakers} expected=1..{MaxBreakers440} wrongRed={counts.wrongRed} late={counts.late} worstMeters={counts.worst:F2} box={counts.box} crashes={counts.crashes} correct={total-counts.bad}/{total} queue={queue} order={order} redGap={gap} hits={hits} pair={pair} released={Free440()}");
             }finally{
                 boost440=false;force440=null;crash8Scripted=false;Rage27Reset();
