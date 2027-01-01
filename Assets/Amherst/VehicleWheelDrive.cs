@@ -49,15 +49,10 @@ namespace Amherst
             DiffsDrive21(torque,hand);
             bool held=motoring&&Rally21.Held;
             GridHold21(held);
-            // Use nominal wheel load so unloading the inside tire can't loosen the whole axle.
-            float driveUse=0;
-            if(!held&&!braking&&burnout20Mode==0&&torque>0&&row.RearDriveLoad>0){
-                float rated=row.LoadRef[1]*row.Radius[1]*row.RearDriveLoad;
-                float use=Mathf.Clamp01(torque*row.Drive[1]/rated);
-                float share=HandlingProfile==VehicleHandling.Profile.Simulation?.65f:
-                    HandlingProfile==VehicleHandling.Profile.Street?.8f:1f;
-                driveUse=use*use*share*Mathf.Lerp(1,.4f,drive10Wetness);
-            }
+            float rated=row.LoadRef[1]*row.Radius[1]*row.RearDriveLoad;
+            float share=HandlingProfile==VehicleHandling.Profile.Simulation?.65f:
+                HandlingProfile==VehicleHandling.Profile.Street?.8f:1f;
+            float powerScale=share*Mathf.Lerp(1,.4f,drive10Wetness);
             float lockedGrip=0;
             if(hand){
                 // Rear load times wheelbase is weight times the distance to the front axle.
@@ -77,6 +72,16 @@ namespace Amherst
                 // Use the measured WheelCollider contact for sound, skid
                 // marks, spray, wheel animation and the gearbox.
                 ref var w=ref drive10Wheels[i];
+                // The hit comes from the last step, after traction control and the differential.
+                // Keep full side grip until this tire spins past its forward peak.
+                float driveUse=0;
+                if(axle==1&&touching&&surface==Drive10Surface.Asphalt&&!held&&!braking&&
+                    burnout20Mode==0&&torque>0&&w.drive>0&&rated>0){
+                    float peakSlip=wheel.forwardFriction.extremumSlip;
+                    float spin=Mathf.InverseLerp(peakSlip,2*peakSlip,-hit.forwardSlip);
+                    float use=Mathf.Clamp01(w.drive/rated);
+                    driveUse=Mathf.Min(spin,use*use)*powerScale;
+                }
                 float heat=w.heat491;
                 w=default;
                 w.surface=surface;

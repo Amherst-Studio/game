@@ -46,6 +46,7 @@ namespace Amherst
                     handling.profile=VehicleHandling.Profile.Arcade;
                     ApplyHandling(handling);
                     yield return Straight491(label,share);
+                    if(key==Cars18.Wagon)yield return WagonBurnout125();
                     foreach(int kmh in speeds){
                         int prior=failures491;
                         yield return Corner491(label,kmh,Turn491.Lock);
@@ -67,6 +68,7 @@ namespace Amherst
                                 yield return Corner491(label,50,Turn491.Coast);
                             }
                         }
+                        if(key==VehicleHandling.Coupe)yield return RearGrip125();
                         yield return Corner491(label,50,Turn491.Full);
                         yield return Corner491(label,60,Turn491.Full);
                         yield return Corner491(label,65,Turn491.Full);
@@ -211,6 +213,81 @@ namespace Amherst
                         $"100-0={stop0:F2}/{stop:F2}m want=37-46m hill 8deg at 5s={hill0:F2}/{hill:F2}m/s");
                 }
             }finally{tune18=fitted;tune18Gears=fittedGears;Tune18Weigh();}
+        }
+
+        IEnumerator WagonBurnout125(){
+            yield return Start491(0);
+            try{
+                burnout20Go=1;
+                Motor(Step,1,0,false);
+                bool normal=burnout20Mode==0&&ShareDrive21(0)==1&&ShareDrive21(1)==1&&
+                    Mathf.Abs(speed)<DrivePedals.Stopped;
+                for(int j=0;j<4;j++)normal&=tires[j].motorTorque>0&&tires[j].brakeTorque==0;
+                burnout20Stop=1;
+                bool held=true;
+                int powered=0;
+                for(int i=0;i<60;i++){
+                    Motor(Step,0,0,false);
+                    held&=burnout20Mode==Burnout20Stand&&ShareDrive21(0)==0&&ShareDrive21(1)==2;
+                    for(int j=0;j<2;j++){
+                        held&=tires[j].motorTorque==0&&tires[j].brakeTorque>0&&tires[j+2].brakeTorque==0;
+                    }
+                    if(tires[2].motorTorque>0&&tires[3].motorTorque>0)powered++;
+                }
+                // Keep the gas down so the parking hold can't mask a stale front brake.
+                burnout20Stop=0;
+                bool released=true;
+                float frontBrake=0;
+                for(int i=0;i<30;i++){
+                    Motor(Step,1,0,false);
+                    released&=burnout20Mode==0&&ShareDrive21(0)==1&&ShareDrive21(1)==1;
+                    for(int j=0;j<2;j++){
+                        frontBrake=Mathf.Max(frontBrake,tires[j].brakeTorque);
+                        released&=tires[j].motorTorque>0&&tires[j+2].motorTorque>0;
+                    }
+                }
+                Check491(normal&&held&&powered>0&&released&&frontBrake==0&&motoring&&Drive10Sane,
+                    $"wagon 1/1={normal} standing 0/2={held} rearPowered={powered} release 1/1={released} frontBrakeMax={frontBrake:F3}Nm");
+            }finally{burnout20Go=burnout20Stop=0;Burnout20Reset();}
+        }
+
+        IEnumerator RearGrip125(){
+            for(int run=0;run<2;run++){
+                yield return Start491(60);
+                float entry=Drive10Flat*3.6f,rolling=tune18.GripY[1];
+                // Same line and throttle up to the exit. Only the gas changes there.
+                const int approach=40;
+                for(int i=0;i<approach;i++)Motor(Step,.25f,1,false);
+                float gas=run==0?.25f:1;
+                int samples=0,spinning=0,at=-1;
+                bool valid=Drive10Flat>3&&tires[0].steerAngle>0;
+                float worst=float.PositiveInfinity;
+                var right=tires[2];var left=tires[3];
+                (float torque,float slip,float peak) rearRight=default,rearLeft=default;
+                for(int i=0;i<PowerRelease491-approach;i++){
+                    // Pair the torque that produced the hit with the curve it selects.
+                    float lm=left.motorTorque,rm=right.motorTorque;
+                    bool ld=left.GetGroundHit(out var lh),rd=right.GetGroundHit(out var rh);
+                    bool ls=-lh.forwardSlip>left.forwardFriction.extremumSlip;
+                    bool rs=-rh.forwardSlip>right.forwardFriction.extremumSlip;
+                    Motor(Step,gas,1,false);
+                    if(!ld||!rd||lm+rm<=0)continue;
+                    float lp=left.sidewaysFriction.extremumValue,rp=right.sidewaysFriction.extremumValue;
+                    valid&=ls&&lm>0?lp<rolling:Mathf.Approximately(lp,rolling);
+                    valid&=rs&&rm>0?rp<rolling:Mathf.Approximately(rp,rolling);
+                    samples++;
+                    if((ls&&lm>0)||(rs&&rm>0))spinning++;
+                    float slip=Mathf.Min(lh.forwardSlip,rh.forwardSlip);
+                    if(slip>=worst)continue;
+                    worst=slip;at=i;
+                    rearLeft=(lm,lh.forwardSlip,lp);rearRight=(rm,rh.forwardSlip,rp);
+                }
+                Check491(valid&&motoring&&Drive10Sane&&samples>(PowerRelease491-approach)/2&&(run==0?spinning==0:spinning>0),
+                    $"coupe {HandlingProfile} {(run==0?"clean bend":"spinning exit")} entry={entry:F2}km/h gas={gas:F2} "+
+                    $"spinSteps={spinning}/{samples} exitStep={at} motorNm/forwardSlip/lateralPeak "+
+                    $"rearLeft={rearLeft.torque:F1}/{rearLeft.slip:F4}/{rearLeft.peak:F4} "+
+                    $"rearRight={rearRight.torque:F1}/{rearRight.slip:F4}/{rearRight.peak:F4}");
+            }
         }
 
         IEnumerator Circle491(string label){
