@@ -479,7 +479,6 @@ namespace Amherst
             bool daylight=Valley.Hour>6&&Valley.Hour<20&&Valley.Weather!=2;
             f.jogger=daylight&&Valley.Hash01(f.id,3)<.08f;
             f.speed=f.jogger?Mathf.Lerp(2.6f,3.2f,Valley.Hash01(f.id,4)):Mathf.Lerp(1.1f,1.62f,Valley.Hash01(f.id,4));
-            if(Valley.Weather==2&&!f.jogger)f.speed*=1.15f;
             f.phase=Valley.Hash01(f.id,6);
             f.side=Mathf.Lerp(.4f,.75f,Valley.Hash01(f.id,7));
             f.map=f.from=f.goal=p;f.heading=f.want=bearing;f.vel=default;
@@ -495,6 +494,8 @@ namespace Amherst
                     f.speed=Mathf.Lerp(1.1f,1.6f,gait);
                 }
                 StreetDress(f);
+                RainArrive501(f,f.wear);
+                f.rainSearch501=Valley.Time+Valley.Hash01(f.id,501)*3;
                 if(Crowd71)CrowdSpacing100(f);
             }
             float stands=folk9Stature[f.rig];f.scale*=stands;f.wide*=stands;
@@ -621,11 +622,13 @@ namespace Amherst
             FolkMark105(6);
             peopleNear22.frame=-1;
             Cine351Refresh();
+            if(StreetLife)RainCrowd501(Valley.Time);
             for(int i=0;i<folks.Length;i++){
                 var f=folks[i];
                 if(!f.alive)continue;
                 var before=f.map;
                 StepMark105(-1);
+                RainFold501(f,dt);
                 FolkStep(i,f,dt);
                 StepMark105(6);
                 // Followers and separation pushes must also respect the gap.
@@ -723,7 +726,7 @@ namespace Amherst
             }
             f.cine132Wait=cine351Wait;
             if(cine351Wait){wanted=0;aside=0;}
-            else if(!follows)switch(f.state){
+            else if(!follows&&!RainWalk501(f,ref wanted,dt))switch(f.state){
                 case FolkState.Standing:{
                     wanted=0;
                     if(f.partner>=0)f.heading=FolkTurn(f.heading,Heading(folks[f.partner].map-f.map),3*dt);

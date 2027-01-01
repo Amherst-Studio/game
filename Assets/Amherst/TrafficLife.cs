@@ -1278,7 +1278,7 @@ namespace Amherst
             // Streets.Driver's cap is sqrt(7.4*(distance to bar - 3.05)).
             car.held=!float.IsPositiveInfinity(signal)&&signal!=4.3f&&car.planned&&!car.curving&&
                 signal*signal/7.4f+3.05f<ToNode(car)+1;
-            float free=StreamPace(car,Cruise71(car,mph));
+            float free=StreamPace(car,Cruise71(car,mph))*RainPace501(Valley.Rain);
             Guns27Rush(car,dt,ref free);    // shots nearby (Guns27Aim.cs)
             float desired=Mathf.Min(signal,free);
             if(car.crash8Past>0)desired=Mathf.Min(desired,PassSpeed89);

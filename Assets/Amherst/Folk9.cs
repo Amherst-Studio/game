@@ -399,9 +399,10 @@ namespace Amherst
                 if(Life21On)Life21Seat(f,rig,dt);
                 return;
             }
-            if(Has(f,StreetKit.Item.Umbrella))StreetPose(rig,rig.body,FolkLooks.FirstUmbrella,f.scale);
+            if(RainHolding501(f))StreetPose(rig,rig.body,FolkLooks.FirstUmbrella,f.scale);
             if(f.flinch>0)rig.spine.rotation=Quaternion.AngleAxis(-17*Mathf.Sin(f.flinch*Mathf.PI),rig.body.right)*rig.spine.rotation;
             FolkHead48(f,rig,dt);
+            if((f.wear&RainSoaked501)!=0)RainProtest501(f,rig);
         }
 
         // Puts the shoes of a posed body on the ground where it stands and lets the hips follow.

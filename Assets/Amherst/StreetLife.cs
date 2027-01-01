@@ -66,7 +66,7 @@ namespace Amherst
             if(f.life21!=0){int k21=Life21Frame(f);if(k21>=0)return k21;}
             if(f.state==FolkState.Sitting)return FolkLooks.FirstSit+(f.act==Doing.SitPhone?1:0);
             bool still=f.pace<.3f;
-            if(Has(f,StreetKit.Item.Umbrella))
+            if(RainHolding501(f))
                 return still?FolkLooks.FirstUmbrella+FolkLooks.WalkFrames:FolkLooks.FirstUmbrella+(int)(f.phase*FolkLooks.WalkFrames)%FolkLooks.WalkFrames;
             if(still){
                 if(f.act==Doing.Phone)return FolkLooks.FirstPhone;
@@ -123,20 +123,14 @@ namespace Amherst
             f.wear=0;
             var district=DistrictOf(f.map);
             bool campus=district==Valley.District.Campus||district==Valley.District.College;
-            bool rain=Valley.Weather==2,cold=Valley.Hour<10||Valley.Hour>17;
             float Roll(int salt)=>Valley.Hash01(f.id,salt);
             void Put(StreetKit.Item item)=>f.wear|=1<<(int)item;
             if(f.jogger)return;
             if(Roll(23)<(campus?.55f:district==Valley.District.Downtown?.25f:.12f))Put(StreetKit.Item.Backpack);
             else if(Roll(24)<.2f)Put(StreetKit.Item.Shoulder);
             else if(Roll(25)<(district==Valley.District.Commercial?.45f:.13f))Put(StreetKit.Item.Tote);
-            if(Roll(26)<(cold?.34f:.18f))Put(StreetKit.Item.Scarf);
-            if(rain){
-                if(Roll(27)<.55f)Put(StreetKit.Item.Umbrella);
-                else if(Roll(28)<.75f)Put(StreetKit.Item.Hood);
-            }else if(Roll(28)<(cold?.3f:.15f))Put(StreetKit.Item.Beanie);
-            // These bodies bring their own collars and hair: add-ons would cut through them.
-            f.wear&=~((1<<(int)StreetKit.Item.Scarf)|(1<<(int)StreetKit.Item.Hood)|(1<<(int)StreetKit.Item.Beanie));
+            // New arrivals can already be dressed for the weather.
+            if(Valley.Rain>.15f)f.wear|=RainGear501(f);
         }
         void StreetWear(Folk f,Vector3 at,int frame,Quaternion facing,CastRig rig){
             var size=new Vector3(f.wide,f.scale,f.wide);
@@ -160,7 +154,7 @@ namespace Amherst
                 streetKit.Add(StreetKit.Item.Straps,f.trim,Matrix4x4.TRS(top+Vector3.up*.012f+ahead*((chestward-who.back)*.5f*f.wide),facing,new Vector3(f.wide,.36f*f.scale,deep*f.wide)));
             }
             if(Has(f,StreetKit.Item.Shoulder)&&!sitting)Put(StreetKit.Item.Shoulder,chest,f.trim);
-            bool umbrella=Has(f,StreetKit.Item.Umbrella);
+            bool umbrella=RainHolding501(f);
             bool tote=Has(f,StreetKit.Item.Tote)&&!sitting&&!umbrella&&frame!=FolkLooks.FirstPhone;
             if(rig!=null&&(umbrella||tote)){
                 ref readonly var grip=ref grips77[umbrella?15:16];
@@ -182,8 +176,23 @@ namespace Amherst
             }
             if(Has(f,StreetKit.Item.Scarf))Put(StreetKit.Item.Scarf,head+Vector3.down*.015f,f.coat);
             if(Has(f,StreetKit.Item.Beanie))Put(StreetKit.Item.Beanie,head,f.coat+5);
-            if(Has(f,StreetKit.Item.Hood))Put(StreetKit.Item.Hood,head,f.coat);
-            if(umbrella)Put(StreetKit.Item.Umbrella,hand,f.trim);
+            if(f.rainHood501>0){
+                float up=Mathf.SmoothStep(0,1,f.rainHood501);
+                var crown=head-facing*new Vector3(0,.18f,.14f)*((1-up)*f.scale);
+                var cloth=Vector3.Scale(size,new Vector3(1.18f,.36f+.76f*up,1.2f));
+                streetKit.Add(StreetKit.Item.Hood,f.coat,Matrix4x4.TRS(crown,facing,cloth));
+                if(rig!=null&&up<1&&(f.wear&RainSoaked501)==0){
+                    var goal=crown+facing*new Vector3(-.14f,.16f,.04f)*f.scale;
+                    ArmTo(rig.left,Vector3.Lerp(rig.left.wrist.position,goal,Mathf.Sin(up*Mathf.PI)),-rig.body.right);
+                }
+            }
+            if(umbrella){
+                Put(StreetKit.Item.Umbrella,hand,0);
+                float spread=Mathf.SmoothStep(.09f,1,f.rainOpen501);
+                var hub=hand+facing*Vector3.Scale(StreetKit.RainHub501,size);
+                var fabric=Vector3.Scale(size,new Vector3(spread,2.3f-1.3f*spread,spread));
+                streetKit.Add(StreetKit.Item.Canopy,f.trim,Matrix4x4.TRS(hub,facing,fabric));
+            }
             else {
                 // Held in the fingers and turned with the hand; too small to matter further off.
                 if(rig!=null&&f.act==Doing.Phone&&f.pace<.3f){
@@ -280,7 +289,7 @@ namespace Amherst
             int ceiling=folkAlive+CrowdRoom99;
             if(downtown)ceiling=Mathf.Min(ceiling,folkTarget+Factions28Bodies+coop16FarFolk+(coop16On?0:folkTarget/24));
             if(folkAlive>=ceiling)return;
-            bool rain=Valley.Weather==2;
+            bool rain=Valley.Weather==2||Valley.Rain>.08f;
             float day=h<7||h>=22?.04f:h<9?.2f:h<18?.45f:h<20?.25f:.1f;
             if(Valley.Weather==1)day*=.8f;
             bool Hidden(Vector2 p)=>all||!CrowdSeen99(p);
@@ -342,6 +351,10 @@ namespace Amherst
                     if(slot<0)return;
                     var f=folks[slot];
                     f.state=FolkState.Standing;f.act=Doing.Bus;f.clock=1e6f;
+                    if(rain){
+                        f.wear=(f.wear&~RainKit501)|RainHood501;
+                        RainArrive501(f,f.wear);
+                    }
                     float turn=(Valley.Hash01(f.id,42)-.5f)*1.9f;
                     f.heading=f.want=Heading(-away)+turn;f.face=p+Direction(f.heading);
                     if(Valley.Hash01(f.id,43)<.35f)f.act=Doing.Bus;

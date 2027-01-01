@@ -265,6 +265,7 @@ namespace Amherst
             "-rooms19Probe",
             "-score17Probe",
             "-season22Probe",
+            "-rain501Probe",
             "-shelter28Probe",
             "-shops15Probe",
             "-sidejobs15Probe",
@@ -515,6 +516,7 @@ namespace Amherst
                 yield return ShotGuard(SoundProbe75());
                 Application.Quit(soundPassed75?0:3);yield break;
             }
+            if(Valley.Has("-rain501Probe")){yield return ShotGuard(Rain501Probe());Application.Quit(rainPassed501?0:3);yield break;}
             if(Valley.Has("-plants145Probe")){yield return ShotGuard(Plants145Probe());Application.Quit();yield break;}
             if(Valley.Has("-shade145Probe")){yield return ShotGuard(Shade145Probe());Application.Quit();yield break;}
             if(Valley.Has("-day155Probe")){yield return ShotGuard(Day155Probe());Application.Quit(day155Passed?0:3);yield break;}

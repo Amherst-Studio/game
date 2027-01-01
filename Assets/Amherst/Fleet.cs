@@ -213,6 +213,10 @@ namespace Amherst {
                     cars128Kit=new Cars128Kit(Home18,owned);
                     yield return true;
                     cars128Kit.Prepare();
+                    for(int id=0;id<Shapes;id++){
+                        var pane=parts[id*Levels]?.windows;
+                        if(pane&&pane.isReadable)cars128Kit.rainFleet501[id].Fit501(pane);
+                    }
                     yield return true;
                 }
                 Tailor64(Resources.Load<Material>("AutoFinish"));
@@ -286,12 +290,18 @@ namespace Amherst {
                 float show128=damage?.exploded==true||cars128Kit==null?0:Mathf.Clamp01((48-Mathf.Sqrt(d))*.1f);
                 int rare78=Homecoming.RareModel78(id,color);
                 if(rare78>=0&&Homecoming.Game!=null){
-                    if(show128>0)cars128Kit.Sport(body,rare78,style128,show128);
+                    if(show128>0){
+                        cars128Kit.Sport(body,rare78,style128,show128);
+                        if(moving)Homecoming.Game.RainGarageWipers501(cars128Kit,body,rare78,style128,show128);
+                    }
                     Homecoming.Game.StreetModel78(rare78,body,now,travel,damage?.exploded==true);
                     contact.Add(body*Matrix4x4.Scale(new Vector3(1.1f,1,2.3f)));
                     return;
                 }
-                if(show128>0)cars128Kit.Body(id,body,style128,show128);
+                if(show128>0){
+                    cars128Kit.Body(id,body,style128,show128);
+                    if(moving)cars128Kit.RainBlades501(body,cars128Kit.rainFleet501[id],style128,show128);
+                }
                 if(damage!=null)flat|=(byte)damage.Flats;
                 if(damage!=null&&damage.exploded)q.burnt.Add(at);
                 else if(pieces&&Prepare38(id,dent) is Pieces18 ready){
