@@ -81,6 +81,7 @@ namespace Amherst
             DayStep(0);
         }
         partial void LightLate(float dt){
+            BoltwoodReceivers();
             if(!dayReady)return;
             DayStep(dt);
             RainMailShade();

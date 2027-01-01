@@ -174,7 +174,7 @@ namespace Amherst
         Neighbor Life21TestCar(Road road,int to,int step,Vector2 centre,float velocity,int colour){
             var c=FreeCar();
             if(c==null)return null;
-            c.Fresh();c.held=false;c.uid=++carSerial;
+            c.Fresh();c.held=false;c.uid=NextCar440();
             c.type=2;c.color=colour;c.factor=1;c.speed=c.startSpeed=velocity;
             Life21TestLane(c,road,to,step,centre);traffic.Add(c);return c;
         }

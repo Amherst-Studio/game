@@ -18,6 +18,7 @@ namespace Amherst
         bool side15RaceOn,side15RaceBuilt;
         int side15Race=-1,side15RaceGate,side15RacePlace,side15NearRace=-1;
         float side15RaceClock,side15RaceCount,side15RaceBestShown;
+        StreetRaceRules.Recovery side15Recovery;
         readonly List<Vector2>[] side15RacePath=new List<Vector2>[Side15RaceCount];
         readonly Vector2[] side15RaceStart=new Vector2[Side15RaceCount];
         readonly float[] side15RaceHead=new float[Side15RaceCount];
@@ -150,6 +151,7 @@ namespace Amherst
 
         void Side15RaceBegin(Homecoming game,int race){
             game.Side15ClearRivals();
+            side15Recovery=default;
             side15Race=race;side15RaceOn=true;side15RaceGate=1;side15RaceClock=0;side15RaceCount=3.2f;side15RacePlace=1;
             if(side15RaceNight[race]&&!game.Coop16Runs)Valley.RequestHour(21.4f,true);
             var path=side15RacePath[race];
@@ -261,6 +263,17 @@ namespace Amherst
             return r.along>mine+2;
         }
 
+        bool Side15RaceWrecked(Homecoming game){
+            bool hard=Side15HitHard(game);
+            if(!hard&&!side15Recovery.Pending)return false;
+            // Trading paint with an opponent is racing. Keep the original
+            // contact rule on the starting grid and in multiplayer races.
+            bool hit=hard&&!game.Collide16RivalStruck;
+            if(side15RaceCount>0||game.Coop16Racing(side15Race))return hit;
+            bool disabled=(Valley.CarRot*Vector3.up).y<.25f||game.Side15EngineDead;
+            return side15Recovery.Wrecked(side15RaceClock,side15PlayerAlong,hit?game.Side15LastDv:0f,disabled);
+        }
+
         void Side15RacesTick(Homecoming game,float dt){
             Side15NoteDay();
             side15NearRace=game.Side15Walking?-1:Side15NearestRace(game.Side15Player,28);
@@ -277,8 +290,7 @@ namespace Amherst
                 Side15RaceText();
                 return;
             }
-            // Trading paint with an opponent is racing, not a wreck.
-            if(Side15HitHard(game)&&!game.Collide16RivalStruck){Side15RaceClear(false);game.Side15Tell("The race ends with the wreck");return;}
+            if(Side15RaceWrecked(game)){Side15RaceClear(false);game.Side15Tell("The race ends with the wreck");return;}
             if(side15RaceCount>0){
                 side15RaceCount-=dt;
                 Side15RaceText();
@@ -307,11 +319,9 @@ namespace Amherst
             Side15RaceText();
         }
 
-        float Side15RivalTopSpeed(int race,int n){
-            float want=16f+n*1.1f;
-            if(race==3)want+=4f;
-            if(race>=0&&race<Side15RaceCount&&side15RaceNight[race])want-=1.5f;
-            return want;
+        float Side15RivalTopSpeed(int race,int n,int postedMph=0){
+            bool night=race>=0&&race<Side15RaceCount&&side15RaceNight[race];
+            return StreetRaceRules.RivalTarget(n,night,race==3,postedMph);
         }
 
         void Side15DriveRivals(Homecoming game,float dt){
@@ -337,11 +347,9 @@ namespace Amherst
                 int aim=Mathf.Min(path.Count-1,r.pathIndex+1);
                 if(aim+1<path.Count&&(path[aim]-r.map).sqrMagnitude<14f*14f)aim++;
                 var target=path[aim];
-                float want=Side15RivalTopSpeed(side15Race,n);
-                if(data!=null&&data.controls!=null&&game.RoadNear(r.map,out var road)){
-                    int mph=data.controls.Speed(road.id,r.map,r.forward);
-                    if(mph>0)want=Mathf.Min(want,mph*.44704f*1.05f);
-                }
+                int mph=data!=null&&data.controls!=null&&game.RoadNear(r.map,out var road)
+                    ?data.controls.Speed(road.id,r.map,r.forward):0;
+                float want=Side15RivalTopSpeed(side15Race,n,mph);
                 if(aim+1<path.Count){
                     float bend=Mathf.Abs(Mathf.DeltaAngle(WorldData.Heading(path[aim]-r.map)*Mathf.Rad2Deg,WorldData.Heading(path[aim+1]-path[aim])*Mathf.Rad2Deg))*Mathf.Deg2Rad;
                     if(bend>.28f)want=Mathf.Min(want,7.5f+Vector2.Distance(r.map,path[aim])*.35f);
@@ -628,7 +636,10 @@ namespace Amherst
                     side15RaceSub=Side15RaceName[side15Race];
                 }else{
                     side15RaceLine=side15RacePlace+(side15RacePlace==1?"st":side15RacePlace==2?"nd":side15RacePlace==3?"rd":"th")+"   "+Side15Clock(side15RaceClock);
-                    side15RaceSub="Gate "+Mathf.Min(side15RaceGate,side15GateCount)+" / "+side15GateCount+"    "+Pad16Hints.Either("{LeaveRace} leaves","{Wheel}: Leave race");
+                    string hint=side15Recovery.Pending
+                        ?$"Recover  {Mathf.CeilToInt(side15Recovery.MetresLeft(side15PlayerAlong))} m in {side15Recovery.SecondsLeft(side15RaceClock):F1} s"
+                        :Pad16Hints.Either("{LeaveRace} leaves","{Wheel}: Leave race");
+                    side15RaceSub="Gate "+Mathf.Min(side15RaceGate,side15GateCount)+" / "+side15GateCount+"    "+hint;
                 }
             }else if(side15NearRace>=0){
                 side15RaceLine=Side15RaceName[side15NearRace];
@@ -1775,6 +1786,8 @@ namespace Amherst
 
     public sealed partial class Homecoming
     {
+        internal bool Side15EngineDead=>Wreck31Dead(Wreck31Active);
+
         internal void Side15ClearRivals(){
             for(int i=0;i<3;i++){
                 int m=6+i;
@@ -1964,7 +1977,7 @@ namespace Amherst
             if(road==null)return false;
             var c=trafficLive?FreeCar():null;
             if(c==null)c=new Neighbor();
-            c.Fresh();c.uid=++carSerial;
+            c.Fresh();c.uid=NextCar440();
             int step=to>0&&Vector2.Dot(road.points[to]-road.points[to-1],along)>0?1:-1;
             c.road=road;c.step=step;c.to=to;
             c.position=at-new Vector2(-along.y,along.x)*1.6f;

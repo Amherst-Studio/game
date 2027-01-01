@@ -520,7 +520,13 @@ namespace Amherst
         {
             if (feedHeart21 != null) return;
             const int N = 64;
-            var pixels = new Color32[N * N];
+            feedHeart21 = new Texture2D(N, N, TextureFormat.RGBA32, true)
+            {
+                name = "Feed21 heart",
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Trilinear
+            };
+            var pixels = feedHeart21.GetPixelData<Color32>(0).AsSpan();
             for (int j = 0; j < N; j++)
             {
                 for (int i = 0; i < N; i++)
@@ -547,13 +553,6 @@ namespace Amherst
                     pixels[j * N + i] = new Color32(255, 255, 255, (byte)(255f * a));
                 }
             }
-            feedHeart21 = new Texture2D(N, N, TextureFormat.RGBA32, true)
-            {
-                name = "Feed21 heart",
-                wrapMode = TextureWrapMode.Clamp,
-                filterMode = FilterMode.Trilinear
-            };
-            feedHeart21.SetPixels32(pixels);
             feedHeart21.Apply(true, true);
         }
 

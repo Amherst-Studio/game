@@ -20,6 +20,21 @@ namespace Amherst
         }
     }
 
+    internal sealed partial class FolkWalks
+    {
+        // Keep both ends clear even when the signal has closed the link.
+        internal bool RainCrossing501(Vector2 p){
+            foreach(var c in crossings){
+                var span=c.b-c.a;
+                float t=Mathf.Clamp01(Vector2.Dot(p-c.a,span)/Mathf.Max(.001f,span.sqrMagnitude));
+                if((p-c.a-span*t).sqrMagnitude<2.25f)return true;
+            }
+            foreach(var c in linked)
+                if((Map(c.start)-p).sqrMagnitude<2.25f||(Map(c.end)-p).sqrMagnitude<2.25f)return true;
+            return false;
+        }
+    }
+
     public sealed partial class Homecoming
     {
         const int RainUmbrella501=1<<(int)StreetKit.Item.Umbrella,RainHood501=1<<(int)StreetKit.Item.Hood;
@@ -34,23 +49,30 @@ namespace Amherst
             internal Vector2 rainAim501;
         }
         static int RainGear501(Folk f){
-            if(f.act==Doing.Bus)return RainHood501;
             if(f.jogger||(f.wear&(Dog22|Child22|Worker22|Parcel22))!=0)return 0;
+            if(f.act==Doing.Bus)return RainHood501;
             return Valley.Hash01(f.id,27)<.55f?RainUmbrella501:Valley.Hash01(f.id,28)<.65f?RainHood501:0;
         }
-        static bool RainHolding501(Folk f)=>Has(f,StreetKit.Item.Umbrella)||f.rainOpen501>0;
+        static bool RainHolding501(Folk f)=>f.act!=Doing.Phone&&f.state!=FolkState.Sitting&&
+            (Has(f,StreetKit.Item.Umbrella)||f.rainOpen501>0);
         static void RainArrive501(Folk f,int wear){
             f.rainOpen501=(wear&RainUmbrella501)!=0?1:0;
             f.rainHood501=(wear&RainHood501)!=0?1:0;
         }
         static void RainFold501(Folk f,float dt){
+            // Some jobs replace the outfit picked at spawn before the first step.
+            if(f.faction28!=0||f.park100!=null||f.life21!=0||f.jogger||(f.act==Doing.Bus&&f.state==FolkState.Crossing)||
+                (f.wear&(Dog22|Child22|Worker22|Parcel22))!=0){
+                RainArrive501(f,f.wear);
+                return;
+            }
             f.rainHood501=Mathf.MoveTowards(f.rainHood501,Has(f,StreetKit.Item.Hood)?1:0,dt*1.6f);
             f.rainOpen501=Mathf.MoveTowards(f.rainOpen501,Has(f,StreetKit.Item.Umbrella)?1:0,dt*2.4f);
         }
         static float RainPace501(float rain)=>1-.1f*Mathf.Clamp01(rain);
         static void RainStand501(Folk f){
             f.state=FolkState.Walking;f.act=Doing.None;f.clock=0;
-            f.want=f.heading;f.think=.75f;f.pace=0;
+            f.want=f.heading;f.think=0;f.pace=0;f.walkCorner=null;
         }
         // Give the nearest people the first turns, including those near guests.
         void RainCrowd501(float now){
@@ -64,10 +86,11 @@ namespace Amherst
                 if(!f.alive||f.faction28!=0||f.park100!=null)continue;
                 if(f.seasonOwner22==f.id&&f.seasonWet22>now&&f.seasonWet22-now<=3.6f)f.wear|=RainSoaked501;
                 else f.wear&=~RainSoaked501;
-                if(!wet&&!changed&&f.rainDue501==0)continue;
+                if(!wet&&!changed&&(f.wear&RainKit501)==0&&f.rainDue501==0)continue;
                 if(changed){
                     f.rainDue501=now+.25f+3.5f*Valley.Hash01(f.id,wet?254:255);
-                    f.rainSearch501=f.rainDue501;f.rainUntil501=0;
+                    f.rainSearch501=f.rainDue501;
+                    RainRelease501(f);
                 }
                 if(!wet&&(f.wear&RainKit501)==0){f.rainDue501=0;continue;}
                 if(f.rag!=null||f.pinned||f.life21!=0||f.coop29Down>0||f.flee>0||now<f.rainDue501)continue;
@@ -89,6 +112,8 @@ namespace Amherst
         }
 
         static void RainMirror501(Folk f){
+            // A former crowd keeper must drop its old route when the host takes over.
+            RainRelease501(f);
             if((f.wear&RainSoaked501)==0){f.seasonWet22=0;return;}
             if(f.seasonOwner22==f.id&&f.seasonWet22>0)return;
             f.seasonOwner22=f.id;f.seasonWet22=Valley.Time+3.6f;
@@ -122,48 +147,107 @@ namespace Amherst
             }
         }
 
+        // Check the sidewalk itself, including marked crossings without a signal.
+        bool RainRoom501(Vector2 p){
+            if(folkWalks.Kind(p)!=FolkWalks.Walk||FolkOnRoad(p)||town.Paving(p)==1||
+                folkWalks.RainCrossing501(p)||!StreetClear(p))return false;
+            var cell=Cell(p);
+            for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
+                var district=data.controls.Get(cell+new Vector2Int(i,j));
+                if(district!=null)foreach(var bar in district.bars)if(bar.Occupied(p))return false;
+            }
+            var rooms=Rooms19Host.Live;
+            if(rooms&&rooms.Count>0&&rooms.AtDoor(p,out _,out _)>=0)return false;
+            foreach(var shop in Shops15Places.All)if((p-shop.door).sqrMagnitude<2.25f)return false;
+            foreach(var home in Homes16Places.All)if((p-home.door).sqrMagnitude<2.25f)return false;
+            foreach(var shop in fronts){
+                var delta=p-shop.door;
+                if(delta.sqrMagnitude<9&&Mathf.Abs(Vector2.Dot(delta,Right22((shop.lane-shop.door).normalized)))<1.3f)return false;
+            }
+            return true;
+        }
         bool RainCover501(Folk f,Vector2 p){
-            if(folkWalks.Kind(p)!=FolkWalks.Walk||town.Blocked(p,.24f)||FolkOnRoad(p)||
-                !FolkFree(p,.7f)||!Life21Path(f.map,p))return false;
-            f.rainAim501=p;
-            f.rainUntil501=Valley.Time+12;
+            if(!RainRoom501(p)||!FolkFree(p,.7f)||coop16On&&Coop16Nearest2(p)<2.2f*2.2f)return false;
+            // Two walkers can pick the same empty spot before either one arrives.
+            foreach(var other in folks)
+                if(other.alive&&other.rainUntil501>Valley.Time&&(other.rainAim501-p).sqrMagnitude<.7f*.7f)return false;
+            if(!folkWalks.Corner(f.map,p,out var next))return false;
+            f.walkCorner=next;f.rainAim501=p;f.think=.2f;
+            f.rainUntil501=Valley.Time+18;
             return true;
         }
         void RainSeek501(Folk f){
             int place=Valley.HashInt(f.id,3)-1;
             if(town.RainStop501(f.map,place,out var stop)&&RainCover501(f,stop))return;
-            // The striped fronts on Main and South Pleasant. Keep the doorway open.
+            // The striped fronts on Main and South Pleasant.
             for(int k=0;k<2;k++){
                 var shop=fronts[k==0?0:8];
                 if((shop.door-f.map).sqrMagnitude>16*16)continue;
                 var outwards=(shop.lane-shop.door).normalized;
                 var side=Right22(outwards)*((f.id&1)==0?1:-1);
                 for(int j=0;j<3;j++){
-                    var p=shop.door+outwards*(.75f+j*.32f)+side*(1.3f+.3f*place);
+                    var p=shop.door+outwards*(.75f+j*.32f)+side*(1.85f+.2f*place);
                     if(RainCover501(f,p))return;
                 }
             }
         }
-        // Supply only a heading and pace. Normal curb, crowd and car checks still run.
+        static void RainRelease501(Folk f){
+            if(f.rainUntil501==0)return;
+            f.rainUntil501=0;f.walkCorner=null;f.think=0;
+        }
+        // Only set direction and pace. FolkStep still checks each step and separates walkers.
         bool RainWalk501(Folk f,ref float wanted,float dt){
             float now=Valley.Time;
-            if(!rainFalling501||now<f.rainDue501||f.jogger||f.visit71!=0||!Life21CanStop(f))return false;
-            if((f.wear&RainUmbrella501)!=0)return false;
-            wanted=(f.wear&RainHood501)!=0?1.18f:1.36f;
-            if(f.rainUntil501<=now&&now>=f.rainSearch501&&RainGear501(f)!=RainUmbrella501){
-                f.rainSearch501=now+4+3*Valley.Hash01(f.id,501);
-                RainSeek501(f);
+            if(!rainFalling501||now<f.rainDue501||f.jogger||f.visit71!=0||!Life21CanStop(f)||
+                (f.wear&(RainUmbrella501|Dog22|Child22|Worker22|Parcel22))!=0){
+                RainRelease501(f);
+                return false;
             }
-            if(f.rainUntil501<=now)return false;
-            var delta=f.rainAim501-f.map;
-            if(delta.sqrMagnitude<.16f){
-                wanted=0;
-                f.rainUntil501=now+2;f.think=0;
+            wanted=(f.wear&RainHood501)!=0?1.18f:1.36f;
+            if(f.rainUntil501<=now){
+                RainRelease501(f);
+                if(now>=f.rainSearch501&&RainGear501(f)!=RainUmbrella501&&folkWalks.RoutesReady){
+                    f.rainSearch501=now+4+3*Valley.Hash01(f.id,501);
+                    RainSeek501(f);
+                }
+                if(f.rainUntil501==0)return false;
+            }
+            var aim=f.rainAim501;
+            bool close=(aim-f.map).sqrMagnitude<.09f;
+            // Furniture can change, and a passing crowd can push someone off the spot.
+            bool arriving=close&&f.walkCorner.HasValue;
+            bool displaced=!close&&!f.walkCorner.HasValue;
+            if(f.think<=0||arriving||displaced){
+                if(!RainRoom501(close?f.map:aim)){
+                    RainRelease501(f);
+                    return false;
+                }
+                if(!close&&(f.walkCorner is not Vector2 corner||(corner-f.map).sqrMagnitude<.04f||
+                    !folkWalks.WalkLine(f.map,corner))){
+                    if(!folkWalks.Corner(f.map,aim,out var next)){
+                        RainRelease501(f);
+                        return false;
+                    }
+                    f.walkCorner=next;
+                }
+                f.think=.25f;
+            }
+            if(close){
+                f.walkCorner=null;f.pace=wanted=0;
+                f.rainUntil501=now+2;
                 return true;
             }
+            var delta=f.walkCorner.Value-f.map;
             f.want=Heading(delta);
             f.heading=FolkTurn(f.heading,f.want,5*dt);
-            if(Vector2.Dot(Direction(f.heading),delta)<0)wanted=0;
+            if(Vector2.Dot(Direction(f.heading),delta)<0){
+                if(!RainRoom501(f.map)){
+                    RainRelease501(f);
+                    return false;
+                }
+                wanted=0;
+            }
+            else wanted=Mathf.Min(wanted,delta.magnitude*3);
             return true;
         }
     }

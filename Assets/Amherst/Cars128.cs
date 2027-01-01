@@ -136,6 +136,7 @@ namespace Amherst
             go.transform.SetParent(parent,false);
             go.AddComponent<MeshFilter>().sharedMesh=mesh;
             view=go.AddComponent<MeshRenderer>().Unbounced();
+            view.AisleLight(true); // One details mesh spans all cars on both levels.
             view.enabled=false;
             view.shadowCastingMode=ShadowCastingMode.Off;
             view.sharedMaterial=finish;

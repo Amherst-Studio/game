@@ -7,6 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="DrivingTests.cs" />
+    <Compile Include="../Assets/Amherst/StreetRaceRules.cs" />
     <Compile Include="../Assets/Amherst/Vehicles13/*.cs" />
     <Compile Include="../Assets/Amherst/Rally21Rows.cs" />
   </ItemGroup>

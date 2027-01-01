@@ -492,11 +492,6 @@ namespace Amherst
                     b.next80++;b.piece80=0;
                 }
                 if(!staged&&!b.revealed80)Reveal80(b);
-                if(r==m10Doll&&b.count80>0){
-                    // Keep the trailing eye clear when a fast body overtakes it.
-                    var delta=m10CamEye-r.doll.hips.position;
-                    if(delta.sqrMagnitude<2.25f)m10CamEye=r.doll.hips.position+Vector3.up*1.65f-lens.transform.forward;
-                }
                 if(b.pool80)continue;
                 var pos=r.doll.hips.position;
                 if((pos-b.last80).sqrMagnitude>.35f){
@@ -524,7 +519,7 @@ namespace Amherst
                     else if(rb.IsSleeping())continue;
                 }
                 if(!p.landed80&&chassis&&(pos-chassis.position).sqrMagnitude<6&&rb.linearVelocity.y<0&&
-                    Physics.Raycast(pos,Vector3.down,out var hood80,.26f,~0,QueryTriggerInteraction.Ignore)&&hood80.rigidbody==chassis){
+                    Physics.Raycast(pos,Vector3.down,out var hood80,.26f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)&&hood80.rigidbody==chassis){
                     Fx76("gore_hood",pos);p.landed80=true;rb.linearDamping=2.8f;rb.angularDamping=2.4f;continue;
                 }
                 float y=Rag10Ground(pos);

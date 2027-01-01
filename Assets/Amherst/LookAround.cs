@@ -49,53 +49,24 @@ namespace Amherst {
             }
             detail=Mathf.Clamp01(detail+Mathf.Clamp(mouse.scroll.ReadValue().y,-10,10)*.018f);Pad16.Orbit(this,dt);
         }
-        // Pull the orbit in before a trunk reaches the near plane. The
-        // clearance fades with bearing on both sides, so looking back
-        // across the same post takes the same path at any refresh rate.
-        float OrbitRadius(Vector3 focus,Vector3 dir,float requested){
-            Vector2 center=new Vector2(focus.x,-focus.z);
-            Vector2 away=new Vector2(dir.x,-dir.z).normalized;
-            float result=requested;
-            var min=WorldData.Cell(center-Vector2.one*8);
-            var max=WorldData.Cell(center+Vector2.one*8);
-            var cell=WorldData.Cell(center);
-            for(int x=min.x;x<=max.x;x++)for(int z=min.y;z<=max.y;z++){
-                var tile=town.Tile(center+new Vector2(x-cell.x,z-cell.y)*WorldData.Size);
-                if(tile==null)continue;
-                foreach(var obstacle in tile.houses){
-                    if(obstacle.half.x>1.35f||obstacle.half.y>1.35f)continue;
-                    Vector2 v=obstacle.center-center;
-                    float d2=v.sqrMagnitude;
-                    if(d2>64||d2<.0001f)continue;
-                    float dist=Mathf.Sqrt(d2);
-                    float bearing=Vector2.Dot(away,v)/dist;
-                    if(bearing<.58f)continue;
-                    float limit=(dist-obstacle.half.magnitude-.47f)/Mathf.Max(.52f,Mathf.Cos(tilt));
-                    float weight=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.58f,.93f,bearing));
-                    result=Mathf.Min(result,Mathf.Lerp(requested,Mathf.Max(.48f,limit),weight));
-                }
+        void InspectCamera(float dt){
+            if(shotCamera||Time.inFixedTimeStep){
+                SuspendCamera67();
+                return;
             }
-            return result;
-        }
-        void InspectCamera(){
-            Vector3 focus=walking?walker.position+Vector3.up*.872f:car.position+car.up*.63f;
-            Vector3 head=TravelerBone("Bip01 Head").position;
+            if(!brain67)BuildCamera67();
+            var v=walking?(inspectFoot67??=MakeView67("Inspect on foot",Rig67.InspectFoot)):
+                (inspectCar67??=MakeView67("Inspect car",Rig67.InspectCar));
+            var focus=walking?walker.position+Vector3.up*.872f:car.position+car.up*.63f;
+            var head=TravelerBone("Bip01 Head").position;
             focus=Vector3.Lerp(focus,head+Vector3.up*(walking?-.086f:.009f),detail);
-            float radius=walking?Mathf.Lerp(3.21f,1.88f,detail):Mathf.Lerp(6.08f,3.55f,detail);
-            // Glide past the left A-pillar when moving to the driver's face.
-            float angle=orbit+(!walking&&touring?.60f*detail:0);
-            Vector3 dir=Quaternion.Euler(-tilt*Mathf.Rad2Deg,angle*Mathf.Rad2Deg,0)*Vector3.forward;
-            radius=OrbitRadius(focus,dir,radius);
-            // Pull in before a wall instead of looking through the building.
-            for(float d=.46f;d<radius;d+=.21f){
-                Vector3 at=focus+dir*d;
-                if(town.InBuilding(new Vector2(at.x,-at.z))){radius=Mathf.Max(.48f,d-.23f);break;}
-            }
-            Vector3 eye=focus+dir*radius;
-            eye.y=Mathf.Max(eye.y,data.Height(new Vector2(eye.x,-eye.z))+.3f);
-            var rot=Quaternion.LookRotation(focus-eye,Vector3.up);
-            lens.transform.SetPositionAndRotation(eye,rot);
-            lens.fieldOfView=walking?Mathf.Lerp(40,24,detail):Mathf.Lerp(38,22,detail);
+            // The orbit's zero angle is behind the focus. Ease past the touring car's A-pillar.
+            float angle=orbit+Mathf.PI+(!walking&&touring?.60f*detail:0);
+            SelectCamera67(v,focus,dt,angle);
+            v.orbit.Radius=walking?Mathf.Lerp(3.21f,1.88f,detail):Mathf.Lerp(6.08f,3.55f,detail);
+            v.orbit.VerticalAxis.Value=tilt*Mathf.Rad2Deg;
+            v.camera.Lens.FieldOfView=walking?Mathf.Lerp(40,24,detail):Mathf.Lerp(38,22,detail);
+            ApplyCamera67(dt);
         }
         void InspectPanel(){
             // Keep the hero silhouette free and the input hints in one line.

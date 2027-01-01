@@ -65,7 +65,7 @@ namespace Amherst
             }
             void Make(Item item){
                 var mesh=new Mesh{name="Street "+item,vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
-                mesh.SetVertices(v);mesh.SetTriangles(t,0);mesh.RecalculateNormals();mesh.RecalculateBounds();
+                mesh.SetVertices(v);mesh.SetTriangles(t,0);mesh.RecalculateNormals();
                 mesh.UploadMeshData(true);meshes[(int)item]=mesh;v.Clear();t.Clear();
             }
             // Separate back vertices keep opposite normals from canceling at the seams.

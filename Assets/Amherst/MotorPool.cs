@@ -73,8 +73,10 @@ namespace Amherst {
             var m=k==14?CoatOfPaint18(true):CarSurfaceTemplate(hidden);m.name="Coupe finish "+k;
             ColorUtility.TryParseHtmlString("#"+color,out var albedo);
             m.SetColor("_BaseColor",albedo);m.SetFloat("_Metallic",metal);m.SetFloat("_Smoothness",smooth);
-            if(k==4)LitGlow.Set(m,new Color(1540,1570,1630));
-            if(k==5)LitGlow.Set(m,new Color(680,704,755));
+            if(k==4)StockLens(4,m,new Color(1540,1570,1630));
+            if(k==5)StockLens(5,m,new Color(680,704,755));
+            if(k==20)StockLens(6,m);
+            if(k==21)StockLens(7,m);
             coachwork.Add(k,m);return m;
         }
         static Transform GarageNode(string label, Transform parent){
@@ -88,7 +90,7 @@ namespace Amherst {
                 var finish=classic?CarFinish(key):CoupeFinish(key);
                 t.gameObject.AddComponent<MeshRenderer>().Unbounced().sharedMaterial=file=="Coupe"?
                     CarSurface(part.mesh,assembly,key,false,finish):finish;
-                Doors18.Keep(part.mesh);part.mesh.UploadMeshData(true);fascia.Add(part.mesh);
+                Doors18.Keep(part.mesh,fascia);
                 if(assembly!=0)t.SetParent(assembly==5?steeringRim:coupeWheels[assembly-1],true);
             }
         }
@@ -117,7 +119,7 @@ namespace Amherst {
                 normals[i]=(axial/1.4f+along/(.90f-28*t)+(n-axial-along)*(radius/fitted)).normalized;
             }
             var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name="Touring brake",vertices=v,normals=normals,uv=source.uv,triangles=source.triangles};
-            mesh.RecalculateBounds();mesh.RecalculateTangents();
+            mesh.RecalculateTangents();
             mesh.UploadMeshData(true);fascia.Add(mesh);
             return mesh;
         }
@@ -233,8 +235,8 @@ namespace Amherst {
                 }
             }
             steeringRim.localRotation=Quaternion.AngleAxis(CabinSteer,columnAxis);
-            LitGlow.Set(coachwork[20],braking?new Color(11200,86,8):new Color(810,8,2));
-            LitGlow.Set(coachwork[21],speed<-.18f?new Color(4200,4100,3800):Color.black);
+            StockLens(6,coachwork[20],braking?new Color(11200,86,8):new Color(810,8,2));
+            StockLens(7,coachwork[21],speed<-.18f?new Color(4200,4100,3800):Color.black);
         }
         void ReleaseGarage(){ReleaseCarSurfaces();if(coatTone18){Destroy(coatTone18);Destroy(coatSky18);}foreach(var m in coachwork.Values)Destroy(m);}
     }

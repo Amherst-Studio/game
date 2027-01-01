@@ -45,7 +45,7 @@ namespace Amherst
                     Face(ring[2,j],ring[2,i],new Vector3(.05f,.465f,-.018f));
                 }
                 var mesh=stones[k]=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,vertices=v.ToArray(),uv=uv.ToArray(),triangles=tris.ToArray()};
-                mesh.RecalculateNormals();mesh.RecalculateBounds();mesh.UploadMeshData(true);
+                mesh.RecalculateNormals();mesh.UploadMeshData(true);
             }
             for(int k=0;k<RiverShapes;k++)stones[BankShapes+k]=WaterBoulder(k);
         }

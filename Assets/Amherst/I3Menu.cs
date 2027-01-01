@@ -23,6 +23,7 @@ namespace Amherst
         string hintText;
         int stamp,opened57,padFrame57;
         NavigationSubmitEvent submit57;
+        UQueryState<Button> buttons57;
         internal VisualElement Root { get; private set; }
         internal Action Refresh;
 
@@ -42,18 +43,22 @@ namespace Amherst
                     missing=true;
                     return false;
                 }
-                var child=new GameObject(layoutName);
-                child.SetActive(false);
-                child.transform.SetParent(parent,false);
-                document=child.AddComponent<UIDocument>();
-                document.panelSettings=panel;
-                document.visualTreeAsset=layout;
+                ScreenLayer.CreateDocument(out document,parent,layoutName,panel,layout);
                 // Window16 and the pause page are mutually exclusive.
                 document.sortingOrder=0;
             }
             document.gameObject.SetActive(true);
             Root=document.rootVisualElement;
             Root.styleSheets.Add(styles);
+            // Query the live rows on each move. A hidden section can still have focusable children.
+            buttons57=Root.Query<Button>().Where(button=>{
+                if(!button.enabledInHierarchy||!button.canGrabFocus||!button.visible||button.resolvedStyle.display==DisplayStyle.None)return false;
+                for(var p=button.parent;p!=null;p=p.parent){
+                    if(p is Button||p.resolvedStyle.display==DisplayStyle.None)return false;
+                    if(p==Root)break;
+                }
+                return true;
+            }).Build();
             opened57=Time.frameCount;
             Root.RegisterCallback<NavigationSubmitEvent>(Submit57,TrickleDown.TrickleDown);
             Root.RegisterCallback<NavigationMoveEvent>(Move57,TrickleDown.TrickleDown);
@@ -79,7 +84,8 @@ namespace Amherst
             {
                 // The button they stood on is gone after a deal. The next press finds another one and does no more.
                 if(Actions.Tap(Cmd.Click)||Actions.Tap(Cmd.DownStep)||Actions.Tap(Cmd.UpStep)||Actions.Tap(Cmd.RightStep)||Actions.Tap(Cmd.LeftStep))
-                    First62(Root)?.Focus();
+                    foreach(var candidate in buttons57)
+                        if(candidate.layout.width>0){candidate.Focus();break;}
                 return;
             }
             if(Actions.Tap(Cmd.Click))Press57(button);
@@ -87,18 +93,6 @@ namespace Amherst
             else if(Actions.Tap(Cmd.UpStep))Step57(button,false,-1);
             else if(Actions.Tap(Cmd.RightStep))Step57(button,true,1);
             else if(Actions.Tap(Cmd.LeftStep))Step57(button,true,-1);
-        }
-
-        static Button First62(VisualElement node)
-        {
-            if(!node.enabledInHierarchy||node.resolvedStyle.display==DisplayStyle.None)return null;
-            if(node is Button button)return button.canGrabFocus&&button.visible&&button.layout.width>0?button:null;
-            for(int i=0;i<node.childCount;i++)
-            {
-                var found=First62(node[i]);
-                if(found!=null)return found;
-            }
-            return null;
         }
 
         void Press57(Button button)
@@ -129,27 +123,19 @@ namespace Amherst
         {
             Button best=null;
             float step=float.PositiveInfinity,offset=float.PositiveInfinity;
-            Find57(Root,from.worldBound,horizontal,sign,ref best,ref step,ref offset);
-            best?.Focus();
-        }
-
-        static void Find57(VisualElement node,Rect origin,bool horizontal,int sign,ref Button best,ref float step,ref float offset)
-        {
-            if(!node.enabledInHierarchy||node.resolvedStyle.display==DisplayStyle.None)return;
-            if(node is Button button){
-                if(!button.canGrabFocus||!button.visible)return;
+            var origin=from.worldBound;
+            foreach(var button in buttons57){
                 var box=button.worldBound;
                 var delta=box.center-origin.center;
                 bool sameRow=Mathf.Abs(delta.y)<Mathf.Min(box.height,origin.height)*.5f;
-                if(horizontal!=sameRow)return;
+                if(horizontal!=sameRow)continue;
                 float distance=sign*(horizontal?delta.x:delta.y);
                 float across=Mathf.Abs(horizontal?delta.y:delta.x);
                 if(distance>0&&(distance<step||distance==step&&across<offset)){
                     best=button;step=distance;offset=across;
                 }
-                return;
             }
-            for(int i=0;i<node.childCount;i++)Find57(node[i],origin,horizontal,sign,ref best,ref step,ref offset);
+            best?.Focus();
         }
 
         internal Button Bind(string name,Action action)=>Bind(Root.Q<Button>(name),action);
@@ -178,6 +164,7 @@ namespace Amherst
         internal void Close()
         {
             Refresh=null;
+            buttons57=default;
             Root=null;
             hint=null;
             if(document)document.gameObject.SetActive(false);
@@ -190,10 +177,7 @@ namespace Amherst
             else button.RegisterCallbackOnce<GeometryChangedEvent>(_=>button.Focus());
         }
 
-        internal static void Text(TextElement label,string value)
-        {
-            if(label.text!=value)label.text=value;
-        }
+        internal static void Text(TextElement label,string value)=>ScreenLayer.Say(label,value);
 
         internal static void Show(VisualElement element,bool visible)
         {

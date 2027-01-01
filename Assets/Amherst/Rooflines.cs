@@ -47,15 +47,8 @@ namespace Amherst {
                 for(int slot=0;slot<HouseVariants;slot++){
                     int faces=r.ReadInt32();
                     if(faces<12||faces>260)throw new InvalidDataException("House model size");
-                    var pos=new Vector3[faces*3];var uv=new Vector2[pos.Length];var order=new int[pos.Length];
-                    for(int i=0;i<pos.Length;i++){
-                        pos[i]=new Vector3(r.ReadSingle(),r.ReadSingle(),-r.ReadSingle());
-                        uv[i]=new Vector2(r.ReadSingle(),r.ReadSingle());
-                        order[i]=FlipIndex(i-i%3,i);
-                    }
-                    var m=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,vertices=pos,uv=uv,triangles=order};
-                    m.RecalculateNormals();m.RecalculateBounds();m.UploadMeshData(true);
-                    houseShell[slot]=m;
+                    var mesh=houseShell[slot]=ReadCorners(r,faces*3,true);
+                    mesh.UploadTextured();
                 }
                 if(r.BaseStream.Position!=r.BaseStream.Length)throw new InvalidDataException("Trailing HLO data");
             }

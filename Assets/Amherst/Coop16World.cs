@@ -44,6 +44,7 @@ namespace Amherst
             Array.Clear(stops94,0,stops94.Length);
             if(coop16Client)while(coop16Spare.Count+coop16CarTracks.Count<2*Coop16CarsMost+24)coop16Spare.Push(new Coop16Track());
             if(coop16Client&&bus30Seat!=null)Bus30Leave(false);
+            pursuer440=-1;quarry440=0;
             coop16CarCount=0;coop16CarsHeard=coop16FolkHeard=false;coop16FolkLocal=true;coop16PoliceFor=-1;
             heat132Caller=heat132Other=-1;     // the next session can give their numbers to someone else
             coop16FarCars=coop16FarWant=coop16FarFolk=0;
@@ -63,6 +64,8 @@ namespace Amherst
         }
         // A guest's mirrored streets are thrown away and filled again by the game itself.
         void Coop16WorldEnd(bool guest){
+            pursuer440=-1;quarry440=0;
+            Rage27Reset();
             Array.Clear(stops94,0,stops94.Length);
             if(guest&&bus30Seat!=null)Bus30Leave(false);
             waiting85=false;
@@ -280,7 +283,6 @@ namespace Amherst
                 folkSerial=Mathf.Max(folkSerial,f.id);
                 f.look2+=dt;
                 f.jogger=(s.flags&1)!=0;f.speed=f.jogger?2.8f:1.35f;f.scale=s.scale;f.wide=s.wide;f.wear=s.wear;f.coat=s.coat;f.trim=s.trim;
-                RainFold501(f,dt);
                 RainMirror501(f);
                 Life21Hear(f,s.flags,dt,i);
                 if(f.park100!=null&&(s.dead||(s.flags&2)!=0))Park100Release(f,true);
@@ -308,6 +310,7 @@ namespace Amherst
                     continue;
                 }
                 f.state=(FolkState)s.state;f.act=(Doing)s.act;
+                RainFold501(f,dt);
                 if(f.park100!=null||f.act==Doing.Park)Park100Mirror(i,f,s);
                 if(coop16FolkTracks[i].Sample(now,out var p,out float yaw)){
                     var map=new Vector2(p.x,p.z);

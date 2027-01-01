@@ -131,7 +131,7 @@ namespace Amherst
             }
             var car=FreeCar();
             if(road==null||car==null)return null;
-            car.Fresh();car.uid=++carSerial;
+            car.Fresh();car.uid=NextCar440();
             int step=Vector2.Dot(road.points[to]-road.points[to==0?1:to-1],along)>0?1:-1;
             car.road=road;car.step=step;car.to=to;
             car.position=at-new Vector2(-along.y,along.x)*1.6f;

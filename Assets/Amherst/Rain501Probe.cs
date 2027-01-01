@@ -57,13 +57,23 @@ namespace Amherst
                 send.Write(w);
                 var r=new Net16Reader().Set(w.Data,0,w.Length);
                 var received=new Coop29Person();received.Read(r);
-                var guest=new Folk{id=received.id,wear=received.wear};
+                var guest=new Folk{id=received.id,wear=received.wear,rainUntil501=Valley.Time+10,walkCorner=Vector2.one};
+                RainArrive501(guest,received.wear);
                 RainMirror501(guest);
                 bool mirror=w.Ok&&w.Length==28&&r.Ok&&r.Left==0&&received.slot==301&&guest.wear==send.wear&&
-                    guest.seasonWet22>Valley.Time&&RainHolding501(guest);
-                guest.wear=0;RainMirror501(guest);mirror&=guest.seasonWet22==0;
-                rainPassed501=spaced&&umbrellas>0&&hoods>0&&clear&&driving&&mirror;
-                Debug.Log($"PROBE {(rainPassed501?"PASS":"FAIL")} rain501 umbrellas={umbrellas} hoods={hoods} spaced={spaced} clear={clear} queue={dry:F2}/{slow:F2} driving={driving} mirror={mirror}");
+                    guest.seasonWet22>Valley.Time&&guest.rainOpen501==1&&guest.rainUntil501==0&&!guest.walkCorner.HasValue;
+                guest.wear=Student22|RainHood501;
+                RainMirror501(guest);RainFold501(guest,.1f);
+                mirror&=guest.seasonWet22==0&&RainHolding501(guest)&&guest.rainOpen501<1&&guest.rainHood501>0;
+                RainFold501(guest,1);
+                mirror&=!RainHolding501(guest)&&guest.rainHood501==1;
+                // Shelter must yield to the normal crossing state, even with a route in progress.
+                rainFalling501=true;
+                guest.state=FolkState.Crossing;guest.rainUntil501=Valley.Time+10;guest.walkCorner=Vector2.one;
+                float pace=1;
+                bool crossing=!RainWalk501(guest,ref pace,.1f)&&pace==1&&guest.rainUntil501==0&&!guest.walkCorner.HasValue;
+                rainPassed501=spaced&&umbrellas>0&&hoods>0&&clear&&driving&&mirror&&crossing;
+                Debug.Log($"PROBE {(rainPassed501?"PASS":"FAIL")} rain501 umbrellas={umbrellas} hoods={hoods} spaced={spaced} clear={clear} queue={dry:F2}/{slow:F2} driving={driving} mirror={mirror} crossing={crossing}");
             }finally{
                 folks=saved;Valley.Rain=before;rainFalling501=wet;rainNext501=turn;
             }

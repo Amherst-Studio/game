@@ -61,6 +61,17 @@ namespace Amherst
             }
             if(b.fixedCars!=null)foreach(var car in b.fixedCars)hitch131Hash.Add(car);
             if(b.walks!=null)foreach(var p in b.walks)hitch131Hash.Add(p);
+            if(b.details){
+                int next=0;
+                for(int i=0;i<b.details.subMeshCount;i++){
+                    var part=b.details.GetSubMesh(i);
+                    if(part.indexStart!=next||part.firstVertex!=next||part.vertexCount!=part.indexCount)
+                        throw new InvalidOperationException($"HITCH131 landmark range {i}");
+                    hitch131Hash.Add(part.bounds);
+                    next+=part.indexCount;
+                }
+                if(next!=b.details.vertexCount)throw new InvalidOperationException("HITCH131 landmark coverage");
+            }
             if(b.detailSlots!=null)foreach(int slot in b.detailSlots)hitch131Hash.Add(slot);
             // Only cut beds and the garage still have a ground mesh. Elsewhere the terrain carries the wheels.
             if(b.ground!=null){

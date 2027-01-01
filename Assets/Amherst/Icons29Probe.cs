@@ -207,6 +207,11 @@ namespace Amherst
 
         // Every key, every mouse button and every button of each kind of pad has its picture, and each is in the font.
         void Icons29Pictures(){
+            var text=Resources.Load<PanelTextSettings>("Glyphs/PadGlyphText");
+            foreach(string name in new[]{"AmherstPanel","Phone14Panel"}){
+                var panel=Resources.Load<PanelSettings>(name);
+                Icons29Line(panel&&text&&panel.textSettings==text,name+" uses the control icon font","Check panel text settings");
+            }
             var font=PadGlyph.Font;
             string absent=string.Join(" ",PadGlyph.All.Where(p=>!font.HasCharacter(p.Value[0])).Select(p=>p.Key));
             Icons29Line(absent.Length==0,"all "+PadGlyph.All.Count+" pictures are in the font",absent);

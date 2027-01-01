@@ -58,11 +58,7 @@ namespace Amherst {
                     };
                     if(near.vertexCount!=3*expected)
                         throw new InvalidDataException("Stale Bend surface geometry");
-                    var row=new StrollPart{cell=new Vector2Int(cx,cz),x=hx*72+36,z=hz*72+36,layer=layer};
-                    row.close=Make(transform,tag==-2?"Cherry driveway":tag==-17?"Private path":"Path sides",
-                        near,fronts[layer]);
-                    for(int g=0;g<9;g++)row.far[g]=StrollMesh(r,tag);
-                    stroll.Add(row);
+                    stroll.Add(ReadStrollRow(r,tag,hx,hz,layer,near,tag==-2?"Cherry driveway":tag==-17?"Private path":"Path sides"));
                 }
                 // Five buckets per material, except asphalt in bucket 3.
                 if(seen!=0x7ff7)throw new InvalidDataException("Incomplete BFR2 slots");

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise the PR lint on regressions and ordinary tuning, without opening Unity."""
+"""Run the full lint and its regressions together. Use --pull-request on a merge commit."""
 import re
 import runpy
 import sys
@@ -7,11 +7,16 @@ import unittest
 from pathlib import Path
 
 lint = runpy.run_path(str(Path(__file__).with_name("check-rules.py")))
-files = {}
-lint["count"](sys.argv.pop(1) if len(sys.argv) > 1 else "HEAD", files)
+pull_request = "--pull-request" in sys.argv
+if pull_request:
+    sys.argv.remove("--pull-request")
+tree = sys.argv.pop(1) if __name__ == "__main__" and len(sys.argv) > 1 and not sys.argv[1].startswith("-") else "HEAD"
 
 
 class DrivingRules(unittest.TestCase):
+    files = {}
+    counts = lint["count"](tree, files)
+
     def flags(self, source):
         code = lint["driving_code"](source)
         return {name for name, (pat, _) in lint["DRIVING"].items() if lint["matches"](name, pat, code)}
@@ -80,10 +85,9 @@ class DrivingRules(unittest.TestCase):
         ]:
             path = "Assets/Amherst/" + name + ".cs"
             with self.subTest(name=name):
-                self.assertTrue(list(lint["driving_errors"]({**files, path: files[path] + lint["driving_code"](code)})))
+                self.assertTrue(list(lint["driving_errors"]({**self.files, path: self.files[path] + lint["driving_code"](code)})))
 
     def test_contract(self):
-        self.assertEqual([], list(lint["driving_errors"](files)))
         for name, token in [
             ("VehicleWheelDrive", "NativeTyreSurface.Apply"),
             ("VehicleWheelDrive", "GetGroundHit"),
@@ -108,10 +112,15 @@ class DrivingRules(unittest.TestCase):
         ]:
             with self.subTest(name=name, token=token):
                 key = "Assets/Amherst/" + name + ".cs"
-                source = re.sub(r"\s+", "", files[key])
+                source = re.sub(r"\s+", "", self.files[key])
                 self.assertIn(token, source)
                 mutated = source.replace(token, "removed")
-                self.assertTrue(list(lint["driving_errors"]({**files, key: mutated})))
+                self.assertTrue(list(lint["driving_errors"]({**self.files, key: mutated})))
+
+
+# Validate the actual source even when unittest filters out mutation examples.
+if lint["check"](tree, DrivingRules.counts, DrivingRules.files, pull_request=pull_request):
+    raise SystemExit(1)
 
 
 if __name__ == "__main__":

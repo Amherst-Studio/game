@@ -34,7 +34,6 @@ namespace Amherst
         readonly BoxCollider[] walk12Panel=new BoxCollider[12];
         PhysicsMaterial walk12Paint;
         Neighbor walk12Striker;
-        bool walk12Shot;                                    // the lens is filming a hit
         Vector3 walk12CarAt,walk12CarWay;
         float walk12CarSpeed;
         int walk12Strikes;
@@ -162,20 +161,9 @@ namespace Amherst
             PlayerHit80(closing,new Vector3(vel.x,0,-vel.y));
             walk12Striker.walk12Hit=4;
             walk12Fold=walk12High=0;walk12Steps=0;
-            // Side on to the car's path, on whichever side the lens already is, if there is room there.
+            // Cut side-on, keeping the viewer on the same side of the car's path.
             var side=new Vector2(-f.y,f.x);
-            var eye=Move10Map(m10CamEye);
-            float sign=Vector2.Dot(eye-player,side)>=0?1:-1;
-            town.NearObstacles(player,7,slideWalls,slidePosts);
-            if(Room(player,side*sign,5.5f)<3&&Room(player,-side*sign,5.5f)>Room(player,side*sign,5.5f))sign=-sign;
-            m10CamYaw=Heading(-side*sign);
-            walk12Shot=true;
-            // A lens behind them in the car's path is about to be run over: cut to the side.
-            if(Vector2.Dot(eye-player,f)<0&&Mathf.Abs(Vector2.Dot(eye-player,side))<width*.5f+.6f){
-                var to=player+side*(sign*4.6f);
-                m10CamEye=new Vector3(to.x,walker.position.y+1.9f,-to.y);
-                m10CamLook=walker.position+Vector3.up*.9f;m10LookSpeed=default;
-            }
+            m10CamYaw=Heading(Vector2.Dot(Move10Map(lens.transform.position)-player,side)>=0?-side:side);
             Rag10Thump(low,closing);
             return true;
         }

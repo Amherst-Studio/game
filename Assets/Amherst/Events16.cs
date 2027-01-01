@@ -1631,8 +1631,8 @@ namespace Amherst
             var m=new Mesh{name=name};
             m.SetVertices(v);
             if(t1==null)m.SetTriangles(t0,0);
-            else{m.subMeshCount=2;m.SetTriangles(t0,0);m.SetTriangles(t1,1);}
-            m.RecalculateNormals();m.RecalculateBounds();
+            else{m.subMeshCount=2;m.SetTriangles(t0,0,false);m.SetTriangles(t1,1);}
+            m.RecalculateNormals();
             return m;
         }
 

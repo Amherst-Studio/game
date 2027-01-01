@@ -52,34 +52,6 @@ namespace Amherst {
             var q=RidgeSite(h.center);
             return q.x>1.59f&&q.x<13.83f&&q.y> -11.53f&&q.y< -7.41f;
         }
-        // The rear deck is over two metres above grade. When descending,
-        // raise the chase camera over the flight behind the walker too.
-        // Interpolate the slope here so the eye never bobs over the nosings.
-        internal static void RidgeRearAim(Vector2 p,Vector2 cam,float foot,float range,float pitch,
-                                          ref Vector3 eye,ref Vector3 aim){
-            if(p.x<490||p.x>504||p.y< -1350||p.y> -1331)return;
-            var q=RidgeSite(p);
-            float weight=Mathf.SmoothStep(0,1,(q.x+1.6f)/2.4f)*Mathf.SmoothStep(0,1,(15.7f-q.x)/1.95f)
-                       *Mathf.SmoothStep(0,1,(q.y+14.1f)/2.36f)*Mathf.SmoothStep(0,1,(-q.y-6.9f)/.91f);
-            if(weight<=0)return;
-            var b=RidgeSite(cam);
-            float floor=RidgeDatum+Mathf.Lerp(.83f,.70f,Mathf.SmoothStep(0,1,(b.x-7.78f)/.4f));
-            if(b.x<3.882f)floor-=.86845f*(3.882f-b.x);
-            if(b.x>9.577f)floor-=.75752f*(b.x-9.577f);
-            float above=Mathf.Clamp01((12.46f+b.y)/.93f)*Mathf.Clamp01((-b.y-7.3f)/.59f);
-            float lensFloor=Mathf.Lerp(foot,Mathf.Max(foot,floor),above);
-            float height=Mathf.Max(eye.y,lensFloor+1.86f+pitch);
-            float center=foot+1.08f;
-            eye.y=Mathf.Lerp(eye.y,height,weight);
-            aim.y=Mathf.Lerp(aim.y,center+(center-height)*2.34f/Mathf.Max(range,1.16f),weight);
-        }
-        // As on the gallery at 175, use eye height in the recessed entry.
-        // On the exposed back stairs the ordinary raised boom stays active.
-        internal static bool RidgeEyes(Vector2 p,float deck){
-            if(deck<=.23f||p.x<477||p.x>481||p.y< -1343||p.y> -1338)return false;
-            var q=RidgeSite(p);
-            return q.x>=1.1f&&q.x<=4.4f&&q.y>6.76f&&q.y<8.71f;
-        }
 
         // The projecting bay turns the private path twice. Anticipate the
         // outside corner as the shoulder view rotates towards the garage.
@@ -94,17 +66,6 @@ namespace Amherst {
             float blend=Mathf.SmoothStep(0,1,(1.45f-side)/1.12f)*Mathf.SmoothStep(0,1,d.x/.52f)*
                         Mathf.SmoothStep(0,1,along/1.04f)*Mathf.SmoothStep(0,1,x/.75f);
             return Mathf.Min(maximum,Mathf.Lerp(range,Mathf.Max(1.22f,gap),blend));
-        }
-        internal static void RidgeAim(Vector3 feet,float range,ref Vector3 eye,ref Vector3 aim){
-            if(range>=3.08f||feet.x<472||feet.x>484||feet.z<1338||feet.z>1352)return;
-            var q=RidgeSite(new Vector2(feet.x,-feet.z));
-            float k=Mathf.SmoothStep(0,1,(3.08f-range)/1.84f)*
-                    Mathf.SmoothStep(0,1,q.y-5.4f)*Mathf.SmoothStep(0,1,11.4f-q.y);
-            if(k<=0)return;
-            eye.y+=.59f*k;
-            var boots=(feet-Vector3.up*.05f-eye).normalized;
-            var head=(feet+Vector3.up*1.92f-eye).normalized;
-            aim=eye+Vector3.Slerp((aim-eye).normalized,(boots+head).normalized,k);
         }
     }
 }
