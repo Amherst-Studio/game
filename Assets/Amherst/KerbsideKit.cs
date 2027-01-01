@@ -187,7 +187,6 @@ namespace Amherst
             public Mesh Make(string name,bool tangents=true){
                 var m=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name=name};
                 m.SetVertices(v);m.SetNormals(n);m.SetUVs(0,uv);m.SetTriangles(tri,0);
-                m.RecalculateBounds();
                 if(tangents)m.RecalculateTangents();
                 m.UploadMeshData(true);
                 return m;

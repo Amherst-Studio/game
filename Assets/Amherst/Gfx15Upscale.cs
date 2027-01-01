@@ -17,6 +17,7 @@ namespace Amherst
         readonly List<(string id,string name)> gfx15Upscalers=new List<(string,string)>();
         UniversalRenderPipeline gfx15Pipeline;
         UniversalRenderPipelineAsset gfx15Asset;
+        SurfaceCacheGIRendererFeature gfx15Cache;
         Action gfx15Restore;
 
         // The URP asset of the quality level in use. It starts at native resolution with scaling disabled; its values are put back for editor play mode.
@@ -24,12 +25,17 @@ namespace Amherst
             var asset=gfx15Asset=GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
             if(!asset){Debug.LogError("AMHERST gfx: quality level "+QualitySettings.names[QualitySettings.GetQualityLevel()]+" has no URP asset");return false;}
             float scale=asset.renderScale,sharp=asset.fsrSharpness;int samples=asset.msaaSampleCount;
-            bool sharpen=asset.fsrOverrideSharpness;
+            bool sharpen=asset.fsrOverrideSharpness,occlusion=asset.gpuResidentDrawerEnableOcclusionCullingInCameras;
+            // All four levels use the same TownRenderer. Its feature state also survives a play session.
+            asset.rendererDataList[0].TryGetRendererFeature(out gfx15Cache);
+            bool cache=gfx15Cache&&gfx15Cache.isActive;
             var aa=lensData.antialiasing;
             gfx15Restore=()=>{
                 if(asset){
                     asset.renderScale=scale;asset.msaaSampleCount=samples;asset.fsrOverrideSharpness=sharpen;asset.fsrSharpness=sharp;
+                    asset.gpuResidentDrawerEnableOcclusionCullingInCameras=occlusion;
                 }
+                if(gfx15Cache)gfx15Cache.SetActive(cache);
                 if(lensData)lensData.antialiasing=aa;
                 if(gfx15Pipeline!=null&&gfx15Pipeline==RenderPipelineManager.currentPipeline)gfx15Pipeline.SetUpscaler("unity.auto");
             };

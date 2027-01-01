@@ -49,7 +49,7 @@ namespace Amherst
                 Face(roof,upper[1],upper[2],b,a);Face(roof,upper[3],upper[0],a,b);
             }else Face(roof,upper);
             var m=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};m.SetVertices(verts);m.SetUVs(0,uv);m.SetTriangles(order,0);
-            m.RecalculateNormals();m.RecalculateBounds();m.UploadMeshData(true);return m;
+            m.RecalculateNormals();m.UploadMeshData(true);return m;
         }
         void ReadRooflines(string resource,HashSet<Vector2Int> homes,bool textured=false){
             var file=Resources.Load<TextAsset>(resource);

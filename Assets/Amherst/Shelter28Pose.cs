@@ -3,12 +3,12 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // The woods shelter and the body: the log on the shoulder, axe, saw and hammer in the hands (the game's arm IK
-// on top of the walk), and what stops the walker and the camera.
+// on top of the walk), and what stops the walker.
 namespace Amherst {
     public sealed partial class Homecoming {
         GameObject shelter28SawHeld;
         readonly List<UnityEngine.Object> shelter28SawMade=new List<UnityEngine.Object>(6);
-        float shelter28Chopped=9,shelter28SawAt,shelter28EyeShare=1;
+        float shelter28Chopped=9,shelter28SawAt;
         bool shelter28Flat=true;                      // the axe swings level at a tree, down at a trunk
 
         // ------------------------------------------------------------ a hand saw, in the flat colours of the props
@@ -31,7 +31,7 @@ namespace Amherst {
         }
         void Shelter28Piece(string name,List<Vector3> v,List<int> t,Material paint){
             var mesh=new Mesh{name=name};
-            mesh.SetVertices(v);mesh.SetTriangles(t,0);mesh.RecalculateNormals();mesh.RecalculateBounds();
+            mesh.SetVertices(v);mesh.SetTriangles(t,0);mesh.RecalculateNormals();
             shelter28SawMade.Add(mesh);
             var go=new GameObject(name);go.transform.SetParent(shelter28SawHeld.transform,false);
             go.AddComponent<MeshFilter>().sharedMesh=mesh;
@@ -226,7 +226,6 @@ namespace Amherst {
                     Shelter28SawPose(dt,activePerson,shelter28SawHeld,log,shelter28SawAt);
                 }
             }
-            if(sit&&lens&&!walker.gameObject.activeSelf)lens.transform.position+=Vector3.down*.45f;
         }
         // Player message 1, as reserved by coop29. Progress and the cut itself travel in C16Shelter.
         void Shelter28SendPose(ref Coop29Pose p){
@@ -316,38 +315,6 @@ namespace Amherst {
                 }
             }
             foreach(var (part,shape) in shelter28Walls)if(m10Count<m10Near.Length&&Shelter28Up(part))m10Near[m10Count++]=shape;
-        }
-        // The camera stays on this side of the posts, beams, walls and roof between it and the head.
-        Vector3 Shelter28Eye(float dt,Vector3 eye){
-            if(shelter28View==null||!walker||(player-shelter28Site.centre).sqrMagnitude>144){shelter28EyeShare=1;return eye;}
-            var head=walker.position+Vector3.up*1.55f;
-            var root=shelter28View.root.transform;
-            Vector3 a=root.InverseTransformPoint(head),b=root.InverseTransformPoint(eye),line=b-a;
-            float length=line.magnitude,share=1;
-            if(length<.1f)return eye;
-            var ray=new Ray(a,line/length);
-            bool roof=false;
-            for(int i=0;i<shelter28Kit.parts.Length;i++){
-                var kind=shelter28Kit.parts[i].kind;
-                if(kind=="roof"||kind=="rafter"){roof|=Shelter28Up(i);continue;}
-                if(kind!="siding"&&kind!="postf"&&kind!="postb"&&kind!="beam"&&kind!="fascia"||!Shelter28Up(i))continue;
-                var box=shelter28View.Box(i);box.Expand(.22f);
-                if(!box.Contains(a)&&box.IntersectRay(ray,out float far)&&far<length)share=Mathf.Min(share,far/length);
-            }
-            if(roof){
-                // One pitch: 3.1 m over the floor at the front, 2.1 at the back.
-                float Over(Vector3 p)=>p.y-(2.1f+(p.z+Shelter28Site.Deep)/Shelter28Site.Deep-.18f);
-                float low=Over(a),high=Over(b);
-                if(low<0&&high>0){
-                    float t=low/(low-high);
-                    var at=a+line*t;
-                    if(Mathf.Abs(at.x)<Shelter28Site.Half+.5f&&at.z<.5f&&at.z>-Shelter28Site.Deep-.5f)share=Mathf.Min(share,t);
-                }
-            }
-            share=Mathf.Min(1,Mathf.Max(share,.6f/length));
-            // In at once, out gently.
-            shelter28EyeShare=share<shelter28EyeShare?share:Mathf.MoveTowards(shelter28EyeShare,share,Mathf.Max(0,dt)*1.4f);
-            return Vector3.Lerp(head,eye,shelter28EyeShare);
         }
     }
 }

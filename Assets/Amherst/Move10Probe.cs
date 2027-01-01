@@ -59,6 +59,7 @@ namespace Amherst
             return most;
         }
         IEnumerator Move10Probe(){
+            if(Valley.Has("-lensProbe")){yield return PlayerLensProbe();yield break;}
             mute=true;
             if(auditTarget==null){auditTarget=TestPicture(1920,1080);lens.targetTexture=auditTarget;}
             Directory.CreateDirectory(TestFolder);
@@ -773,7 +774,7 @@ namespace Amherst
                     }
                     if(jump){
                         climbed|=m10Vaults!=vaults||m10Mantles!=mantles||m10State is M10.Vault or M10.Mantle or M10.Hang or M10.Lower;
-                        if(pressed&&m10Refusals>refusals&&m10Refused)refusal=m10Why;
+                        if(pressed&&m10Refusals>refusals)refusal=m10Why;
                     }
                     if(jump&&pressed&&takeoff==M10.Ground&&m10State!=M10.Ground)takeoff=m10State;
                     float ground=data.Height(player);

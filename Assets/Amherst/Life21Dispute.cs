@@ -55,21 +55,20 @@ namespace Amherst
         bool Life21Space(Vector2 p){
             // Room to step back both ways along the pavement. Most are two metres wide, with a kerb on one side.
             if(folkWalks.Kind(p)!=FolkWalks.Walk||ParkedAt(p,.5f))return false;
-            for(int k=0;k<8;k++){
-                var dir=Direction(k*Mathf.PI/8);
-                if(FolkRun(p,dir,2.1f)>=2&&FolkRun(p,-dir,2.1f)>=2)return true;
-            }
-            return false;
+            var dir=folkWalks.Along(p);
+            return FolkRun(p,dir,2.1f)>=2&&FolkRun(p,-dir,2.1f)>=2;
         }
         bool Life21Physical(Folk a,Folk b)=>Life21Rig(a,out _)&&Life21Rig(b,out _)&&
             folk9Female[a.rig]==folk9Female[b.rig]&&(a.group<=0||a.group!=b.group)&&
             !Has(a,StreetKit.Item.Tote)&&!Has(b,StreetKit.Item.Tote)&&Life21Space(a.map)&&Life21Space(b.map);
 
         bool Life21Path(Vector2 from,Vector2 to){
+            if(!folkWalks.WalkLine(from,to))return false;
+            // This scene needs room for a straight retreat, away from vehicles and drive verges.
             int steps=Mathf.CeilToInt(Vector2.Distance(from,to)/.32f);
             for(int k=1;k<=steps;k++){
                 var p=Vector2.Lerp(from,to,k/(float)steps);
-                if(folkWalks.Kind(p)!=FolkWalks.Walk||ParkedAt(p,.25f)||FolkCarStep(from,p)||town.InBuilding(p))return false;
+                if(folkWalks.Kind(p)!=FolkWalks.Walk||ParkedAt(p,.25f)||FolkCarStep(from,p))return false;
             }
             return true;
         }

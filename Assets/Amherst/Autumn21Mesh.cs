@@ -613,7 +613,6 @@ namespace Amherst
                 mesh.SetNormals(n);
                 mesh.SetUVs(0, uv);
                 mesh.SetTriangles(tri, 0);
-                mesh.RecalculateBounds();
                 mesh.RecalculateTangents();
                 mesh.UploadMeshData(false);   // stays readable: CombineMeshes and the particles read it
                 return mesh;

@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Pool;
 
 namespace Amherst {
     public sealed partial class Neighborhood {
@@ -65,6 +67,78 @@ namespace Amherst {
                 }
             }
             return range;
+        }
+    }
+
+    public sealed partial class Homecoming {
+        // Solid8 gathers at the walker but spends its physical slots at the car.
+        // Keep those slots, their collision layers and the shape's slot index intact.
+        internal const int CameraOutdoorMask=1|(1<<Solid8Layer)|Physics.IgnoreRaycastLayer;
+        readonly List<Solid8Slot> cameraWalls=new();
+        ObjectPool<Solid8Slot> cameraFree;
+
+        static Solid8Slot CameraWallSlot(){
+            var slot=new Solid8Slot("Camera wall",2); // Ignore Raycast
+            slot.box.excludeLayers=Physics.AllLayers;
+            slot.box.layerOverridePriority=int.MaxValue;
+            return slot;
+        }
+        void CameraReleaseWall(Solid8Shape s){
+            var slot=s.proxy;
+            s.proxy=null;
+            slot.shape=null;
+            if(!slot.t)return;
+            slot.t.gameObject.SetActive(false);
+            slot.t.SetParent(solid8Root,false);
+            cameraFree.Release(slot);
+        }
+        // PublicHall cuts a real opening through the uncut driving outline.
+        // Leave the crossing to its moving leaves, including when they are open.
+        static bool CameraAtOpening(Solid8Shape s){
+            var rooms=Rooms19Host.Live;
+            if(!rooms||Valley.Failed("rooms19"))return false;
+            for(int i=0;i<rooms.Count;i++){
+                var site=rooms.Loaded(i);
+                if(site?.aperture==null)continue;
+                // PublicHall extends the opening one metre behind the facade.
+                float half=site.room.doorWidth*.5f;
+                if(s.Distance(rooms.Doors(i)[0],out _)<=Mathf.Sqrt(half*half+1))return true;
+            }
+            return false;
+        }
+        // After each pool fill, including teleports. Solid8's spatial index includes
+        // overhanging walls. The owner is the source block, not the midpoint cell.
+        void CameraCoverWalk(){
+            bool outside=walking&&!BoltwoodBelow&&!OnThreshold&&rooms19Room==null&&(!Valley.Headless||Valley.Testing);
+            if(!outside&&cameraWalls.Count==0)return;
+            // Far stroll at a sprint, plus shoulder travel and clearance.
+            const float reach=7;
+            int count=outside?solid8.Query(player,reach,solid8Found):0,missing=0;
+            for(int i=0;i<count;i++){
+                var s=solid8Found[i];
+                if(s.slot>=0||s.dead||!s.cameraOwner||!s.cameraOwner.activeInHierarchy||
+                   s.Distance(player,out _)>reach||CameraAtOpening(s))continue;
+                if(s.proxy==null)solid8Found[missing++]=s;
+                else s.proxy.seen=solid8.stamp;
+            }
+            // Reuse departing walls even on a teleport. Physical takeovers already detached theirs.
+            foreach(var slot in cameraWalls)
+                if(slot.shape!=null&&(count==0||slot.seen!=solid8.stamp))CameraReleaseWall(slot.shape);
+            cameraWalls.RemoveAll(slot=>slot.shape==null);
+            for(int i=0;i<missing;i++){
+                var s=solid8Found[i];
+                cameraFree??=new(CameraWallSlot,actionOnDestroy:wall=>{if(wall.t)Destroy(wall.t.gameObject);});
+                Solid8Slot slot;
+                do slot=cameraFree.Get();while(!slot.t);
+                cameraWalls.Add(slot);
+                slot.t.SetParent(s.cameraOwner.transform,false);
+                Solid8Set(slot,s);
+            }
+        }
+        void CameraClearWalls(){
+            foreach(var slot in cameraWalls)if(slot.shape!=null)CameraReleaseWall(slot.shape);
+            cameraWalls.Clear();
+            cameraFree?.Clear();
         }
     }
 }

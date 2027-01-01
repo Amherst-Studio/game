@@ -45,6 +45,12 @@ namespace Amherst {
             return true;
         }
 
+        internal static void Release(){
+            Destroy(lit);Destroy(off);
+            paint=lit=off=null;
+            iron[0]=iron[1]=opal[0]=opal[1]=null;
+            frame=-1;failed=false;
+        }
         static Renderer Part(Transform parent,Mesh mesh,Material material){
             var go=new GameObject(mesh.name);
             go.transform.SetParent(parent,false);

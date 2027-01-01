@@ -195,7 +195,7 @@ namespace Amherst
                 Bulb73("Starboard",new V(1.07f,.53f,-4.78f),new Color(.02f,1,.17f),.068f,root);
                 Bulb73("Stern",new V(0,.54f,-6.41f),Color.white,.063f,root);
                 beacon73=Bulb73("Beacon",new V(0,1.82f,-6.23f),red,.095f,root);
-                spot73=Child73("Searchlight",root,new V(0,-.85f,1.65f)).gameObject.AddComponent<Light>();
+                spot73=Child73("Searchlight",root,new V(0,-.85f,1.65f)).gameObject.AddComponent<Light>().TownLight();
                 spot73.type=LightType.Spot;spot73.shadows=LightShadows.None;
                 spot73.range=150;spot73.spotAngle=22;spot73.innerSpotAngle=14;
                 spot73.color=new Color(.81f,.91f,1);spot73.bounceIntensity=0;

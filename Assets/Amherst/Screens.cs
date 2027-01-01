@@ -62,12 +62,7 @@ namespace Amherst
                     screen.missing=true;
                     return false;
                 }
-                var host=new GameObject(screen.asset);
-                host.SetActive(false);
-                host.transform.SetParent(transform,false);
-                screen.document=host.AddComponent<UIDocument>();
-                screen.document.panelSettings=panel;
-                screen.document.visualTreeAsset=layout;
+                ScreenLayer.CreateDocument(out screen.document,transform,screen.asset,panel,layout);
                 // These pages replace one another and share pause's sorting order.
                 screen.document.sortingOrder=0;
             }
@@ -113,9 +108,7 @@ namespace Amherst
             Gfx15Measured();
             I5aText(i2Timings,gfx15Live);
         }
-        static void I5aText(TextElement element,string value){
-            if(element.text!=value)element.text=value;
-        }
+        static void I5aText(TextElement element,string value)=>ScreenLayer.Say(element,value);
         static void I5aShow(VisualElement element,bool show){
             var display=show?DisplayStyle.Flex:DisplayStyle.None;
             if(element.style.display.value!=display||element.style.display.keyword==StyleKeyword.Null)element.style.display=display;

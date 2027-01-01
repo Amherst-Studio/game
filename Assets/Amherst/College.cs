@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Amherst
@@ -65,6 +66,31 @@ namespace Amherst
                     Quaternion.Euler(0,t[5],0),new Vector3(t[3],(t[2]+.145f)/Canopy.Heights[id],t[3])));
             }
         }
+        // Only material -3 marks pond paths. Other faces share its render slot.
+        // Index the original section once, before the mesh vertices are settled.
+        readonly Dictionary<Vector2Int,List<Vector3>> pondPaths=new();
+        internal List<Vector3> PondWalks(Vector2Int key)=>pondPaths.TryGetValue(key,out var faces)?faces:null;
+        void IndexPondWalks(byte[] section){
+            if(section.Length%72!=0)throw new InvalidDataException("Incomplete pond walk triangle");
+            pondPaths.Clear();
+            var f=System.Runtime.InteropServices.MemoryMarshal.Cast<byte,float>(section.AsSpan());
+            int n=section.Length/24;
+            for(int i=0;i<n;i+=3){
+                if(f[(n+i)*3]!=-3f)continue;           // the paving material
+                var a=new Vector3(f[i*3],f[i*3+1],-f[i*3+2]);
+                var b=new Vector3(f[i*3+3],f[i*3+4],-f[i*3+5]);
+                var c=new Vector3(f[i*3+6],f[i*3+7],-f[i*3+8]);
+                var normal=Vector3.Cross(b-a,c-a);
+                if(Mathf.Abs(normal.y)<.93f*normal.magnitude)continue;
+                var lo=WorldData.Cell(new Vector2(Mathf.Min(a.x,Mathf.Min(b.x,c.x)),-Mathf.Max(a.z,Mathf.Max(b.z,c.z))));
+                var hi=WorldData.Cell(new Vector2(Mathf.Max(a.x,Mathf.Max(b.x,c.x)),-Mathf.Min(a.z,Mathf.Min(b.z,c.z))));
+                for(int x=lo.x;x<=hi.x;x++)for(int y=lo.y;y<=hi.y;y++){
+                    var key=new Vector2Int(x,y);
+                    if(!pondPaths.TryGetValue(key,out var list))pondPaths.Add(key,list=new List<Vector3>(256));
+                    list.Add(a);list.Add(b);list.Add(c);
+                }
+            }
+        }
         void LoadCollege(){
             var garden=Resources.Load<TextAsset>("CollegeTrees");
             var plan=Newtonsoft.Json.Linq.JObject.Parse(garden.text);
@@ -72,11 +98,22 @@ namespace Amherst
             ReadCrossing(plan["foot"]);
             Resources.UnloadAsset(garden);
             var asset=Resources.Load<TextAsset>("College");
-            Data.groundwork?.ModelledWalks(asset.bytes);
+            var raw=asset.bytes;
+            // Check the records through the pond walks before creating any landmarks.
+            if(Data.groundwork!=null){
+                int at=0;
+                for(int part=0;part<3;part++){
+                    int bytes=BitConverter.ToInt32(raw,at);at+=4;
+                    if(bytes<=0||bytes%72!=0||bytes>raw.Length-at)throw new InvalidDataException("Unexpected campus walk model");
+                    at+=bytes;
+                }
+            }
             string[] names={"W. E. B. Du Bois Library","Old Chapel","Pond walks and masonry details","Bromery Center for the Arts"};
-            using(var input=new BinaryReader(new MemoryStream(asset.bytes))){
+            using(var input=new BinaryReader(new MemoryStream(raw))){
                 for(int i=0;i<names.Length;i++){
-                    var buffers=DecodeSurface(input.ReadBytes(input.ReadInt32()),-3);
+                    var section=input.ReadBytes(input.ReadInt32());
+                    if(i==2)IndexPondWalks(section);
+                    var buffers=DecodeSurface(section,-3);
                     collegeLayers[i]=MakeLandmark(transform,names[i],buffers,out collegeMeshes[i],out _);
                 }
                 if(input.BaseStream.Position!=input.BaseStream.Length)throw new InvalidDataException("College model length");

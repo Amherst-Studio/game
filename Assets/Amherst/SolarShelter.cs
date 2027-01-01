@@ -12,13 +12,10 @@ namespace Amherst {
                 float a=r.ReadSingle();c=Mathf.Cos(a);s=Mathf.Sin(a);
                 h=r.ReadSingle()+4.18f;u=r.ReadSingle();v=r.ReadSingle();
             }
-            internal float Above(float east,float south,float margin){
+            internal float Above(float east,float south){
                 float X=east-x,Z=south-z,a=X*c+Z*s,b=Z*c-X*s;
-                if(Mathf.Abs(a)>dx+margin||Mathf.Abs(b)>dz+margin)return float.PositiveInfinity;
-                float h0=h+a*u+b*v;
-                // Feather the chase camera under the beams before reaching
-                // the leading edge. The player's roof is still visible.
-                return h0+Mathf.Max(0,Mathf.Max(Mathf.Abs(a)-dx,Mathf.Abs(b)-dz))*.43f;
+                if(Mathf.Abs(a)>dx||Mathf.Abs(b)>dz)return float.PositiveInfinity;
+                return h+a*u+b*v;
             }
         }
         readonly Panel[] panels,near;
@@ -30,14 +27,6 @@ namespace Amherst {
             panels=new Panel[size/32];near=new Panel[panels.Length];
             for(int i=0;i<panels.Length;i++)panels[i]=new Panel(r);
         }
-        internal float CameraHeight(Vector2 at,float desired){
-            if(at.x> -290||at.x< -1830||at.y>1250||at.y< -1210)return desired;
-            foreach(var roof in panels){
-                if(Mathf.Abs(at.x-roof.x)>68||Mathf.Abs(at.y-roof.z)>68)continue;
-                desired=Mathf.Min(desired,roof.Above(at.x,at.y,6)-.98f);
-            }
-            return desired;
-        }
         internal void Near(Vector3 eye){
             n=0;
             foreach(var roof in panels){
@@ -48,7 +37,7 @@ namespace Amherst {
         }
         internal bool Dry(Vector3 world){
             for(int i=0;i<n;i++) {
-                float h=near[i].Above(world.x,-world.z,0);
+                float h=near[i].Above(world.x,-world.z);
                 if(h<float.PositiveInfinity&&world.y<h)return true;
             }
             return false;

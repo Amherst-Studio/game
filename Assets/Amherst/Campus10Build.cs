@@ -140,9 +140,10 @@ namespace Amherst {
                 mesh.subMeshCount=slots.Length;
                 for(int i=0;i<slots.Length;i++){
                     var faces=m.tris[slots[i]];
-                    mesh.SetTriangles(faces,i);triangles+=faces.Count/3;
+                    mesh.SetTriangles(faces,i,false);triangles+=faces.Count/3;
                 }
                 mesh.RecalculateNormals();mesh.RecalculateTangents();mesh.RecalculateBounds();
+                mesh.SetMipMetrics();
                 var go=Make(transform,"Campus steps "+pair.Key,mesh,mats[slots[0]]);
                 go.GetComponent<MeshRenderer>().sharedMaterials=System.Array.ConvertAll(slots,i=>mats[i]);
                 campus10Meshes.Add(mesh);

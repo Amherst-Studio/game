@@ -53,6 +53,13 @@ namespace Amherst
             return wireMat;
         }
         static readonly string[] fieldSkin={"Cinder","CourtPair","Infield","Softball"};
+        static SurfaceBuffers FieldSurface(BinaryReader input,int n,bool textured,string error){
+            var raw=input.ReadBytes(checked(n*24));
+            if(raw.Length!=n*24)throw new InvalidDataException(error);
+            var b=SurfaceCorners(System.Runtime.InteropServices.MemoryMarshal.Cast<byte,float>(raw.AsSpan()),textured);
+            Site13.Settle(b.vertices,n);
+            return b;
+        }
         void LoadFields(){
             var file=Resources.Load<TextAsset>("SchoolFields");
             fieldMats=new Material[10];fieldMats[0]=walls;
@@ -82,28 +89,18 @@ namespace Amherst
                 fields=new FieldLayer[list.Count];
                 for(int j=0;j<fields.Length;j++){
                     var part=list[j];int slot=(int)part["tex"],n=(int)part["count"]*3;
-                    var raw=input.ReadBytes(n*24);
-                    if(raw.Length!=n*24)throw new InvalidDataException("Playing field size");
-                    Mesh mesh;
-                    if((bool)part["walk"]){
-                        var buffers=DecodeSurface(raw,-1);
+                    bool walk=(bool)part["walk"];
+                    var buffers=FieldSurface(input,n,!walk&&slot!=0&&slot!=9,"Playing field size");
+                    if(walk){
                         var points=buffers.vertices;
                         for(int i=0;i<n;i+=3){
                             var a=points[i];var b=points[i+1]-a;var c=points[i+2]-a;
                             if(Mathf.Abs(b.x*c.z-b.z*c.x)<1e-6f)continue;
                             schoolWalk.Add(a);schoolWalk.Add(points[i+1]);schoolWalk.Add(points[i+2]);
                         }
-                        mesh=UploadSurface(buffers,-1);
                     }
-                    else if(slot==0||slot==9)mesh=ToMesh(raw);
-                    else {
-                        var buffers=DecodeSurface(raw,-1);
-                        for(int i=0;i<n;i++){
-                            int k=(n+i)*12;
-                            buffers.uv[i]=new Vector2(BitConverter.ToSingle(raw,k+4),BitConverter.ToSingle(raw,k+8));
-                        }
-                        mesh=UploadSurface(buffers,-1);
-                    }
+                    buffers.mappedUV=slot>=1&&slot<=fieldSkin.Length&&!walk;
+                    var mesh=UploadSurface(buffers,-1);
                     var p=mesh.bounds.center;
                     GameObject model;
                     if(slot>=6){

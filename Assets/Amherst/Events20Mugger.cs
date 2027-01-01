@@ -133,7 +133,7 @@ namespace Amherst
             Debug.Log(FormattableString.Invariant($"AMHERST mugger20 cap: {points.Count} points of the head, top {top:0.000} m over its bone"));
 #endif
             var mesh=new Mesh{name="mugger20 cap",vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
-            mesh.SetVertices(v);mesh.SetTriangles(t,0);mesh.RecalculateNormals();mesh.RecalculateBounds();
+            mesh.SetVertices(v);mesh.SetTriangles(t,0);mesh.RecalculateNormals();
             return mesh;
         }
 

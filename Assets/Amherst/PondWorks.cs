@@ -39,14 +39,8 @@ namespace Amherst {
             shores=new FieldLayer[list.Count];
             for(int j=0;j<list.Count;j++){
                 var row=list[j];int n=(int)row["count"]*3;
-                var buf=reader.ReadBytes(n*24);
-                if(buf.Length!=n*24)throw new InvalidDataException("Pond fixtures");
                 int kind=(int)row["texture"];
-                var s=DecodeSurface(buf,-1);
-                if(kind>0)for(int k=0;k<n;k++){
-                    int at=12*(n+k);
-                    s.uv[k]=new Vector2(BitConverter.ToSingle(buf,at+4),BitConverter.ToSingle(buf,at+8));
-                }
+                var s=FieldSurface(reader,n,kind>0,"Pond fixtures");
                 var mesh=UploadSurface(s,kind==3?-2:-1);
                 Vector3 p=mesh.bounds.center;
                 var go=Make(transform,(string)row["name"],mesh,kind switch {1=>boards,2=>reeds,3=>granite,_=>walls});

@@ -43,17 +43,6 @@ namespace Amherst
             return most;
         }
 
-        // Backed against the doors the arm cannot get shorter than the head: the lens goes out over it instead.
-        internal static void CameraOut(Vector2 player,ref Vector3 eye){
-            var off=new Vector2(eye.x,-eye.z)-Door;
-            if(off.sqrMagnitude>100)return;
-            float a=Heading*Mathf.Deg2Rad;
-            var outward=-new Vector2(Mathf.Sin(a),-Mathf.Cos(a));
-            float out_=Vector2.Dot(off,outward);
-            if(out_>=1.25f||Vector2.Dot(player-Door,outward)<.2f||Mathf.Abs(Vector2.Dot(off,new Vector2(Mathf.Cos(a),Mathf.Sin(a))))>8)return;
-            eye.x+=outward.x*(1.25f-out_);eye.z-=outward.y*(1.25f-out_);
-        }
-
         // Where each weapon lies, in the room's frame (x along the back wall, y into the building, z up).
         // Rows 1, 3, 7 and 8 lie flat in the case; the long ones hang on the board.
         internal static readonly Vector3[] Spot={default,

@@ -49,12 +49,4 @@ sealed class Props32PeopleAssets:AssetPostprocessor {
         // The export already points every front along +Z. Baking the axes again turns it around.
         m.bakeAxisConversion=false;m.useFileScale=true;
     }
-    void OnPreprocessTexture(){
-        if(!assetPath.StartsWith(Props32People.Home,System.StringComparison.Ordinal))return;
-        var t=(TextureImporter)assetImporter;
-        bool normal=assetPath.Contains("_Normal"),mask=assetPath.Contains("_Mask");
-        t.textureType=normal?TextureImporterType.NormalMap:TextureImporterType.Default;
-        t.sRGBTexture=!normal&&!mask;t.mipmapEnabled=true;t.filterMode=FilterMode.Trilinear;t.anisoLevel=4;t.maxTextureSize=2048;
-        t.textureCompression=normal?TextureImporterCompression.CompressedHQ:TextureImporterCompression.Compressed;
-    }
 }

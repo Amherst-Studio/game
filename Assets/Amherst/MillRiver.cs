@@ -62,7 +62,7 @@ namespace Amherst {
             for(int i=0;i<sprayIndices.Length;i++)sprayUV[i]=flow[sprayIndices[i]];
             mesh.MarkDynamic();
             mesh.uv=flow;mesh.colors=colors;mesh.subMeshCount=2;
-            mesh.SetTriangles(sheet,0);mesh.SetTriangles(spray,1);
+            mesh.SetTriangles(sheet,0,false);mesh.SetTriangles(spray,1);
         }
         void LoadRiver(){
             course=Way("mill280487388");path=Way("beach545329497");
@@ -80,19 +80,13 @@ namespace Amherst {
                 int size=input.ReadInt32();
                 if(size<=0||size%60!=0)throw new InvalidDataException("Mill River triangle stream");
                 int n=size/20;
-                var v=new Vector3[n];var st=new Vector2[n];var order=new int[n];
-                for(int j=0;j<n;j++){
-                    v[j]=new Vector3(input.ReadSingle(),input.ReadSingle(),-input.ReadSingle());
-                    order[j]=j+(j%3==0?0:j%3==1?1:-1);
-                }
-                for(int j=0;j<n;j++)st[j]=new Vector2(input.ReadSingle(),input.ReadSingle());
-                var mesh=riverMeshes[k]=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,indexFormat=n>65535?IndexFormat.UInt32:IndexFormat.UInt16,vertices=v,uv=st};
+                var mesh=riverMeshes[k]=ReadPlanes(input,n,out var v,out var st,out var order);
                 if(k==3)CascadeFaces(mesh,order,st);
                 else mesh.SetTriangles(order,0);
                 if(k==4){WaterFrame(mesh,v);Swim21Keep(v,order);}
                 else {mesh.RecalculateNormals();mesh.RecalculateTangents();}
-                mesh.RecalculateBounds();
-                if(k!=3)mesh.UploadMeshData(k!=4);
+                if(k==4)mesh.UploadMeshData(false);
+                else if(k!=3)mesh.UploadTextured();
                 if(k==5)continue;
                 var part=Make(river.transform,names[k],mesh,k==4?stream:k==3?cascade:masonry);
                 if(k==4)WaterRegister(part,new Vector2(-.72f,.12f));
@@ -107,7 +101,6 @@ namespace Amherst {
                 };
                 WaterFrame(mesh,mesh.vertices);Swim21Keep(mesh.vertices,new[]{0,1,2,2,3,0});
                 mesh.SetTriangles(new[]{0,1,2,2,3,0},0);
-                mesh.RecalculateBounds();
                 var water=Make(river.transform,"Mill River",mesh,stream);
                 WaterRegister(water,new Vector2(-.53f,.1f));
                 water.GetComponent<MeshRenderer>().shadowCastingMode=ShadowCastingMode.Off;
