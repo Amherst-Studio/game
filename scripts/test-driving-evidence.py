@@ -19,7 +19,7 @@ class DrivingEvidence(unittest.TestCase):
 
     def test_source_change(self):
         for name in ("Handling", "Vehicles13/DrivePedals", "VehicleWheelDrive", "Vehicles13/VehicleTables",
-                     "NativeTyreSurface", "VehicleHandlingDrive", "DrivingSafetyCheck"):
+                     "NativeTyreSurface", "VehicleHandlingDrive", "DrivingSafetyCheck", "Burnout20", "Rally21Drive", "Crash8"):
             path = f"Assets/Amherst/{name}.cs"
             self.assertIn(path, paths)
             with self.assertRaises(ValueError):
@@ -27,8 +27,11 @@ class DrivingEvidence(unittest.TestCase):
 
     def test_bad_results(self):
         for tag, field, value in [
+            ("DRIVING PAVED ", 4, "0"), ("DRIVING PAVED ", 6, "1"),
             ("DRIVING HILL ", 5, "1"), ("DRIVING PAD ClubHatch,Arcade,2", 15, "0"),
             ("DRIVING PAD ", 17, "1"), ("CONTROL ", 1, "False"), ("DRIVING SERVICE ", 1, "0"),
+            ("DRIVING GRID ", 2, "1"), ("DRIVING OVERLAP ", 6, "0"), ("DRIVING CORNER 1,counter", 13, "0"),
+            ("DRIVING CORNER 0,release", 10, "nan"), ("DRIVING CORNER ", 12, "0"),
             ("TRIAL ", 12, "0"), ("TRIAL ", 3, "INVALID"), ("TRIAL ", 9, "nan"),
         ]:
             index = next(i for i, line in enumerate(lines) if line.startswith(tag))
