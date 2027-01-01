@@ -136,7 +136,21 @@ namespace Amherst
                         }
                     }
                     Check278(wall,"back to wall placement");
-                    if(wall)yield return Measure("back to wall",80);
+                    if(wall){
+                        yield return Measure("back to wall",80);
+                        var spot511=player;
+                        foreach(float sign in new[]{-1f,1f}){
+                            Stand(spot511,side*sign);
+                            heading=WorldData.Heading(-inside);
+                            yield return Settle(100);
+                            var chest=lens.WorldToViewportPoint(walker.position+Vector3.up*(1.15f*PlayerSize));
+                            Check278(chest.z>0&&chest.x>0&&chest.x<1,"wall slide keeps traveler in frame "+sign);
+                            heading=WorldData.Heading(inside);
+                            yield return Settle(120);
+                            Check278(Mathf.Abs(Mathf.DeltaAngle(lens.transform.eulerAngles.y,yaw*Mathf.Rad2Deg))<1,
+                                "open camera returns to input yaw "+sign);
+                        }
+                    }
                     Stand(door-inside*.38f,-inside);
                     yield return Measure("doorway",90);
                     Check278((player-door).sqrMagnitude<1,"stood in doorway");

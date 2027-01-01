@@ -80,6 +80,7 @@ namespace Amherst
             heading=bodyAngle=yaw=(r.heading+180-r.spawnYaw)*Mathf.Deg2Rad;
             gaze=pitch=speed=pace=runWeight=0;cruise=false;
             rooms19Range=1.7f;move10Live=false;
+            Move277ClearOrder();
             lens.nearClipPlane=.05f;
             kitSpray18?.RainOff();
             // A host's police may be after a guest: they stay. Otherwise they are gone, and what they saw is remembered,

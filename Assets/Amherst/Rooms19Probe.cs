@@ -299,9 +299,11 @@ namespace Amherst
             int fell=game.Rooms19RainFrame;
             Check(Time.frameCount-fell<5&&game.Rooms19Rain>.5f,"rain falls outside "+r.name,$"rain {game.Rooms19Rain:F2}");
             yield return Calls();
+            if(r.lift)game.CrouchAtDoor511();
             yield return Press(Key.E);
             yield return Settle();
             Check(inside==live[i],"go in "+r.name);
+            if(r.lift)Check(game.Upright511,"stand on lift entry "+r.name);
             if(inside!=live[i]){yield return StepIn(i,0);if(inside!=live[i])yield break;}
             var room=inside;
             var spawn=new Vector2(r.spawnX,r.spawnY);
@@ -855,6 +857,9 @@ namespace Amherst
     {
         internal void Rooms19Put(Vector2 at){player=lastPose=at;}
         internal bool Rooms19RealWalk=>Move10On;
+        internal void CrouchAtDoor511(){Move277Crouched=true;Move277Lower=1;Move277Click=.34f;}
+        internal bool Upright511=>!Move277Crouched&&Move277Lower==0&&Move277Click<=0;
+        internal bool AtThreshold511=>OnThreshold;
         internal float Rooms19Rain=>rain;
         internal bool Rooms19PersonShown=>walker.gameObject.activeSelf;
         internal void Rooms19Sighted()=>street13Seen=true;

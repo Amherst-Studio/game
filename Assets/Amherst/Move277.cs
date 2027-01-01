@@ -50,15 +50,12 @@ namespace Amherst
         }
 
         void Move277Reset(bool respawn=false){
-            if(respawn){
-                Move277Reserves[traveler]=default;
-                move277LastEffort[traveler]=0;
-            }
+            if(respawn)Move277Reserves[traveler]=default;
             Move277Escape=0;Move277Candidate=Move277Checked=default;
             Move277CandidateY=m10SafeWait=move277Sign=move300VaultTime=Move277NextPass=0;
             move277Curve=default;
             move277Remainder=default;
-            move277Angular=move277Recoil=Move277Lower=move277CutEnd=move277Blocked=0;
+            move277Angular=move277Recoil=Move277Click=Move277Lower=move277CutEnd=move277Blocked=0;
             Move277Crouched=false;
             move277Turning=Move277Look=move277Sound=Move277Person=move277Pivot=false;
             Move277Panel=null;
@@ -137,9 +134,7 @@ namespace Amherst
             float demand=pace277.demand;
             bool strafe=pace277.strafe;
             ref var effort=ref Move277Reserves[traveler];
-            float gap=Valley.Time-move277LastEffort[traveler];
-            if(gap>dt*2)effort.Rest(gap-dt);
-            move277LastEffort[traveler]=Valley.Time;
+            effort.BeginFrame511(Valley.Frame,Valley.Time,Valley.Dt);
             effort.Training=Mathf.Clamp01((Skills16.SprintBoost-1)/.15f);
             effort.Carry=arms29Held>8||Shelter28Hands?1:Arms29Tool?.66f:0;
             demand-=Mathf.Max(0,demand-M10JogSpeed)*.36f*effort.Fatigue;

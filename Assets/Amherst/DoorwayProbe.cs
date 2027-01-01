@@ -124,7 +124,8 @@ namespace Amherst
                 double progress=Time.realtimeSinceStartupAsDouble;
                 timeout=progress+90;
                 int idle=0;
-                bool crossed=false;
+                bool crossed=false,stopped511=false;
+                if(inbound)game.CrouchAtDoor511();
                 game.Rooms19Hold(key,true);
                 while(true){
                     var before=r.Local(prev);
@@ -145,7 +146,15 @@ namespace Amherst
                     if(!float.IsFinite(delta)||delta>.25f){t.error="position discontinuity";yield break;}
                     if(inside!=null&&inside!=site){t.error="entered wrong room";yield break;}
                     bool arrived=inbound?inside==site:inside==null;
+                    if(inbound&&!stopped511&&game.AtThreshold511){
+                        game.Rooms19Hold(key,false);
+                        yield return null;
+                        if(!game.Upright511){t.error="stayed crouched on threshold";yield break;}
+                        game.Rooms19Hold(key,true);
+                        stopped511=true;
+                    }
                     if(arrived&&!crossed){
+                        if(inbound&&(!stopped511||!game.Upright511)){t.error="crouched room entry";yield break;}
                         if(sign*before.y>.002f||sign*p.y<-.002f||Mathf.Abs(p.x)>r.doorWidth*.5f-BodyRadius+.01f){
                             t.error="membership changed away from clear opening";yield break;
                         }

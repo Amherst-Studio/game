@@ -7,6 +7,16 @@ namespace Amherst
     internal struct Move277Effort
     {
         internal float Work,Training,Carry;
+        int lastFrame511;
+        float lastTime511;
+
+        // The clock advances once even when the motor takes several steps.
+        internal void BeginFrame511(int frame,float now,float dt){
+            if(frame==lastFrame511)return;
+            if(frame-lastFrame511>1)Rest(now-lastTime511-dt);
+            lastFrame511=frame;
+            lastTime511=now;
+        }
         internal float Breath=>Curve((Work-2)/7);
         internal float Fatigue=>Curve((Work-9)/17);
         static float Curve(float t){t=System.Math.Clamp(t,0,1);return t*t*(3-2*t);}
@@ -28,7 +38,6 @@ namespace Amherst
         Vector2 move300Approach;
         double Move277Pickup;
         readonly Move277Effort[] Move277Reserves=new Move277Effort[4];
-        readonly float[] move277LastEffort=new float[4];
 
         void Move277ClearOrder(){
             Move277Crouched=false;
