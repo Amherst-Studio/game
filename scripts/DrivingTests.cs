@@ -51,6 +51,20 @@ static class DrivingTests
         Require(race.Wrecked(4, 9, 0, true), "wreck during recovery");
     }
 
+    static void PinnedCars()
+    {
+        var car = new StreetRaceRules.PinnedCar();
+        Require(!car.Stuck(60, 0, 0, false, true), "no contact");
+        Require(!car.Stuck(61, 0, 0, true, true), "initial hit");
+        Require(!car.Stuck(72, 1, 0, true, true), "second scrape");
+        Require(car.Stuck(73, 1, 0, false, true), "still pinned after twelve seconds");
+        Require(!car.Stuck(74, 1, 0, false, false), "released gas");
+        Require(!car.Stuck(90, 1, 0, false, false), "waiting");
+        Require(!car.Stuck(91, 1, 0, false, true), "fresh attempt");
+        Require(!car.Stuck(92, 1, 3, false, true), "escaped");
+        Require(!car.Stuck(120, 1, 3, false, true), "old contact cannot end race");
+    }
+
     static void Main()
     {
         const float dt = .01f;
@@ -109,5 +123,8 @@ static class DrivingTests
         count = 0;
         StreetRaces();
         Console.WriteLine($"Street race checks passed: {count}");
+        count = 0;
+        PinnedCars();
+        Console.WriteLine($"Pinned car checks passed: {count}");
     }
 }
