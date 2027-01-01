@@ -180,7 +180,52 @@ namespace Amherst
 #endif
         // Self-tests that bring their own driver. The standard test must not move the player while one of them plays.
         // One a line, in alphabetical order, so that two branches can each add one.
+        bool passed550;
+        IEnumerator DisplayProbe550(){
+            if(Valley.Headless||coop16ServerOn||Application.isBatchMode||Application.isEditor){
+                Debug.LogError("PROBE FAIL display550 needs a focused standalone player");
+                yield break;
+            }
+            bool ok=true;
+            void Check(bool pass,string label){
+                ok&=pass;
+                Debug.Log($"PROBE {(pass?"PASS":"FAIL")} display550 {label}");
+            }
+            var saved=gfx15.Copy();
+            int before=page;
+            gfx15.window=1;Gfx15Size();
+            yield return Settle(8);
+            Check(Screen.fullScreenMode==FullScreenMode.Windowed,"windowed");
+            Screen.SetResolution(800,600,FullScreenMode.Windowed);
+            yield return Settle(8);
+            int w=Screen.width,h=Screen.height;
+            Gfx15Size();
+            yield return Settle(4);
+            Check(Screen.width==w&&Screen.height==h,"keep resized window");
+            gfx15.window=0;gfx15.size=3;Gfx15Size();
+            yield return Settle(8);
+            var display=Screen.mainWindowDisplayInfo;
+            Check(Screen.fullScreenMode==FullScreenMode.FullScreenWindow&&Screen.width==display.width&&Screen.height==display.height,"native full screen");
+            page=0;
+            yield return null;
+            Check(Cursor.lockState==CursorLockMode.Locked&&!Cursor.visible,"play");
+            SyncCursor550(false);
+            Check(Cursor.lockState==CursorLockMode.None&&Cursor.visible,"focus lost");
+            SyncCursor550(true);
+            Check(Cursor.lockState==CursorLockMode.Locked,"focus restored");
+            OpenMap();
+            yield return null;
+            Check(Cursor.lockState==CursorLockMode.None&&Cursor.visible,"map");
+            page=3;
+            yield return null;
+            Check(Cursor.lockState==CursorLockMode.None&&Cursor.visible,"pause");
+            page=before;gfx15=saved;Gfx15Size();
+            yield return Settle(8);
+            passed550=ok;
+        }
+
         static readonly string[] ownTests={
+            "-display550Probe",
             "-alloc343Probe",
             "-dents177Probe",
             "-dents217First",
@@ -596,6 +641,7 @@ namespace Amherst
                 yield return ShotGuard(Move10Probe());
                 Application.Quit(Weight134Finished&&move10Fails==0?0:3);yield break;
             }
+            if(Valley.Has("-display550Probe")){yield return ShotGuard(DisplayProbe550());Application.Quit(passed550?0:3);yield break;}
             foreach(var own in ownTests)if(Valley.Has(own)){Directory.CreateDirectory(TestFolder);yield break;}
             Directory.CreateDirectory(TestFolder);
             if(Valley.Has("-pace17Probe")){yield return ShotGuard(Pace17Probe());yield break;}

@@ -112,7 +112,7 @@ namespace Amherst
         int pad16Frame=-1,pad16Device=-1,pad16SeenImpacts,pad16SeenKnocks,pad16WheelPick,pad16WheelRing;
         bool pad16Logged,pad16SouthWas,pad16EastWas,pad16WestWas,pad16NorthWas;
         bool pad16Sprint;float pad16SprintSince;
-        bool pad16ViewWas,pad16MenuWas,pad16LsWas,pad16RsWas,pad16LbWas,pad16RbWas;
+        bool pad16MenuWas,pad16LsWas,pad16RsWas,pad16LbWas,pad16RbWas;
         bool pad16DpadLWas,pad16DpadRWas,pad16DpadUWas,pad16DpadDWas;
         internal Vector2 wheelStick70;
         int pad16PhoneDir,pad16RadioDir,pad16ReadId=-1;
@@ -274,8 +274,8 @@ namespace Amherst
             if(answers278&&Mathf.Abs(left.y)>Mathf.Abs(left.x))left=default;
             bool southTap=south&&!pad16SouthWas,eastTap=east&&!pad16EastWas;
             bool westTap=west&&!pad16WestWas,northTap=north&&!pad16NorthWas;
-            bool menuHeld=Actions.Held(Cmd.Menu),viewHeld=Actions.Held(Cmd.OpenMap);
-            bool menu=menuHeld&&!pad16MenuWas,view=viewHeld&&!pad16ViewWas;
+            bool menuHeld=Actions.Held(Cmd.Menu);
+            bool menu=menuHeld&&!pad16MenuWas;
             bool lb=Actions.Held(Cmd.Wheel),rb=Actions.Held(Cmd.Tune);
             bool ls=Actions.Held(foot?Cmd.Sprint:Cmd.Horn),rs=Actions.Held(Cmd.Glance);
             bool lsTap=ls&&!pad16LsWas;
@@ -292,7 +292,7 @@ namespace Amherst
             pad16Wheel=pad16Wheel&&!menuPage&&!phone;
 
             if(menu)Pad16Press(Cmd.Pause);
-            if(view&&(!menuPage||page==1))Pad16Press(Cmd.Map);
+            if(Actions.Tap(Cmd.OpenMap)&&(!menuPage||page==1))Pad16Press(Cmd.Map);
             if(dU&&!pad16DpadUWas&&!menuPage&&!phone)Pad16Press(Cmd.Phone);      // in the phone, up only moves
             bool upTap=dU&&!pad16DpadUWas;
             pad16DpadUWas=dU;
@@ -312,7 +312,7 @@ namespace Amherst
                 if(eastTap)Pad16Press(Cmd.Back);
                 pad16DpadDWas=dD;pad16DpadLWas=dL;pad16DpadRWas=dR;
                 pad16SouthWas=south;pad16EastWas=east;pad16WestWas=west;pad16NorthWas=north;
-                pad16MenuWas=menuHeld;pad16ViewWas=viewHeld;pad16LbWas=lb;pad16RbWas=rb;pad16LsWas=ls;pad16RsWas=rs;
+                pad16MenuWas=menuHeld;pad16LbWas=lb;pad16RbWas=rb;pad16LsWas=ls;pad16RsWas=rs;
                 return;
             }
 
@@ -331,7 +331,7 @@ namespace Amherst
                 }
                 if(eastTap)Pad16Back();
                 pad16SouthWas=south;pad16EastWas=east;pad16WestWas=west;pad16NorthWas=north;
-                pad16MenuWas=menuHeld;pad16ViewWas=viewHeld;pad16LbWas=lb;pad16RbWas=rb;pad16LsWas=ls;pad16RsWas=rs;
+                pad16MenuWas=menuHeld;pad16LbWas=lb;pad16RbWas=rb;pad16LsWas=ls;pad16RsWas=rs;
                 pad16DpadLWas=dL;pad16DpadRWas=dR;pad16DpadDWas=dD;
                 return;
             }
@@ -443,7 +443,7 @@ namespace Amherst
             }
             pad16DpadLWas=dL;pad16DpadRWas=dR;pad16DpadDWas=dD;
             pad16SouthWas=south;pad16EastWas=east;pad16WestWas=west;pad16NorthWas=north;
-            pad16LsWas=ls;pad16RsWas=rs;pad16MenuWas=menuHeld;pad16ViewWas=viewHeld;
+            pad16LsWas=ls;pad16RsWas=rs;pad16MenuWas=menuHeld;
         }
 
         bool pad16WheelConsumed;
@@ -460,7 +460,7 @@ namespace Amherst
             pad16Wheel=false;pad16WheelPick=-1;pad16WheelRing=0;pad16WheelPulse=false;pad16WheelFire=Cmd.None;
             pad16LbWas=pad16RbWas=pad16LsWas=pad16RsWas=pad16Sprint=false;
             pad16SouthWas=pad16EastWas=pad16WestWas=pad16NorthWas=false;
-            pad16MenuWas=pad16ViewWas=false;
+            pad16MenuWas=false;
             pad16DpadLWas=pad16DpadRWas=pad16DpadUWas=pad16DpadDWas=false;
             pad16PhoneDir=pad16RadioDir=0;pad16Radio=pad16RadioLeft=pad16RadioRight=false;
         }

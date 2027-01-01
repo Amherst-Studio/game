@@ -16,6 +16,7 @@ namespace Amherst
         public string upscaler="";      // id of Gfx15Upscalers, "" uses automatic spatial filtering
         public int mode=2;              // 0 off, 1 native AA, 2 quality, 3 balanced, 4 performance, 5 ultra performance
         public int aa=2;
+        public int window;
         public int size=-1;             // picture height: index into Gfx15Heights, -1 chosen by computer
         public int gi=1,reflect=1,shadow=2,plants=2;
         public float crowd=1;           // most traffic, people and small detail (Valley.Quality), set by the preset
@@ -40,6 +41,7 @@ namespace Amherst
             float old;
             int Turn(ref int part,int to){int was=part;part=to;Gfx15Apply();return was;}
             switch(key){
+                case "window":return Turn(ref gfx15.window,Mathf.Clamp((int)v,0,1));
                 case "size":return Turn(ref gfx15.size,Mathf.Clamp((int)v,-1,3));
                 case "mode":return Turn(ref gfx15.mode,Mathf.Clamp((int)v,0,5));
                 case "gi":return Turn(ref gfx15.gi,Mathf.Clamp((int)v,0,2));
@@ -246,16 +248,25 @@ namespace Amherst
         // The size of the picture, in the shape of the screen. A Mac draws every pixel of a Retina
         // desktop otherwise, up to four times 1080p.
         internal static readonly int[] Gfx15Heights={720,1080,1440,0};
-        internal static readonly string[] Gfx15SizeNames={"720p","1080p","1440p","Full screen"};
+        internal static readonly string[] Gfx15SizeNames={"720p","1080p","1440p","Native"};
         int Gfx15SizeIndex()=>gfx15.size>=0?Mathf.Min(gfx15.size,3):SystemInfo.graphicsDeviceType==GraphicsDeviceType.Metal?1:3;
         void Gfx15Size(){
-            if(testing&&!Valley.Has("-gfxScreen")||Application.isBatchMode||Application.isEditor)return;
-            int wide=Display.main.systemWidth,high=Display.main.systemHeight,want=Gfx15Heights[Gfx15SizeIndex()];
+            if(coop16ServerOn||Valley.Headless||testing&&!Valley.Has("-gfxScreen")&&!Valley.Probe("-display550Probe")||Application.isBatchMode||Application.isEditor)return;
+            var display=Screen.mainWindowDisplayInfo;
+            int wide=display.width,high=display.height,want=Gfx15Heights[Gfx15SizeIndex()];
             if(wide<=0||high<=0)return;
             if(want>0&&want<high){wide=Mathf.RoundToInt(wide*(float)want/high/2)*2;high=want;}
-            if(Screen.width==wide&&Screen.height==high||!Screen.fullScreen)return;
+            if(gfx15.window==1){
+                // Leave a window the player resized alone.
+                if(Screen.fullScreenMode==FullScreenMode.Windowed)return;
+                high=Mathf.Min(high,display.height*3/4);
+                wide=Mathf.Min(wide,high*16/9);
+                Screen.SetResolution(wide,high,FullScreenMode.Windowed);
+                return;
+            }
+            if(Screen.fullScreenMode==FullScreenMode.FullScreenWindow&&Screen.width==wide&&Screen.height==high)return;
             Screen.SetResolution(wide,high,FullScreenMode.FullScreenWindow);
-            Debug.Log($"AMHERST gfx screen {wide}x{high} of {Display.main.systemWidth}x{Display.main.systemHeight}");
+            Debug.Log($"AMHERST gfx screen {wide}x{high} of {display.width}x{display.height}");
         }
         // The screen's pace. Test harnesses keep their own.
         void Gfx15Pace(){
