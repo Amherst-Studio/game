@@ -65,11 +65,14 @@ namespace Amherst
             wheelbase=.5f*(right.z+left.z-tires[2].transform.localPosition.z-tires[3].transform.localPosition.z);
             halfTrackRatio=.5f*(right.x-left.x)/wheelbase;
             rackDirection=rackAge=0;
+            // Start interpolation at the parked pose. The car and camera read the
+            // Transform before the next fixed step can publish a Rigidbody pose.
+            chassis.transform.SetPositionAndRotation(BoltwoodPosition(player,floor,.018f+Mathf.Max(0,Upgrades20Lift)),
+                BoltwoodRotation(player,heading,floor));
             chassis.gameObject.SetActive(true);chassis.isKinematic=false;
-            chassis.position=BoltwoodPosition(player,floor,.018f+Mathf.Max(0,Upgrades20Lift));
-            chassis.rotation=BoltwoodRotation(player,heading,floor);
+            Physics.SyncTransforms();
             chassis.linearVelocity=chassis.rotation*Vector3.forward*speed;
-            motoring=true;Physics.SyncTransforms();
+            motoring=true;
             P1ProbeDriving();
         }
         // A narrow section of service drive 3438 crosses the detailed
