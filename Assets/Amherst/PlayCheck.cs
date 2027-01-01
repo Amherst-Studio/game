@@ -199,6 +199,25 @@ namespace Amherst
         }
 #endif
 #if UNITY_STANDALONE_WIN
+        sealed class MinimizeSample550 {
+            internal volatile bool iconicBeforeRestore;
+            internal bool lostFocus,paused,free;
+        }
+        MinimizeSample550 minimizeSample550;
+        void RecordLoss550(bool focusEvent){
+            var sample=minimizeSample550;
+            if(sample==null||sample.iconicBeforeRestore)return;
+            var mode=Cursor.lockState;
+            bool visible=Cursor.visible;
+            sample.lostFocus|=focusEvent||!Application.isFocused;
+            // The UI may not draw the requested page until the window returns.
+            sample.paused=page==3;
+            sample.free=mode==CursorLockMode.None&&visible;
+            Debug.Log($"PROBE display550 {(focusEvent?"OnApplicationFocus(false)":"OnApplicationPause(true)")}"+
+                $" frame={Time.frameCount} realtime={Time.realtimeSinceStartupAsDouble:F3} lostFocus={sample.lostFocus}"+
+                $" page={page} i2Page={i2Page} lock={mode} visible={visible}");
+        }
+
         static class PlayerWindow550 {
             [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
             [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window,out uint process);
@@ -217,10 +236,11 @@ namespace Amherst
                 taken=process!=GetCurrentProcessId();
                 return taken?IntPtr.Zero:window;
             }
-            internal static System.Threading.Timer Minimize(IntPtr window){
+            internal static System.Threading.Timer Minimize(IntPtr window,MinimizeSample550 sample){
                 // Exclusive mode can stop frames, including the coroutine that restores the window.
                 var wake=new System.Threading.Timer(_=>{
-                    if(Ours(window)&&IsIconic(window))ShowWindowAsync(window,9);
+                    sample.iconicBeforeRestore=Ours(window)&&IsIconic(window);
+                    if(sample.iconicBeforeRestore)ShowWindowAsync(window,9);
                 },null,7000,System.Threading.Timeout.Infinite);
                 ShowWindow(window,6); // SW_MINIMIZE
                 return wake;
@@ -368,16 +388,35 @@ namespace Amherst
                         observing=true;
                     }
                     began=Time.realtimeSinceStartupAsDouble;
-                    using(var wake=PlayerWindow550.Minimize(window))
+                    var sample=minimizeSample550=new MinimizeSample550();
                     try{
-                        do{yield return null;}
-                        while(Time.realtimeSinceStartupAsDouble-began<5&&
-                            (!PlayerWindow550.IsIconic(window)||Application.isFocused||!Paused()||!Free()));
-                        Check(PlayerWindow550.IsIconic(window),start+" window minimized");
-                        Check(!Application.isFocused,start+" loses focus");
-                        Check(Paused(),start+" pause showing");
-                        Check(Free(),start+" cursor free");
-                    }finally{PlayerWindow550.Restore(window);}
+                        using var wake=PlayerWindow550.Minimize(window,sample);
+                        bool sawFrame=false,lostFocus=false,pauseShown=false,cursorFree=false;
+                        do{
+                            yield return null;
+                            if(sample.iconicBeforeRestore)break;
+                            if(!PlayerWindow550.IsIconic(window))continue;
+                            sawFrame=true;
+                            lostFocus=!Application.isFocused;
+                            pauseShown=Paused();
+                            cursorFree=Free();
+                            if(lostFocus&&pauseShown&&cursorFree)break;
+                        }while(Time.realtimeSinceStartupAsDouble-began<5);
+                        bool iconic=sawFrame||sample.iconicBeforeRestore;
+                        if(!sawFrame){
+                            Debug.Log("PROBE display550 "+start+" no frame while minimized");
+                            lostFocus=sample.lostFocus;
+                            pauseShown=sample.paused;
+                            cursorFree=sample.free;
+                        }
+                        Check(iconic,start+(iconic?" window minimized":" never iconic"));
+                        Check(lostFocus,start+(lostFocus?" loses focus":" no focus loss"));
+                        Check(pauseShown,start+(pauseShown?" pause showing":" no pause"));
+                        Check(cursorFree,start+(cursorFree?" cursor free":" cursor still locked"));
+                    }finally{
+                        minimizeSample550=null;
+                        PlayerWindow550.Restore(window);
+                    }
                     began=Time.realtimeSinceStartupAsDouble;
                     bool stayed=true;
                     while((!Application.isFocused||PlayerWindow550.IsIconic(window))&&Time.realtimeSinceStartupAsDouble-began<5){

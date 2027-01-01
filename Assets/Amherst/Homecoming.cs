@@ -338,10 +338,16 @@ namespace Amherst
             if(!active&&ready&&!active72&&!openingOn&&!testing)Save();
             if(active)SyncCursor550(true);
             else PauseForFocus550();
+#if AMHERST_TESTS && UNITY_STANDALONE_WIN
+            if(!active)RecordLoss550(true);
+#endif
         }
         void OnApplicationPause(bool paused){
             // A suspended player may not get another frame until it returns.
             if(paused)PauseForFocus550();
+#if AMHERST_TESTS && UNITY_STANDALONE_WIN
+            if(paused)RecordLoss550(false);
+#endif
         }
         void PauseForFocus550(){
             if(ready&&!coop16ServerOn&&!active72&&!openingOn&&page==0&&!cleanFrame&&
