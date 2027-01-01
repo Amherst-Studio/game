@@ -17,6 +17,7 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 
 | Task | Assigned Agent | Locked Files | Status |
 | --- | --- | --- | --- |
+| #396 Remove orphaned inspection helpers | Codex | `Assets/Amherst/Arms29Probe.cs`, `Assets/Amherst/Rooms19Probe.cs`, `Assets/Amherst/NeighborhoodHooks.cs`, `Assets/Editor/ShapeRefine.cs`, `Assets/Editor/ShapeRefine.cs.meta` | Review |
 | #394 Stop duplicate spray during wet rolling burnouts | Codex | `Assets/Amherst/Drive10Fx.cs` | Review |
 | #384 | Codex | `Assets/Amherst/ClubRaceCheck.cs`, `Assets/Amherst/Side15.cs`, `Assets/Amherst/StreetRaceRules.cs`, `scripts/DrivingTests.cs`, `scripts/driving-evidence.txt` | In progress |
 | #366 | Codex | `DRIVING.md`, `scripts/VehicleSim.cs`, `scripts/DrivingTests.csproj`, `scripts/BoltwoodContactTests.cs`, `scripts/boltwood_fixture.py`, `scripts/check-rules.py`, `scripts/test-driving-rules.py`, `scripts/driving-evidence.py`, `scripts/test-driving-evidence.py` | In progress |
