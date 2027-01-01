@@ -20,10 +20,10 @@ using Debug=UnityEngine.Debug;
 // largest pops into AMHERST_OUTPUT, and prints one "AMHERST stream" line per measure.
 // stream_summary.csv covers timed samples only. stream_checkpoints.csv and the two full-size reference
 // PNGs are taken on untimed revisits after the drive, never during a measured stretch.
-// ADD -batchmode FOR FRAME TIMES. With the screen locked (or the window hidden) macOS slows window presentation
-// about 20 s after launch: 17 ms frames become 50-80 ms. Windows also throttles a hidden or unfocused window.
-// Under -batchmode there is no window; the probe then renders the camera itself into the same 1920x1080
-// offscreen texture used by -offscreenTour on every platform, not the desktop size. GPU timings read 0 there.
+// Use -streamBaseline in a separate launch to measure the same player without mip streaming.
+// Match presentation mode across runs. Keep a windowed player focused and the screen awake.
+// In batch mode the probe renders offscreen itself, without presentation or GPU timings. Reject
+// runs with Render Graph exceptions, including the Surface Cache startup failure tracked in #347.
 // Memory: Mac uses libproc physical footprint and resident size. Elsewhere the probe prints Unity Profiler
 // reserved, allocated and Mono used, and on Windows the process working set. Those numbers are not the Mac
 // footprint, so Mac footprint limits are not applied off the Mac.
@@ -192,6 +192,8 @@ namespace Amherst {
 
         IEnumerator StreamProbe13(){
             Require(!Valley.Headless,"stream probe needs graphics");
+            // Test-only control. Use a separate player launch so the measured run keeps the preset unchanged.
+            if(Valley.Has("-streamBaseline"))QualitySettings.streamingMipmapsActive=false;
             testing=true;page=0;crash8Scripted=true;mute=true;
             Directory.CreateDirectory(TestFolder);
             if(auditTarget==null){
@@ -204,7 +206,7 @@ namespace Amherst {
             bool sync13=Valley.Has("-streamSync13"),still13=Valley.Has("-streamStill13"),blind13=Valley.Has("-streamNoWatch13");
             QualitySettings.vSyncCount=sync13?1:0;Application.targetFrameRate=sync13||Valley.Has("-streamNoCap13")?-1:60;Time.captureDeltaTime=0;
             var timing13=new FrameTiming[1];
-            if(!Application.isBatchMode)Debug.LogWarning("AMHERST stream: run with -batchmode, or frame times may be throttled by the window");
+            if(!Application.isBatchMode)Debug.LogWarning("AMHERST stream: keep the window focused and the screen awake to avoid throttling");
             clearDay=true;weather=0;rain=0;LightingPreset();Navigate(-1);
             var startMemory=Stream13Memory();
             yield return Stream13Settle(60);
@@ -615,6 +617,18 @@ namespace Amherst {
                     }
                     Require(hi-lo>.03f,"empty stream picture "+site);
                     File.WriteAllBytes(Path.Combine(TestFolder,"stream_"+site+".png"),image.EncodeToPNG());
+                    if(site=="shop_sign"){
+                        // White lettering on the green panel. Count distinct bright strokes across
+                        // the centre of the line, so an empty facade or occluder fails the capture.
+                        int strokes=0;
+                        bool ink=false;
+                        for(int x=430;x<1120;x+=2){
+                            bool bright=image.GetPixel(x,455).grayscale>.15f;
+                            if(bright&&!ink)strokes++;
+                            ink=bright;
+                        }
+                        Require(strokes>=10,"North Pleasant sign illegible, strokes "+strokes);
+                    }
                 }finally{Destroy(image);ReleaseCamera();}
             }
             Valley.RequestHour(13,true);Valley.RequestWeather(0,true);
@@ -630,14 +644,14 @@ namespace Amherst {
                 Record(names[i],nearest.ToString("F2",CultureInfo.InvariantCulture));
             }
 
-            // North Pleasant (Fronts128Probe). Frame the closest published lettered name head on.
-            var shop=new Vector2(-387.2f,1532.3f);
-            Place(shop,0);
-            yield return Stream13Settle(32);
-            var sign=town.Stream13Sign(data.World(shop,3));
-            Require(sign.height>0,"no lettered shop sign near North Pleasant");
-            var centre=sign.at+Vector3.up*(sign.height*.5f);
-            yield return Detail("shop_sign",centre+sign.ahead*Mathf.Max(4,sign.width),centre,44);
+            // Antonio's belongs to the street mesh (PizzaFront), outside the fabric lighting registry.
+            // Keep the same surveyed framing in both runs so a different shop cannot pass by proximity.
+            var shop=new Vector2(-387.21f,1532.7f);
+            var street=new Vector2(-392.6f,1532.65f);
+            Place(street-(shop-street).normalized*5,Mathf.Atan2(street.x-shop.x,shop.y-street.y));
+            yield return Stream13Settle(60);
+            Require(town.Resident(PizzaFront.Cell),"North Pleasant street mesh missing");
+            yield return Detail("shop_sign",data.World(street,3.2f),data.World(shop,3.99f),44);
 
             // Day155Probe's surveyed white stripe, asphalt and shoulder.
             var at=new Vector2(83,-2145);
@@ -687,11 +701,6 @@ namespace Amherst {
     }
 
     public sealed partial class Neighborhood {
-        internal Shops12Mark Stream13Sign(Vector3 at)=>shops12Marks
-            .Where(p=>fabricLive.TryGetValue(p.Key,out var cell)&&cell!=null&&cell.nearShown)
-            .SelectMany(p=>p.Value).Where(m=>m.cls!=Shops12Book.WallPack&&m.height>=.3f&&(m.at-at).sqrMagnitude<40*40)
-            .OrderBy(m=>(m.at-at).sqrMagnitude).ThenBy(m=>m.at.x).ThenBy(m=>m.at.z).ThenBy(m=>m.at.y).FirstOrDefault();
-
         // Nothing still being read or published for the record-built town.
         internal bool Settled13=>fabric==null||fabricPending==0&&fabricDone.IsEmpty;
         internal void Watch(Watch13 w){
