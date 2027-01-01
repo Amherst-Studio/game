@@ -157,6 +157,10 @@ namespace Amherst
         long m10Apron58;
         Vector2 m10BlockedAt58;
         long m10Longest58;
+#if AMHERST_TESTS
+        (int footprints,int contains,long apron) m10HouseWork425;
+        (Vector2 at,long ticks,int footprints,int contains,long apron) m10WorstHouse425;
+#endif
         bool Move10Blocked(Vector2 p,float margin){
             if(Move10Active&&town.FortBelow(p,m10Y,out _))return false;
             if(Wreck31Blocked(p)||BoltwoodFootBlocked(p,margin))return true;
@@ -177,9 +181,17 @@ namespace Amherst
         }
         bool Move10House(Vector2 p,float margin){
             if(BoltwoodAt(p,out _))return false;
+#if AMHERST_TESTS
+            m10HouseWork425=default;
+#endif
             long began=Stopwatch.GetTimestamp();
             bool hit=Move10House1(p,margin);
-            m10THouse+=Stopwatch.GetTimestamp()-began;m10NHouse++;
+            long elapsed=Stopwatch.GetTimestamp()-began;
+#if AMHERST_TESTS
+            if(m10NHouse==0||elapsed>m10WorstHouse425.ticks)
+                m10WorstHouse425=(p,elapsed,m10HouseWork425.footprints,m10HouseWork425.contains,m10HouseWork425.apron);
+#endif
+            m10THouse+=elapsed;m10NHouse++;
             return hit;
         }
         bool Move10House1(Vector2 p,float margin){
@@ -188,11 +200,25 @@ namespace Amherst
                 var list=town.Houses(cell+new Vector2Int(x,y));
                 if(list==null)continue;
                 for(int i=0;i<list.Count;i++){
+#if AMHERST_TESTS
+                    m10HouseWork425.footprints++;
+#endif
                     var f=list[i];
                     // Trunk squares and parked cars share the list with the buildings.
                     if((f.poly==null||f.poly.Length==0)&&(f.half.x<.6f&&f.half.y<.6f||f.half.x<1.4f&&f.half.y>2&&f.half.y<3))continue;
                     if(Mathf.Abs(p.x-f.center.x)>40||Mathf.Abs(p.y-f.center.y)>40)continue;
-                    if(f.Contains(p,margin,true))return !Rooms19Apron(p);
+#if AMHERST_TESTS
+                    m10HouseWork425.contains++;
+#endif
+                    if(!f.Contains(p,margin,true))continue;
+#if AMHERST_TESTS
+                    long door=Stopwatch.GetTimestamp();
+#endif
+                    bool blocked=!Rooms19Apron(p);
+#if AMHERST_TESTS
+                    m10HouseWork425.apron=Stopwatch.GetTimestamp()-door;
+#endif
+                    return blocked;
                 }
             }
             return false;
@@ -412,7 +438,14 @@ namespace Amherst
 #if AMHERST_TESTS
                 Weight134Spike();
 #endif
-                Debug.Log(FormattableString.Invariant($"AMHERST move10 slow step {ms:F2} ms, step {m10CostCount}, state {entered}>{m10State}, gather {Move10Ms(m10TGather):F2} cars {Move10Ms(m10TCars):F2} plan {Move10Ms(m10TPlan):F2} travel {Move10Ms(m10TTravel):F2} collections {did} near {m10Count} | walk surface {Move10Ms(m10TBase):F2}/{m10NBase} blocked {Move10Ms(m10TBlocked):F2}/{m10NBlocked} at {m10BlockedAt58} incl apron {Move10Ms(m10Apron58):F2} house {Move10Ms(m10THouse):F2}/{m10NHouse}"));
+                string line=FormattableString.Invariant($"AMHERST move10 slow step {ms:F2} ms, step {m10CostCount}, state {entered}>{m10State}, gather {Move10Ms(m10TGather):F2} cars {Move10Ms(m10TCars):F2} plan {Move10Ms(m10TPlan):F2} travel {Move10Ms(m10TTravel):F2} collections {did} near {m10Count} | walk surface {Move10Ms(m10TBase):F2}/{m10NBase} blocked {Move10Ms(m10TBlocked):F2}/{m10NBlocked} at {m10BlockedAt58} incl apron {Move10Ms(m10Apron58):F2} house {Move10Ms(m10THouse):F2}/{m10NHouse}");
+#if AMHERST_TESTS
+                if(m10NHouse>0){
+                    var worst=m10WorstHouse425;
+                    line+=FormattableString.Invariant($" worst house {Move10Ms(worst.ticks):F4} ms at {worst.at} footprints {worst.footprints} Contains {worst.contains} apron {Move10Ms(worst.apron):F4} ms");
+                }
+#endif
+                Debug.Log(line);
             }
         }
         float sprintSeconds76;
