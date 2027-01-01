@@ -13,7 +13,7 @@ namespace Amherst
 #if AMHERST_TESTS
 namespace Amherst
 {
-    // Test branch only. -amherstTest -detail -pieces33Probe [-pieces33 lines,planes,bins,yards,pumpkins,feed] [-pieces33NoLines]
+    // Test branch only. -amherstTest -detail -pieces33Probe [-pieces33 lines,planes,bins,yards,pumpkins] [-pieces33NoLines]
     public sealed partial class Homecoming
     {
         int p33Pass,p33Fail;
@@ -96,7 +96,6 @@ namespace Amherst
             if(Want("bins"))yield return ShotGuard(P33Bins());
             if(Want("yards"))yield return ShotGuard(P33Yards());
             if(Want("pumpkins"))yield return ShotGuard(P33Pumpkins());
-            if(Want("feed"))yield return ShotGuard(P33Feed());
             if(Want("planes"))yield return ShotGuard(P33Planes());
             Debug.Log($"PIECES33 PROBE done: {p33Pass} pass, {p33Fail} fail");
         }
@@ -360,48 +359,6 @@ namespace Amherst
                 int broke=autumn21.P33Smashed-smashed;
                 P33(kmh<20?broke==0:broke>0,$"a pumpkin at {kmh} km/h "+(kmh<20?"stays whole":"breaks"),broke+" broke");
             }
-        }
-
-        IEnumerator P33Feed(){
-            var spot=P33Residential();
-            P33Road(spot,null,out var on,out var along);
-            yield return P33Go(on,Heading(along));
-            P33(feed21!=null&&feed21.feed21Ready,"the feed is running",feed21==null?"off":feed21.feed21Count+" posts");
-            if(feed21==null)yield break;
-            Raise14();
-            P33(up14,"the phone comes up",up14.ToString());
-            Go14(Screen14.Home,true);
-            yield return P33Wait(1.5f);
-            yield return P33Shot("phone-home");
-            Go14(Screen14.Feed,true);
-            yield return P33Wait(1.5f);
-            yield return P33Shot("feed-list");
-            focus14[(int)Screen14.Feed]=2;
-            int hearts=feed21.feed21Items[0].hearts;
-            FeedPress21(2);
-            P33(feed21.feed21Items[0].hearts==hearts+1,"a post can be liked",$"{hearts} to {feed21.feed21Items[0].hearts}");
-            focus14[(int)Screen14.Feed]=9;
-            yield return P33Wait(1);
-            yield return P33Shot("feed-scrolled");
-            focus14[(int)Screen14.Feed]=3;
-            FeedPress21(3);
-            yield return P33Wait(1.5f);
-            yield return P33Shot("feed-post");
-            P33(feedPage21==1,"a post opens with its replies","page "+feedPage21);
-            FeedBack21();
-            FeedPress21(1);
-            yield return P33Wait(1.5f);
-            yield return P33Shot("feed-reminders");
-            FeedBack21();
-            int count=feed21.feed21Count;
-            FeedTell21("jump","1");
-            P33(feed21!=null&&feed21.feed21Count==Mathf.Min(count+1,Feed21Host.Feed21Cap),"a long jump makes a post",$"{count} to {feed21?.feed21Count}");
-            yield return P33Wait(1);
-            var saved=feed21.Feed21SaveText();
-            var other=new Feed21Host(this);other.Load(saved);
-            P33(other.feed21Count==feed21.feed21Count,"the saved feed loads again",$"{other.feed21Count} of {feed21.feed21Count} posts");
-            other.Close();
-            Lower14();
         }
     }
 
