@@ -74,7 +74,7 @@ namespace Amherst
         // The only relocations are setup. Leave the car off the approach line
         // and put the pedestrian on the pavement once. Everything after that
         // uses normal held movement input, including the return trip.
-        IEnumerator DoorwayVisit(int i,DoorTrace t)
+        IEnumerator DoorwayVisit(int i,DoorTrace t,bool settleView=false)
         {
             var r=book.rooms[i];
             float angle=r.heading*Mathf.Deg2Rad;
@@ -115,11 +115,20 @@ namespace Amherst
             Debug.Log($"AMHERST doorway walking {r.name} {r.doorType} from ({start.x:F2},{start.y:F2})");
             for(int leg=0;leg<2;leg++){
                 bool inbound=leg==0;
+                float sign=inbound?1:-1;
+                // The lighting tour just released a still camera or finished a side trip.
+                // Face the first walk target before pressing a key. Sample the entire walk.
+                if(settleView){
+                    t.stage="face entrance";
+                    prev=game.Rooms19Player;
+                    game.Rooms19Heading=WorldData.Heading((r.Map(lane,r.Local(prev).y+sign*.85f)-prev)*sign);
+                    yield return new WaitForSeconds(.5f);
+                    prev=game.Rooms19Player;
+                }
                 t.stage=inbound?"enter":"exit";
                 // Keep looking into the shop and back out with S. This also tests
                 // pushing a hinge with one's back and a slider sensing both sides.
                 Key key=inbound?Key.W:Key.S;
-                float sign=inbound?1:-1;
                 float best=sign*r.Local(prev).y;
                 double progress=Time.realtimeSinceStartupAsDouble;
                 timeout=progress+90;

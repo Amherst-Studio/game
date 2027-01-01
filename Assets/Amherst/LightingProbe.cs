@@ -46,6 +46,8 @@ namespace Amherst
             public float[] rgb,tiles;
         }
 
+        // Optionally keep the exact frames behind a brightness or camera-motion flag.
+        readonly string[] lightingFrames=(Environment.GetEnvironmentVariable("AMHERST_LIGHTING_FRAMES")??"").Split(',');
         LightingSample lightingView;
         StreamWriter lightingLog;
         Light[] lightingLamps;
@@ -153,6 +155,8 @@ namespace Amherst
             var image=CaptureView();
             try{
                 LightingMeter(image,s);
+                if(Array.IndexOf(lightingFrames,name)>=0)
+                    File.WriteAllBytes(Path.Combine(TestFolder,$"{name}-{s.frame:D6}.jpg"),image.EncodeToJPG(85));
                 if(save){
                     var path=Path.Combine(TestFolder,name);
                     File.WriteAllBytes(path+".png",image.EncodeToPNG());
@@ -281,7 +285,7 @@ namespace Amherst
             int i=Index(id);
             if(i<0||!Continuous(Room(i))||!game.Rooms19RealWalk)throw new InvalidOperationException("missing passage "+id);
             var t=new DoorTrace();
-            var visit=DoorwayVisit(i,t);
+            var visit=DoorwayVisit(i,t,settleView:true);
             var end=new WaitForEndOfFrame();
             bool approached=false;
             while(visit.MoveNext()){
@@ -303,7 +307,9 @@ namespace Amherst
                     }else if(t.stage=="vestibule"){
                         yield return game.LightingStill("sales",site.World(6.4f,4,1.6f),site.World(11,6,1.4f));
                     }else{
-                        yield return game.LightingStill(id+"-inside",site.World(0,1.9f,1.55f),site.World(0,5,1.35f));
+                        // Look down the aisle beside Antonio's occupied stools.
+                        float x=id=="antonios"?-.7f:0;
+                        yield return game.LightingStill(id+"-inside",site.World(x,1.9f,1.55f),site.World(x,5,1.35f));
                         if(id=="cinemark"){
                             // Look from a real seated audience position in the packed room, not its lobby.
                             var seat=Array.Find(site.room.spots,s=>s.sit&&!s.staff&&site.room.Airy(s.x,s.y,1.4f));
