@@ -28,6 +28,17 @@ namespace Amherst
             return side15RaceOn&&side15Race==id;
         }
         internal void ClubLeave()=>Side15RaceClear(false);
+        internal void ClubResult(Homecoming game,bool finished){
+            int rivals=0;
+            foreach(var rival in side15Rival)
+                if(rival.finished&&(!finished||rival.finishClock<side15RaceClock))rivals++;
+            // Read mission state before the harness leaves a timed-out race.
+            string reason=finished?"finish":side15RaceOn?"timeout":side15PinnedOut?"pinned":
+                game.Side15Walking?"on-foot":game.Side15EngineDead?"engine":
+                (Valley.CarRot*Vector3.up).y<.25f?"overturned":
+                side15Recovery.Pending&&side15Recovery.SecondsLeft(side15RaceClock)<=0?"recovery-expired":"wreck";
+            Debug.Log($"CLUBEND reason={reason} rivalsFinishedAhead={rivals} recovering={side15Recovery.Pending} lastDv={game.Side15LastDv:F2}");
+        }
         Vector2 ClubPoint(float s){
             Side15SamplePath(side15RacePath[side15Race],side15PathCum,Mathf.Clamp(s,0,side15PathTotal),out var p,out _);
             return p;
@@ -59,6 +70,7 @@ namespace Amherst
             if(side15Race==2&&s<521)
                 desired=Mathf.Min(desired,Mathf.Sqrt(23*23+15*Mathf.Max(0,495-s)));
             if(Mathf.Abs(error)>.65f)desired=Mathf.Min(desired,10);
+            desired=game.ClubTrafficLimit(target,forward,right,v,desired);
             gas=v>desired+1?-1:v<desired?1:0;
         }
     }
@@ -152,6 +164,46 @@ namespace Amherst
                 Debug.Log($"CLUBLINE {clubRace.ClubClock:F2}s along={along:F1} v={v:F1} current={current:F2} target={Offset(best):F2} pos={player}");
             }
             return road.point+right*Offset(best);
+        }
+        // Only the Editor driver reads this limit. Keep passing if its chosen
+        // line clears the vehicle in time, otherwise lift or use the brake.
+        int clubBrakingFor;
+        internal float ClubTrafficLimit(Vector2 target,Vector2 forward,Vector2 right,float v,float desired){
+            Collide16Build();
+            Collide16Self(out var me,out _);
+            float shift=Vector2.Dot(target-me,right);
+            int blocker=-1;
+            float gap=0,seconds=0;
+            for(int i=0;i<collide16Count;i++){
+                ref var car=ref collide16List[i];
+                if(car.kind==Collide16IsPlayer||car.deck!=floor)continue;
+                var rel=car.map-me;
+                float ahead=Vector2.Dot(rel,forward);
+                float lead=Vector2.Dot(car.velocity,forward);
+                float closing=v-lead;
+                if(ahead<=0||closing<=0||ahead>100)continue;
+                // Use bumper separation, including the projected shape of a
+                // crossing vehicle. A driver cannot change lanes instantly.
+                float c=Mathf.Abs(Vector2.Dot(car.forward,forward));
+                float s=Mathf.Abs(Vector2.Dot(car.forward,right));
+                float room=ahead-.5f*(shellLength+c*car.length+s*car.width);
+                float t=Mathf.Max(0,room)/closing;
+                if(t>3)continue;
+                float drift=Vector2.Dot(car.velocity,right)*Mathf.Min(t,1.5f);
+                float lateral=Vector2.Dot(rel,right)+drift-Mathf.Clamp(shift,-2*t*t,2*t*t);
+                if(Mathf.Abs(lateral)>.5f*(shellWidth+c*car.width+s*car.length)+.45f)continue;
+                // Allow 6 m/s² for braking and leave two metres to react.
+                // Don't request reverse when we get to walking pace.
+                float limit=Mathf.Max(1,Mathf.Max(0,lead)+Mathf.Sqrt(12*Mathf.Max(0,room-2)));
+                if(limit>=desired)continue;
+                desired=limit;
+                blocker=i;gap=room;seconds=t;
+            }
+            int key=blocker<0||v<=desired+1?0:collide16List[blocker].key;
+            if(key!=0&&clubBrakingFor!=key)
+                Debug.Log($"CLUBBRAKE {clubRace.ClubClock:F2}s key={key} kind={collide16List[blocker].kind} gap={gap:F2} ttc={seconds:F2} speed={v:F2} limit={desired:F2}");
+            clubBrakingFor=key;
+            return desired;
         }
         public void ClubRoadChecks(){
             if(!Application.isBatchMode||ClubHatchSession!=this)return;
@@ -338,6 +390,7 @@ namespace Amherst
             int hits=Side15Impacts;
             int lastHit=hits;
             clubMeters=clubPaved=clubTop=clubBraking=0;
+            clubBrakingFor=0;
             clubRace=host;
             float begin=Time.fixedTime;
             int lastGate=0;
@@ -357,6 +410,7 @@ namespace Amherst
             bool finish=!host.ClubRacing&&host.ClubGate>=gates&&host.ClubClock>0;
             float elapsed=Time.fixedTime-begin;
             float mph=clubMeters*2.236936f/Mathf.Max(.01f,host.ClubClock);
+            host.ClubResult(this,finish);
             FleetRaceRead(host,gates,finish,mph,Side15Impacts-hits);
             Debug.Log($"CLUBRACE {(finish?"FINISH":"DNF")} {host.ClubName(id)} place {host.ClubPlace} gates {host.ClubGate}/{gates} {clubMeters:F1}m {host.ClubClock:F2}s ({elapsed:F2}s incl countdown) mean {mph:F2} mph peak {clubTop*2.236936f:F1} paved {100*clubPaved/Mathf.Max(1,clubMeters):F1}% braking {clubBraking:F1}s impacts {Side15Impacts-hits} end {player} {crash8Last?.name}");
             clubFinished=finish;
