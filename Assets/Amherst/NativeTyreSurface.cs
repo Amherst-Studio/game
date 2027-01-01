@@ -8,7 +8,7 @@ namespace Amherst
     {
         internal static float Apply(WheelCollider wheel, Drive10Surface surface, float wetness,
             float tyreGrip, float forwardScale, float lateralScale, VehicleTable row, int axle,
-            float driveUse, float lockup, out float lateralPeak)
+            float driveUse, float lockup, float lockedGrip, out float lateralPeak)
         {
             float grip, peak;
             switch (surface)
@@ -32,13 +32,13 @@ namespace Amherst
                     tail = row.Layout == AxleDrive.RWD ? .84f : .89f;
                 else
                 {
-                    // A driven or locked tire reaches its lateral limit earlier.
                     float front = row.GripY[0];
                     force = Mathf.Lerp(force, front * row.RearDriveGrip, driveUse);
-                    float locked = row.Rally ? .78f : row.Layout == AxleDrive.RWD ? .55f : .62f;
-                    force = Mathf.Lerp(force, front * locked, lockup);
-                    // Move the peak with the force to preserve the small-slip slope.
+                    // Keep the rolling tire's initial slope under power.
                     lateralPeak *= Mathf.Min(1f, force / front);
+                    // A locked tire scrubs sideways even at small slip angles.
+                    force = Mathf.Lerp(force, front * lockedGrip, lockup);
+                    lateralPeak = Mathf.Lerp(lateralPeak, .20f, lockup);
                     tail = force * .97f;
                 }
             }

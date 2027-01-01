@@ -34,7 +34,9 @@ namespace Amherst
             for(int i=0;i<4;i++)row.Sockets[i]=new Vec((i%2==0?1:-1)*axle.y,axle.x,i<2?axle.z:axle.w);
             // The weight sits between the axles in the same proportion as in the kind.
             float share=Mathf.InverseLerp(kind.Sockets[2].Z,kind.Sockets[0].Z,kind.Com.Z);
-            row.Com=new Vec(0,kind.Com.Y,Mathf.Lerp(axle.w,axle.z,share));
+            // At 2 g, leave about a quarter of the half-track for spring travel and body lean.
+            float height=Mathf.Min(kind.Com.Y,kind.StrutHeight+.37f*axle.y);
+            row.Com=new Vec(0,height,Mathf.Lerp(axle.w,axle.z,share));
             return tune18Street[shape]=row;
         }
         // The driver's place in each street body, from the model's own data: hips, middle and radius of the
@@ -72,17 +74,21 @@ namespace Amherst
             var row=tune18=Upgrades20Row(key==-1?VehicleTables.Coupe:key==-2?VehicleTables.Roadster:Tune18Row(key));
             chassis.mass=row.Mass;chassis.linearDamping=row.Damping;
             Tune18Weigh();
+            // A lift moves the wheel mounts down. Keep the force point the same distance below the mass.
+            float lift=Upgrades20Lift;
             for(int i=0;i<4;i++){
                 int a=i>>1;var w=tires[i];
-                w.transform.localPosition=Tune18Hub(key,i)+Vector3.up*(Tune18Hang(a)-Upgrades20Lift);
+                w.transform.localPosition=Tune18Hub(key,i)+Vector3.up*(Tune18Hang(a)-lift);
                 w.radius=row.Radius[a];w.mass=row.WheelMass[a];
-                w.suspensionDistance=row.Travel[a];w.forceAppPointDistance=row.StrutHeight;
+                w.suspensionDistance=row.Travel[a];w.forceAppPointDistance=row.StrutHeight+Mathf.Max(0,lift);
                 w.suspensionSpring=new JointSpring{spring=row.Spring[a],damper=row.Damper[a],targetPosition=row.Rest[a]};
             }
-            tune18Gears=key==-1?Upgrades20Box(coupeGears):key==-2?Upgrades20Box(gtGears):new GearSet{idle=row.Idle,redline=row.Redline,cruiseUp=row.CruiseUp,cut=row.ShiftCut,
-                peak=row.Peak,peakAt=row.PeakAt,fall=row.Fall,launch=row.Launch,top=row.Gears,reverse=row.ReverseTop};
+            tune18Gears=key==-1?Upgrades20Box(coupeGears):key==-2?Upgrades20Box(gtGears):StreetGears491(row);
             Drive10Rest();
         }
+        static GearSet StreetGears491(VehicleTable row)=>new GearSet{
+            idle=row.Idle,redline=row.Redline,cruiseUp=row.CruiseUp,cut=row.ShiftCut,
+            peak=row.Peak,peakAt=row.PeakAt,fall=row.Fall,launch=row.Launch,top=row.Gears,reverse=row.ReverseTop};
         // Middle of a wheel in the model, and how far below its mount it hangs with the car at rest: the
         // mount goes that much higher, so that every car stands on its wheels as it was drawn.
         Vector3 Tune18Hub(int key,int i)=>key>=0?Tune18V(Tune18Row(key).Sockets[i]):touring?sockets[i]:Original(i);

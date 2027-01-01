@@ -56,6 +56,10 @@ namespace Amherst
                     HandlingProfile==VehicleHandling.Profile.Street?.8f:1f;
                 driveUse=use*use*share*Mathf.Lerp(1,.4f,drive10Wetness);
             }
+            // A locked tire on the lighter rear axle needs less side bite to break away.
+            float lockedGrip=row.Layout==AxleDrive.FWD?.43f:row.Layout==AxleDrive.AWD?.47f:.49f;
+            if(HandlingProfile==VehicleHandling.Profile.Simulation)lockedGrip+=.11f;
+            else if(HandlingProfile==VehicleHandling.Profile.Street)lockedGrip+=.06f;
             for(int i=0;i<4;i++){
                 var wheel=tires[i];
                 int axle=i>>1;
@@ -81,7 +85,7 @@ namespace Amherst
                 float longitudinal=overlap?.9f:.9f+settings.grip*.0075f;
                 float side=overlap&&touching?Mathf.Lerp(lateral,.3f,Mathf.InverseLerp(.24f,.76f,-hit.forwardSlip)):lateral;
                 float grip=NativeTyreSurface.Apply(wheel,surface,drive10Wetness,tyreGrip,
-                    longitudinal,side,row,axle,driveUse,lockup,out float sidePeak);
+                    longitudinal,side,row,axle,driveUse,lockup,lockedGrip,out float sidePeak);
                 var forward=wheel.forwardFriction;
                 if(touching){
                     w.point=hit.point;w.normal=hit.normal;

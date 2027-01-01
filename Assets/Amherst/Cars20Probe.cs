@@ -238,8 +238,8 @@ namespace Amherst
                     if(Course18Rest(ref n)){Burnout20Smoke(.1f);Drive10Late(.1f);yield return null;}
                 }
                 float moved=Vector3.Distance(from,chassis.position);
-                Cars20Line(back>-.5f&&moved<12&&(who=="hatchback"||buzz>.3f),who+" both pedals at a standstill",$"moved {F1(moved)} m, never back faster than {F2(-back)} m/s, spin {F2(buzz)}, {burnout20Puffs-puffs} puffs");
-                Cars20Line(paired>100&&(who=="hatchback"?spinning<.25f:spinning>1&&burnout20Puffs>puffs),
+                Cars20Line(back>-.5f&&moved<12&&buzz>.3f,who+" both pedals at a standstill",$"moved {F1(moved)} m, never back faster than {F2(-back)} m/s, spin {F2(buzz)}, {burnout20Puffs-puffs} puffs");
+                Cars20Line(paired>100&&spinning>1&&burnout20Puffs>puffs,
                     who+" driven tire under brake hold",$"peak drive {drive:F0} Nm vs grip {capacity:F0} Nm, spin {F2(spinning)} s, paired {paired} steps, asleep {asleep}");
                 if(who!="hatchback"){
                     Cars20Look(new Vector3(-6,2.2f,-4),new Vector3(0,.6f,-1));
@@ -250,9 +250,9 @@ namespace Amherst
                     for(int i=0;i<60;i++){burnout20Go=burnout20Stop=1;Cars20Drive(0,0);Burnout20Smoke(.02f);yield return null;}
                     yield return Cars20Shot("burnout-"+who+"-behind");
                     ReleaseCamera();
-                    for(float t=0;t<2;t+=Step){burnout20Go=1;burnout20Stop=0;Cars20Drive(1,0);if(Course18Rest(ref n))yield return null;}
-                    Cars20Line(Cars20Along>5,who+" brake let go: it launches",$"{F1(Cars20Along*3.6f)} km/h after 2 s");
                 }
+                for(float t=0;t<2;t+=Step){burnout20Go=1;burnout20Stop=0;Cars20Drive(1,0);if(Course18Rest(ref n))yield return null;}
+                Cars20Line(Cars20Along>5,who+" brake let go: it launches",$"{F1(Cars20Along*3.6f)} km/h after 2 s");
                 burnout20Go=burnout20Stop=0;
                 yield return Drive10Start(25);
                 for(float t=0;t<4;t+=Step){burnout20Go=burnout20Stop=1;Cars20Drive(0,0);if(Course18Rest(ref n))yield return null;}
