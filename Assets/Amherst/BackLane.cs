@@ -160,18 +160,7 @@ namespace Amherst {
                     float x=-459.6f+(v-.5f)*.68f;
                     Line(new Vector2(x,1535.92f),new Vector2(x+.16f,1536.1f+v*2),.018f,0x534b41,.009f,true);
                 }
-                for(int k=0;k<24;k++){
-                    Vector2 Rim(int j,float r){
-                        float a=j*Mathf.PI/12;
-                        return new Vector2(-457.8f+Mathf.Cos(a)*r,1548+Mathf.Sin(a)*r);
-                    }
-                    Quad(data.World(Rim(k,.32f),.013f),data.World(Rim(k+1,.32f),.013f),
-                        data.World(Rim(k+1,.35f),.013f),data.World(Rim(k,.35f),.013f),dark);
-                }
-                for(int i=-7;i<=7;i++){
-                    float dx=i*.041f,r=Mathf.Sqrt(.32f*.32f-dx*dx);
-                    Line(new Vector2(-457.8f+dx,1548-r),new Vector2(-457.8f+dx,1548+r),.042f,i%2==0?iron:0x514c45,.012f);
-                }
+                InspectionCover(BackLane.westLid.x,BackLane.westLid.y);
                 // Edges on the small parking court north of the shops.
                 for(int k=0;k<3;k++){
                     float s=1484.24f+k*2.92f;
@@ -195,12 +184,50 @@ namespace Amherst {
             void ServiceDoor(float x,float s){
                 float y=data.Height(new Vector2(x,s));
                 Box(x,s,y-.1f,1.23f,.59f,2.37f,iron);
-                Box(x,s-.31f,y,1.05f,.04f,2.16f,0x475753);
+                Box(x,s-.30f,y,1.095f,.026f,2.185f,dark);
+                Box(x,s-.315f,y,1.05f,.03f,2.16f,0x475753);
+                // Folded kick plate, exposed hinge barrels and a return pull.
                 Box(x,s-.34f,y+.05f,.96f,.03f,.28f,steel);
-                Box(x+.39f,s-.37f,y+.85f,.055f,.07f,.29f,steel);
+                for(int i=0;i<3;i++)
+                    Box(x-.528f,s-.323f,y+.19f+i*.82f,.034f,.053f,.123f,steel);
+                Box(x+.39f,s-.34f,y+.825f,.10f,.023f,.34f,iron);
+                for(int i=0;i<2;i++)
+                    Box(x+.39f,s-.366f,y+.86f+i*.235f,.038f,.049f,.035f,steel);
+                Box(x+.39f,s-.39f,y+.85f,.038f,.03f,.29f,0xb4b5aa);
+                // Kitchen exhaust louvres angle out at the bottom. The north
+                // face of the door points along positive Unity Z.
+                Box(x,s-.339f,y+1.375f,.59f,.022f,.32f,dark);
+                for(int i=0;i<5;i++){
+                    var a=new Vector3(x-.27f,y+1.398f+i*.055f,-s+.382f);
+                    var b=a+Vector3.right*.54f;
+                    var lip=new Vector3(0,.04f,-.032f);
+                    Quad(a,b,b+lip,a+lip,0x687771);
+                }
                 Box(x,s-.37f,y+2.29f,1.53f,.63f,.075f,0x373e3b);
-                Box(x,s-.39f,y+2.22f,.42f,.11f,.06f,chalk);
+                Box(x,s-.671f,y+2.25f,1.51f,.025f,.045f,0x606862);
+                Box(x,s-.39f,y+2.215f,.45f,.13f,.08f,iron);
+                Box(x,s-.407f,y+2.206f,.39f,.114f,.045f,0xe1d4ae);
                 Box(x,s-.32f,y-.075f,1.26f,.29f,.12f,steel);
+            }
+            // The south-facing meter socket sits against the existing case.
+            // Its rounded bezel and register stay inside the former dial box.
+            void MeterDial(float x,float s,float y){
+                Vector3 Rim(int i,float r,float offset){
+                    float a=((i&7)+.5f)*Mathf.PI*.25f;
+                    return new Vector3(x+Mathf.Cos(a)*r,y+Mathf.Sin(a)*r,-s-offset);
+                }
+                Vector3 Face(int i)=>Rim(i,.065f,.249f);
+                for(int i=0;i<8;i++){
+                    var a=Rim(i,.08f,.24f);var b=Rim(i+1,.08f,.24f);
+                    Quad(a,b,Rim(i+1,.08f,.212f),Rim(i,.08f,.212f),iron);
+                    Quad(Face(i),Face(i+1),b,a,steel);
+                }
+                for(int i=7;i>=3;i-=2)
+                    Quad(Face(0),Face(i),Face(i-1),Face(i-2),0xd2d0b8);
+                var left=new Vector3(x-.039f,y+.006f,-s-.254f);
+                var right=left+Vector3.right*.078f;
+                var top=Vector3.up*.022f;
+                Quad(left,left+top,right+top,right,dark);
             }
             internal void Item(LaneItem item){
                 float x=item.p.x,s=item.p.y,y=data.Height(item.p),w=item.width,d=item.depth,h=item.height;
@@ -230,9 +257,14 @@ namespace Amherst {
                     case "meter":
                         Piece(0,0,-.08f,w,.12f,h,steel);
                         for(int k=-1;k<=1;k++){
-                            Piece(k*.38f,.09f,.8f,.31f,.25f,.68f,0x606866);
-                            Piece(k*.38f,.23f,1.24f,.19f,.05f,.15f,chalk);
-                            Piece(k*.38f,.1f,1.46f,.057f,.055f,.88f,iron);
+                            float offset=k*.38f;
+                            Piece(offset,.09f,.8f,.31f,.25f,.68f,0x606866);
+                            Piece(offset,.217f,.835f,.26f,.015f,.236f,0x4e5553);
+                            Piece(offset+.096f,.23f,.935f,.035f,.021f,.06f,steel);
+                            MeterDial(x+offset,s,y+1.24f);
+                            Piece(offset,.1f,1.46f,.057f,.055f,.88f,iron);
+                            Piece(offset,.1f,1.479f,.08f,.078f,.062f,steel);
+                            Piece(offset,.087f,2.067f,.105f,.10f,.042f,steel);
                         }
                         break;
                 }
@@ -246,13 +278,16 @@ namespace Amherst {
         }
         void AttachBackLane(Block block){
             var key=block.tile.cell;
-            if(!BackLane.Tile(WorldData.Origin(key))||Valley.Headless)return;
+            if(Valley.Headless)return;
+            bool central=BackLane.Tile(WorldData.Origin(key));
+            if(!outerMarks.TryGetValue(key,out var marks)&&!central)return;
             var mesh=new LaneMesh(Data);
-            if(key.y==10){
+            if(marks!=null)foreach(var mark in marks)mesh.Weather(mark,block.tile);
+            if(central&&key.y==10){
                 if(key.x==-4)mesh.Yard();
                 if(key.x==-3)mesh.Court();
             }
-            mesh.ServiceMarks(key);
+            if(central)mesh.ServiceMarks(key);
             foreach(var item in laneItems)if(WorldData.Cell(item.p)==key)mesh.Item(item);
             if(mesh.Empty)return;
             block.laneMesh=mesh.Build();
