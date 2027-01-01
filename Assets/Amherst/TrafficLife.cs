@@ -1128,11 +1128,19 @@ namespace Amherst
             WatchRoad440(dt);
             for(int i=0;i<traffic.Count;i++){
                 var car=traffic[i];
+#if AMHERST_TESTS
+                var trace=stadium440?.car==car?stadium440:null;
+                trace?.Record(0);
+#endif
                 DriveCar(car,i,dt);
 #if AMHERST_TESTS
+                trace?.Record(1);
                 long start79=System.Diagnostics.Stopwatch.GetTimestamp();
 #endif
                 if(car.recover79==0)Facing18(car,dt);
+#if AMHERST_TESTS
+                trace?.Record(2);
+#endif
                 Crossed440(car);
 #if AMHERST_TESTS
                 trafficTicks79+=System.Diagnostics.Stopwatch.GetTimestamp()-start79;

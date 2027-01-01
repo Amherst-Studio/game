@@ -93,6 +93,61 @@ namespace Amherst
             return true;
         }
 
+        StadiumTrace440 stadium440;
+        sealed class StadiumTrace440 {
+            internal Neighbor car;
+            internal Streets.Approach bar,selected;
+            internal bool skipExit,ordinary,rolled;
+            internal int tick,cross=-1;
+            struct Sample {
+                internal long line,waiting;
+                internal bool held;
+                internal float meters,gap,speed;
+                internal string Text()=>$"{line}/{(held?1:0)}/{waiting}/{meters:F3}/{gap:F3}/{speed:F2}";
+            }
+            readonly Sample[] samples=new Sample[220*3];
+            float start;
+            internal void Record(int phase){
+                if(phase==0)start=car.traveled;
+                ref var s=ref samples[tick*3+phase];
+                s.line=selected?.source??0;s.waiting=car.driver.waiting?.source??0;
+                s.held=car.driver.held440;s.meters=car.traveled-start;s.speed=car.speed;
+                s.gap=bar.Gap440(car.lane,car.Facing,Nose440(car),BodyWidth(car)*.5f);
+                rolled|=car.driver.rolled440;
+                if(phase==2&&cross<0&&s.gap<0)cross=tick;
+            }
+            internal void Report(in Counts440 counts){
+                string mode=skipExit?"exit-off":ordinary?"ordinary":"exit-on";
+                int first=Mathf.Clamp(cross-5,0,Mathf.Max(0,tick-9));
+                for(int i=first;i<=tick&&i<first+10;i++){
+                    int k=i*3;
+                    Debug.Log($"RULES440 TRACE {mode} road=635 sample=1 tick={i} before={samples[k].Text()} drive={samples[k+1].Text()} facing={samples[k+2].Text()}");
+                }
+                string cause="no crossing";
+                if(cross>=0){
+                    int k=cross*3;
+                    cause=counts.stoppedSign!=0?"none (stopped before crossing)":
+                        samples[k].line!=bar.source||samples[k].waiting!=bar.source?"lost stop line":
+                        samples[k+1].gap>=0?"steering correction":"braking";
+                }
+                Debug.Log($"RULES440 TRACE {mode} sign={bar.source} line/held440/waiting/meters/gap/speed cross={cross} rolled={rolled} late={counts.late} past={counts.worst:F3} cause={cause}");
+            }
+        }
+
+        bool Stadium440(bool skipExit,bool ordinary){
+            var b=Stripe440(635,0,-1);
+            if(b==null||b.kind!=1||b.source!=61795651)return false;
+            ProbeMove(b.point+Right22(b.forward)*45,Heading(b.forward));Pose(1);SolidShell();
+            Counts440 counts=default;
+            stadium440=new StadiumTrace440{bar=b,skipExit=skipExit,ordinary=ordinary};
+            try{
+                Measure440(ref counts,b,0,-1,93,1,1);
+                stadium440.Report(counts);
+                return skipExit?stadium440.rolled&&stadium440.cross>=0:
+                    counts.bad==0&&counts.stoppedSign==1&&counts.late==0;
+            }finally{stadium440=null;}
+        }
+
         void Measure440(ref Counts440 counts,Streets.Approach bar,int to,int step,int exit,int way,int sample){
             ProbeQuiet();
             var c=Approach440(bar,to,step,exit,way,sample==2?4:12,7);
@@ -108,11 +163,21 @@ namespace Amherst
             if(sample==3){c.type=Cars18.BoxTruck;c.duty22=Duty22.Bus;}
             if(sample==4)c.manners22.job=Job22.Tractor;
             if(sample==5)c.type=Cars18.Police;
+            if(stadium440!=null){
+                // These IDs pick a roll and a normal stop regardless of earlier samples.
+                c.uid=stadium440.ordinary?1:3;
+                if(c.turnKind!=2||Break440(c,bar)==stadium440.ordinary||
+                   !stadium440.ordinary&&!Roll440(c,bar)||ExitBlocker99(c,52)!=OwnUid16){
+                    counts.bad++;return;
+                }
+                stadium440.car=c;
+            }
             bool chosen=Break440(c,bar),run=false;
             bool stopped=false,crossed=false,wrong=false,standing=false,hit=false;
             float past=0,inside=0;
             const float dt=.05f;
             for(int tick=0;tick<220;tick++){
+                if(stadium440!=null){stadium440.tick=tick;stadium440.selected=null;}
                 trafficClock+=dt;town.TickRoads(dt);
                 StepCars440(dt);
                 float gap=bar.Gap440(c.lane,c.Facing,Nose440(c),BodyWidth(c)*.5f);
@@ -434,8 +499,12 @@ namespace Amherst
                 }
                 walking=false;
                 hits=Hits440();pair=Pair440();
+                force440=null;
+                bool replay=Stadium440(true,false),roll=Stadium440(false,false),ordinary=Stadium440(false,true);
+                Debug.Log($"AMHERST rules440 stadium replay={replay} roll={roll} ordinary={ordinary}");
+                ProbeQuiet();
                 int total=counts.red+counts.sign;
-                passed440=Verdict440(counts,hits&&pair&&queue&&order&&gap&&four&&left&&near&&far&&Free440()&&Time.realtimeSinceStartupAsDouble<deadline);
+                passed440=Verdict440(counts,replay&&roll&&ordinary&&hits&&pair&&queue&&order&&gap&&four&&left&&near&&far&&Free440()&&Time.realtimeSinceStartupAsDouble<deadline);
                 Debug.Log($"AMHERST rules440 {(passed440?"PASS":"FAIL")} red={counts.red} stoppedRed={counts.stoppedRed} signs={counts.sign} stoppedSigns={counts.stoppedSign} rights={counts.rights} breakers={counts.breakers} expected=1..{MaxBreakers440} wrongRed={counts.wrongRed} late={counts.late} worstMeters={counts.worst:F2} box={counts.box} crashes={counts.crashes} correct={total-counts.bad}/{total} queue={queue} order={order} redGap={gap} hits={hits} pair={pair} released={Free440()}");
             }finally{
                 boost440=false;force440=null;crash8Scripted=false;Rage27Reset();

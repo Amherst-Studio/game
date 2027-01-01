@@ -118,6 +118,7 @@ namespace Amherst
             var d=c.driver;var b=d.waiting;
             if(b==null||c.crash8!=0||c.ride14||Rage27Driving(c)||
                b.Gap440(c.lane,c.Facing,Nose440(c),BodyWidth(c)*.5f)>=0)return;
+            if(d.held440&&b.kind==1)return;
             if(d.run440||d.rolled440){
                 c.violation440=b;c.until440=Valley.Time+1.8f;
                 CutOff440(c,0,c.lane,c.Facing*c.speed,b);

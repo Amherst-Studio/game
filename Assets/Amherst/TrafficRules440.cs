@@ -97,6 +97,9 @@ namespace Amherst
         float Signal440(Neighbor c,int slot,float dt){
             float half=Nose440(c),width=BodyWidth(c)*.5f;
             var bar=data.controls.Ahead440(c.lane,c.Facing,half,width,c.road.id,pathPoint,slot*PathSteps,PathSteps,c.driver.waiting);
+#if AMHERST_TESTS
+            if(stadium440?.car==c)stadium440.selected=bar;
+#endif
             return Signal440(c,bar,dt,half,width);
         }
         float Signal440(Neighbor c,Streets.Approach bar,float dt,float half,float width){
@@ -108,7 +111,12 @@ namespace Amherst
                 risk=d.waiting==bar?d.run440||d.rolls71:
                     c.planned&&!c.curving&&c.planNode>=0&&c.exit!=null&&c.road.id==bar.road&&
                     (c.nodePoint-bar.point).sqrMagnitude<22*22&&Vector2.Dot(c.nodePoint-bar.point,bar.forward)>0&&
+#if AMHERST_TESTS
+                    (stadium440?.car==c&&stadium440.skipExit||
+                        ExitBlocker99(c,52)==0);
+#else
                     ExitBlocker99(c,52)==0;
+#endif
             d.rolls71=risk&&bar.kind==1&&Roll440(c,bar);
             if(risk&&bar.kind==3&&bar.Aspect(town.RoadTime)==0)
                 risk=c.speed>1&&bar.RedAge440(town.RoadTime)<1.65f&&RedClear440(c);
@@ -142,7 +150,7 @@ namespace Amherst
         static float ClampStep440(Neighbor c,float meters){
             // Even a late spawn or long tick must leave the bumper on this side.
             // Leave room for axle correction on a bend.
-            if(c.driver.held440)c.limit440=Mathf.Min(c.limit440,c.driver.gap440*.55f);
+            if(c.driver.held440)c.limit440=Mathf.Min(c.limit440,Mathf.Max(0,c.driver.gap440*.55f));
             if(meters<=c.limit440)return meters;
             c.braking=true;c.speed=0;
             return c.limit440;

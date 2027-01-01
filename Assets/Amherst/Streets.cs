@@ -309,7 +309,8 @@ namespace Amherst
                     var delta=b.point-p;
                     if(delta.sqrMagnitude>55*55)continue;
                     float along=Vector2.Dot(delta,b.forward);
-                    if(along<=0||b.Gap440(p,f,half,width)<0)continue;
+                    // Keep a held sign while only the bumper is over the stripe.
+                    if(along<=0||b.Gap440(p,f,half,width)<0&&!(path!=null&&b==previous&&b.kind==1))continue;
                     var side=new Vector2(-b.forward.y,b.forward.x);
                     float span=b.width+width;
                     float dot=Vector2.Dot(f,b.forward);
