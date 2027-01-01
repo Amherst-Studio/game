@@ -1977,7 +1977,7 @@ namespace Amherst
             if(road==null)return false;
             var c=trafficLive?FreeCar():null;
             if(c==null)c=new Neighbor();
-            c.Fresh();c.uid=++carSerial;
+            c.Fresh();c.uid=NextCar440();
             int step=to>0&&Vector2.Dot(road.points[to]-road.points[to-1],along)>0?1:-1;
             c.road=road;c.step=step;c.to=to;
             c.position=at-new Vector2(-along.y,along.x)*1.6f;
