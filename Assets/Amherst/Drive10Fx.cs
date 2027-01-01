@@ -1,4 +1,6 @@
+#if AMHERST_TESTS
 using System.Diagnostics;
+#endif
 using UnityEngine;
 
 namespace Amherst
@@ -10,7 +12,9 @@ namespace Amherst
         readonly float[] drive10Owed=new float[12+4*Net16.Net16Session.MaxPeers];
         int decals491,puffs491;
         int drive10Seed;
+#if AMHERST_TESTS
         long drive10LateTicks,drive10LateWorst;int drive10LateCount;
+#endif
 
         // Slip speed already includes tread spin and sideways motion in m/s.
         // Heat builds over about half a second. No current scrub means no new rubber.
@@ -61,7 +65,9 @@ namespace Amherst
         }
         void Drive10Late(float dt){
             if(Valley.Headless||tires[0]==null)return;
+#if AMHERST_TESTS
             long began=Stopwatch.GetTimestamp();
+#endif
             bool live=motoring&&!walking;
             // The sound and the other systems read the real slip.
             if(live)for(int i=0;i<4;i++){
@@ -74,8 +80,10 @@ namespace Amherst
             if(OnSpray18&&live&&dt>0)Drive10Sources(dt);
             if(coop16On&&dt>0)foreach(var g in coop16Guests)GuestRubber491(g,dt);
             if(OnSpray18)TyreFrameSpray18(dt);
+#if AMHERST_TESTS
             long spent=Stopwatch.GetTimestamp()-began;
             drive10LateTicks+=spent;drive10LateCount++;if(drive10LateCount>30&&spent>drive10LateWorst)drive10LateWorst=spent;
+#endif
         }
         void SlideSmoke491(int slot,float dt,Vector3 at,Vector3 velocity,Vector3 outward,float rubber,float wet){
             float heat=rubber*(1-wet);

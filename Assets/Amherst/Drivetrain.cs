@@ -21,7 +21,9 @@ namespace Amherst {
         int gear=1,shifts;
         float rpm=780,shiftAge=9,shiftCut,demand;
         bool feelReady;
+#if AMHERST_TESTS
         long feelTicks;int feelFrames;
+#endif
 
         static float Curve(GearSet set,float revs){
             float x=revs/set.redline-set.peakAt;
@@ -102,16 +104,22 @@ namespace Amherst {
         }
         partial void CarFeelStep(float step){
             if(!feelReady)return;
+#if AMHERST_TESTS
             long began=System.Diagnostics.Stopwatch.GetTimestamp();
+#endif
             float u=Vector3.Dot(chassis.linearVelocity,chassis.rotation*Vector3.forward);
             GearboxStep(step,u,throttle,braking);
             PublishEngine(throttle,braking&&burnout20Mode==0);
             SwayStep(step,u,chassis.angularVelocity.y);
+#if AMHERST_TESTS
             feelTicks+=System.Diagnostics.Stopwatch.GetTimestamp()-began;
+#endif
         }
         partial void CarFeelTick(float dt){
             if(!feelReady)return;
+#if AMHERST_TESTS
             long began=System.Diagnostics.Stopwatch.GetTimestamp();
+#endif
             Upgrades20Tick(dt);
             Untilt();
             if(!motoring){
@@ -126,18 +134,24 @@ namespace Amherst {
                     SwayStep(s,u,cruise?Mathf.Clamp(turning,-1.5f,1.5f):0);
                 }
             }else swayHeading=heading;
+#if AMHERST_TESTS
             feelFrames++;
             feelTicks+=System.Diagnostics.Stopwatch.GetTimestamp()-began;
+#endif
         }
         partial void CarFeelLate(float dt){
             if(!feelReady)return;
+#if AMHERST_TESTS
             long began=System.Diagnostics.Stopwatch.GetTimestamp();
+#endif
             Tilt();
             Doors18Late();
             SeatLate();
             Burnout20Smoke(dt);
             Drive10Late(dt);
+#if AMHERST_TESTS
             feelTicks+=System.Diagnostics.Stopwatch.GetTimestamp()-began;
+#endif
         }
         partial void CarFeelReset(){
             if(!feelReady)return;

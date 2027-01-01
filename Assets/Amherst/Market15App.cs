@@ -481,7 +481,7 @@ namespace Amherst
             var m=Market15Host.Live;
             if(m==null)return;
             if(m.market15Banner!=null&&(m.market15BannerWait<.05f||QueueBanners36)){
-                if(QueueBanners36)banners36.Enqueue((null,m.market15Banner,null,0));
+                if(QueueBanners36)banners36.Enqueue((null,m.market15Banner));
                 else{
                     market15BannerShown=m.market15Banner;
                     market15BannerLeft=0;
