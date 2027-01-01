@@ -24,14 +24,15 @@ namespace Amherst
         // preserve the analog demand for a slow approach to a handle or a narrow aisle.
         float ThresholdSpeed(bool run){
             if(!Move10On)return FootSpeed(run);
-            float speed=Pad16.Jog?M10JogSpeed:!run?M10WalkSpeed:
-                m10RunHeld>Move33.RunDelay?M10SprintSpeed*Skills16.SprintBoost:M10JogSpeed;
+            float radius=0;
             if(Pad16.On&&Pad16.Host.Switch30Stick.sqrMagnitude>=.02f*.02f
                 &&!I1Held(Cmd.Forward)&&!I1Held(Cmd.Up)&&!I1Held(Cmd.ReverseDrop)&&!I1Held(Cmd.Down)
                 &&!I1Held(Cmd.Left)&&!I1Held(Cmd.Previous)&&!I1Held(Cmd.Right)&&!I1Held(Cmd.Next)){
-                float radius=Mathf.Clamp01(Actions.Vector(Pad16.Host.pad16Southpaw?Cmd.Look:Cmd.Move).magnitude);
-                if(radius>0)speed=Move33.Demand(speed,radius);
+                radius=Mathf.Clamp01(Actions.Vector(Pad16.Host.pad16Southpaw?Cmd.Look:Cmd.Move).magnitude);
             }
+            // Match the walk outside even when a doorway consumes the step before Move10Walk.
+            float speed=run?M10SprintSpeed*Skills16.SprintBoost:Pad16.Jog||radius>0?M10JogSpeed:M10WalkSpeed;
+            if(radius>0)speed*=radius;
             return guns27Aiming?Mathf.Min(speed,M10WalkSpeed):speed;
         }
 

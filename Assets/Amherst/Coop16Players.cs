@@ -112,8 +112,12 @@ namespace Amherst
                 Shown=when[newer];p=at[newer];yaw=turn[newer];return true;
             }
         }
+        // Marks a vault whose ledge travels along in the unused car channels.
+        const int Vault144Aim=144;
         sealed class Coop16Guest {
-            internal readonly Weight134Peer Weight134Track=new();
+            internal Vector3 Vault144Edge,Vault144Forward;
+            internal float Vault144Ground;
+            internal readonly Move277Peer Move277Track=new();
             internal Coop29Rate server130Build,server130Sound,server130Mission;
             internal double server130DownUntil;
             internal int server130Outcome;
@@ -315,8 +319,15 @@ namespace Amherst
             }else if((flags&F16Other)!=0&&(street13Other?bus30Taken:MissionBus56))p.pose.pose=Bus30DriverPose;
             // Stride is unused behind the wheel. Mark a temporary rally body separately from its reserved grant.
             if((flags&F16Other)!=0)p.stride=InLoan21?rallyLoanId31:0;
-            if(foot&&!riding&&!phone)Weight134Send(ref p);
+            if(foot&&!riding&&!phone)Move277Send(ref p);
             if(phone)p.pose.phase=driverId14>=0?driverId14:(traveler+1)%CandidoRoster;
+            if(foot&&!riding&&p.pose.pose==10&&Vault144Plant){
+                // On foot these three car channels are free. Send the ledge relative to this packet.
+                p.pose.aim=Vault144Aim;
+                p.pitch=Vector3.Dot(m10Edge-at,Hit132World(m10Dir))+Mathf.Min(.051f,m10Depth*.38f);
+                p.roll=m10TopY-at.y;
+                p.steer=m10TopY-Mathf.Lerp(m10FromY,m10ToY,p.pose.phase/255f);
+            }
             // Seat bits and steering are unused on foot. Keep the empty car separate from the walker.
             if(foot&&!riding){
                 if(Move10Limp&&m10LastKnock=="jump out"){
@@ -463,12 +474,22 @@ namespace Amherst
             g.heard=true;g.flags=flags;g.person=person;g.shape78=shape78;g.faded124=faded;g.finish=finishNow;g.type=type;g.paint=paint;g.loan=loan;g.seat=seat;
             g.bus30Ride=(flags&F16Riding)!=0&&p.pose.pose==Bus30PassengerPose?(p.stride<<8)|p.pose.phase:-1;
             guestY73[id]=at.y;
+            if(p.pose.pose==10&&p.pose.aim!=Vault144Aim)g.Vault144Forward=default;
+            if(p.pose.pose==10&&p.pose.aim==Vault144Aim&&(flags&(F16Walking|F16Riding|F16Down))==F16Walking){
+                // Latch once so packet rounding and the delayed root cannot drag the hand.
+                if(g.pose.pose!=10||g.pose.aim!=Vault144Aim||p.pose.phase<g.pose.phase){
+                    g.Vault144Forward=Hit132World(Direction(yaw));
+                    g.Vault144Edge=at+g.Vault144Forward*Mathf.Clamp(p.pitch,-4,1.2f)+Vector3.up*Mathf.Clamp(p.roll,-.2f,3.3f);
+                }
+                g.Vault144Ground=g.Vault144Edge.y-Mathf.Clamp(p.steer,0,3.3f);
+                pitchNow=rollNow=steer=0;
+            }
             g.map=map;g.heading=yaw;g.pitch=pitchNow;g.roll=rollNow;g.speed=speedNow;g.steer=steer;
             g.pace=paceNow;g.run=runNow;g.stride=strideNow;g.parkedMap=parkAt;g.parkedHeading=parkYaw;g.lean=lean;g.race=race;g.gate=gate;
             g.last=Coop16Now;g.track.Add(stamp,Coop16Now,at,yaw,id,weapon,(p.ride&64)!=0?-1:0);
             Hear85(g,in p);
-            g.Weight134Track.Read(stamp,person,speedNow,p.stride,p.pose,
-                (flags&(F16Walking|F16Down|F16Riding|F16Triumph|F16Other|F16Indoors))==F16Walking);
+            g.Move277Track.Read(stamp,person,speedNow,p.stride,p.pose,
+                (flags&(F16Walking|F16Down|F16Riding|F16Triumph|F16Other|F16Indoors))==F16Walking,g,at);
             g.pose=p.pose;g.ride=p.ride;Coop29Protection(id,(flags&F16Down)!=0);Coop29HearPose(id,p.pose);
             // The host passes it on to the other guests as it came, under the right number.
             if(!coop16Client&&Coop16MayPassOn(id,Coop29Channel.Movement)){
@@ -816,10 +837,7 @@ namespace Amherst
             if(water){rig.steps48.Clear48();rig.idle.Apply(g.idle/rig.idle.duration);}
             else if(g.pose.pose==16)rig.steps48.Clear48();
             else{
-                rig.steps48.Weight134Copy=g.Weight134Track.Show(this,g,rig,dt);
-                FolkSteps48(rig,g.idle,dt,Mathf.Abs(g.speed),stride:g.stride,
-                    grounded:!(g.pose.pose is 11 or 12 or 13 or 27 or Coop29PronePose),action:g.pose.pose,fraction:g.pose.phase/255f,guest:true);
-                rig.steps48.Weight134Copy=null;
+                g.Move277Track.Pose308(this,g,rig,dt);
             }
             Swim30PeerPose(g.swim30??=new Swim30Peer(),rig,point,g.at,facing,wet?level:g.at.y,dt);
         }

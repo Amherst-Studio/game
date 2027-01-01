@@ -16,7 +16,7 @@ namespace Amherst
         Rag10Body m10Doll;CastRig m10DollRig;
         bool Move10Limp=>Coop29Guest!=null?((Coop29Guest.flags&F16Down)!=0):m10Doll!=null;
         Quaternion m10RigTurn;
-        float m10Down,m10LimpTime,m10HitWait,m10CamBlend,m10CamYaw,m10CamRange,m10CamLift;
+        float m10Down,m10LimpTime,m10HitWait,m10CamYaw;
         Vector3 m10CamEye,m10CamLook,m10LookSpeed;
         readonly Vector3[] m10Free=new Vector3[Rag10Parts];readonly bool[] m10FreeSet=new bool[Rag10Parts];
         // Read by the probe.
@@ -50,10 +50,7 @@ namespace Amherst
             m10State=M10.Limp;m10Time=0;m10Vel=default;m10Vy=0;m10Speed=0;pace=0;runWeight=0;
             m10Down=m10LimpTime=0;m10Buffer=0;m10Last=player;
             for(int i=0;i<Rag10Parts;i++)m10FreeSet[i]=false;
-            m10CamYaw=yaw;m10CamEye=lens.transform.position;
-            // The ordinary camera may not have caught up with a jump across town yet.
-            if((m10CamEye-walker.position).sqrMagnitude>81){var behind=Direction(yaw);m10CamEye=walker.position+new Vector3(-behind.x*3.4f,2.1f,behind.y*3.4f);}m10CamLook=walker.position+Vector3.up*1.1f;m10LookSpeed=default;
-            m10CamRange=Mathf.Clamp(Vector2.Distance(new Vector2(m10CamEye.x,-m10CamEye.z),player),1.5f,3.6f);m10CamBlend=0;m10CamLift=0;
+            m10CamEye=lens.transform.position;
             m10Knocks++;m10LastKnock=why;
             Debug.Log(FormattableString.Invariant($"AMHERST move10 limp: {why} at ({player.x:F1},{player.y:F1}) speed {velocity.magnitude:F1}"));
             return true;
@@ -64,80 +61,89 @@ namespace Amherst
         // Ask Mono to compile the entry points without simulating a step or a collision.
         static void Move10Compile56(Delegate method)=>method.Method.MethodHandle.GetFunctionPointer();
         // Compile callees too. Mono only compiles the method named by a delegate.
-        delegate void Weight134InputCall(float dt,ref Vector2 input);
-        delegate void Weight134ApproachCall(float dt,ref float yaw,ref float speed,bool strafe);
-        delegate float Weight134TreadCall(Vector2 at,Vector2 way,out float step);
-        delegate void Weight134EffortCall(ref Weight134Body body);
         delegate Vector2 Move213Slide(Vector2 at,Vector2 move,float y,float step,out bool hit);
         delegate void Move213People(Vector2 from,Vector2 to,ref bool blocked);
         delegate ReadOnlySpan<int> Move213Nearby(Vector2 p,float radius);
-        const int Weight134Slices=13;
-        int Weight134Prepared;
+        const int Move277Slices=21;
+        int Move277Prepared;
 
-        System.Collections.IEnumerator Weight134Warm(){
-            while(Weight134Prepared<Weight134Slices){
-                Weight134Prepare(Weight134Prepared);
+        System.Collections.IEnumerator Move277Warm(){
+            while(Move277Prepared<Move277Slices){
+                Move277Prepare(Move277Prepared);
                 yield return null;
             }
         }
 
-        void Weight134Prepare(int slice){
+        void Move277Prepare(int slice){
             switch(slice){
+                case 19:
+                    // Warm the material queries separately from the grid build.
+                    if(town!=null)Move277Under(player);
+                    break;
+                case 20:
+                    // Run the read-only pace path once before the first input.
+                    Move277Pace(default);
+                    break;
                 case 0:
-                    // A walking spawn can use these before the coroutine resumes.
-                    Move10Compile56((Func<float,Vector2,bool,Vector2>)Weight134Move);
-                    Move10Compile56((Action<Vector2>)Weight134SampleGround);
-                    Move10Compile56((Func<Vector2,Weight134Surface>)Weight134Under);
+                    Move10Compile56((Func<float,Vector2,bool,Vector2>)Move277Move);
+                    Move10Compile56((Func<float,bool>)Move277Bodies);
+                    Move10Compile56((Func<Vector2,bool,bool>)Move277Meet);
+                    Move10Compile56((Func<Neighborhood.Open18,bool>)Move277Door);
+                    break;
+                case 1:
+                    Move10Compile56((Func<Vector2,float>)Move277Under);
+                    Move10Compile56((Func<Valley.Ground,float>)Move277Material);
+                    Move10Compile56((Action<float,Vector2>)Move277Control);
+                    Move10Compile56((Func<Vector2,bool>)Move277Leave);
+                    break;
+                case 2:
+                    Move10Compile56((Func<float,float,bool,float>)Move277Turn);
+                    Move10Compile56((Action<Vector2,Vector2,float,bool>)Move277Resolve);
+                    Move10Compile56((Action<float>)Move277Safe);
+                    Move10Compile56((Action)Move277SafeSegment);
+                    break;
+                case 3:
+                    // Touch the curves on a private sample. Leave player input and stamina alone.
+                    var sample=new Speed277();
+                    sample.Sample(0,M10WalkSpeed,.016f);
+                    sample.Sample(M10WalkSpeed,0,.016f);
+                    var reserves=new Move277Effort();
+                    reserves.Exert(M10SprintSpeed,0,.016f);
+                    reserves.Rest(.016f);
+                    break;
+                case 4:
                     Move10Compile56((Func<Vector2,float,bool>)Move10House);
                     Move10Compile56((Func<Vector2,float,bool>)Move10House1);
                     Move10Compile56((Func<Vector2,bool>)Rooms19Apron);
                     Move10Travel(default,false,out _);
                     Move10House(player,0);
                     break;
-                case 1:
+                case 5:
                     // Mono compiles the timed wrapper separately from the first jump search.
                     Move10Compile56((Func<Vector2,bool,bool>)Move10Plan1);
                     Move10Compile56((Func<Vector2,float,bool>)Move10Wall);
                     Move10Compile56((Func<Vector2,float,float>)Move10Reach);
-                    Move10Compile56((Weight134InputCall)Weight134Control);
-                    Move10Compile56((Weight134EffortCall)Weight134Breathe);
-                    Move10Compile56((Weight134EffortCall)Weight134EffortNow);
-                    Move10Compile56((Func<float,Vector2,bool>)Weight134Leave);
-                    Move10Compile56((Action)Weight134Fall);
                     break;
-                case 2:
+                case 6:
                     Move10Compile56((Action<string,Vector3>)PlayerBody76);
                     Move10Compile56((Func<int,int,bool,string,Vector3,bool>)Body76);
                     Move10Compile56((Func<string,int,Voice76.Line76>)NextBody76);
                     Move10Compile56((Func<Vector2,bool,Valley.Ground>)GroundKind);
-                    Move10Compile56((Func<Valley.Ground,Weight134Surface>)Weight134Material);
-                    Move10Compile56((Weight134TreadCall)town.Weight134Run);
-                    Move10Compile56((Weight134ApproachCall)Weight134Approach);
-                    Move10Compile56((Func<Vector2,float,Vector2>)Weight134Chest);
-                    Move10Compile56((Action<Solid8Shape,Vector2,float>)Weight134Hurdle);
                     break;
-                case 3:
+                case 7:
                     Move10Compile56((Move213Nearby)NearPeople22);
-                    Move10Compile56((Action<float,Vector2,bool>)Weight134Balance);
-                    Move10Compile56((Func<float,bool>)Weight134Bodies);
-                    Move10Compile56((Func<Vector2,bool,bool>)Weight134Meet);
-                    Move10Compile56((Func<Neighborhood.Open18,bool>)Weight134Door);
-                    Move10Compile56((Action<Vector2,Vector2,float,bool,float>)Weight134ObstacleHit);
                     break;
-                case 4:
+                case 8:
                     Move10Compile56((Action<Folk>)FolkSteer);
                     Move10Compile56((Func<Folk,bool>)FolkSeekCrossing);
                     Move10Compile56((Func<Vector2,bool>)FolkOnRoad);
                     Move10Compile56((Func<Vector2,Vector2,bool,bool>)FolkBumps);
                     Move10Compile56((Func<Vector2,Vector2,float,float>)FolkRun);
                     break;
-                case 5:
-                    Move10Compile56((Action<Folk,float,bool>)Weight134PeopleStart);
-                    Move10Compile56((Action<Folk>)Weight134WalkStep);
-                    Move10Compile56((Action<Folk,CastRig,float>)Weight134PersonPose);
+                case 9:
                     Move10Compile56((Action<int,Folk,float>)FolkStep);
                     break;
-                case 6:
+                case 10:
                     var footprint=new Footprint{cos=1,half=Vector2.one,poly=Array.Empty<Vector2>()};
                     footprint.Contains(default,.16f,true);
                     Move10Compile56((Action<Vector2,float>)Move10Gather);
@@ -145,11 +151,9 @@ namespace Amherst
                     Move10Compile56((Func<Vector2,float,float,float,float>)Move10Top);
                     Move10Compile56((Func<Vector2,float>)Move10Base);
                     Move10Compile56((Func<Vector2,float,float>)Move10Base);
-                    Move10Compile56((Action<Vector2,Vector2>)Weight134Anticipate);
-                    Move10Compile56((Action)Weight134Support);
                     Move10Compile56((Action<Vector2,float,bool>)Walk12Went);
                     break;
-                case 7:
+                case 11:
                     Move10Compile56((Move213Slide)Move10Slide);
                     Move10Compile56((Move213Slide)Move10Push);
                     Move10Compile56((Func<Vector2,float,bool>)Move10Legal);
@@ -158,58 +162,31 @@ namespace Amherst
                     Move10Compile56((Move213People)MissionsWalkBlocked);
                     Move10Compile56((Func<Vector2,float,bool>)ParkedAt);
                     break;
-                case 8:
-                    // Prime both finite support and flight without moving a character or reading input.
-                    Weight134Body mover=default;
-                    mover.Reset(0,default);
-                    var run=new Weight134Request(0,M10SprintSpeed);
-                    for(var kind=Weight134Surface.Asphalt;kind<=Weight134Surface.Metal;kind++){
-                        var ground=new Weight134Ground(kind);
-                        mover.Advance(1f/60,default,ground);
-                        mover.Advance(1f/30,run,ground);
-                    }
-                    mover.Advance(1f/30,default,new Weight134Ground(Weight134Surface.Asphalt));
-                    mover.React(default,default,1f/30);
+                case 12:
+                    Move10Compile56((Func<Vector2,bool>)Move277HoldEdge);
+                    Move10Compile56((Func<float,float,float>)Move277Stride);
                     break;
-                case 9:
-                    // Exercise input transitions on a copy so no command reaches the player.
-                    Weight134Action order=default;
-                    order.Elapse(1f/30);
-                    order.Crouch(true,1f/30);
-                    var bearing=Weight134Body.Forward(0);
-                    order.Plan(bearing,false);
-                    order.Push(bearing,true,1f/30);
-                    order.Cancel();
-                    Weight134Body rested=default;
-                    Weight134EffortNow(ref rested);
+                case 13:
                     Move10Compile56((Func<float>)Swim21Drag);
                     Move10Compile56((Func<float>)Swim21Immersion);
                     Move10Compile56((Func<float,float>)Hoops21Host.Hoops21Speed);
                     break;
-                case 10:
-                    town.Weight134Run(player,Direction(bodyAngle),out _);
-                    Weight134Under(player);
+                case 14:
                     break;
-                case 11:
+                case 15:
                     // Prime the shared bins without resolving contacts or pushing anyone.
                     NearPeople22(player,1.27f);
-                    Move10Compile56((Func<Vector2,bool>)Weight134HoldEdge);
                     Move10Compile56((Func<Vector2,float,bool>)Move10Thin);
                     Move10Compile56((Func<Vector2,float,float,bool>)Move10Supported);
                     Move10Compile56((Func<bool>)Swim21Plunge);
                     Move10Compile56((Func<float,float,bool>)Walk12Land);
                     break;
-                case 12:
-                    Move10Compile56((Action<float>)Weight134Landing);
-                    Move10Compile56((Action<Vector2,float,float,float,bool>)Weight134Impact);
+                case 16:
                     Move10Compile56((Action<int,Vector3>)Footfall);
                     Move10Compile56((Action<Vector3,Valley.Ground,float>)Stride82);
-                    Weight134Body landing=default;
-                    landing.Reset(0,default);
-                    landing.Impulse(default,0,.4f);
                     break;
             }
-            Weight134Prepared=slice+1;
+            Move277Prepared=slice+1;
         }
 #endif
         // The first doll and the first get-up cost several milliseconds (the code is
@@ -221,9 +198,6 @@ namespace Amherst
                 Move10Compile56((Action<float>)Move10Step10);
                 Move10Compile56((Func<float,float>)Move10Grounded);
                 Move10Compile56((Func<float,bool>)Move10Cars);
-                Move10Compile56((Action<Vector2,Vector2,float,bool>)Weight134Resolve);
-                Move10Compile56((Action)Weight134Begin);
-                Move10Compile56((Action<float>)Weight134Safe);
                 Move10Compile56((Action)Move10Takeoff);
                 Move10Compile56((Action<float>)Move10Airborne);
                 Move10Compile56((Action<float>)Move10Touchdown);
@@ -240,7 +214,7 @@ namespace Amherst
                     Move10Compile56((Action<Vector2,Vector2,Vector2,float,float,float,int>)Walk12Strike);
                 }
                 // A walking spawn can skip the driver's loading sequence.
-                if(Weight134Prepared==0)StartCoroutine(Weight134Warm());
+                if(Move277Prepared==0)StartCoroutine(Move277Warm());
 #endif
                 // Read each shell once before a driver can hit the walker.
                 if(walk12Hits&&Rag10On){
@@ -257,12 +231,6 @@ namespace Amherst
             var doll=Rag10Start(rig,traveler==1?1:0,default,default,default);
             if(doll==null)return;
             Rag10Rise(doll);
-            // Exercise recovery once on the prepared rig.
-            var rise=Handoff236(rig);
-            rise.Move221Rise(doll.skeleton);rise.Move221Cut();
-#if ENABLE_MONO
-            Move10Compile56((Action<float>)rise.Move221Stand);
-#endif
             Rag10End(doll);
             rig.body.localRotation=turn;rig.body.localPosition=Vector3.zero;folk9Traveler=-1;
         }
@@ -273,7 +241,7 @@ namespace Amherst
             Walk12HitEnd();walk12Shot=false;
             m10Doll=null;
             if(m10DollRig!=null)m10DollRig.body.localRotation=m10RigTurn;
-            m10DollRig=null;m10State=M10.Ground;m10CamBlend=0;folk9Traveler=-1;
+            m10DollRig=null;m10State=M10.Ground;folk9Traveler=-1;
         }
         static Vector2 Move10Map(Vector3 w)=>new Vector2(w.x,-w.z);
         void Move10LimpStep(float dt){
@@ -329,47 +297,18 @@ namespace Amherst
             Rag10Rise(r);
             if(move10Scripted)Debug.Log(FormattableString.Invariant($"AMHERST move10 cost get up: spot {Move10Ms(found-began):F2} ms, rise keys {Move10Ms(System.Diagnostics.Stopwatch.GetTimestamp()-found):F2} ms"));
         }
-        Weight134Transfer Handoff236(CastRig rig){
-            if(rig.steps48.move221Rise!=null)return rig.steps48.move221Rise;
-#if AMHERST_TESTS
-            long began=System.Diagnostics.Stopwatch.GetTimestamp();
-#endif
-            var made=rig.steps48.move221Rise=new Weight134Transfer(rig);
-#if AMHERST_TESTS
-            handoff236Build=System.Diagnostics.Stopwatch.GetTimestamp()-began;
-            Debug.Log(FormattableString.Invariant($"AMHERST handoff236 built in {Move10Ms(handoff236Build):F2} ms, frame {Time.frameCount}, limp {m10State==M10.Limp}, traveler={Array.IndexOf(travelers,rig)}"));
-#endif
-            return made;
-        }
         void Move10HandBack(){
             var r=m10Doll;
             float turn=r.yaw*Mathf.Deg2Rad;
-#if AMHERST_TESTS
-            handoff236Build=0;
-#endif
-            var rise=Handoff236(activePerson);
-#if AMHERST_TESTS
-            long handoff236=System.Diagnostics.Stopwatch.GetTimestamp();
-#endif
-            rise.Move221Rise(r.skeleton);
-#if AMHERST_TESTS
-            handoff236Pose=System.Diagnostics.Stopwatch.GetTimestamp()-handoff236;
-#endif
             Move10LimpDrop();
             player=m10RiseAt;
             var lost=m10Safe;float lostY=m10SafeY;
-#if AMHERST_TESTS
-            handoff236=System.Diagnostics.Stopwatch.GetTimestamp();
-#endif
             Move10Begin();
-#if AMHERST_TESTS
-            Handoff236Print(System.Diagnostics.Stopwatch.GetTimestamp()-handoff236);
-#endif
             bodyAngle=heading=turn;gaze=pitch=0;yaw=turn;
             m10Safe=lost;m10SafeY=lostY;
             m10Y=m10ViewY=m10CamY=m10RiseY;
             if(!Move10Legal(player,m10Y)||Move10House(player,0))Move10Restore("got up out of bounds");
-            m10CamBlend=1;m10Recovered++;steady=false;
+            m10Recovered++;
         }
         // One person never sinks into a house or through a wall. Called from Rag10Settle.
         void Move10Fence(Rigidbody[] body,int count){
@@ -471,15 +410,13 @@ namespace Amherst
             if(closing<=0)return false;
             float pen=flank?-overX:-overZ;
             float impulse=Mathf.Max(62,closing*76);
-            if(m10State==M10.Ground&&(closing<Move10HitSpeed||Weight134OnFoot&&
-                Weight134Motion.CanStand(impulse,Weight134Floor.Shoe.Grip))){
+            if(m10State==M10.Ground&&closing<Move10HitSpeed){
                 if(m10HitWait>0)return false;
                 // Separate the shells once. Subsequent travel belongs to the recovery steps.
                 if(pen>0)Move10Travel(n*Mathf.Min(pen,.14f),false,out _);
-                if(closing<Move10HitSpeed)m10Shoves++;
-                else{m10Staggers++;m10LastHit=closing;knocked=true;}
+                m10Shoves++;
                 m10HitWait=.6f;
-                Weight134Impact(n*impulse,.72f);
+                Move277Impact(n*impulse,.72f);
                 return true;
             }
             if(m10HitWait>0)return false;
@@ -497,66 +434,17 @@ namespace Amherst
             // No doll to be had: knocked back on their feet.
             m10Staggers++;
             m10State=M10.Ground;m10Time=0;
-            Weight134Impact((n*.7f+vel.normalized*.5f).normalized*250,.66f,.7f);
+            Move277Impact((n*.7f+vel.normalized*.5f).normalized*250,.66f,.7f);
             Rag10Thump(low,closing);
             return true;
         }
         // ---------------------------------------------------------------- the lens
-        // After the ordinary camera: while limp it follows the hips, and eases back afterwards.
+        // Pose owns the lens through the fall and recovery.
         void Move10After(float dt){
-            var rise=activePerson?.steps48.move221Rise;
-            if(walking&&m10Doll==null)rise?.Move221Stand(dt);
-            else rise?.Move221Cut();
-            if(m10Doll!=null){
-                if(!Move10Active){Move10LimpDrop();return;}
-                if(!walker.gameObject.activeSelf)walker.gameObject.SetActive(true);
-            }else if(m10CamBlend>0){
-                m10CamBlend=Mathf.Max(0,m10CamBlend-dt*1.4f);
-                if(!Move10Active){m10CamBlend=0;return;}
-                float w=Mathf.SmoothStep(0,1,m10CamBlend);
-                var view=lens.transform;
-                var mix=Vector3.Lerp(view.position,m10CamEye,w);
-                if(!Move10EyeFree(mix))return;
-                view.SetPositionAndRotation(mix,Quaternion.Slerp(view.rotation,Quaternion.LookRotation(m10CamLook-m10CamEye),w));
-                return;
-            }else return;
-            var hips=m10Doll.doll.hips.position;
-            float floorAt=Rag10Ground(hips);
-            var look=hips;look.y=Mathf.Max(hips.y,floorAt+.3f)+.2f;
-            float Want=3.6f;bool shot=walk12Shot&&!m10Doll.rising;
-            if(shot){look=Walk12Frame(out Want);look.y=Mathf.Max(look.y,floorAt+.5f);}
-            m10CamLook=dt>0?Vector3.SmoothDamp(m10CamLook,look,ref m10LookSpeed,shot?.06f:.13f,40,dt):m10CamLook;
-            var pivot=Move10Map(m10CamLook);
-            town.NearObstacles(pivot,7,slideWalls,slidePosts);
-            // Turn slowly to a clearer side when a wall comes close behind.
-            float room=Room(pivot,-Direction(m10CamYaw),Want);
-            if(room<2.4f){
-                float best=room+.3f,goal=m10CamYaw;
-                for(int k=1;k<12;k++){
-                    float turn=(k%2==1?1:-1)*((k+1)/2)*.55f;
-                    float got=Room(pivot,-Direction(m10CamYaw+turn),Want)-Mathf.Abs(turn)*.25f;
-                    if(got>best){best=got;goal=m10CamYaw+turn;}
-                }
-                m10CamYaw+=Mathf.Clamp(Angle(m10CamYaw,goal),-dt*2.2f,dt*2.2f);
-                room=Room(pivot,-Direction(m10CamYaw),Want);
-            }
-            float fit=Mathf.Max(.15f,room-.2f);
-            m10CamRange=fit<m10CamRange?fit:Mathf.MoveTowards(m10CamRange,fit,dt*(shot?7:1.8f));
-            var back=pivot-Direction(m10CamYaw)*m10CamRange;
-            float height=m10CamLook.y+(shot?.8f:1.15f)+Mathf.Max(0,2.4f-m10CamRange)*.75f;
-            var want=new Vector3(back.x,height,-back.y);
-            want.y=Mathf.Max(want.y,Move10Base(back)+.55f);
-            // Not inside a car, fence or wall that the footprints do not know.
-            for(int i=0;i<m10Count;i++){
-                var s=m10Near[i];
-                if(s.Distance(back,out _)<.2f&&want.y<s.y1+.25f&&want.y>s.y0)want.y=s.y1+.3f;
-            }
-            var eye=Vector3.Lerp(m10CamEye,want,1-Mathf.Exp(-dt*9));
-            eye=m10CamEye+Vector3.ClampMagnitude(eye-m10CamEye,(shot?18:14)*dt);
-            if(!Move10EyeFree(eye))eye=want;
-            m10CamEye=eye;
-            lens.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(m10CamLook-eye));
-            lens.fieldOfView=58;
+            if(m10Doll==null)return;
+            if(!Move10Active){Move10LimpDrop();return;}
+            if(!walker.gameObject.activeSelf)walker.gameObject.SetActive(true);
+            m10CamEye=lens.transform.position;
         }
         bool Move10EyeFree(Vector3 eye){
             var at=Move10Map(eye);

@@ -222,8 +222,8 @@ namespace Amherst
                     if(!g.coop29Phone)g.coop29Phone=Instantiate(slab14,coop16Root);
                     g.coop29Phone.gameObject.SetActive(true);
                     Coop29HoldPhone(rig,rig.body,g.coop29Phone,(p.phase&127)/127f,true,(p.phase&128)!=0);break;
-                case 11:case 12:case 13:case 27:
-                    float h=p.pose==11?Mathf.Lerp(.98f,.04f,t):p.pose==13?Mathf.Lerp(.04f,.98f,t):.94f;
+                case 12:case 13:case 27:
+                    float h=p.pose==13?Mathf.Lerp(.04f,.98f,t):.94f;
                     var ledge=rig.pelvis.position+u*h+f*(p.pose==27?.05f:.36f);
                     Hoops21Arm(rig,ledge+r*.32f,1,ledge-r*.32f,1);break;
                 case 14:case 15:break;                    // swimming: already posed (Swim30PeerPose, Swim21Pose.cs)

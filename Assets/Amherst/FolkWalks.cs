@@ -84,6 +84,11 @@ namespace Amherst
             if(!cells.TryGetValue(key,out var c))return null;
             return last=c;
         }
+        internal bool TryLift321(Vector2 p,out float height){
+            var c=Lookup(p,out int i);
+            height=c==null?0:c.lift[i]*.01f;
+            return c!=null&&c.kind[i]!=None;
+        }
         public int Kind(Vector2 p){var c=Lookup(p,out int i);return c==null?None:c.kind[i];}
         public float Lift(Vector2 p){var c=Lookup(p,out int i);return c==null?0:c.lift[i]*.01f;}
 

@@ -480,11 +480,13 @@ namespace Amherst
             var spot=d.now[0];
             float ground=Rag10Ground(spot);
             var turn=Quaternion.Euler(0,r.yaw,0);
-            var set=folk9Library.sets[r.female];
+            bool playable=d.root==activePerson?.body;
+            var set=playable?folk9Library.players[r.female]:folk9Library.sets[r.female];
+            var idle=set[playable?"own_idle":"idle_neutral_01"];
             var pose=folk9Blend;
             // key 1
             d.root.SetPositionAndRotation(new Vector3(spot.x,ground,spot.z),turn);
-            pose.Begin();pose.Add(set["idle_neutral_01"],.1f,1);pose.Apply(r.skeleton);
+            pose.Begin();pose.Add(idle,.1f,1);pose.Apply(r.skeleton);
             var up=Vector3.up;
             if(r.faceUp){
                 d.hips.position=new Vector3(spot.x,ground+.14f,spot.z);
@@ -499,8 +501,8 @@ namespace Amherst
             // key 2: down on the haunches. key 3: standing.
             for(int key=2;key<4;key++){
                 d.root.SetPositionAndRotation(new Vector3(spot.x,ground,spot.z),turn);
-                pose.Begin();pose.Add(set[key==2?"crouch_idle":"idle_neutral_01"],key==2?0:.1f,1);pose.Apply(r.skeleton);
-                if(key==2&&!set.clips.ContainsKey("crouch_idle")){
+                pose.Begin();pose.Add(key==2?set[playable?"own_crouch_idle":"crouch_idle"]:idle,key==2?0:.1f,1);pose.Apply(r.skeleton);
+                if(!playable&&key==2&&!set.clips.ContainsKey("crouch_idle")){
                     d.hips.position+=Vector3.down*.42f;
                     Rag10Limbs(r,up+forward*.5f,up+forward*.2f,forward+up*.1f,-up-forward*.3f,-up+forward*.3f,-up+forward,side,.14f);
                 }

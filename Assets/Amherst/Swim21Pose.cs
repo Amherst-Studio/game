@@ -36,10 +36,13 @@ namespace Amherst
 
         void Swim21Posed(CastRig rig,float dt){
             var body=folk9Travelers[traveler]??=new Folk9Body(folk9Library,rig.person.female?1:0,rig.body,rig.named);
-            var set=folk9Library.sets[body.gender];
-            var idle=set["idle_neutral_01"];
-            if(m10Posed!=M10.Swim){swim30Me.Start();folk9Left.Clear();folk9Right.Clear();}
-            m10Posed=M10.Swim;m10LandTime=9;
+            var idle=folk9Library.players[body.gender].clips["own_idle"];
+            if(m10Posed!=M10.Swim){
+                swim30Me.Start();folk9Left.Clear();folk9Right.Clear();
+                anim128Player.Reset();anim128Player.Apply(body,100,0,dt);
+                fade308.Reset();
+            }
+            m10Posed=M10.Swim;player308.air=idle;player308.land=null;
             var pose=folk9Me;pose.Begin();pose.Add(idle,m10Time/idle.length,1);pose.Apply(body);
             rig.body.localPosition=Vector3.zero;
 
@@ -49,7 +52,7 @@ namespace Amherst
             bool pushing=m10InDir.sqrMagnitude>.01f&&swim21Stuck<.4f;
             Swim30Shape(swim30Me,rig,walker.forward,walker.right,
                 m10Vel.magnitude,pushing,swim21Surf,m10Y,swim21Dive,tilt,dt);
-            Move10Ease(body,(int)M10.Swim,Swim30Blend,dt);
+            anim128Player.Apply(body,(int)M10.Swim,Swim30Blend,dt);
             Swim30Keep(swim30Me,rig,walker.rotation);
         }
         // The figure has the standing pose and stands at 'foot'; this lays it into the water.
@@ -268,7 +271,7 @@ namespace Amherst
             Swim30Settle(swim30Me,rig,walker.rotation,dt);
         }
         // Straight into a set piece (the mantle): the tilt is taken off before the hands and feet are
-        // placed, and the height goes with the pelvis (Move10Climbing adds swim21Carry).
+        // placed, and the height goes with the pelvis (the mantle adds swim21Carry).
         void Swim21Carry(CastRig rig,float dt){
             swim21Carry=0;
             if(swim30Me.leaving<=0)return;

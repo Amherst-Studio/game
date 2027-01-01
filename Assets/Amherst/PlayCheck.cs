@@ -186,7 +186,6 @@ namespace Amherst
             "-dents217First",
             "-fronts128Probe",
             "-gore80Probe",
-            "-weight134Probe",
             "-ground96Probe",
             "-day155Probe",
             "-night148Probe",
@@ -194,6 +193,7 @@ namespace Amherst
             "-season127Probe",
             "-valley127Probe",
             "-verse127Probe",
+            "-play308Probe","-playGifs308",
             "-wild127Probe",
             "-campus124Probe",
             "-civic124Probe",
@@ -222,7 +222,7 @@ namespace Amherst
             "-first31Probe",
             "-manners22Probe",
             "-name132Probe","-selfie132Probe","-selfie132Coop","-talk132Coop",
-            "-coop16Probe","-weight134Pair","-friends85Probe",
+            "-coop16Probe","-friends85Probe",
             "-coop29Base","-shotsCoop","-lawCoop","-seenCoop","-sceneCoop",
             "-echo17Probe",
             "-coop28All",
@@ -519,6 +519,10 @@ namespace Amherst
             if(Valley.Has("-shade145Probe")){yield return ShotGuard(Shade145Probe());Application.Quit();yield break;}
             if(Valley.Has("-day155Probe")){yield return ShotGuard(Day155Probe());Application.Quit(day155Passed?0:3);yield break;}
             if(Valley.Has("-night148Probe")){yield return ShotGuard(Night148Probe());Application.Quit();yield break;}
+            if(Valley.Has("-play308Probe")||Valley.Has("-playGifs308")){
+                yield return ShotGuard(Move10Probe());
+                Application.Quit(play308Finished&&move10Fails==0?0:3);yield break;
+            }
             if(Valley.Has("-ground96Probe")){
                 Directory.CreateDirectory(TestFolder);
                 yield return ShotGuard(GroundProbe96());
@@ -592,10 +596,6 @@ namespace Amherst
             if(Valley.Has("-dents177Probe")||Valley.Has("-dents217First")){yield return ShotGuard(Dent177Probe());Application.Quit(dent177Passed?0:3);yield break;}
             if(Valley.Has("-gore80Probe")){yield return ShotGuard(GoreProbe80());Application.Quit();yield break;}
             if(Valley.Has("-fronts128Probe")){yield return ShotGuard(Fronts128Probe());Application.Quit();yield break;}
-            if(Valley.Has("-weight134Probe")){
-                yield return ShotGuard(Move10Probe());
-                Application.Quit(Weight134Finished&&move10Fails==0?0:3);yield break;
-            }
             foreach(var own in ownTests)if(Valley.Has(own)){Directory.CreateDirectory(TestFolder);yield break;}
             Directory.CreateDirectory(TestFolder);
             if(Valley.Has("-pace17Probe")){yield return ShotGuard(Pace17Probe());yield break;}
