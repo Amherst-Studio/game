@@ -358,7 +358,7 @@ namespace Amherst
     {
         public Folk9Foot left,right;
         public float sink,sinkSpeed;
-        internal Vector3 shift443,shiftRate443,facing443;
+        internal Vector3 shift443,shiftRate443;
         internal float stageTime443;
         internal float sink347=>-shift443.y;
         public Vector3 was;
@@ -374,7 +374,7 @@ namespace Amherst
         public void Clear(){
             left.Clear();right.Clear();
             sink=sinkSpeed=floorSpeed=anim124Drop=anim124DropRate=stageTime443=0;
-            shift443=shiftRate443=facing443=default;stood=false;
+            shift443=shiftRate443=default;stood=false;
         }
         // The height the hips stand over: on the line from the shoe behind to the one ahead, a little before the hips, so that
         // a slope stays a slope. Never more than 3.5 cm under the shoe that stands lowest. aheadA, aheadB: metres before the hip.
@@ -404,7 +404,8 @@ namespace Amherst
         internal Vector3 lift450,tread450;
         internal Quaternion takeoff450,landing450;
         internal float progress450,roll450,pitch450;
-        internal float liftPhase489;
+        internal float liftPhase489,load536;
+        internal bool pivot536;
         internal const float StairSwing536=.16f;
 #if AMHERST_TESTS
         internal Vector3 target489;
@@ -427,8 +428,19 @@ namespace Amherst
         internal Vector3 Ankle364=>ankleWas;
         internal Quaternion Facing450=>facing308;
         internal float Raw370=>raw328.y;
-        internal Vector3 Carry443(Vector3 hips,bool stage)=>swing308>0?
-            SwingOffset443(hips,Mathf.SmoothStep(0,1,swing308),stage):hips;
+        internal Vector3 Carry443(Vector3 hips,bool stage,Vector3 line,Quaternion facing){
+            if(swing308<=0)return hips;
+            if(pivot536&&!stage&&liftLine496!=default){
+                // Move with the turning hips. A world-space offset sweeps the shoe across the other leg.
+                if(liftTime496>=.12f)return hips;
+                float t=liftTime496/.12f;
+                var start=liftLine496+liftRate536*(liftTime496/(1+2*t));
+                var direction=Vector3.Slerp(facing*start.normalized,line.normalized,Mathf.SmoothStep(0,1,t));
+                return hips+direction*line.magnitude-line;
+            }
+            float w=Mathf.SmoothStep(0,1,swing308);
+            return slip328*w+Vector3.up*(.035f*4*w*(1-w))+hips*(stage?1-w:1);
+        }
         // Choose the contact point with the same rotation the ankle will use.
         internal Quaternion Facing478(Quaternion rotation,float dt){
             if(!locked)turnFade335=flight450?0:swing308;
@@ -442,6 +454,7 @@ namespace Amherst
             rawNow328=ankle;rawTurnNow328=sample;
             if(!locked){
                 liftLine496=liftRate536=default;
+                load536=0;
                 if(flight450){
                     carry=tread450-ankle;
                     carry.y=level-sole;
@@ -460,6 +473,7 @@ namespace Amherst
                 // Out of the ground quickly, down onto it gently.
                 settle335=Mathf.MoveTowards(settle335,0,dt*(settle335<0?.9f:.35f));
             }
+            load536=Mathf.Min(1,load536+dt/.065f);
             if(!stage)settle335=Mathf.Max(0,settle335);
             if(!locked)facing308=rotation;
             locked=true;heel=!onToe;
@@ -467,9 +481,7 @@ namespace Amherst
             goal.y=ankle.y+(level308+settle335)-sole;
             return goal;
         }
-        Vector3 SwingOffset443(Vector3 hips,float w,bool stage)=>
-            slip328*w+Vector3.up*(.035f*4*w*(1-w))+hips*(stage?1-w:1);
-        internal Vector3 Release308(Vector3 ankle,ref Quaternion rotation,Vector3 hips,float dt,bool missed,bool stage){
+        internal Vector3 Release308(Vector3 ankle,ref Quaternion rotation,Vector3 hips,float dt,bool missed,bool stage,Vector3 line,Quaternion facing){
             missed308=missed;
             if(locked){
                 locked=false;
@@ -486,14 +498,16 @@ namespace Amherst
             float w=Mathf.SmoothStep(0,1,swing308);
             // The clip already rolls the ankle. Release only the offset from the pin.
             rotation=Quaternion.Slerp(Quaternion.identity,turn328,w)*rotation;
-            return ankle+SwingOffset443(hips,w,stage);
+            return ankle+Carry443(hips,stage,line,facing);
         }
         // The stair arc replaces the clip. Start it at the toe's last rolling speed.
         internal Quaternion StairRoll536(Quaternion land){
             float t=progress450;
-            var rotation=Quaternion.Slerp(takeoff450,land,Mathf.SmoothStep(0,1,t));
-            if(heel||rollTime496<=0||t>=.5f)return rotation;
-            float tail=1-2*t;
+            // Clear the nose before leveling the shoe on the way up.
+            float flatten=down478?t:t*t*(2-t);
+            var rotation=Quaternion.Slerp(takeoff450,land,Mathf.SmoothStep(0,1,flatten));
+            if(heel||rollTime496<=0)return rotation;
+            float tail=down478?Mathf.Max(0,1-2*t):1-t;
             // A held network sample must hold the toe as well.
             float seconds=StairSwing536*t*tail*tail;
             var delta=Quaternion.RotateTowards(Quaternion.identity,rollDelta496,540*rollTime496);
@@ -540,7 +554,7 @@ namespace Amherst
         bool grounded,anim124WasDown;
         public void Clear(){locked=grounded=anim124WasDown=missed308=sampled321=false;pole321=default;swing308=settle335=turnFade335=step=air=tiptoe=0;offset=default;lift=0;turn=0;pointed=false;
             error443=rate443=shelfFlex443=entryRate443=0;
-            flight450=down478=false;roll450=pitch450=0;
+            flight450=down478=pivot536=false;roll450=pitch450=load536=0;
             brace443=false;
             liftTime496=rollTime496=0;liftLine496=liftRate536=default;
         }

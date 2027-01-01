@@ -12,6 +12,7 @@ namespace Amherst
             Folk9Clip mode,turn;
             float gradeRate,rest,landing,landingEnd,distance,stopDistance,previousSpeed;
             float settle450,remaining450,advance450,lastTurn478;
+            float pivotLead536;
             int key;
             bool seen,idleB;
             Folk9Clip leftPlant,rightPlant;
@@ -49,14 +50,18 @@ namespace Amherst
 
             // Fit the moving pivot to the middle half of the motor's smooth turn.
             // Inverting the last degree of yaw skips the swing through to touchdown.
-            static float Pivot478(Folk9Clip clip,float t,float duration){
+            float Pivot478(Folk9Clip clip,float t,float duration){
                 float first=clip.TurnPhase(Mathf.SmoothStep(0,1,.25f));
                 float last=clip.TurnPhase(Mathf.SmoothStep(0,1,.75f));
                 float rate=2*(last-first);
-                // Spread the knee fold over more of the turn. The exit accounts for the remaining clip time.
-                t-=.082f*Move10Ease(.60f,.91f,t);
+                // Meet the incoming stride, then unload the inside leg before the hips turn past it.
+                float entry=pivotLead536*(1-Move10Ease(0,.5f,t));
+                // Give the knee time to fold without delaying the last toe-off.
+                float fold=.045f*(Move10Ease(.24f,.58f,t)-Move10Ease(.56f,.82f,t));
+                // Ease into the fast extension as the sprint takes over.
                 float tail=Mathf.Max(0,t-.75f);
-                return first+rate*(t-.25f)+2*tail*tail*(duration/clip.length-rate);
+                float exit=duration/clip.length*(1-.75f*tail);
+                return first+rate*(t-.25f)+entry+fold+2*tail*tail*(exit-rate);
             }
 
             // Keep the choice made before the motor slows down or changes its support foot.
@@ -72,7 +77,7 @@ namespace Amherst
                 _=>other?"own_run_stop_other":"own_run_stop"
             }];
 
-            float Turning(Homecoming game,Folk9Library.Set set,float heading,Move277Peer peer,bool local){
+            float Turning(Homecoming game,Folk9Library.Set set,in Folk9Gait gait,float heading,Move277Peer peer,bool local){
                 if(!local){
                     int kind=peer==null?0:peer.motion489;
                     turn=kind is >=6 and <=8?Turn489(set,kind,peer.other489):null;
@@ -82,8 +87,15 @@ namespace Amherst
                 int code=Mathf.Abs(game.move277Angle)<125?6:game.move277Pivot?7:8;
                 bool right=game.move277Angle>0;
                 turn489=code|(right?32:0);
-                turn=Turn489(set,code,right);
-                if(!game.move277Pivot&&Mathf.Abs(game.move277Angle)>=125)
+                var next=Turn489(set,code,right);
+                if(code==8&&turn!=next){
+                    // If the opening shoe is already in flight, blend into the next plant.
+                    float stride=Mathf.Repeat(gait.phase+(right?.5f:0),1);
+                    float swing=Move10Ease(.25f,.4f,stride)*(1-Move10Ease(.5f,.75f,stride));
+                    pivotLead536=.09f*swing*Move10Ease(M10WalkSpeed,M10JogSpeed,gait.speed);
+                }
+                turn=next;
+                if(code==8)
                     return Pivot478(turn,game.move277TurnTime/game.move277TurnLength,game.move277TurnLength);
                 return turn.TurnPhase(Mathf.Abs(Mathf.DeltaAngle(game.move277From,heading)/game.move277Angle));
             }
@@ -143,7 +155,7 @@ namespace Amherst
                 air=null;
                 var priorTurn=turn;
                 if(returning){turn=null;seen=false;}
-                float turnPhase=Turning(game,set,root.eulerAngles.y,peer,local);
+                float turnPhase=Turning(game,set,gait,root.eulerAngles.y,peer,local);
                 if(!seen){
                     step=speed>.12f?Step20.Move:Step20.Rest;
                     edge=null;seen=true;gait.speed=speed;

@@ -98,6 +98,7 @@ namespace Amherst
             readonly Quaternion[] before;
             readonly Quaternion[] climbMix496,climbDelta496;
             readonly float[] climbHit496;
+            readonly bool[] faceMotion536;
             readonly float[] naturalSnap;                // and its largest change of speed there
             readonly float[] natural;                    // each joint's own largest step in the source clips
             readonly Folk9Pose prior=new(),single=new();
@@ -129,14 +130,19 @@ namespace Amherst
             internal Film308(Folk9Body source,Folk9Body actor){
                 this.actor=actor;joints=source.joints;
                 reference=new Transform[joints.Length];
+                faceMotion536=new bool[joints.Length];
                 climbMix496=new Quaternion[joints.Length];
                 climbDelta496=new Quaternion[joints.Length];
                 climbHit496=new float[joints.Length];
                 previous=new Quaternion[joints.Length];from=new Quaternion[joints.Length];turned=new Quaternion[joints.Length];natural=new float[joints.Length];
                 before=new Quaternion[joints.Length];naturalSnap=new float[joints.Length];
                 for(int i=0;i<joints.Length;i++){
-                    foreach(var bone in actor.joints)if(joints[i].name==bone.name){reference[i]=bone;break;}
-                    if(!reference[i])throw new System.InvalidOperationException(joints[i].name);
+                    string name=joints[i].name;
+                    // Face127 drives blinks and gaze separately from the movement clips.
+                    faceMotion536[i]=name.EndsWith("_Eye",System.StringComparison.Ordinal)||
+                        name is "FACIAL_L_EyelidUpperA" or "FACIAL_R_EyelidUpperA";
+                    foreach(var bone in actor.joints)if(name==bone.name){reference[i]=bone;break;}
+                    if(!reference[i])throw new System.InvalidOperationException(name);
                 }
             }
             internal void Sample(Folk9Pose pose,int state){
@@ -216,7 +222,7 @@ namespace Amherst
                         var turn=q*Quaternion.Inverse(previous[i]);
                         float hit=frames>1?Quaternion.Angle(turned[i],turn):0;
                         turned[i]=turn;
-                        if(peer489==null&&hit>6&&hit-naturalSnap[i]>4&&!joints[i].name.EndsWith("_Eye",System.StringComparison.Ordinal)){
+                        if(peer489==null&&hit>6&&hit-naturalSnap[i]>4&&!faceMotion536[i]){
                             snaps++;
                             var rig=game.activePerson;
                             var feet=game.anim124Floor;
