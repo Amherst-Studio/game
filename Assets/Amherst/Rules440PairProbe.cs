@@ -266,7 +266,43 @@ namespace Amherst
             if(lead!=null&&tail!=null)yield return Picture440(stage+7,lead,tail,false);
         }
 
-        IEnumerator Breaker440(){
+        Streets.Approach pairBar440;
+        bool pairWalker440;
+
+        // FolkPublish refreshes the list before traffic. Keep walker and owner slots together.
+        void PrepareCrossing440(){
+            var bar=pairBar440;
+            int n=0;
+            for(int i=0;i<Valley.WalkerCount;i++){
+                var w=Valley.Walkers[i];
+                var d=w.map-bar.point;
+                if(bar.Occupied(w.map)||w.crossing&&d.sqrMagnitude<16*16&&
+                   Mathf.Abs(Vector2.Dot(d,bar.forward))<10&&Mathf.Abs(Vector2.Dot(d,Right22(bar.forward)))<bar.width+2)continue;
+                Valley.Walkers[n]=w;
+                published100[n++]=published100[i];
+            }
+            if(pairWalker440){
+                var at=bar.point+bar.forward*2;
+                published100[n]=null;
+                Valley.Walkers[n++]=new Valley.Walker{map=at,pos=data.World(at),crossing=true};
+            }
+            Valley.WalkerCount=n;
+            peopleNear22.frame=-1;
+        }
+
+        IEnumerator Breaker440(int stage,bool pedestrian){
+            try{
+                yield return MeasureBreaker440(stage,pedestrian);
+            }finally{
+                if(pairBar440!=null){
+                    pairBar440=null;pairWalker440=false;
+                    FolkPublish();
+                }
+                boost440=false;
+            }
+        }
+
+        IEnumerator MeasureBreaker440(int stage,bool pedestrian){
             var bar=Stripe440(600,10,1);
             Neighbor runner=null;
             if(!coop16Client){
@@ -276,18 +312,19 @@ namespace Amherst
                 Require(Pick440(runner,bar,true),"rules440Pair no breaker");
                 Phase440(bar,18.05f);
             }
-            yield return Picture440(12,runner,null,true);
+            yield return Picture440(stage,runner,null,true);
             runner=LocalCar440(firstUid440);
             bool approach=runner!=null&&GapPair440(runner,bar)>0;
             yield return Coop16Until(()=>bar.Aspect(town.RoadTime)==0,3);
             Coop16Check(coop16Waited,"rules440Pair breaker approaches red");
             if(!coop16Client){
-                // A fresh red never gives the driver permission to hit a pedestrian.
+                pairBar440=bar;
+                PrepareCrossing440();
                 RedTrace440("setup",runner,bar);
                 yield return Coop16Until(()=>RedClear440(runner)&&!Crossing440(bar,runner),4);
                 Coop16Check(coop16Waited,"rules440Pair clear crossing");
             }
-            yield return Coop16Stage(14,6);
+            yield return Coop16Stage(stage+2,6);
             if(!coop16Client){
                 Phase440(bar,18.05f);
                 Coop16Check(Break440(runner,bar)&&runner.speed==8&&RedClear440(runner)&&!Crossing440(bar,runner),
@@ -295,11 +332,21 @@ namespace Amherst
                 frozenTraffic=false;
             }
             RedTrace440("release",runner,bar);
-            bool first=true,blocked=false;
+            bool first=true,blocked=false,braked=false;
             yield return Coop16Until(()=>{
                 var c=LocalCar440(firstUid440);
                 if(c==null)return false;
-                if(GapPair440(c,bar)<0)return true;
+                float gap=GapPair440(c,bar);
+                if(gap<0)return true;
+                if(pedestrian){
+                    // Step out only after the driver commits to running the red.
+                    if(!coop16Client&&c.driver.run440)pairWalker440=true;
+                    float red=bar.RedAge440(town.RoadTime);
+                    if(red>=0&&red<1.65f&&c.braking&&c.speed<8&&
+                       (coop16Client||pairWalker440&&Crossing440(bar,c)&&c.driver.waiting==bar&&
+                        c.driver.held440&&!c.driver.run440&&RedClear440(c)))braked=true;
+                    if(braked&&gap<1.3f&&Mathf.Abs(c.speed)<.05f)return true;
+                }
                 if(!coop16Client&&c.driver.waiting!=null){
                     if(first)RedTrace440("first step",c,bar);
                     first=false;
@@ -313,11 +360,16 @@ namespace Amherst
             runner=LocalCar440(firstUid440);
             float age=bar.RedAge440(town.RoadTime);
             RedTrace440("result",runner,bar);
-            Coop16Check(approach&&coop16Waited&&runner.speed>1&&(coop16Client||runner.violation440==bar)&&
-                bar.Aspect(town.RoadTime)==0&&age>=0&&age<1.65f,
-                "rules440Pair ran fresh red",$"id={firstUid440} red={age:F2}s");
-            boost440=false;
-            yield return Picture440(15,runner,null,false);
+            if(pedestrian){
+                Coop16Check(approach&&coop16Waited&&braked&&GapPair440(runner,bar)>=0&&
+                    bar.Aspect(town.RoadTime)==0&&(coop16Client||runner.violation440!=bar),
+                    "rules440Pair braked for walker on fresh red",$"id={firstUid440} red={age:F2}s");
+            }else{
+                Coop16Check(approach&&coop16Waited&&runner.speed>1&&(coop16Client||runner.violation440==bar)&&
+                    bar.Aspect(town.RoadTime)==0&&age>=0&&age<1.65f,
+                    "rules440Pair ran fresh red",$"id={firstUid440} red={age:F2}s");
+            }
+            yield return Picture440(stage+3,runner,null,false);
         }
 
         void RedTrace440(string step,Neighbor c,Streets.Approach bar){
@@ -510,8 +562,9 @@ namespace Amherst
             if(!coop16Client)Coop16Check(FullSnapshot440(),"rules440Pair distinct wrapped IDs in a full chase snapshot");
             StreetSetStars(0);street13Health=Street13MaxHealth;
             yield return Lines440(1,true);
-            yield return Breaker440();
-            yield return Lines440(20,false);
+            yield return Breaker440(12,false);
+            yield return Breaker440(17,true);
+            yield return Lines440(22,false);
             yield return GuestHit440(30,Response440.Horn,false);
             yield return GuestHit440(40,Response440.Chase,false);
             yield return Npcs440();
