@@ -18,7 +18,7 @@ namespace Amherst
         sealed class Run
         {
             public int body,count;
-            public readonly Sample[] samples=new Sample[Most];
+            public Sample[] samples=Array.Empty<Sample>();
         }
 
         Run taping=new Run(),best=new Run();
@@ -29,11 +29,14 @@ namespace Amherst
         int drawnAt=-1;
         int shown=int.MinValue;
         Vector4 axles;
-        public int Recorded=>taping.count;
         public int BestCount=>best.count;
         public int Drawn;                // frames the ghost was put on screen
 
-        public void Begin(int body){taping.count=0;taping.body=body;}
+        public void Begin(int body){
+            // A loaded best may become the recording buffer after Keep swaps the runs.
+            if(taping.samples.Length<Most)taping.samples=new Sample[Most];
+            taping.count=0;taping.body=body;
+        }
 
         public void Record(float time,Vector3 at,Quaternion turn,float steer,float spin){
             while(taping.count<Most&&taping.count<=time*Rate){
@@ -124,6 +127,8 @@ namespace Amherst
                 using var r=new BinaryReader(new MemoryStream(Convert.FromBase64String(text)));
                 best.body=r.ReadInt32();
                 int n=Mathf.Clamp(r.ReadInt32(),0,Most);
+                if(n>(r.BaseStream.Length-r.BaseStream.Position)/24)throw new EndOfStreamException();
+                if(best.samples.Length<n)best.samples=new Sample[n];
                 for(int i=0;i<n;i++){
                     ref var s=ref best.samples[i];
                     s.at=new Vector3(r.ReadSingle(),r.ReadSingle(),r.ReadSingle());
