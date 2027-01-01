@@ -561,9 +561,16 @@ namespace Amherst
             float bestAlong=minAlong;
             int bestSeg=0;
             bool found=false;
-            for(int i=0;i<=lastSeg;i++){
+            // Find the first segment ending past the gate, keeping the final segment at the finish.
+            int first=0,hi=lastSeg;
+            while(first<hi){
+                int mid=(first+hi)/2;
+                if(cum[mid+1]<=minAlong)first=mid+1;
+                else hi=mid;
+            }
+            for(int i=first;i<=lastSeg;i++){
                 float s0=cum[i],s1=cum[i+1];
-                if(s1<minAlong-1e-4f||s1<=minAlong&&i<lastSeg)continue;
+                if(s1<minAlong-1e-4f)continue;
                 if(s0>maxAlong+1e-4f||s0>=maxAlong&&found)break;
                 var a=path[i];var ab=path[i+1]-a;
                 float len=ab.magnitude;
@@ -586,34 +593,10 @@ namespace Amherst
         internal static float Side15GateAlong(List<Vector2> path,float[] cum,float[] gateAlong,int gateCount,int gate,Vector2 map)
             =>Side15GateAlong(path,cum,gateAlong,gateCount,gate,map,out _);
 
-        static float Side15Along(List<Vector2> path,Vector2 map){
-            if(path==null||path.Count<2)return 0;
-            float walked=0,best=float.PositiveInfinity,along=0;
-            for(int i=1;i<path.Count;i++){
-                var a=path[i-1];var ab=path[i]-a;
-                float len=ab.magnitude;
-                float t=len>1e-4f?Mathf.Clamp01(Vector2.Dot(map-a,ab)/(len*len)):0;
-                var q=a+ab*t;
-                float d=(q-map).sqrMagnitude;
-                if(d<best){best=d;along=walked+len*t;}
-                walked+=len;
-            }
-            return along;
-        }
-
         static float Side15PathLength(List<Vector2> path){
             float n=0;if(path==null)return 0;
             for(int i=1;i<path.Count;i++)n+=Vector2.Distance(path[i-1],path[i]);
             return n;
-        }
-
-        static int Side15NearestIndex(List<Vector2> path,Vector2 map){
-            int best=0;float score=float.PositiveInfinity;
-            for(int i=0;i<path.Count;i++){
-                float d=(path[i]-map).sqrMagnitude;
-                if(d<score){score=d;best=i;}
-            }
-            return best;
         }
 
         internal static string Side15Clock(float seconds){
