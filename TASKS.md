@@ -17,6 +17,7 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 
 | Task | Assigned Agent | Locked Files | Status |
 | --- | --- | --- | --- |
+| #126 sign relief | Codex | `tools/props32/town/shop.py`, `tools/props32/town/shop_relief.py`, `Assets/Resources/Props32Town/Shop_Normal.png`, `scripts/check-shop-relief.py` | In progress |
 | #126 leaf margins | Codex | `Assets/Amherst/YardCover.cs`, `scripts/check-yard-rim.py` | In progress |
 | #126 wall fittings | Codex | `Assets/Amherst/WallFittings.cs`, `Assets/Amherst/WallFittings.cs.meta`, `scripts/WallFittingTests.cs` | In progress |
 | #126 shop surfaces | Codex | `Assets/Amherst/Front22Art.cs`, `Assets/Amherst/Shops12Data.cs`, `Assets/Amherst/ShopCanopies.cs`, `Assets/Amherst/ShopCanopies.cs.meta`, `scripts/ShopCanopyTests.cs`, `scripts/check-shop-materials.py` | In progress |
