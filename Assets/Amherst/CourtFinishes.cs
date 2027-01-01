@@ -2,14 +2,23 @@ using UnityEngine;
 
 namespace Amherst {
     internal static partial class BackLane {
-        // These three castings also occur in the shipped decal grid.
-        // Share the exact positions between mesh creation and projection.
-        internal static readonly Vector2 westLid=new Vector2(-457.8f,1548);
+        // Share locations between mesh dispatch and projector suppression.
+        // Preserve the existing yard lid. The three road covers use the
+        // shipped 84 cm diameter and map angles (radians from east).
+        internal static readonly (Vector2 p,float radius,float angle)[] covers={
+            (new Vector2(-457.8f,1548),.35f,0),
+            (new Vector2(-333.112f,1381.889f),.42f,0),
+            (new Vector2(-406.743f,1350.916f),.42f,4.701917f),
+            (new Vector2(-492.904f,1574.336f),.42f,-.0174533f)
+        };
         internal static readonly Vector2 southInlet=new Vector2(-428.4f,1711.3f);
         internal static readonly Vector2 northInlet=new Vector2(-427.4f,1683);
         internal static bool CastInMesh(int tile,Vector2 p){
             const float cm2=.0001f;
-            if(tile==27)return (p-westLid).sqrMagnitude<cm2;
+            if(tile==27){
+                foreach(var cover in covers)if((p-cover.p).sqrMagnitude<cm2)return true;
+                return false;
+            }
             return tile==26&&((p-southInlet).sqrMagnitude<cm2||(p-northInlet).sqrMagnitude<cm2);
         }
     }
@@ -56,11 +65,16 @@ namespace Amherst {
                 Casting(p,u*.30f,v*.019f,.018f,frame);
             }
 
-            void InspectionCover(float x,float s){
-                var p=new Vector2(x,s);
+            void InspectionCovers(Vector2Int key){
+                foreach(var cover in BackLane.covers)
+                    if(WorldData.Cell(cover.p)==key)InspectionCover(cover.p,cover.radius,cover.angle);
+            }
+
+            void InspectionCover(Vector2 p,float radius,float angle){
+                float scale=radius/.35f;
                 Vector3 Rim(int i,float radius,float height){
-                    float a=(i%24)*Mathf.PI/12;
-                    return data.World(p+new Vector2(Mathf.Cos(a),Mathf.Sin(a))*radius,height);
+                    float a=angle+(i%24)*Mathf.PI/12;
+                    return data.World(p+new Vector2(Mathf.Cos(a),Mathf.Sin(a))*(radius*scale),height);
                 }
                 // Cast lip, narrow seat shadow, then the face of the lid.
                 for(int i=0;i<24;i++){
@@ -75,16 +89,18 @@ namespace Amherst {
                 for(int k=0;k<2;k++){
                     int count=k==0?8:16;
                     for(int i=0;i<count;i++){
-                        float a=(i+.5f)*2*Mathf.PI/count;
+                        float a=angle+(i+.5f)*2*Mathf.PI/count;
                         var u=new Vector2(Mathf.Cos(a),Mathf.Sin(a));
                         var v=new Vector2(-u.y,u.x);
-                        Casting(p+u*(k==0?.1f:.226f),u*.017f,v*.023f,.016f,0x676157);
+                        Casting(p+u*((k==0?.1f:.226f)*scale),u*.017f,v*.023f,.016f,0x676157);
                     }
                 }
+                var axis=new Vector2(Mathf.Cos(angle),Mathf.Sin(angle));
+                var across=new Vector2(-axis.y,axis.x);
                 for(int side=-1;side<=1;side+=2){
-                    var pocket=p+Vector2.right*(side*.157f);
-                    Casting(pocket,Vector2.right*.019f,Vector2.up*.039f,.016f,0x7c705e);
-                    Casting(pocket,Vector2.right*.011f,Vector2.up*.032f,.018f,0x1d1c1c);
+                    var pocket=p+axis*(side*.157f*scale);
+                    Casting(pocket,axis*.019f,across*.039f,.016f,0x7c705e);
+                    Casting(pocket,axis*.011f,across*.032f,.018f,0x1d1c1c);
                 }
             }
         }

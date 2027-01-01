@@ -399,7 +399,7 @@ namespace Amherst
             var m=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name="side15 box"};
             var v=new Vector3[8];var t=new int[36];
             Side15BoxInto(v,t,0,new Vector3(-.5f,-.5f,-.5f),new Vector3(.5f,.5f,.5f));
-            m.vertices=v;m.triangles=t;m.RecalculateNormals();m.RecalculateBounds();return m;
+            m.vertices=v;m.triangles=t;m.RecalculateNormals();return m;
         }
 
         // One even arc: at 57 mph a 58 m radius asks 1.1 g of the springs. Tighter, and the nose digs in.
@@ -441,7 +441,7 @@ namespace Amherst
             Quad(0,2,3,1);
             Quad(last,last+1,last+3,last+2);
             var m=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name="side15 ramp",vertices=v,triangles=t.ToArray()};
-            m.RecalculateNormals();m.RecalculateBounds();
+            m.RecalculateNormals();
             return m;
         }
 
@@ -450,7 +450,7 @@ namespace Amherst
             var v=new Vector3[16];var t=new int[72];
             Side15BoxInto(v,t,0,new Vector3(-.04f,0,-.04f),new Vector3(.04f,1.15f,.04f));
             Side15BoxInto(v,t,8,new Vector3(-.38f,1.05f,-.03f),new Vector3(.38f,1.55f,.03f));
-            m.vertices=v;m.triangles=t;m.RecalculateNormals();m.RecalculateBounds();
+            m.vertices=v;m.triangles=t;m.RecalculateNormals();
             return m;
         }
 
@@ -466,7 +466,7 @@ namespace Amherst
                 int k=i*6;
                 t[k]=i;t[k+1]=j;t[k+2]=i+n;t[k+3]=j;t[k+4]=j+n;t[k+5]=i+n;
             }
-            m.vertices=v;m.triangles=t;m.RecalculateNormals();m.RecalculateBounds();return m;
+            m.vertices=v;m.triangles=t;m.RecalculateNormals();return m;
         }
 
         // Fair clock from route length and the posted limits, in seconds.

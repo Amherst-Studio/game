@@ -300,7 +300,7 @@ namespace Amherst
             // Personal cars use finish for color. FleetPaint78 never emits 11.
             if(loaned78&&!street13Other&&!missions13Lent)paint=11;
             if(Coop29Safe(Coop16Me))flags|=F16Safe;
-            if(!walking&&Drive10On&&!Burnout20Smoking){
+            if(!walking&&!Burnout20Smoking){
                 for(int i=2;i<4;i++)if(drive10Wheels[i].grounded&&drive10Wheels[i].power>9000&&drive10Wetness<.5f)
                     flags|=F16Smoke1;
             }
@@ -700,6 +700,7 @@ namespace Amherst
             g.coat=new Material(mine);
             ColorUtility.TryParseHtmlString("#"+finishes[g.finish],out var colour);g.coat.SetColor("_BaseColor",colour);Flaked18(g.coat,g.finish);
             foreach(var r in model.GetComponentsInChildren<Renderer>(true)){
+                r.AisleLight(false); // A clone must not inherit the local driver's level.
                 r.forceRenderingOff=false;
                 var set=r.sharedMaterials;bool changed=false;
                 for(int i=0;i<set.Length;i++)if(set[i]==mine){set[i]=g.coat;changed=true;}

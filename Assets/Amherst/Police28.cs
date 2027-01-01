@@ -20,14 +20,14 @@ namespace Amherst
                 var prefab=Police28Prefab(i);
                 var rig=new CastRig(prefab,street13Root,i);
                 bool fitted=prefab.name=="BoPatrol"||prefab.name=="VivianPatrol";
-                if(fitted)rig.body.gameObject.AddComponent<PatrolCuffs>();
-                street13Officers[i]=new Street13Officer{
-                    rig=rig,rest=fitted?new ArmRest(rig,prefab.name=="BoPatrol"):null,
-                    holstered=Police28Holstered(rig)
-                };
+                if(fitted){
+                    rig.body.gameObject.AddComponent<PatrolCuffs>();
+                    new PatrolContact(rig,prefab.name=="BoPatrol");
+                }
+                street13Officers[i]=new Street13Officer{rig=rig,holstered=Police28Holstered(rig)};
             }
         }
-        partial class Street13Officer { public Matrix4x4 holstered;public ArmRest rest; }     // the pistol in its holster, from the pelvis
+        partial class Street13Officer { public Matrix4x4 holstered; }     // the pistol in its holster, from the pelvis
 
         // Muzzle down and grip to the back, inside the modelled holster. That mesh hangs on the pelvis alone, so the
         // place is worked out once in the mesh's own rest pose and then goes with the bone, also in a ragdoll.

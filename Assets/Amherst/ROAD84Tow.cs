@@ -33,7 +33,7 @@ namespace Amherst
             static Light Lamp(WorldData data,Lots10Mesh kit,Vector2 place){
                 var foot=place+new Vector2(4.5f,2);
                 kit.Pole(foot,Vector2.right);
-                var lamp=new GameObject("Pickup lot light").AddComponent<Light>();
+                var lamp=new GameObject("Pickup lot light").AddComponent<Light>().TownLight();
                 lamp.transform.SetPositionAndRotation(data.World(foot,8.2f),Quaternion.LookRotation(Vector3.down,Vector3.forward));
                 lamp.type=LightType.Spot;
                 lamp.color=new Color(1,.82f,.59f);

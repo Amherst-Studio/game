@@ -62,6 +62,9 @@ namespace Amherst
         void Police28Inspect(int slot){
             var prefab=Police28Prefab(slot);
             var rig=street13Officers[slot].rig;
+            bool fitted=prefab.GetComponentInChildren<PatrolRig>(true)!=null;
+            Police28Check(fitted==(rig.person.patrol&&rig.person.patrol.contact is PatrolContact),
+                $"{prefab.name} native contact attached to fitted officer only");
             var body=rig.body;body.gameObject.SetActive(true);
             var baked=new Mesh();
             try{

@@ -661,12 +661,10 @@ namespace Amherst
             var rig=o.rig;
             if(o.guns27Dead||o.coop29Down>0){rig.steps48.Clear48();return;}
             if(dt<=0)dt=Time.deltaTime;
-            bool free=!o.guns27Drawn&&o.draw77<=0&&o.rest!=null;
-            if(rig.person.patrol)rig.person.patrol.eligible=free;
+            if(rig.person.patrol)rig.person.patrol.eligible=!o.guns27Drawn&&o.draw77<=0;
             FolkSteps48(rig,o.clock,dt,dt>0?moved/dt:0,brake:brake);
             if(rig.person.patrol)rig.person.patrol.eligible=false;
             o.phase=rig.steps48.gait.phase;
-            if(free)o.rest.Apply(rig,dt);
         }
         bool Quiet65=>PoliceFoot86&&!Swim21Refuge&&street13Outcome==0&&
             (Coop29Guest!=null?Mathf.Abs(Pace13):m10Speed)<.1f&&Valley.Time-guns27FiredAt>1.5f;
@@ -862,10 +860,9 @@ namespace Amherst
                 var mesh=new Mesh{name="Police lens "+side,vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
                 mesh.SetVertices(vertices);
                 mesh.subMeshCount=2;
-                mesh.SetTriangles(edge,0);
+                mesh.SetTriangles(edge,0,false);
                 mesh.SetTriangles(core,1);
                 mesh.RecalculateNormals();
-                mesh.RecalculateBounds();
                 wheels32Bar[side]=mesh;
             }
             wheels32RedEdge=Street13Glow(new Color(1,.014f,.009f),780);
@@ -873,7 +870,7 @@ namespace Amherst
             for(int i=0;i<2;i++){
                 var go=new GameObject("Police roof spill");
                 go.transform.SetParent(street13Root,false);
-                var light=wheels32Spill[i]=go.AddComponent<Light>();
+                var light=wheels32Spill[i]=go.AddComponent<Light>().TownLight();
                 light.type=LightType.Point;
                 light.range=9;
                 light.shadows=LightShadows.None;

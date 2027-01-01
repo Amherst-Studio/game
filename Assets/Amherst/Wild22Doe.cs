@@ -58,7 +58,7 @@ namespace Amherst
                 var body = Object.Instantiate(model, d.go.transform);
                 d.skin = body.GetComponentInChildren<SkinnedMeshRenderer>();
                 d.skin.sharedMaterials = coat;
-                d.skin.renderingLayerMask = LitMesh.Receives;
+                d.skin.Unbounced();
                 d.skin.quality = SkinQuality.Bone4;
                 d.skin.localBounds = new Bounds(d.skin.localBounds.center, d.skin.localBounds.size * 1.9f);
                 var animator = body.TryGetComponent<Animator>(out var own) ? own : body.AddComponent<Animator>();

@@ -99,7 +99,7 @@ namespace Amherst
         }
         void Lake27Sheet(string title,Vector3[] points,int[] order){
             var wet=new Mesh{name=title,vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,vertices=points,triangles=order};
-            WaterFrame(wet,points);wet.RecalculateBounds();wet.UploadMeshData(false);
+            WaterFrame(wet,points);wet.UploadMeshData(false);
             var face=Make(transform,title,wet,lake);face.GetComponent<MeshRenderer>().Unbounced();
             face.GetComponent<MeshRenderer>().shadowCastingMode=ShadowCastingMode.Off;
             WaterRegister(face,Vector2.zero);

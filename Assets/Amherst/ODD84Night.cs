@@ -294,7 +294,7 @@ namespace Amherst
                     Round(a,new(i*.192f,.915f,0),new(.056f,.34f,.06f));
                 }
                 shade=Events16Finish("Fourth shadow",v,a);
-                lamp=new GameObject("Work light").AddComponent<Light>();
+                lamp=new GameObject("Work light").AddComponent<Light>().TownLight();
                 lamp.transform.SetParent(host.transform,false);
                 lamp.type=LightType.Spot;lamp.range=16;lamp.spotAngle=55;lamp.innerSpotAngle=26;
                 lamp.color=new Color(.92f,1,.88f);lamp.intensity=24;lamp.shadows=LightShadows.Soft;

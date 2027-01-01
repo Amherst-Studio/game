@@ -26,7 +26,7 @@ namespace Amherst
                     }
                     System.Buffer.BlockCopy(reader.ReadBytes(n*4),0,indices,0,n*4);Doors18.Sort(name+" "+id,indices);
                     var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name=name+" "+id,indexFormat=count>65535?IndexFormat.UInt32:IndexFormat.UInt16,vertices=pos,normals=norm,uv=uv,triangles=indices};
-                    mesh.RecalculateBounds();mesh.RecalculateTangents();
+                    mesh.RecalculateTangents();
                     if((name=="Afterhours/Cars/Coupe"&&id is 1 or 14 or 20)||
                        ((name=="Roadster"||name=="Afterhours/Cars/GTTrim")&&id==11)){
                         Homecoming.Dent217Panel(mesh,pos,norm,mesh.tangents);
@@ -102,8 +102,8 @@ namespace Amherst
                 case 18:case 19:m=Paint(.081f,.079f,.073f,0,.24f,.75f);break;   // tyres
                 default:m=Paint(.075f,.081f,.089f,.3f,.57f,.6f);break;
             }
-            if(key==13)LitGlow.Set(m,new Color(1250,5,1));
-            if(key==14)LitGlow.Set(m,new Color(1310,1240,1100));
+            if(key==13)StockLens(2,m,new Color(1250,5,1));
+            if(key==14)StockLens(0,m,new Color(1310,1240,1100));
             finish[key]=m;return m;
         }
         Transform BuildRoadster(){
@@ -125,7 +125,7 @@ namespace Amherst
                 // steering knuckle. Leave the discs and hubs on the rolling axle.
                 if(assembly>=1&&assembly<=4&&key==16)obj.transform.SetParent(gtCarriers[assembly-1],true);
                 else if(assembly!=0)obj.transform.SetParent(assembly==5?gtRim:rims[assembly-1],true);
-                Doors18.Keep(part.mesh);part.mesh.UploadMeshData(true);fascia.Add(part.mesh);
+                Doors18.Keep(part.mesh,fascia);
             }
             CabinSky();
             return root;
@@ -159,7 +159,7 @@ namespace Amherst
             }
             float tail=braking?12000:1390;
             LitGlow.Set(reverse,speed<-.18f?new Color(4200,4100,3800):Color.black);
-            LitGlow.Set(finish[13],new Color(tail,tail*.004f,tail*.001f));
+            StockLens(2,finish[13],new Color(tail,tail*.004f,tail*.001f));
         }
     }
 }

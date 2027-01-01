@@ -112,7 +112,7 @@ namespace Amherst
             if(points.Count>=65535)mesh.indexFormat=IndexFormat.UInt32;
             mesh.SetVertices(points);mesh.SetNormals(normals);mesh.SetUVs(0,uv);
             mesh.subMeshCount=both?2:1;
-            mesh.SetTriangles(sand.Count>0?sand:silt,0);
+            mesh.SetTriangles(sand.Count>0?sand:silt,0,!both);
             if(both)mesh.SetTriangles(silt,1);
             mesh.RecalculateTangents();mesh.UploadMeshData(true);
             (block.bridgeMeshes??=new List<Mesh>()).Add(mesh);

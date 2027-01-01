@@ -312,7 +312,7 @@ namespace Amherst
             }
             for(int n=stoneBeds18.Count-1;n>=0;n--){
                 var bed=stoneBeds18[n];bool gone=!bed.block;
-                float dx=Mathf.Max(0,Mathf.Abs(bed.origin.x+72-eye.x)-72),dz=Mathf.Max(0,Mathf.Abs(bed.origin.y+72+eye.z)-72),d=dx*dx+dz*dz;
+                float d=cellFootprint.SqrDistance(bed.origin+Vector2.one*72-new Vector2(eye.x,-eye.z));
                 bool want=!gone&&d<=308*308;
                 if(want)bed.set.Cast(d<88*88?ShadowCastingMode.On:ShadowCastingMode.Off);
                 if(!bed.set.Step(stoneStore18,want)||!gone)continue;

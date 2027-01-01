@@ -15,9 +15,7 @@ namespace Amherst
             rooms19Room=room;
             floor=null;
             move10Live=false;
-            if(lens)lens.nearClipPlane=room==null?.11f:.05f;
             if(room!=null)kitSpray18?.RainOff();
-            else footDistance=rooms19Range;
         }
 
         // A door is part of the same walk. Match the normal gait on either side and
@@ -78,37 +76,50 @@ namespace Amherst
             return true;
         }
 
-        // Use the same short boom on both sides of the doorway. Approach it over the
-        // last two metres of pavement, and only allow the eye through a clear opening.
+        // Called after street camera selection. Keep the normal aim/inspection shot
+        // and release the interior even on the first frame without a valid door.
         void ThresholdView(float dt){
             var host=Rooms19Host.Live;
-            if(host==null||host.Count==0||host.Fading||!Rooms19Walking||Move10Busy||inspecting)return;
-            int index=host.AtDoor(player,out _,out float near);
-            if(index<0||near>=2.5f)return;
-            var live=host.Loaded(index);
-            if(live==null||!live.ready||live.failed||live.room.lift||!live.root||!live.root.gameObject.activeSelf)return;
-            var room=live.room;
-            var at=room.Local(player);
-            float mix=Mathf.SmoothStep(1,0,Mathf.InverseLerp(.45f,2.5f,near));
+            if(host!=null&&host.Count>0&&!host.Fading&&Rooms19Walking&&!Move10Busy&&!inspecting&&!shotCamera){
+                int index=host.AtDoor(player,out _,out _);
+                var live=index>=0?host.Loaded(index):null;
+                if(live!=null&&live.ready&&!live.failed&&!live.room.lift&&live.root&&live.root.gameObject.activeInHierarchy){
+                    // Distance to the opening, not its centre. Both lanes of a wide
+                    // door must reach full weight before room membership changes.
+                    var at=live.room.Local(player);
+                    float side=Mathf.Abs(at.x)-live.room.doorWidth*.5f;
+                    float weight=Mathf.InverseLerp(2.5f,.45f,Mathf.Abs(at.y))*Mathf.InverseLerp(.7f,0,side);
+                    if(weight>0){
+                        Rooms19View67(live,weight);
+                        return;
+                    }
+                }
+            }
+            SetInteriorCamera67(null,0,false,0);
+        }
+
+        Transform rooms19Target67;
+        void Rooms19View67(Rooms19Live live,float weight){
+            // Look follows the player's bearing even when the body turns to walk backwards.
             var back=-WorldData.Direction(yaw);
-            float range=onFootView?0:1.9f;
-            // A closed door or a jamb still constrains the normal street camera.
-            float into=Vector2.Dot(back,WorldData.Direction(room.heading*Mathf.Deg2Rad));
-            if(into>.001f&&at.y+into*range>-.12f&&!host.OpenSight(player,player+back*range))
-                range=Mathf.Min(range,Mathf.Max(0,(-at.y-.12f)/into));
-            else if(at.y+into*range<=-.12f)range=Mathf.Min(range,footDistance);
-            rooms19Range=Mathf.Min(range,rooms19Range+dt*2.5f);
-            bool eyes=onFootView||rooms19Range<.65f;
-            var feet=walker.position-Vector3.up*.009f;
-            var forward=new Vector3(-back.x,0,back.y);
-            var eye=feet+Vector3.up*(eyes?1.62f:Mathf.Clamp(1.52f+.3f*rooms19Range/1.9f+pitch*.28f,.5f,room.height-.2f));
-            if(!eyes)eye-=forward*rooms19Range;
-            var rotation=eyes?Quaternion.Euler(3-pitch*12,yaw*Mathf.Rad2Deg,0):
-                Quaternion.LookRotation(feet+forward*1.1f+Vector3.up*1.12f-eye);
-            lens.transform.SetPositionAndRotation(Vector3.Lerp(lens.transform.position,eye,mix),
-                Quaternion.Slerp(lens.transform.rotation,rotation,mix));
-            lens.fieldOfView=Mathf.Lerp(lens.fieldOfView,eyes?70:66,mix);
-            if(mix>.9f)walker.gameObject.SetActive(!eyes);
+            var obstacles=RoomCameraObstacles67.For(live);
+            obstacles.UpdateDoor(live,player,back);
+            if(shotCamera||inspecting||rooms19Room==null&&(guns27Aiming||guns27AimW>0)){
+                SetInteriorCamera67(null,0,false,0);
+                return;
+            }
+            if(!rooms19Target67){
+                rooms19Target67=new GameObject("Room tracking target").transform;
+                rooms19Target67.SetParent(transform,false);
+            }
+            rooms19Target67.SetPositionAndRotation(walker.position,Quaternion.Euler(0,yaw*Mathf.Rad2Deg,0));
+
+            // Only choose the view here. Third Person Follow handles the actual
+            // distance, collision response and recovery using the same obstacles.
+            bool eyes=onFootView||obstacles.Tight(walker.position,back);
+            if(weight>.9f)
+                walker.gameObject.SetActive(!eyes||onFootView&&BodyVisible77||ShoulderVisible36);
+            SetInteriorCamera67(rooms19Target67,live.room.height,eyes,weight);
         }
     }
 }
