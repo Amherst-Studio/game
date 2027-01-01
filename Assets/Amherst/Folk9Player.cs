@@ -51,6 +51,7 @@ namespace Amherst
             player308.Ground(this,rig,walker,set,folk9Me,fade308,ref folk9Gait,actual,metres,body.ratio,
                 folk9Clock,folk9Dt,delta,wants,fast,Move277Lower,null,true);
             gaitBlend=step20==Step20.Rest?0:step20==Step20.Stop?Mathf.Clamp01(actual):1;
+            if(!walker.gameObject.activeSelf)return player308.grade;
             folk9Me.Apply(body);
 #if AMHERST_TESTS
             Play308Raw();

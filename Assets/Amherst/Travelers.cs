@@ -183,6 +183,12 @@ namespace Amherst {
                 if(!walker.gameObject.activeSelf){
                     rig.left.planted=rig.right.planted=false;
                     gaitBlend=pace;
+                    // Keep the peer's stride current even in first person.
+                    if(coop16On&&Move10Active&&rooms19Room==null&&m10State is M10.Ground or M10.Land or M10.Roll){
+                        Move10PoseBody(rig,dt);
+                        Folk9Stroll(rig,dt);
+                        anim124Floor.Clear();
+                    }
                     return;
                 }
 #if AMHERST_TESTS
@@ -313,7 +319,7 @@ namespace Amherst {
             float t=foot.progress450;
             bool up=!foot.down478;
             // Lift before crossing the nose. On descent carry the heel out first.
-            float across=Mathf.SmoothStep(0,1,up?t*t*(2-t):t+t*t*(1-t));
+            float across=Mathf.SmoothStep(0,1,up?t*t*(1.25f-.25f*t):t+t*t*(1-t));
             float left=1-t;
             // Lift at toe-off so the knee doesn't have to catch up on the next sample.
             float rise=up?1-left*left*left*(1+2*t-.6f*t*left*left*left*left):Mathf.SmoothStep(0,1,t-.25f*t*left);
@@ -338,11 +344,11 @@ namespace Amherst {
             float phase=Mathf.Repeat(step.phase-(leg.sign>0?.5f:0),1);
             const float lift=.6f;
             // The outgoing idle can still support one shoe when the other reaches the wall.
-            if(guest&&step.wallFeet489!=0&&(step.wallFeet489&(leg.sign<0?1:2))==0)stage=step.floor489;
+            if(step.wallFeet489!=0&&(step.wallFeet489&(leg.sign<0?1:2))==0)stage=step.floor489;
             var swingLine=a-leg.thigh.position;
             var facing=root.rotation;
             // A short climb can enter the wall contact without a sampled frame of free swing.
-            if(guest&&stage.HasValue&&down&&foot.Planted&&foot.brace443!=float.IsNaN(stage.Value)){
+            if(stage.HasValue&&down&&foot.Planted&&foot.brace443!=float.IsNaN(stage.Value)){
                 foot.Release308(a,ref rotation,hips,0,false,true,swingLine,facing);
                 rotation=leg.ankle.rotation;
             }
@@ -471,7 +477,8 @@ namespace Amherst {
                 }
                 knee.least=knee.most=foot.Planted?Mathf.Clamp(flex+error,SupportBend443,160):Mathf.Clamp(flex+error,0,180);
                 if(foot.Planted&&knee.least==SupportBend443&&foot.rate443<0)foot.rate443=0;
-                foot.change347=Mathf.Abs(knee.least-foot.flex321);
+                foot.change347=foot.flight450&&!foot.down478?Mathf.Abs(flex-previous)+dt*180:
+                    Mathf.Abs(knee.least-foot.flex321);
             }
             return knee;
         }
@@ -563,6 +570,8 @@ namespace Amherst {
             float target=knee.Bend(line.sqrMagnitude);
             foot.shelfFlex443=target;
             float bend=Mathf.SmoothDamp(foot.flex321,target,ref foot.entryRate443,time,1080,dt);
+            // The stair arc can outrun the clip just as the knee stops bending.
+            if(foot.flight450)bend=Mathf.MoveTowards(foot.flex321,bend,foot.change347);
             float length2=knee.Length2(Mathf.Lerp(target,bend,weight));
             var free=hip+line*Mathf.Sqrt(length2/Mathf.Max(.000001f,line.sqrMagnitude));
             if(!foot.Planted&&brace478<=0)return free;
@@ -597,11 +606,11 @@ namespace Amherst {
             float before=foot.flex321;
             // Carry the supporting knee's speed into the lift, then let the arc land on its mark.
             bool lifting=foot.flight450&&!foot.down478;
-            float entry=lifting?1-Move10Ease(.1f,.72f,foot.progress450):step.entry;
+            float entry=lifting?1-Move10Ease(.65f,1,foot.progress450):step.entry;
             bool entering=entry>0&&foot.sampled321&&dt>0&&(free||foot.brace443);
             if(entering){
                 float brace=leg.sign<0?step.leftBrace478:step.rightBrace478;
-                goal=Entry443(leg,ref foot,knee,goal,entry,dt,brace,lifting?.027f:step.vault478?.065f:.057f);
+                goal=Entry443(leg,ref foot,knee,goal,entry,dt,brace,lifting?.024f:step.vault478?.065f:.057f);
                 if(lifting)floor=foot.Level308+SoleHeight536(leg,root,rotation,out _);
                 goal.y=Mathf.Max(goal.y,floor);
                 late=true;

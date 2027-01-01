@@ -197,7 +197,7 @@ namespace Amherst
                 float k=Mathf.SmoothStep(0,1,t),sum=0;
                 if(pose.player&&pose.layers[0].clip.name=="own_climb"){
                     // Start reaching early so the shoulders can slow down as the palms turn over.
-                    const float rise=.33f,fall=.5f,cruise=1/(1-(rise+fall)*.5f);
+                    const float rise=.14f,fall=.24f,cruise=1/(1-(rise+fall)*.5f);
                     float reach=t<rise?t*t/(2*rise)*cruise:t>1-fall?
                         1-(1-t)*(1-t)/(2*fall)*cruise:(t-rise*.5f)*cruise;
                     k=Mathf.Lerp(reach,t,.2f);

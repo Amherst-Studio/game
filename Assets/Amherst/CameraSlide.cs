@@ -106,9 +106,10 @@ namespace Amherst {
                 body.AvoidObstacles.Enabled=true;
                 bool outside=kind==Rig67.Walk;
                 body.AvoidObstacles.CollisionFilter=outside?Outside67:Surfaces67;
-                body.AvoidObstacles.CameraRadius=outside?.22f:.16f;
+                // Cinemachine widens the shoulder sweep by 5%. Keep it inside the 20 cm wall gap.
+                body.AvoidObstacles.CameraRadius=.16f;
                 body.AvoidObstacles.DampingIntoCollision=0;
-                body.AvoidObstacles.DampingFromCollision=outside?.42f:.3f;
+                body.AvoidObstacles.DampingFromCollision=outside?.64f:.3f;
             }else if(inspect){
                 v.orbit=node.AddComponent<CinemachineOrbitalFollow>();
                 v.orbit.TrackerSettings=tracking;

@@ -112,6 +112,12 @@ namespace Amherst
             byte support;
             float leadPhase;
             internal float camera,added,jump;
+            // A 42-degree blink closes in 57 ms, about 18 degrees in its fastest frame.
+            internal const float FaceLimit536=20;
+            internal float faceStep536;
+            internal Transform faceJoint536;
+            internal int faceFrame536;
+            internal string FaceReport536=>Move10F($"face={faceStep536:F2}deg/{FaceLimit536:F0} {faceJoint536?.name} frame={faceFrame536}");
             internal Transform worst;
             internal int worstFrame;
             internal float gameStep,sourceStep,snap;     // snap: the largest change of a joint's speed from one frame to the next
@@ -139,8 +145,8 @@ namespace Amherst
                 for(int i=0;i<joints.Length;i++){
                     string name=joints[i].name;
                     // Face127 drives blinks and gaze separately from the movement clips.
-                    faceMotion536[i]=name.EndsWith("_Eye",System.StringComparison.Ordinal)||
-                        name is "FACIAL_L_EyelidUpperA" or "FACIAL_R_EyelidUpperA";
+                    faceMotion536[i]=name.StartsWith("FACIAL_",System.StringComparison.Ordinal)||
+                        name.EndsWith("_Eye",System.StringComparison.Ordinal);
                     foreach(var bone in actor.joints)if(name==bone.name){reference[i]=bone;break;}
                     if(!reference[i])throw new System.InvalidOperationException(name);
                 }
@@ -216,13 +222,18 @@ namespace Amherst
                     var q=peer489!=null&&joints[i]==peer489.pelvis?joints[i].rotation:joints[i].localRotation;
                     if(frames>0){
                         float step=Quaternion.Angle(previous[i],q);
+                        if(faceMotion536[i]){
+                            if(step>faceStep536){faceStep536=step;faceJoint536=joints[i];faceFrame536=frames;}
+                            previous[i]=q;
+                            continue;
+                        }
                         peak=Mathf.Max(peak,step);
                         if(step-natural[i]>over){over=step-natural[i];moved=step;own=natural[i];joint=joints[i];}
                         // A fast leg turns as far in each frame. A jerk turns far in one and not in its neighbor.
                         var turn=q*Quaternion.Inverse(previous[i]);
                         float hit=frames>1?Quaternion.Angle(turned[i],turn):0;
                         turned[i]=turn;
-                        if(peer489==null&&hit>6&&hit-naturalSnap[i]>4&&!faceMotion536[i]){
+                        if(peer489==null&&hit>6&&hit-naturalSnap[i]>4){
                             snaps++;
                             var rig=game.activePerson;
                             var feet=game.anim124Floor;
@@ -357,23 +368,37 @@ namespace Amherst
             float distance,horizontal,height,maxRange,maxHeight;
             int cut,frame,samples,walls,cuts;
             Vector3 lastEye536;
+            Collider obstacle536,lastObstacle536;
+            int peakFrame536;
+            float peakMove536;
+            Vector3 lastRoot536;
             bool gap;
             internal void Read(Homecoming game){
                 var lens=game.lens;
                 var eye=lens.transform.position;
                 var delta=eye-game.walker.position;
+                var shoulder=game.current67?.shoulder;
+                var obstacle=shoulder?shoulder.CurrentObstacle:null;
                 float range=(delta-Vector3.up*1.62f).magnitude;
                 float radius=new Vector2(delta.x,delta.z).magnitude;
                 if(samples>0){
                     gap|=Time.frameCount!=frame+1;
                     if(game.cut536!=cut)cuts++;
                     else{
-                        maxRange=Mathf.Max(maxRange,Mathf.Max(Mathf.Abs(range-distance),Mathf.Abs(radius-horizontal)));
-                        maxHeight=Mathf.Max(maxHeight,Mathf.Abs(eye.y-height));
+                        float rangeStep=Mathf.Max(Mathf.Abs(range-distance),Mathf.Abs(radius-horizontal));
+                        float upStep=Mathf.Abs(eye.y-height);
+                        if(Mathf.Max(rangeStep,upStep)>Mathf.Max(maxRange,maxHeight)){
+                            peakFrame536=samples;
+                            peakMove536=Vector3.Distance(game.walker.position,lastRoot536);
+                            obstacle536=obstacle?obstacle:lastObstacle536;
+                        }
+                        maxRange=Mathf.Max(maxRange,rangeStep);
+                        maxHeight=Mathf.Max(maxHeight,upStep);
                         // A thin wall can fall entirely between two clear samples.
                         if(Physics.Linecast(lastEye536,eye,Outside67,QueryTriggerInteraction.Ignore))walls++;
                     }
                 }
+                lastObstacle536=obstacle;lastRoot536=game.walker.position;
                 lastEye536=eye;frame=Time.frameCount;cut=game.cut536;
                 distance=range;horizontal=radius;height=eye.y;samples++;
                 // Include the room's camera-only shapes and check the near plane even on cuts.
@@ -390,7 +415,7 @@ namespace Amherst
 
             internal void Report(Homecoming game,string scene,bool exercised){
                 game.Move10Line(exercised&&!gap&&samples-cuts>=30&&walls==0&&maxRange<=.03f&&maxHeight<=.03f,
-                    Move10F($"play308 camera {scene} exercised={exercised} frames={samples} gap={gap} cuts={cuts} walls={walls} max range={maxRange*100:F3}cm height={maxHeight*100:F3}cm"));
+                    Move10F($"play308 camera {scene} exercised={exercised} frames={samples} gap={gap} cuts={cuts} walls={walls} max range={maxRange*100:F3}cm height={maxHeight*100:F3}cm peakFrame={peakFrame536} rootStep={peakMove536*100:F2}cm obstacle={(obstacle536?obstacle536.name:"none")}"));
             }
         }
 
@@ -655,8 +680,8 @@ namespace Amherst
                     int limit=scene switch{"climb"=>7,"low-climb"=>10,"reverse"=>7,"stairs"=>6,_=>30};
                     motion=measure.Slide<.01f&&measure.snaps<=limit;
                 }
-                Move10Line(expected&&action&&clean&&measure.samples>=frames-1&&measure.changes>0&&measure.Holds>0&&motion&&measure.camera==0,
-                    Move10F($"{(climb496?"climb496":"play308")} {name} expected={expected} action={action} clean={clean} jpg={count} samples={measure.samples} holds={measure.Holds} slide={100*measure.Slide:F3}cm hold={measure.Hold} extra={measure.added:F2}deg {measure.worst?.name} frame={measure.worstFrame} game={measure.gameStep:F2} source={measure.sourceStep:F2} snap={measure.snap:F1}deg {measure.snapJoint?.name} frame={measure.snapFrame} snaps={measure.snaps} changes={measure.changes} jump={measure.jump:F2}deg camera={measure.camera*1000:F3}mm"));
+                Move10Line(expected&&action&&clean&&measure.samples>=frames-1&&measure.changes>0&&measure.Holds>0&&motion&&measure.faceStep536<=Film308.FaceLimit536&&measure.camera==0,
+                    Move10F($"{(climb496?"climb496":"play308")} {name} expected={expected} action={action} clean={clean} jpg={count} samples={measure.samples} holds={measure.Holds} slide={100*measure.Slide:F3}cm hold={measure.Hold} extra={measure.added:F2}deg {measure.worst?.name} frame={measure.worstFrame} game={measure.gameStep:F2} source={measure.sourceStep:F2} snap={measure.snap:F1}deg {measure.snapJoint?.name} frame={measure.snapFrame} snaps={measure.snaps} changes={measure.changes} jump={measure.jump:F2}deg camera={measure.camera*1000:F3}mm {measure.FaceReport536}"));
                 if(take!=null){
                     string path=Path.Combine(TestFolder,"play308",name);
                     Directory.CreateDirectory(path);

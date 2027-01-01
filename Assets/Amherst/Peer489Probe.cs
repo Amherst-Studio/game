@@ -214,9 +214,9 @@ namespace Amherst
             film489=null;
             measure.top489=g.at.y-y;
             bool ok=coop16On&&coop16PeerStage>=done&&measure.complete489&&measure.samples>=60&&measure.Holds>0&&
-                measure.Expected489(scene)&&measure.Slide<=.03f&&measure.added<=25;
+                measure.Expected489(scene)&&measure.Slide<=.03f&&measure.added<=25&&measure.faceStep536<=Film308.FaceLimit536;
             Coop16Check(ok,"peer489 "+(coop16Client?"host-to-guest ":"guest-to-host ")+scene,
-                Move10F($"clips={measure.List489()} frames={measure.frames} complete={measure.complete489} holds={measure.Holds} slide={100*measure.Slide:F2}cm jump={measure.jump:F2}deg extra={measure.added:F2}deg joint={measure.worst?.name} frame={measure.worstFrame} lip={measure.height489:F2} rise={measure.rising489} {measure.Detail489()}"));
+                Move10F($"clips={measure.List489()} frames={measure.frames} complete={measure.complete489} holds={measure.Holds} slide={100*measure.Slide:F2}cm jump={measure.jump:F2}deg extra={measure.added:F2}deg joint={measure.worst?.name} frame={measure.worstFrame} lip={measure.height489:F2} rise={measure.rising489} {measure.Detail489()} {measure.FaceReport536}"));
         }
 
         // At 20 Hz the missing sample straddles the end of a start or the first airborne frame.

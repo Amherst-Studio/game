@@ -57,14 +57,10 @@ namespace Amherst
                 return;
             }
             if(m10State is not (M10.Ground or M10.Land or M10.Roll))return;
+            // The camera can hide the walker after the stair clip has already run.
             p.speed=m10Speed;
             p.stride=Mathf.Clamp((int)(Mathf.Repeat(folk9Gait.phase,1)*256),0,255);
             p.pose.crouch511=p.pose.CanCrouch536&&Move277Lower>0;
-            if(!walker.gameObject.activeSelf){
-                // First-person views can skip the local animation graph.
-                p.stride=(int)(Mathf.Repeat(stride/(Mathf.PI*2),1)*256);
-                return;
-            }
             if(p.pose.pose!=0||p.pose.aim!=90)return;
             // Send the chosen turn or stop before speed and facing reveal it.
             // A running landing can go straight to Ground. The peer reads the fall only on touchdown.
