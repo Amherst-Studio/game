@@ -250,6 +250,7 @@ namespace Amherst
             public object block,fabric;
             public KerbsideProps.CellData street;
             public int props,parts;
+            internal float? lotShare425;   // Only cells with parking depend on the time of day.
             internal Solid8World gathering312;
             public readonly List<Solid8Shape> shapes=new List<Solid8Shape>(256);
             public System.Threading.Tasks.Task work;   // the drawn faces, by a worker (solid21)
@@ -873,7 +874,8 @@ namespace Amherst
             var yard=kerbside?.Standing30(key);
             int props=yard!=null&&yard.done?yard.placed.Count+1:0;
             object fabricPieces=town.Solid8Fabric(key);
-            if(solid8.cells.TryGetValue(key,out var have)&&have.block==block&&have.street==yard&&have.props==props&&have.fabric==fabricPieces&&have.parts==town.Solid8Parts(key))return;
+            if(solid8.cells.TryGetValue(key,out var have)&&have.block==block&&have.street==yard&&have.props==props&&have.fabric==fabricPieces&&
+                have.parts==town.Solid8Parts(key)&&(!have.lotShare425.HasValue||have.lotShare425==town.Lots10Occupancy425))return;
             // Keep the previous cell live. Never prolong a gap at the walker's or car's feet.
             bool slice=later&&(have?.block==block||Solid312Away(key,player)&&Solid312Away(key,parked));
             if(solid8.next!=null&&solid8.nextKey==key){
