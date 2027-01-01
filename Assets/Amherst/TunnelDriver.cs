@@ -38,23 +38,5 @@ namespace Amherst {
             next=bore.At(p);
             return true;
         }
-
-        void TunnelCamera(ServiceTunnels.Bore bore,ref Vector3 eye,ref Vector3 aim){
-            // The normal outdoor chase calculation clamps to hill height.
-            // Follow the same view direction but shorten at the first panel.
-            var delta=new Vector2(eye.x,-eye.z)-player;
-            float length=delta.magnitude;
-            Vector2 at=player;
-            for(float d=0;d<length;){
-                d=Mathf.Min(length,d+.15f);
-                var p=player+delta*(d/length);
-                if(bore.Along(p)>=bore.start&&!bore.Inside(p,.23f))break;
-                at=p;
-            }
-            float baseY=bore.Along(at)<bore.start?data.Height(at):bore.Height(at);
-            float lift=walking?StrollLift33*PlayerSize:hood?1.32f:ChaseLift33(2.18f+view19Speed*.018f);
-            eye=new Vector3(at.x,baseY+Mathf.Clamp(lift+pitch,.65f,ServiceTunnels.Clear-.38f),-at.y);
-            aim.y=bore.Height(player)+(walking?1.35f:.95f);
-        }
     }
 }

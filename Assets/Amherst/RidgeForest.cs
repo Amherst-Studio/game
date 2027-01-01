@@ -1,6 +1,7 @@
 using System;
 using System.Threading.Tasks;
 using Unity.Collections;
+using Unity.Mathematics;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -12,10 +13,6 @@ namespace Amherst {
         // waits for tree placement in the middle of a drive.
         const int ForestRadius=15;
         const float FirstWood=336,FullWood=429,LastWood=1980,ThinWood=1590;
-        struct Crown {
-            public float x,y,z,cos,sin,height;
-            public int profile;
-        }
         sealed class Stand {
             public Bounds box;
             public int count,slot21=-1;      // slot21: its place in the arrays of the job (Burst21Trees.cs)
@@ -71,7 +68,7 @@ namespace Amherst {
             ridgeLeaves.SetVector("_Flora13Band",new Vector4(0,0,1,1));
             for(int i=0;i<8;i++){
                 profiles[i]=Profile(i);
-                canopyDraw[i]=new List<Matrix4x4>(4096);
+                canopyDraw[i]=new List<Matrix4x4>();    // only the comparison probe populates these
             }
         }
         static uint CrownHash(int id){
@@ -88,35 +85,23 @@ namespace Amherst {
             page=Data.lake27.Woods(cell);
             return page==null?null:lakeWoods.GetOrAdd(cell,page);
         }
-        // North of the atlas, patch -1 is row 11 of page -1. Use the
-        // current page directly whenever the full kernel stays inside it.
-        int LakeWoodMass(int x,int z,byte[] current){
-            int mass=0;
-            for(int j=z-1;j<=z+1&&j<0;j++){
-                int pageZ=(j-11)/12,within=(j-pageZ*12)*12;
-                for(int i=x-1;i<=x+1;i++){
-                    if((uint)i>=218*12)continue;
-                    int pageX=i/12;
-                    var page=current!=null&&pageX==x/12&&pageZ==(z-11)/12?
-                        current:LakeWoodPage(new Vector2Int(pageX-72,pageZ-59));
-                    if(page!=null)mass+=page[1+2*(within+i%12)]&127;
-                }
-            }
-            return mass;
-        }
         // Nine adjacent 12 m patches describe a stand, including across page
         // boundaries. A missing crown contributes zero. Heights are in 40 cm
         // units and include the atlas's estimates outside the lidar survey.
         // Dither the transitions so neighboring stands mix at their edges.
         int WoodlandProfile(int x,int z,bool pine,byte[] current=null){
-            int mass=z<=0&&Data.lake27!=null?LakeWoodMass(x,z,current):0;
-            for(int j=z-1;j<=z+1;j++){
-                if((uint)j>=150*12)continue;
-                int row=218*(j/12)*144+j%12*12;
-                for(int i=x-1;i<=x+1;i++){
-                    if((uint)i>=218*12)continue;
-                    int patch=row+(i/12)*144+i%12;
-                    mass+=woodland[9+2*patch]&127;
+            int mass=0,left=Mathf.Max(0,x-1),right=Mathf.Min(218*12-1,x+1);
+            for(int j=z-1;j<=z+1&&j<150*12;j++){
+                // Floor keeps patch -1 in row 11 of the lake page immediately north of the atlas.
+                int pageZ=Mathf.FloorToInt(j/12f),within=(j-pageZ*12)*12;
+                for(int i=left;i<=right;i++){
+                    int pageX=i/12,at=1+2*(within+i%12);
+                    if(pageZ>=0)mass+=woodland[8+288*(218*pageZ+pageX)+at]&127;
+                    else{
+                        var page=current!=null&&pageX==x/12&&(uint)(z-pageZ*12)<12?
+                            current:LakeWoodPage(new Vector2Int(pageX-72,pageZ-59));
+                        if(page!=null)mass+=page[at]&127;
+                    }
                 }
             }
             // Full cover averages about 19 m for conifers and 17 m for
@@ -125,7 +110,7 @@ namespace Amherst {
             if(pine)return shade<426?6:7;
             return shade<345?5:shade<370?1:shade<395?0:2;
         }
-        Stand PlantStand(Vector2Int cell,Crown[] scratch,int[] sizes){
+        Stand PlantStand(Vector2Int cell,Span<(int profile,Matrix4x4 pose)> scratch,Span<int> sizes){
             int i=cell.x+72,j=cell.y+59;
             // The lake's cells north of the atlas bring a page of the same kind.
             var page=LakeWoodPage(cell);
@@ -150,31 +135,28 @@ namespace Amherst {
                 float height=(h&127)*.4f;
                 float breadth=(pine?.72f:.94f)*(.88f+.27f*((hash>>16)&255)/255f)*Mathf.Clamp(10+height*.56f,13,25);
                 // Sink only the roots to cover the 12 m surface interpolation.
-                scratch[count++]=new Crown{x=p.x,y=p.y-.78f,z=p.z,height=height*1.15f+1.15f,
-                    cos=Mathf.Cos(az)*breadth,sin=Mathf.Sin(az)*breadth,profile=type};
+                var scale=float3x3.Scale(breadth,height*1.15f+1.15f,breadth);
+                scratch[count++]=(type,new float4x4(math.mul(float3x3.RotateY(az),scale),new float3(p.x,p.y-.78f,p.z)));
+                sizes[type]++;
                 lo=Mathf.Min(lo,p.y-8);hi=Mathf.Max(hi,p.y+height*1.2f+2);
             }
             if(count==0)return null;
             // Cache in submission order on the worker. Only the fade bands
             // need to touch individual matrices when the camera moves.
             var groups=new Matrix4x4[8][];
-            for(int k=0;k<count;k++)sizes[scratch[k].profile]++;
             for(int k=0;k<8;k++)if(sizes[k]>0)groups[k]=new Matrix4x4[sizes[k]];
             // Walk backwards so the counters return to zero for the next page.
             for(int k=count-1;k>=0;k--){
                 ref readonly var tree=ref scratch[k];
-                int id=tree.profile;
-                groups[id][--sizes[id]]=new Matrix4x4{
-                    m00=tree.cos,m02=tree.sin,m20=-tree.sin,m22=tree.cos,m11=tree.height,
-                    m03=tree.x,m13=tree.y,m23=tree.z,m33=1
-                };
+                groups[tree.profile][--sizes[tree.profile]]=tree.pose;
             }
             return new Stand{count=count,groups=groups,box=new Bounds(new Vector3(origin.x+72,(lo+hi)*.5f,-origin.y-72),new Vector3(194,hi-lo,194))};
         }
         Forest PlanForest(Vector2Int cell){
             var next=new Forest();
             var old=forest;
-            var scratch=new Crown[144];var sizes=new int[8];
+            Span<(int profile,Matrix4x4 pose)> scratch=stackalloc (int,Matrix4x4)[144];
+            Span<int> sizes=stackalloc int[8];sizes.Clear();
             for(int j=-ForestRadius;j<=ForestRadius;j++)for(int i=-ForestRadius;i<=ForestRadius;i++){
                 if(i*i+j*j>ForestRadius*ForestRadius)continue;
                 var key=cell+new Vector2Int(i,j);
@@ -192,10 +174,10 @@ namespace Amherst {
             forest21Out=false;forest21Job.Complete();
             var draw=new RenderParams(ridgeLeaves){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=false};
             for(int i=0;i<8;i++)
-                for(int k=forest21Starts[i],to=forest21Starts[i+1];k<to;k+=buffer.Length)
-                    SubmitTrees41(draw,profiles[i],forest21Poses,Mathf.Min(buffer.Length,to-k),k);
+                for(int k=forest21Starts[i],to=forest21Starts[i+1];k<to;k+=slice41)
+                    SubmitTrees41(draw,profiles[i],forest21Poses,Mathf.Min(slice41,to-k),k);
         }
-        static void SubmitTrees41(RenderParams draw,Mesh mesh,NativeArray<Matrix4x4> poses,int count,int first){
+        static void SubmitTrees41(in RenderParams draw,Mesh mesh,NativeArray<Matrix4x4> poses,int count,int first){
             Graphics.RenderMeshInstanced(draw,mesh,0,poses,count,first);
         }
         // Each flight owns its publication queue. A canceled read can finish its
@@ -217,10 +199,11 @@ namespace Amherst {
             internal volatile int trees;
         }
         FlightForest41 woods41;
+        static readonly Color groundTint41=new Color(.75f,.78f,.78f);
         Material ground41;
         MaterialPropertyBlock ridgeTint41;
         bool overhead41;
-        const int slice41=511;
+        const int slice41=511;    // nonuniform scales require both object-to-world and world-to-object
         NativeArray<Matrix4x4> upload41;
         int[] fill41;
         int workers41;
@@ -235,11 +218,10 @@ namespace Amherst {
                 catch(Exception e){route.error=e;}
                 finally{System.Threading.Interlocked.Decrement(ref workers41);}
             });
-            var tint=new Color(.75f,.78f,.78f);
             ground41=GroundMaterial44();
             // The ridge sits above the strip outside its central opening.
             ridgeTint41=new MaterialPropertyBlock();
-            ridgeTint41.SetColor("_BaseColor",tint);
+            ridgeTint41.SetColor("_BaseColor",groundTint41);
             upload41=new NativeArray<Matrix4x4>(fill41.Length*slice41,Allocator.Persistent,NativeArrayOptions.UninitializedMemory);
         }
         internal void Overhead41(float height){
@@ -356,13 +338,19 @@ namespace Amherst {
             if(testHideTrees||testHideDistance)return;
             var route=woods41;
             int ready=route.ready;
+            // PrepareGrove already expanded the frustum for crowns. Test roots against
+            // those planes so the flight and streamed trees agree along the edge.
+            Span<Plane> canopy=stackalloc Plane[6];
+            planes.AsSpan().CopyTo(canopy);
+            for(int i=0;i<canopy.Length;i++)canopy[i].distance=canopyPlanes[i].w;
             Array.Clear(fill41,0,fill41.Length);
             for(int i=0;i<ready;i++){
                 ref readonly var page=ref route.pages[i];
-                if(page.trees==null||!GeometryUtility.TestPlanesAABB(planes,page.bounds)||active.ContainsKey(page.key))continue;
+                if(page.trees==null||active.ContainsKey(page.key)||!GeometryUtility.TestPlanesAABB(planes,page.bounds))continue;
                 foreach(ref readonly var tree in page.trees.AsSpan()){
                     ref readonly var m=ref tree.pose;
-                    if(!Inside(canopyPlanes,m.m03,m.m13,m.m23)||stand18.ContainsKey(new Vector2(m.m03,m.m23)))continue;
+                    if(!GeometryUtility.TestPlanesAABB(canopy,new Bounds(m.GetColumn(3),Vector3.zero))||
+                       stand18.ContainsKey(new Vector2(m.m03,m.m23)))continue;
                     int k=tree.kind;
                     upload41[k*slice41+fill41[k]++]=m;
                     if(fill41[k]==slice41)FlushWoods41(k);
@@ -389,7 +377,7 @@ namespace Amherst {
         }
         Material GroundMaterial44(){
             var material=new Material(slope);
-            material.SetColor("_BaseColor",new Color(.75f,.78f,.78f));
+            material.SetColor("_BaseColor",groundTint41);
             return material;
         }
         void DrawKind44(int k,NativeArray<Matrix4x4> poses,int count,int first){

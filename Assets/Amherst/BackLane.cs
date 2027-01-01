@@ -271,7 +271,7 @@ namespace Amherst {
             internal Mesh Build(){
                 var m=new Mesh{name="Back lane",vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
                 m.SetVertices(points);m.SetUVs(0,uv);m.SetTriangles(faces,0);
-                m.RecalculateNormals();m.RecalculateBounds();
+                m.RecalculateNormals();
                 return m;
             }
         }

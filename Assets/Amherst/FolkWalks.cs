@@ -1,325 +1,291 @@
+using System;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.AI;
+using Object=UnityEngine.Object;
 
 namespace Amherst
 {
-    // Where a pedestrian may stand: a half-metre raster per 144 m cell, made of
-    // the raised sidewalk triangles, the surveyed public walks and, on the two
-    // campuses (which have no sidewalk survey), the narrow campus drives.
-    // Building footprints are cut out. The height above the terrain is kept, so
-    // forty people never have to scan sidewalk triangles.
+    // Cells own their source geometry. Unity owns connectivity, including across
+    // cell boundaries. The nav world is shared with the separate shop surfaces.
     internal sealed partial class FolkWalks
     {
-        public const int Side=288;
         static readonly bool Streets=!Valley.Off("streetlife");
         public const byte None=0,Walk=1,Drive=2;
         public sealed class Cell {
             public Vector2Int key;
-            public readonly byte[] kind=new byte[Side*Side];
-            public readonly byte[] lift=new byte[Side*Side];    // centimetres above the terrain
-            public readonly List<Vector2> spots=new List<Vector2>(1024); // spawn candidates, about 2 m apart
+            public readonly List<Vector2> spots=new(256);
             public bool dirty;
-            public int furnished;          // done kerbside cells when last cut
+            public int furnished;
+            internal bool verges,recut;
+            internal Mesh mesh;
+            internal readonly List<NavMeshBuildSource> geometry=new();
+            internal List<NavMeshBuildSource> furniture;
         }
-        readonly Dictionary<Vector2Int,Cell> cells=new Dictionary<Vector2Int,Cell>(64);
-        readonly Stack<Cell> spare=new Stack<Cell>();
+
+        readonly Dictionary<Vector2Int,Cell> cells=new(64);
         readonly Homecoming game;
-        Cell last;
-        // The UMass pond walks are a baked landmark model rather than tile
-        // sidewalks: keep its flat paving faces, bucketed by cell.
-        readonly Dictionary<Vector2Int,List<Vector3>> campus=new Dictionary<Vector2Int,List<Vector3>>();
-        public FolkWalks(Homecoming game){this.game=game;ReadPondWalks();}
-        void ReadPondWalks(){
-            var asset=Resources.Load<TextAsset>("College");
-            if(!asset)return;
-            var raw=asset.bytes;
-            int at=0,bytes=0;
-            for(int part=0;part<3;part++){
-                if(part>0)at+=bytes;
-                if(at+4>raw.Length)return;
-                bytes=System.BitConverter.ToInt32(raw,at);at+=4;
-                if(bytes<=0||bytes%72!=0||at+bytes>raw.Length)return;
-            }
-            var f=new float[bytes/4];
-            System.Buffer.BlockCopy(raw,at,f,0,bytes);
-            int n=bytes/24;
-            for(int i=0;i<n;i+=3){
-                if(f[(n+i)*3]!=-3f)continue;           // the paving material
-                var a=new Vector3(f[i*3],f[i*3+1],-f[i*3+2]);
-                var b=new Vector3(f[i*3+3],f[i*3+4],-f[i*3+5]);
-                var c=new Vector3(f[i*3+6],f[i*3+7],-f[i*3+8]);
-                var normal=Vector3.Cross(b-a,c-a);
-                if(Mathf.Abs(normal.y)<.93f*normal.magnitude)continue;
-                var lo=WorldData.Cell(new Vector2(Mathf.Min(a.x,Mathf.Min(b.x,c.x)),-Mathf.Max(a.z,Mathf.Max(b.z,c.z))));
-                var hi=WorldData.Cell(new Vector2(Mathf.Max(a.x,Mathf.Max(b.x,c.x)),-Mathf.Min(a.z,Mathf.Min(b.z,c.z))));
-                for(int x=lo.x;x<=hi.x;x++)for(int y=lo.y;y<=hi.y;y++){
-                    var key=new Vector2Int(x,y);
-                    if(!campus.TryGetValue(key,out var list))campus.Add(key,list=new List<Vector3>(256));
-                    list.Add(a);list.Add(b);list.Add(c);
-                }
-            }
+        readonly NavMeshBuildSettings settings;
+        readonly NavMeshQueryFilter filter;
+        readonly List<NavMeshBuildSource> sources=new(512);
+        readonly HashSet<Vector2Int> touched=new();
+        readonly Predicate<Vector2> offWalk;
+        NavMeshData surface;
+        NavMeshDataInstance instance;
+        AsyncOperation bake;
+        Cell pending;
+        IEnumerator preparing;
+        double sliceEnd;
+        bool changed,immediate,stale;
+        bool Spent=>!immediate&&Time.realtimeSinceStartupAsDouble>=sliceEnd;
+
+        public FolkWalks(Homecoming game){
+            this.game=game;
+            offWalk=p=>Kind(p)==None;
+            Walkable=NavMesh.GetAreaFromName("Walkable");
+            Excluded=NavMesh.GetAreaFromName("Not Walkable");
+            var build=NavMesh.GetSettingsByIndex(0);
+            // Use the town agent type, with clearance for narrow walks and
+            // resolution for the .32 m campus treads. Twelve metres per tile.
+            build.agentRadius=.2f;
+            build.agentClimb=.34f;
+            build.overrideVoxelSize=true;build.voxelSize=.08f;
+            build.overrideTileSize=true;build.tileSize=150;
+            build.buildHeightMesh=true;
+            build.minRegionArea=1;
+            settings=build;
+            filter=new NavMeshQueryFilter{agentTypeID=build.agentTypeID,areaMask=1<<Walkable};
+            ReadCrossings();
         }
-        public List<Vector3> PondWalks(Vector2Int key)=>campus.TryGetValue(key,out var list)?list:null;
+        readonly int Walkable,Excluded;
 
         public bool Built(Vector2Int key)=>cells.TryGetValue(key,out var c)&&!c.dirty;
         public Cell Get(Vector2Int key)=>cells.TryGetValue(key,out var c)?c:null;
-        public bool Busy=>pending!=null;
-        public void Retire(Vector2Int key){
-            if(pending!=null&&pending.key==key){spare.Push(pending);pending=null;job=null;}
-            if(!cells.TryGetValue(key,out var c))return;
-            cells.Remove(key);if(spare.Count<12)spare.Push(c);last=null;
-        }
-        // A newly attached neighbour may own sidewalk that reaches into us.
+        public bool Busy=>pending!=null||bake!=null||changed;
+
+        // An attached block may own raised paving or a wall on our side of
+        // the seam. Never resume an iterator over borrowed pages after retire.
         public void Attached(Vector2Int key){
-            for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)
-                if(cells.TryGetValue(key+new Vector2Int(i,j),out var c))c.dirty=true;
+            var neighbours=new RectInt(key-Vector2Int.one,new Vector2Int(3,3));
+            if(pending!=null&&neighbours.Contains(pending.key))Abandon();
+            foreach(var k in neighbours.allPositionsWithin)if(cells.TryGetValue(k,out var c)){
+                c.dirty=true;
+                c.furnished=0;
+            }
         }
-        public void Clear(){cells.Clear();spare.Clear();last=null;pending=null;job=null;}
-
-        Cell Lookup(Vector2 p,out int index){
-            int x=Mathf.FloorToInt(p.x*2),y=Mathf.FloorToInt(p.y*2);
-            var key=new Vector2Int(x>=0?x/Side:(x-Side+1)/Side,y>=0?y/Side:(y-Side+1)/Side);
-            index=(y-key.y*Side)*Side+(x-key.x*Side);
-            if(last!=null&&last.key==key)return last;
-            if(!cells.TryGetValue(key,out var c))return null;
-            return last=c;
+        public void Retire(Vector2Int key){
+            Attached(key);
+            if(!cells.Remove(key,out var c))return;
+            // A bake also reads the meshes of unchanged cells.
+            CancelBake();
+            stale=true;
+            UnlinkRetired(key);
+            if(c.mesh)Object.Destroy(c.mesh);
+            if(cells.Count==0)DropSurface();
+            else changed=true;
         }
-        public int Kind(Vector2 p){var c=Lookup(p,out int i);return c==null?None:c.kind[i];}
-        public float Lift(Vector2 p){var c=Lookup(p,out int i);return c==null?0:c.lift[i]*.01f;}
+        void CancelBake(){
+            if(bake==null)return;
+            NavMeshBuilder.Cancel(surface);
+            bake=null;
+            changed=true;
+        }
+        void Abandon(){
+            CancelBake();
+            EndSurvey();
+            preparing=null;
+            if(pending!=null&&pending.mesh)Object.Destroy(pending.mesh);
+            pending=null;
+        }
+        void DropSurface(){
+            if(preparing==null)EndSurvey();
+            RemoveCrossings();
+            if(instance.valid)instance.Remove();
+            instance=default;
+            if(surface)Object.Destroy(surface);
+            surface=null;
+            sources.Clear();
+            changed=stale=false;
+        }
+        public void Clear(){
+            Abandon();
+            DropSurface();
+            foreach(var c in cells.Values)if(c.mesh)Object.Destroy(c.mesh);
+            cells.Clear();
+        }
+        internal void Release21()=>Clear();
 
-        // A cell is made by one job that stops as soon as this frame's 1.5 ms are spent (-nofolkslice13: all at once).
-        // The survey raster alone is 83,000 squares, and in one frame it took 12 to 24 ms (the tick-folk hitches).
-        // The half-made cell is not in use: the old one serves until the new one is finished.
-        Cell pending;
-        System.Collections.IEnumerator job;
-        readonly List<Vector3> campus10Steps=new List<Vector3>(2048);
         public bool Begin(Vector2Int key){
-            if(pending!=null||!game.TownView.Resident(key))return false;
-            pending=spare.Count>0?spare.Pop():new Cell();
-            pending.key=key;pending.dirty=false;pending.furnished=0;job=Build(pending);
+            if(pending!=null||bake!=null||!game.TownView.Resident(key))return false;
+            pending=new Cell{key=key};
+            preparing=Collect(pending);
             return true;
         }
         public void Step(double deadline=double.PositiveInfinity){
-            if(pending==null)return;
-            var town=game.TownView;var key=pending.key;
-            if(town.Tile(WorldData.Origin(key)+Vector2.one*72)==null||!town.Resident(key)){spare.Push(pending);pending=null;job=null;return;}
-            sliceEnd=System.Math.Min(deadline,Time.realtimeSinceStartupAsDouble+.0015);
-            if(!job.MoveNext())job=null;
+            if(!Busy||bake is {isDone:false})return;
+            sliceEnd=Math.Min(deadline,Time.realtimeSinceStartupAsDouble+.0015);
+            try{
+                if(bake!=null){bake=null;Publish();return;}
+                if(preparing!=null&&(!game.TownView.Resident(pending.key)||
+                    game.TownView.Tile(WorldData.Origin(pending.key)+Vector2.one*72)==null)){
+                    Abandon();
+                    return;
+                }
+                if(preparing?.MoveNext()==true)return;
+                preparing=null;
+                UpdateSurface();
+            }catch{
+                Abandon();
+                throw;
+            }
         }
+        // Synchronous prefill after a jump and the coverage probe only. An
+        // AsyncOperation needs player-loop ticks, so never spin waiting on one.
         public void BuildNow(Vector2Int key){
-            whole13=true;
-            while(pending!=null)Step();
-            if(Begin(key))while(pending!=null)Step();
-            whole13=false;
+            immediate=true;
+            try{
+                CancelBake();
+                bool requested=pending?.key==key;
+                if(pending!=null)Step();
+                if((!requested&&Begin(key))||changed)Step();
+            }finally{immediate=false;}
         }
-        System.Collections.IEnumerator Build(Cell cell){
-            var town=game.TownView;var data=game.TownData;
-            var key=cell.key;
-            Vector2 origin=WorldData.Origin(key);
-            var tile=town.Tile(origin+Vector2.one*72);
-            if(Burst21.On){                        // on the other cores (Burst21Crowd.cs)
-                var quick=Build21(cell,town,data,tile,origin);
-                while(quick.MoveNext())yield return null;
-            }else{
-                System.Array.Clear(cell.kind,0,cell.kind.Length);
-                System.Array.Clear(cell.lift,0,cell.lift.Length);
-                var surveys=Surveys(cell,origin,tile,data);
-                while(surveys.MoveNext())yield return null;
-                var pond=PondWalks(key);
-                if(pond!=null)for(int k=0;k+2<pond.Count;k+=3){
-                    Triangle(cell,origin,data,pond[k],pond[k+1],pond[k+2]);
-                    if((k&31)==0&&Spent13)yield return null;
-                }
-                var steps=Campus10.Walks(data,key,campus10Steps);
-                for(int k=0;k+2<steps.Count;k+=3){
-                    Triangle(cell,origin,data,steps[k],steps[k+1],steps[k+2]);
-                    if((k&31)==0&&Spent13)yield return null;
-                }
-                for(int n=0;n<9;n++){
-                    var near=key+new Vector2Int(n%3-1,n/3-1);
-                    var tris=town.WalkTriangles(near);
-                    for(int k=0;tris!=null&&k+2<tris.Count;k+=3){
-                        Triangle(cell,origin,data,tris[k],tris[k+1],tris[k+2]);
-                        // Asked for again after a pause: the neighbour may have gone.
-                        if((k&31)==0&&Spent13){yield return null;tris=town.WalkTriangles(near);}
-                    }
-                    if(Spent13)yield return null;
-                }
-                // Cutting out buildings and walking the big shop fronts took up to 180 ms at the malls.
-                var buildings=Buildings(cell,origin,town);
-                while(buildings.MoveNext())yield return null;
+
+        void UpdateSurface(){
+            changed=false;
+            sources.Clear();
+            touched.Clear();
+            Bounds bounds=default;
+            void Include(Cell c){
+                sources.AddRange(c.geometry);
+                if(!c.mesh)return;
+                // Use the actual source heights and whole, tile-aligned blocks.
+                var b=c.mesh.bounds;
+                var o=WorldData.Origin(c.key);
+                var block=new Bounds(new Vector3(o.x+72,b.center.y,-o.y-72),new Vector3(144,b.size.y+8,144));
+                if(touched.Count==0)bounds=block;
+                else bounds.Encapsulate(block);
+                var lo=WorldData.Cell(new Vector2(b.min.x,-b.max.z));
+                var hi=Vector2Int.CeilToInt(new Vector2(b.max.x,-b.min.z)/WorldData.Size);
+                foreach(var key in new RectInt(lo,hi-lo).allPositionsWithin)touched.Add(key);
             }
-            cell.spots.Clear();
-            for(int y=1;y<Side;y+=3)for(int x=1;x<Side;x+=3)
-                if(cell.kind[y*Side+x]!=None)cell.spots.Add(origin+new Vector2(x+.5f,y+.5f)*.5f);
-            if(cells.TryGetValue(key,out var old)&&spare.Count<12)spare.Push(old);
-            cells[key]=cell;pending=null;last=null;
+            // Furniture belongs to the published block even during a replacement.
+            foreach(var c in cells.Values){
+                Include(pending?.key==c.key?pending:c);
+                sources.AddRange(c.furniture);
+            }
+            if(pending!=null&&!cells.ContainsKey(pending.key))Include(pending);
+            if(touched.Count==0){DropSurface();Publish();return;}
+            // Bounds clip the perimeter. A missing block inside them is a hole,
+            // even when an adjacent panel reaches across the retired seam.
+            foreach(var key in touched){
+                var c=pending?.key==key?pending:Get(key);
+                if(c?.mesh)continue;
+                var o=WorldData.Origin(key);
+                Cut(sources,new Vector3(o.x+72,bounds.center.y,-o.y-72),new Vector3(144,bounds.size.y,144));
+            }
+            if(!surface)surface=new NavMeshData(settings.agentTypeID);
+            if(immediate){
+                if(!NavMeshBuilder.UpdateNavMeshData(surface,settings,sources,bounds))
+                    throw new InvalidOperationException("Could not build pedestrian NavMesh");
+                Publish();
+            }else bake=NavMeshBuilder.UpdateNavMeshDataAsync(surface,settings,sources,bounds)
+                ??throw new InvalidOperationException("Could not start pedestrian NavMesh update");
         }
-        // The land raster paints walking paths as a tan stroke (the same test
-        // the ground is cut by (GroundPaving.cs): campus paths, park paths).
-        public static bool Footpath(Color32 c){
-            // The shader compares in linear light.
-            float r=Folk17Linear[c.r],g=Folk17Linear[c.g],b=Folk17Linear[c.b];
-            float a=(r-.61f)*(r-.61f)+(g-.462f)*(g-.462f)+(b-.266f)*(b-.266f);
-            float d=(r-.395f)*(r-.395f)+(g-.318f)*(g-.318f)+(b-.201f)*(b-.201f);
-            return a<.122f*.122f||d<.089f*.089f;
+        void Publish(){
+            if(surface&&!instance.valid){
+                instance=NavMesh.AddNavMeshData(surface);
+                if(!instance.valid)throw new InvalidOperationException("Could not attach pedestrian NavMesh");
+            }
+            if(pending!=null){
+                var cell=pending;
+                pending=null;
+                var old=Get(cell.key);
+                cell.furniture=old?.furniture??new();
+                cell.furnished=old?.mesh?old.furnished:0;
+                cell.recut=old?.recut??false;
+                if(old?.mesh)Object.Destroy(old.mesh);
+                cells[cell.key]=cell;
+                if(!cell.recut||changed)cell.spots.RemoveAll(offWalk);
+            }
+            if(changed)return;
+            stale=false;
+            foreach(var c in cells.Values)if(c.recut){
+                c.recut=false;
+                c.spots.RemoveAll(offWalk);
+                game.FolkFurnished(c);
+            }
+            RefreshCrossings();
         }
-        static readonly float[] Folk17Linear=Folk17Table();
-        static float[] Folk17Table(){
-            var table=new float[256];
-            for(int i=0;i<256;i++)table[i]=Mathf.GammaToLinearSpace(i/255f);
-            return table;
+
+        // A point query must hit here. A projection validates the actual hit,
+        // including its height, instead of sampling a second floor at its XZ.
+        bool Sample(Vector2 p,out NavMeshHit hit,out float lift,float? radius=null){
+            hit=default;lift=0;
+            if(!instance.valid||!radius.HasValue&&!Get(WorldData.Cell(p))?.mesh)return false;
+            var data=game.TownData;
+            var point=data.World(p);
+            if(!NavMesh.SamplePosition(point,out hit,radius??.8f,filter))return false;
+            if(radius.HasValue)p=Map(hit.position);
+            else if((Map(hit.position)-p).sqrMagnitude>.0025f)return false;
+            lift=hit.position.y-(radius.HasValue?data.Height(p):point.y);
+            return Low(lift)&&(!radius.HasValue||Get(WorldData.Cell(p))?.mesh)&&
+                data.boltwood?.Opening(p,.65f)!=true&&!game.TownView.InBuilding(p);
         }
-        System.Collections.IEnumerator Surveys(Cell cell,Vector2 origin,WorldData.Tile tile,WorldData data){
-            var field=tile.walkField;
-            bool surveyed=field!=null&&field.Length>=4*290*290;
-            var land=tile.pixels;
-            bool raster=land!=null&&land.Length>=4*Side*Side;
-            for(int y=0;y<Side;y++){
-                if(Spent13)yield return null;
-                for(int x=0;x<Side;x++){
-                    int at=y*Side+x;
-                    if(surveyed){
-                        int k=4*(290*(y+1)+x+1);
-                        if(field[k+3]>=124||field[k+2]>=124){cell.kind[at]=Walk;continue;}
-                    }
-                    if(!raster)continue;
-                    int i=at*4;
-                    if(Footpath(new Color32(land[i],land[i+1],land[i+2],255)))cell.kind[at]=Walk;
-                }
-            }
-            var district=game.DistrictOf(origin+Vector2.one*72);
-            bool campus=district==Valley.District.Campus||district==Valley.District.College;
-            // The plaza has no sidewalk survey either: the service drives between
-            // the shops serve, edge and verge only, like the campus ones.
-            if(Streets&&district==Valley.District.Commercial)campus=true;
-            if(!campus||tile.roadIds==null)yield break;
-            bool verge=!Valley.Has("-noFolkVerge");
-            foreach(int id in tile.roadIds){
-                var road=data.roads[id];
-                if(road.type>1)continue;
-                for(int s=1;s<road.points.Length;s++){
-                    if(Spent13)yield return null;
-                    if(!verge){Capsule(cell,origin,road.points[s-1],road.points[s],road.type==0?2.2f:2.6f);continue;}
-                    // The road edge and verge only; the core is cleared below.
-                    float half=Half(road,s);
-                    Capsule(cell,origin,road.points[s-1],road.points[s],half+1.15f);
-                }
-            }
-            if(!verge)yield break;
-            // After every band is down, take the lanes of every street out again,
-            // so junctions and bends do not leave walkers a way up the middle.
-            foreach(int id in tile.roadIds){
-                var road=data.roads[id];
-                for(int s=1;s<road.points.Length;s++){
-                    if(Spent13)yield return null;
-                    float half=Half(road,s);
-                    Capsule(cell,origin,road.points[s-1],road.points[s],Mathf.Max(half-.35f,half*.7f),true);
-                }
-            }
-            if(!Streets)yield break;
-            var walks=KeepToWalks(cell);
-            while(walks.MoveNext())yield return null;
+        public int Kind(Vector2 p)=>Sample(p,out _,out float lift)?Kind(p,lift):None;
+        int Kind(Vector2 p,float lift){
+            var cell=cells[WorldData.Cell(p)];
+            if(!cell.verges||lift>.09f)return Walk;
+            var tile=game.TownView.Tile(p);
+            if(tile==null)return None;
+            var road=game.TownData.Nearest(tile,p);
+            return road.type<=1&&road.distance<=road.width+1.15f&&
+                game.TownView.Paving(p)!=2&&!Footpath(tile.At(p))?Drive:Walk;
         }
-        // Where a street has a real walk within 8 m, nobody uses its edge: take that band out again.
-        readonly bool[] hitch17Row=new bool[Side*Side];
-        System.Collections.IEnumerator KeepToWalks(Cell cell){
-            const int reach=16;
-            var row=hitch17Row;System.Array.Clear(row,0,row.Length);
-            for(int y=0;y<Side;y++){
-                if(Spent13)yield return null;
-                int last=-reach-1;
-                for(int x=0;x<Side;x++){if(cell.kind[y*Side+x]==Walk)last=x;if(x-last<=reach)row[y*Side+x]=true;}
-                last=Side+reach+1;
-                for(int x=Side-1;x>=0;x--){if(cell.kind[y*Side+x]==Walk)last=x;if(last-x<=reach)row[y*Side+x]=true;}
-            }
-            for(int x=0;x<Side;x++){
-                if(Spent13)yield return null;
-                int last=-reach-1;
-                for(int y=0;y<Side;y++){if(row[y*Side+x])last=y;if(y-last<=reach&&cell.kind[y*Side+x]==Drive)cell.kind[y*Side+x]=None;}
-                last=Side+reach+1;
-                for(int y=Side-1;y>=0;y--){if(row[y*Side+x])last=y;if(last-y<=reach&&cell.kind[y*Side+x]==Drive)cell.kind[y*Side+x]=None;}
-            }
+        public float Lift(Vector2 p)=>Sample(p,out _,out float lift)?lift:0;
+        internal bool RoutesReady=>instance.valid&&!stale;
+        internal bool TryPath(Vector2 from,Vector2 to,NavMeshPath path){
+            path.ClearCorners();
+            return RoutesReady&&Sample(from,out var a,out _)&&Sample(to,out var b,out _)&&
+                NavMesh.CalculatePath(a.position,b.position,filter,path)&&path.status==NavMeshPathStatus.PathComplete;
         }
-        static float Half(WorldData.Road road,int s)=>road.widths==null?WorldData.HalfWidths[road.type]:.25f*(road.widths[s-1]+road.widths[s]);
-        // Buildings, parked cars and trunks.
-        static readonly bool slice13=!Valley.Has("-nofolkslice13");
-        double sliceEnd;
-        bool whole13;
-        bool Spent13=>slice13&&!whole13&&Time.realtimeSinceStartupAsDouble>sliceEnd;
-        System.Collections.IEnumerator Buildings(Cell cell,Vector2 origin,Neighborhood town){
-            if(Streets&&game.DistrictOf(origin+Vector2.one*72)==Valley.District.Commercial){
-                var fronts=Storefronts(cell,origin,town);
-                while(fronts.MoveNext())yield return null;
-            }
-            for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
-                var houses=town.Houses(cell.key+new Vector2Int(i,j));
-                if(houses==null)continue;
-                for(int n=0;n<houses.Count;n++){
-                    var h=houses[n];
-                    float reach=h.half.magnitude+.5f;
-                    int x0=Mathf.Max(0,Mathf.FloorToInt((h.center.x-reach-origin.x)*2)),x1=Mathf.Min(Side-1,Mathf.FloorToInt((h.center.x+reach-origin.x)*2));
-                    int y0=Mathf.Max(0,Mathf.FloorToInt((h.center.y-reach-origin.y)*2)),y1=Mathf.Min(Side-1,Mathf.FloorToInt((h.center.y+reach-origin.y)*2));
-                    for(int y=y0;y<=y1;y++){if(Spent13)yield return null;for(int x=x0;x<=x1;x++){
-                        if(cell.kind[y*Side+x]==None)continue;
-                        if(h.Contains(origin+new Vector2(x+.5f,y+.5f)*.5f,.4f,true))cell.kind[y*Side+x]=None;
-                    }}
-                }
-            }
+        internal bool WalkLine(Vector2 from,Vector2 to)=>
+            (!stale||WorldData.Cell(from)==WorldData.Cell(to))&&
+            Sample(from,out var a,out _)&&Sample(to,out var b,out _)&&
+            !NavMesh.Raycast(a.position,b.position,out _,filter);
+
+        // One synchronous query scratchpad for the town. Only a map point
+        // escapes the call. Each walker keeps its own next corner.
+        readonly NavMeshPath route=new();
+        readonly Vector3[] corners=new Vector3[32];
+        internal bool Corner(Vector2 from,Vector2 goal,out Vector2 next){
+            next=from;
+            if(!TryPath(from,goal,route))return false;
+            int count=route.GetCornersNonAlloc(corners);
+            if(count<2)return false;
+            next=Map(corners[1]);
+            if(count>2&&(next-from).sqrMagnitude<.04f&&WalkLine(from,Map(corners[2])))next=Map(corners[2]);
+            // Ordinary steps must never consume an off-mesh link. Crossing
+            // and shop traversal each have their own admission and timing.
+            return WalkLine(from,next);
         }
-        // A walk along the front of the big shops: a band a little out from
-        // their walls, on ground that is no carriageway.
-        System.Collections.IEnumerator Storefronts(Cell cell,Vector2 origin,Neighborhood town){
-            for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
-                var houses=town.Houses(cell.key+new Vector2Int(i,j));
-                if(houses==null)continue;
-                for(int n=0;n<houses.Count;n++){
-                    var h=houses[n];
-                    if(Mathf.Max(h.half.x,h.half.y)<9||Mathf.Min(h.half.x,h.half.y)<3)continue;
-                    float reach=h.half.magnitude+4;
-                    int x0=Mathf.Max(0,Mathf.FloorToInt((h.center.x-reach-origin.x)*2)),x1=Mathf.Min(Side-1,Mathf.FloorToInt((h.center.x+reach-origin.x)*2));
-                    int y0=Mathf.Max(0,Mathf.FloorToInt((h.center.y-reach-origin.y)*2)),y1=Mathf.Min(Side-1,Mathf.FloorToInt((h.center.y+reach-origin.y)*2));
-                    for(int y=y0;y<=y1;y++){if(Spent13)yield return null;for(int x=x0;x<=x1;x++){
-                        if(cell.kind[y*Side+x]!=None)continue;
-                        var p=origin+new Vector2(x+.5f,y+.5f)*.5f;
-                        if(h.Contains(p,3.4f,true)&&!h.Contains(p,1.1f,true)&&town.Paving(p)!=1&&!town.Blocked(p,.3f))cell.kind[y*Side+x]=Walk;
-                    }}
-                }
-            }
+        internal bool Near(Vector2 target,float radius,out Vector2 p){
+            bool found=Sample(target,out var hit,out _,radius);
+            p=found?Map(hit.position):target;
+            return found;
         }
-        static void Triangle(Cell cell,Vector2 origin,WorldData data,Vector3 a,Vector3 b,Vector3 c){
-            // World to cell texels (map south is world -z).
-            float ax=(a.x-origin.x)*2,ay=(-a.z-origin.y)*2,bx=(b.x-origin.x)*2,by=(-b.z-origin.y)*2,cx=(c.x-origin.x)*2,cy=(-c.z-origin.y)*2;
-            float det=(bx-ax)*(cy-ay)-(by-ay)*(cx-ax);
-            if(Mathf.Abs(det)<1e-5f)return;
-            int x0=Mathf.Max(0,Mathf.FloorToInt(Mathf.Min(ax,Mathf.Min(bx,cx)))),x1=Mathf.Min(Side-1,Mathf.FloorToInt(Mathf.Max(ax,Mathf.Max(bx,cx))));
-            int y0=Mathf.Max(0,Mathf.FloorToInt(Mathf.Min(ay,Mathf.Min(by,cy)))),y1=Mathf.Min(Side-1,Mathf.FloorToInt(Mathf.Max(ay,Mathf.Max(by,cy))));
-            if(x1<x0||y1<y0)return;
-            var mid=new Vector2((a.x+b.x+c.x)/3,-(a.z+b.z+c.z)/3);
-            float ground=data.Height(mid);
-            for(int y=y0;y<=y1;y++)for(int x=x0;x<=x1;x++){
-                float dx=x+.5f-ax,dy=y+.5f-ay;
-                float u=(dx*(cy-ay)-dy*(cx-ax))/det,v=(dy*(bx-ax)-dx*(by-ay))/det;
-                if(u<-.02f||v<-.02f||u+v>1.02f)continue;
-                float lift=a.y+u*(b.y-a.y)+v*(c.y-a.y)-ground;
-                // Porches, roofs and high steps are not public walks.
-                if(lift>.7f||lift<-.3f)continue;
-                int at=y*Side+x;
-                cell.kind[at]=Walk;
-                byte cm=(byte)Mathf.Clamp(Mathf.RoundToInt(lift*100),0,70);
-                if(cm>cell.lift[at])cell.lift[at]=cm;
-            }
+        internal float Run(Vector2 p,Vector2 direction,float reach){
+            if(direction.sqrMagnitude<.001f||!Sample(p,out var start,out _))return 0;
+            var end=p+direction*reach;
+            if(NavMesh.Raycast(start.position,game.TownData.World(end),out var hit,filter))
+                return Mathf.Min(reach,Vector2.Distance(p,Map(hit.position)));
+            return Sample(end,out _,out _)?reach:0;
         }
-        static void Capsule(Cell cell,Vector2 origin,Vector2 a,Vector2 b,float radius,bool clear=false){
-            var lo=(Vector2.Min(a,b)-Vector2.one*radius-origin)*2;var hi=(Vector2.Max(a,b)+Vector2.one*radius-origin)*2;
-            int x0=Mathf.Max(0,Mathf.FloorToInt(lo.x)),x1=Mathf.Min(Side-1,Mathf.FloorToInt(hi.x));
-            int y0=Mathf.Max(0,Mathf.FloorToInt(lo.y)),y1=Mathf.Min(Side-1,Mathf.FloorToInt(hi.y));
-            var ab=b-a;float len=Mathf.Max(.001f,ab.sqrMagnitude);
-            for(int y=y0;y<=y1;y++)for(int x=x0;x<=x1;x++){
-                var p=origin+new Vector2(x+.5f,y+.5f)*.5f;
-                float t=Mathf.Clamp01(Vector2.Dot(p-a,ab)/len);
-                if((p-a-ab*t).sqrMagnitude<radius*radius&&cell.kind[y*Side+x]==(clear?Drive:None))cell.kind[y*Side+x]=clear?None:Drive;
-            }
+        internal Vector2 Along(Vector2 p){
+            if(!Sample(p,out var start,out _)||!NavMesh.FindClosestEdge(start.position,out var edge,filter))return default;
+            var normal=Map(edge.normal);
+            return new Vector2(-normal.y,normal.x).normalized;
         }
     }
 }

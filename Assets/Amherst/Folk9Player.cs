@@ -143,7 +143,7 @@ namespace Amherst
                 }
             }else anim124IdleTime=0;
             var idle=set[anim124Idle switch{1=>"idle_breathe_01",2=>"idle_neutral_03",_=>"idle_neutral_01"}];
-            gaitBlend=step20==Step20.Rest?0:step20==Step20.Stop?Mathf.Clamp01(actual):1;landingSide=0;landingLift=0;
+            gaitBlend=step20==Step20.Rest?0:step20==Step20.Stop?Mathf.Clamp01(actual):1;
             if(step20==Step20.Rest){pose.Add(idle,folk9Clock/idle.length,1);folk9Gait.contact=3;}
             else if(step20==Step20.Move){
                 folk9Gait.Add(set,null,pose,1);

@@ -716,7 +716,7 @@ namespace Amherst
                 tris[i*3]=0;tris[i*3+1]=(i+1)%24+1;tris[i*3+2]=i+1;
             }
             var disc=new Mesh{name="Wet road",vertices=round,uv=uv,triangles=tris};
-            disc.RecalculateNormals();disc.RecalculateBounds();
+            disc.RecalculateNormals();
             for(int i=0;i<Give30Fountains;i++){
                 var f=fountains30[i]=new Fountain30();
                 f.root=new GameObject("Hydrant fountain");f.root.SetActive(false);f.root.transform.SetParent(solid8Root,false);
@@ -847,7 +847,7 @@ namespace Amherst
                 var away=man.map-f.map;
                 if(away.sqrMagnitude<1&&away.sqrMagnitude>1e-4f)man.map+=away.normalized*(dt*1.5f);
             }
-            int n=Physics.OverlapSphereNonAlloc(f.root.transform.position+Vector3.up,1.1f,give30Near,~0,QueryTriggerInteraction.Ignore);
+            int n=Physics.OverlapSphereNonAlloc(f.root.transform.position+Vector3.up,1.1f,give30Near,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
             for(int i=0;i<n;i++){
                 var body=give30Near[i].attachedRigidbody;
                 if(body&&!body.isKinematic&&body.mass<70)body.AddForce(Vector3.up*14,ForceMode.Acceleration);

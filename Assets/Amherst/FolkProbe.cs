@@ -28,7 +28,7 @@ namespace Amherst
             if(tile!=null&&FolkWalks.Footpath(tile.At(p)))return true;
             var key=Cell(p);var w=new Vector2(p.x,-p.y);
             for(int i=-1;i<=2;i++)for(int j=-1;j<=1;j++){
-                var list=i==2?folkWalks.PondWalks(key):town.WalkTriangles(key+new Vector2Int(i,j));
+                var list=i==2?town.PondWalks(key):town.WalkTriangles(key+new Vector2Int(i,j));
                 if(list==null)continue;
                 for(int k=0;k+2<list.Count;k+=3){
                     Vector3 a=list[k];

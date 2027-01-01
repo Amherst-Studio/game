@@ -28,7 +28,7 @@ namespace Amherst
         public Rooms19Cut Cut=>cut;
         bool failed;
         // The fade between street and room.
-        float fade,fadeSpeed,black;
+        float black;
         Action atBlack;
         int blackFrames;
         string blackWord="";
@@ -202,11 +202,11 @@ namespace Amherst
         Func<bool> waitFor;
         float hold;
         void Through(string word,float time,Func<bool> ready,Action change){
-            blackWord=word;hold=time;waitFor=ready;atBlack=change;fade=1;fadeSpeed=5;blackFrames=0;
+            blackWord=word;hold=time;waitFor=ready;atBlack=change;blackFrames=0;
         }
         void Fade(float dt){
             if(atBlack!=null){
-                black=Mathf.MoveTowards(black,1,dt*fadeSpeed);
+                black=Mathf.MoveTowards(black,1,dt*5);
                 if(black<1)return;
                 blackFrames++;hold-=dt;
                 if(hold>0||blackFrames<2||waitFor!=null&&!waitFor())return;

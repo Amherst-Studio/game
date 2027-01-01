@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using Stopwatch=System.Diagnostics.Stopwatch;
 using Unity.Collections;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -20,10 +21,8 @@ namespace Amherst
             internal SubMeshDescriptor[] subs;
             internal int stride,offset;
             internal bool wide,done,written,lost;
-            internal int left;                  // pieces of its buffers still to come
-            internal int rawSize,vertSize;
-            internal Task<(byte[],byte[])> room;
-            internal byte[] verts;
+            internal IEnumerator<bool> read;
+            internal byte[][] data=new byte[2][];
             internal Task<List<int>> sorting;
             internal byte[] raw;
             internal readonly List<(int start,Array original,Array folded)> ranges=new();
@@ -34,7 +33,6 @@ namespace Amherst
         readonly Dictionary<Mesh,Piece> pieces=new Dictionary<Mesh,Piece>();
         readonly List<MeshRenderer> near=new List<MeshRenderer>();
         int asked;                              // how far through them
-        readonly Queue<(Piece,bool,int,int)> asks=new Queue<(Piece,bool,int,int)>();
         readonly Bounds around;
         float look;
         int looked;
@@ -42,9 +40,8 @@ namespace Amherst
         public int Triangles;                   // folded away now
         public double Worst;                    // ms, the longest frame of this work
         public string WorstStep="";
-        readonly System.Diagnostics.Stopwatch clock=new();
-        void Note(System.Diagnostics.Stopwatch clock,string what){
-            double ms=clock.Elapsed.TotalMilliseconds;
+        void Note(long clock,string what){
+            double ms=(Stopwatch.GetTimestamp()-clock)*1000.0/Stopwatch.Frequency;
             if(ms>Worst){Worst=ms;WorstStep=what;}
         }
 
@@ -87,7 +84,7 @@ namespace Amherst
         }
         // Once a frame. With show the found triangles are folded away, also those of parts that stream in later.
         public void Tick(float dt,bool show){
-            clock.Restart();
+            long clock=Stopwatch.GetTimestamp();
             string did="look";
             shown|=show;
             look-=dt;
@@ -102,19 +99,20 @@ namespace Amherst
                 if(r)Ask(r);
                 if(pieces.Count>before){did="ask";break;}
             }
-            Request();
+            bool requested=false;
             foreach(var p in pieces.Values){
                 if(p.done){
                     if(shown&&!p.written){Write(p,true);did="write";break;}
                     continue;
                 }
-                if(!p.mesh){p.done=true;continue;}
+                if(!p.mesh){p.read=null;p.data=null;p.done=true;continue;}
                 if(p.sorting==null){
-                    if(p.lost){p.done=true;continue;}
-                    if(p.left>0)continue;
-                    var raw=p.raw;var verts=p.verts;var shape=room.room;
-                    p.verts=null;
-                    p.sorting=Task.Run(()=>Sort(p,raw,verts,shape));
+                    if(requested)continue;
+                    if(p.read.MoveNext()){requested=p.read.Current;continue;}
+                    p.raw=p.data[0];var verts=p.data[1];var shape=room.room;
+                    p.read=null;p.data=null;
+                    if(p.raw==null){p.done=p.lost=true;continue;}
+                    p.sorting=Task.Run(()=>Sort(p,p.raw,verts,shape));
                     continue;
                 }
                 if(!p.sorting.IsCompleted)continue;
@@ -134,42 +132,46 @@ namespace Amherst
                 stride=mesh.GetVertexBufferStride(0),offset=mesh.GetVertexAttributeOffset(VertexAttribute.Position),
                 wide=mesh.indexFormat==IndexFormat.UInt32,subs=new SubMeshDescriptor[mesh.subMeshCount]};
             for(int i=0;i<p.subs.Length;i++)p.subs[i]=mesh.GetSubMesh(i);
-            Plan(p,true);Plan(p,false);
+            p.read=Read(mesh,p.data,this);
             pieces[mesh]=p;
         }
-        // A big part is read a piece a frame: what comes back is only there for that frame and is copied at once.
-        const int Chunk=1<<20;
-        void Plan(Piece p,bool index){
-            int total;
-            using(var b=index?p.mesh.GetIndexBuffer():p.mesh.GetVertexBuffer(0))total=b.count*b.stride;
-            if(index)p.rawSize=total;else p.vertSize=total;
-            int step=total%4==0?Chunk:total;
-            for(int at=0;at<total;at+=step){
-                p.left++;
-                asks.Enqueue((p,index,at,Math.Min(step,total-at)));
+        // Both operations need the GPU copy. Slot 0 holds indices, then the requested vertex streams.
+        // Advance once per frame. True spends this frame's request, false only waits for memory or callbacks.
+        internal static IEnumerator<bool> Read(Mesh mesh,byte[][] data,Rooms19Cut roomCut=null){
+            GraphicsBuffer Buffer(int slot)=>slot==0?mesh.GetIndexBuffer():mesh.GetVertexBuffer(slot-1);
+            var sizes=new int[data.Length];
+            for(int i=0;i<sizes.Length;i++)using(var b=Buffer(i))sizes[i]=b.count*b.stride;
+            var memory=Task.Run(()=>{for(int i=0;i<sizes.Length;i++)data[i]=new byte[sizes[i]];});
+            while(!memory.IsCompleted)yield return false;
+            if(memory.IsFaulted)throw memory.Exception;
+            int pending=0;
+            bool failed=false;
+            for(int slot=0;slot<data.Length&&!failed;slot++){
+                var target=data[slot];
+                // Room folds read an unaligned 16-bit index buffer whole. Facades always cap requests at 1 MiB.
+                int size=target.Length,step=roomCut!=null&&size%4!=0?size:1<<20;
+                for(int start=0;start<size&&!failed;start+=step){
+                    int at=start,count=Math.Min(step,size-at);
+                    void Copy(AsyncGPUReadbackRequest got){
+                        pending--;
+                        if(got.hasError){failed=true;return;}
+                        long clock=Stopwatch.GetTimestamp();
+                        NativeArray<byte>.Copy(got.GetData<byte>(),0,target,at,count);
+                        roomCut?.Note(clock,"copy");
+                    }
+                    pending++;
+                    using(var buffer=Buffer(slot)){
+                        if(count==size)AsyncGPUReadback.Request(buffer,Copy);
+                        else AsyncGPUReadback.Request(buffer,count,at,Copy);
+                    }
+                    yield return true;
+                }
             }
+            while(pending>0)yield return false;
+            if(failed)data[0]=null; // No usable index data if any stream failed.
         }
-        void Request(){
-            if(asks.Count==0)return;
-            var (p,index,at,size)=asks.Dequeue();
-            if(!p.mesh){p.lost=true;return;}
-            // Megabytes to hold them in are asked for off the main thread.
-            if(p.room==null){int ni=p.rawSize,nv=p.vertSize;p.room=Task.Run(()=>(new byte[ni],new byte[nv]));}
-            if(!p.room.IsCompleted){asks.Enqueue((p,index,at,size));return;}
-            if(p.raw==null)(p.raw,p.verts)=p.room.Result;
-            var into=index?p.raw:p.verts;
-            using var buffer=index?p.mesh.GetIndexBuffer():p.mesh.GetVertexBuffer(0);
-            Action<AsyncGPUReadbackRequest> take=got=>{
-                if(got.hasError){p.lost=true;return;}
-                var clock=System.Diagnostics.Stopwatch.StartNew();
-                NativeArray<byte>.Copy(got.GetData<byte>(),0,into,at,size);
-                p.left--;
-                Note(clock,"copy");
-            };
-            if(size==into.Length)AsyncGPUReadback.Request(buffer,take);
-            else AsyncGPUReadback.Request(buffer,size,at,take);
-        }
-        static int Index(byte[] raw,int i,bool wide)=>wide?BitConverter.ToInt32(raw,i*4):BitConverter.ToUInt16(raw,i*2);
+        internal static int Index(byte[] raw,int i,bool wide)=>wide?BitConverter.ToInt32(raw,i*4):BitConverter.ToUInt16(raw,i*2);
+        internal static Vector3 Point(byte[] data,int at)=>new Vector3(BitConverter.ToSingle(data,at),BitConverter.ToSingle(data,at+4),BitConverter.ToSingle(data,at+8));
         static List<int> Sort(Piece p,byte[] raw,byte[] verts,Rooms19Room room){
             var found=new List<int>();
             var lo=new Vector2(float.MaxValue,float.MaxValue);var hi=-lo;
@@ -177,14 +179,11 @@ namespace Amherst
                 var at=new Vector2(room.outline[i],room.outline[i+1]);
                 lo=Vector2.Min(lo,at);hi=Vector2.Max(hi,at);
             }
-            Vector3 Point(int v){
-                int o=v*p.stride+p.offset;
-                return p.toRoom.MultiplyPoint3x4(new Vector3(BitConverter.ToSingle(verts,o),BitConverter.ToSingle(verts,o+4),BitConverter.ToSingle(verts,o+8)));
-            }
+            Vector3 Vertex(int index)=>p.toRoom.MultiplyPoint3x4(Point(verts,index*p.stride+p.offset));
             foreach(var sub in p.subs){
                 if(sub.topology!=MeshTopology.Triangles)continue;
                 for(int t=sub.indexStart;t+2<sub.indexStart+sub.indexCount;t+=3){
-                    Vector3 a=Point(Index(raw,t,p.wide)+sub.baseVertex),b=Point(Index(raw,t+1,p.wide)+sub.baseVertex),c=Point(Index(raw,t+2,p.wide)+sub.baseVertex);
+                    Vector3 a=Vertex(Index(raw,t,p.wide)+sub.baseVertex),b=Vertex(Index(raw,t+1,p.wide)+sub.baseVertex),c=Vertex(Index(raw,t+2,p.wide)+sub.baseVertex);
                     // Room frame: x across, y up, z = the room's y (inwards).
                     Vector3 min=Vector3.Min(a,Vector3.Min(b,c)),max=Vector3.Max(a,Vector3.Max(b,c));
                     if(max.x<lo.x-Margin||min.x>hi.x+Margin||max.z<lo.y-Margin||min.z>hi.y+Margin||max.y<.06f||min.y>room.height+.3f)continue;
@@ -228,7 +227,7 @@ namespace Amherst
         // Everything as it was.
         public void Restore(){
             foreach(var p in pieces.Values)if(p.written)Write(p,false);
-            pieces.Clear();asks.Clear();shown=false;
+            pieces.Clear();shown=false;
         }
     }
     public sealed partial class Homecoming

@@ -626,10 +626,8 @@ namespace Amherst {
                 fabricDone.Enqueue(built);
             }
         }
-        static float FabricGap(Vector2Int cell,Vector3 eye){
-            float x=Mathf.Max(0,Mathf.Abs(eye.x-(cell.x*144+72))-72),z=Mathf.Max(0,Mathf.Abs(-eye.z-(cell.y*144+72))-72);
-            return Mathf.Sqrt(x*x+z*z);
-        }
+        static float FabricGap(Vector2Int cell,Vector3 eye)=>
+            Mathf.Sqrt(cellFootprint.SqrDistance(new Vector2(eye.x-(cell.x*144+72),-eye.z-(cell.y*144+72))));
         // Have the first two real shells in the scene for the warm-up draws.
         internal System.Collections.IEnumerator FabricWarm36(Vector2 at){
             if(Valley.Headless)yield break;
@@ -916,7 +914,7 @@ namespace Amherst {
             new VertexAttributeDescriptor(VertexAttribute.Tangent,VertexAttributeFormat.SNorm8,4),
             new VertexAttributeDescriptor(VertexAttribute.TexCoord0,VertexAttributeFormat.Float32,2),
             new VertexAttributeDescriptor(VertexAttribute.TexCoord1,VertexAttributeFormat.Float32,2)};
-        const MeshUpdateFlags FabricQuiet=MeshUpdateFlags.DontRecalculateBounds|MeshUpdateFlags.DontValidateIndices|MeshUpdateFlags.DontNotifyMeshUsers|MeshUpdateFlags.DontResetBoneBounds;
+        const MeshUpdateFlags FabricQuiet=MeshUpdateFlags.DontNotifyMeshUsers|MeshUpdateFlags.DontResetBoneBounds;
         bool FabricPublish(FabricBuilt built,double until){
             if(!fabricLive.TryGetValue(built.cell,out var live)||built.slots==null||built.slots.Length==0)return true;
             if(built.near?live.nearMesh!=null:live.farMesh!=null)return true;
@@ -1019,8 +1017,9 @@ namespace Amherst {
                 if(fabricClock.Elapsed.TotalMilliseconds>=until)return false;
             }
             if(built.materials36==null){
-                mesh.SetSubMeshes(built.ranges36,0,built.slots.Length,FabricQuiet);
+                mesh.SetSubMeshes(built.ranges36,FabricQuiet);
                 mesh.bounds=built.bounds;
+                if(built.near)FabricMipMetrics(mesh,built.paints);
                 mesh.UploadMeshData(true);
                 built.materials36=new Material[built.slots.Length];
             }
@@ -1040,6 +1039,12 @@ namespace Amherst {
         static void FabricFarDrawn(FabricLive live){
             var r=live.fabric126FarRenderer;
             if(r&&r.forceRenderingOff!=live.nearShown)r.forceRenderingOff=live.nearShown;
+        }
+
+        // Only tiled finishes use imported maps. Far shells, palette colours
+        // and generated pane atlases alone have nothing to stream.
+        static void FabricMipMetrics(Mesh mesh,int[] paints){
+            foreach(int paint in paints)if(paint>=0){mesh.SetMipMetrics();return;}
         }
 
         // ---------------------------------------------------------------- kit pieces
@@ -1129,12 +1134,13 @@ namespace Amherst {
                 mesh.SetVertexBufferData(verts,0,0,count);
                 mesh.SetIndexBufferParams(order.Length,IndexFormat.UInt32);
                 mesh.SetIndexBufferData(order,0,0,order.Length);
-                verts.Dispose();order.Dispose();
                 mesh.subMeshCount=slots.Length;
                 for(int k=0,at=0;k<slots.Length;k++){
                     mesh.SetSubMesh(k,new SubMeshDescriptor(at,counts[k]));at+=counts[k];
                 }
                 mesh.RecalculateBounds();
+                FabricMipMetrics(mesh,kit.paints[lod*12+colour]);
+                verts.Dispose();order.Dispose();
                 mesh.UploadMeshData(true);
                 kit.meshes[lod*12+colour]=mesh;
             }
@@ -1641,21 +1647,10 @@ namespace Amherst {
                 }
             }
             if(near){FabricWearSills(built);built.lights=homeFound.ToArray();built.treads36=FabricFloors(built);}
-            // Surface Cache needs the exact vertex span of each paint, even for scattered indices.
+            // Unity derives each paint's bounds and vertex span from its final indices in SetSubMeshes.
             built.ranges36=new SubMeshDescriptor[built.slots.Length];
-            for(int s=0,at=0;s<built.slots.Length;s++){
-                int first=built.vertexCount,last=-1,end=at+built.counts[s];
-                Vector3 min=Vector3.positiveInfinity,max=Vector3.negativeInfinity;
-                for(int i=at;i<end;i++){
-                    int v=(int)built.indices[i];
-                    first=Math.Min(first,v);last=Math.Max(last,v);
-                    var point=built.vertices[v].position;
-                    min=Vector3.Min(min,point);max=Vector3.Max(max,point);
-                }
-                var bounds=new Bounds();bounds.SetMinMax(min,max);
-                built.ranges36[s]=new SubMeshDescriptor(at,end-at){firstVertex=first,vertexCount=last-first+1,bounds=bounds};
-                at=end;
-            }
+            for(int s=0,at=0;s<built.slots.Length;at+=built.counts[s],s++)
+                built.ranges36[s]=new SubMeshDescriptor(at,built.counts[s]);
             return built;
         }
     }

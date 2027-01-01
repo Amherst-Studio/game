@@ -190,16 +190,22 @@ namespace Amherst
             float length=(to-from).magnitude;
             if (length > 32) return false;
             int count=Mathf.Max(1,Mathf.CeilToInt(length/.49f));
+            // The van and the private doorstep can be outside public paving.
+            // Keep the round's physical clearance and step-height checks over
+            // the full leg, and require a straight NavMesh route across the walk.
+            Vector2? first=null;
+            Vector2 lastWalk=default;
             float last=0;
             for (int k=0;k<=count;k++)
             {
                 var p=Vector2.Lerp(from,to,k/(float)count);
                 if (!Clear22(p,.24f)) return false;
+                if (folkWalks.Kind(p)!=FolkWalks.None) { first??=p; lastWalk=p; }
                 float y=data.Height(p)+Lift22(p);
                 if (k>0 && Mathf.Abs(y-last)>.34f) return false;
                 last=y;
             }
-            return true;
+            return !first.HasValue || folkWalks.WalkLine(first.Value,lastWalk);
         }
 
         // One mail van. Keep its look-ahead separate from Fixtures22:

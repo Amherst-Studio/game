@@ -851,10 +851,9 @@ namespace Amherst
                 var mesh=new Mesh{name="Police lens "+side,vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
                 mesh.SetVertices(vertices);
                 mesh.subMeshCount=2;
-                mesh.SetTriangles(edge,0);
+                mesh.SetTriangles(edge,0,false);
                 mesh.SetTriangles(core,1);
                 mesh.RecalculateNormals();
-                mesh.RecalculateBounds();
                 wheels32Bar[side]=mesh;
             }
             wheels32RedEdge=Street13Glow(new Color(1,.014f,.009f),780);
@@ -862,7 +861,7 @@ namespace Amherst
             for(int i=0;i<2;i++){
                 var go=new GameObject("Police roof spill");
                 go.transform.SetParent(street13Root,false);
-                var light=wheels32Spill[i]=go.AddComponent<Light>();
+                var light=wheels32Spill[i]=go.AddComponent<Light>().TownLight();
                 light.type=LightType.Point;
                 light.range=9;
                 light.shadows=LightShadows.None;

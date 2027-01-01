@@ -46,10 +46,14 @@ namespace Amherst
                     int cut=one.IndexOf(':');
                     string label=one.Substring(0,cut);
                     var undo=new List<(string,float)>();
+                    float ambient=RenderSettings.ambientIntensity;
                     foreach(var pair in one.Substring(cut+1).Split(new[]{';'},StringSplitOptions.RemoveEmptyEntries)){
                         var kv=pair.Split('=');
                         undo.Add((kv[0],Gfx15Key(kv[0],float.Parse(kv[1],CultureInfo.InvariantCulture))));
                     }
+                    Require(RenderSettings.ambientIntensity==ambient,"gfx changed sky intensity "+label);
+                    Require(QualitySettings.GetQualityLevel()==gfx15.shadow&&GraphicsSettings.currentRenderPipeline==gfx15Asset,"gfx level "+label);
+                    Require(gfx15Cache&&gfx15Cache.isActive==(gfx15.gi>0)&&gfx15Cache.isActive==bounceLight.enabled.value,"gfx GI "+label);
                     yield return Gfx15Measure(row.name,90,240,label);
                     if(Valley.Has("-gfxTryShots"))yield return Gfx15Picture(row.name+"-"+label);
                     for(int i=undo.Count-1;i>=0;i--)Gfx15Key(undo[i].Item1,undo[i].Item2);

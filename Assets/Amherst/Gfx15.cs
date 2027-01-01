@@ -37,7 +37,8 @@ namespace Amherst
         }
 
         // Changes one thing by name and returns what it was. Used by the bench and by -gfxSet.
-        float Gfx15Key(string key,float v){
+        float Gfx15Key(string key,float v)=>Gfx15Option(key,v)??Gfx15Direct(key,v);
+        float? Gfx15Option(string key,float v){
             float old;
             int Turn(ref int part,int to){int was=part;part=to;Gfx15Apply();return was;}
             switch(key){
@@ -60,6 +61,15 @@ namespace Amherst
                     old=gfx15.preset;if(v>=0&&v<4)Gfx15Preset(gfx15,(int)v);Gfx15Apply();return old;}
                 case "sync":return Turn(ref gfx15.sync,Mathf.Clamp((int)v,0,2));
                 case "limit":return Turn(ref gfx15.limit,(int)v);
+                case "aa":
+                case "taa":return Turn(ref gfx15.aa,Mathf.Clamp((int)v,0,Gfx15AA.Length-1));
+            }
+            return null;
+        }
+        // Direct overrides belong to the level selected by the options, including -gfxSet shadows.
+        float Gfx15Direct(string key,float v){
+            float old;
+            switch(key){
                 case "photo":old=cleanFrame?1:0;cleanFrame=v>.5f;return old;
                 case "bloom":{
                     var profile=rig.Day.profile;
@@ -71,12 +81,10 @@ namespace Amherst
                 case "shadow":old=sun.shadows==LightShadows.None?0:1;sun.shadows=v>.5f?LightShadows.Soft:LightShadows.None;return old;
                 case "trees":old=town.testHideTrees?0:1;town.testHideTrees=v<.5f;return old;
                 case "props":                      // street furniture, all of it
-                    foreach(var part in FindObjectsByType<Transform>(FindObjectsInactive.Include,FindObjectsSortMode.None))
+                    foreach(var part in FindObjectsByType<Transform>(FindObjectsInactive.Include))
                         if(part.name=="Street furniture")part.gameObject.SetActive(v>.5f);
                     return 1;
                 case "distance":old=town.testHideDistance?0:1;town.testHideDistance=v<.5f;return old;
-                case "aa":
-                case "taa":return Turn(ref gfx15.aa,Mathf.Clamp((int)v,0,Gfx15AA.Length-1));
                 case "occlusion":                  // Unity's GPU occlusion culling, on the asset in use
                     old=gfx15Asset.gpuResidentDrawerEnableOcclusionCullingInCameras?1:0;
                     gfx15Asset.gpuResidentDrawerEnableOcclusionCullingInCameras=v>.5f;return old;
@@ -106,14 +114,15 @@ namespace Amherst
             if(Valley.Headless||lens==null)return;
             if(!lensData||!Gfx15TakeAsset())return;
             Gfx15BindPipeline();
-            Gfx15Choose();
+            var afterLevel=Gfx15Choose();
             var go=new GameObject("Graphics options");go.transform.SetParent(transform,false);
             gfx15Volume=go.AddComponent<Volume>();gfx15Volume.isGlobal=true;gfx15Volume.priority=200;
             var profile=gfx15Volume.profile;
             gfx15Mirror=profile.Add<ScreenSpaceReflectionVolumeSettings>();
-            gfx15Mirror.mode.Override(ScreenSpaceReflectionVolumeSettings.ReflectionMode.OpaquesOnly);
+            // Keep the existing half-size trace. Give thin hits more tolerance and filter the gaps.
+            gfx15Mirror.objectThickness.Override(.02f);
+            gfx15Mirror.roughnessScale.Override(-1);
             gfx15Meet=profile.Add<ScreenSpaceAmbientOcclusionVolumeOverride>(true);
-            gfx15Meet.active=false;
             gfx15Blur=profile.Add<MotionBlur>();
             gfx15Blur.mode.Override(MotionBlurMode.CameraAndObjects);       // by each thing's own movement: the car you drive stays sharp
             gfx15Blur.quality.Override(MotionBlurQuality.Medium);
@@ -126,6 +135,7 @@ namespace Amherst
             focusTalk32.aperture.Override(4);
             gfx15On=true;
             Gfx15Apply();
+            if(afterLevel!=null)foreach(var (key,value) in afterLevel)Gfx15Direct(key,value);
             Debug.Log($"AMHERST gfx ready: {Gfx15Line()}, upscalers {string.Join(", ",gfx15Upscalers.ConvertAll(u=>u.name+" ("+u.id+")"))}, {SystemInfo.graphicsDeviceName} {SystemInfo.graphicsMemorySize} MB, {SystemInfo.graphicsDeviceType}");
         }
         void Gfx15PlayDispose(){
@@ -162,29 +172,30 @@ namespace Amherst
             try{return JsonUtility.FromJson<Gfx15Options>(PlayerPrefs.GetString(Gfx15Save));}
             catch(Exception e){Debug.LogWarning("AMHERST gfx: options unreadable, starting fresh: "+e.Message);return null;}
         }
-        void Gfx15Choose(){
-            gfx15=new Gfx15Options();
-            Gfx15Preset(gfx15,Gfx15Guess());
+        List<(string,float)> Gfx15Choose(){
             string word=Gfx15Word("-gfx"),single=Gfx15Word("-gfxSet");
             gfx15Pinned=Valley.Testing||word!=null||single!=null;
-            if(!gfx15Pinned){
-                var read=Gfx15Read();
-                if(read!=null){gfx15=read;if(read.preset>=0&&read.preset<4)Gfx15Preset(gfx15,read.preset);}
+            var read=gfx15Pinned?null:Gfx15Read();
+            gfx15=read??new Gfx15Options();
+            int preset=word==null?-1:Array.FindIndex(Gfx15Presets,p=>string.Equals(p,word,StringComparison.OrdinalIgnoreCase));
+            if(preset<0||preset>=4){
+                if(word!=null)Debug.LogWarning("AMHERST gfx: no preset "+word);
+                preset=read?.preset??Gfx15Guess();
             }
-            if(word!=null){
-                int at=Array.FindIndex(Gfx15Presets,p=>string.Equals(p,word,StringComparison.OrdinalIgnoreCase));
-                if(at>=0&&at<4)Gfx15Preset(gfx15,at);else Debug.LogWarning("AMHERST gfx: no preset "+word);
-            }
+            if(preset>=0&&preset<4)Gfx15Preset(gfx15,preset);
+            List<(string,float)> afterLevel=null;
             if(single!=null)foreach(var item in single.Split(',')){
                 var kv=item.Split('=');if(kv.Length!=2)continue;
                 if(kv[0]=="upscaler")gfx15.upscaler=kv[1];
-                else if(float.TryParse(kv[1],NumberStyles.Float,CultureInfo.InvariantCulture,out float v))Gfx15Key(kv[0],v);
+                else if(float.TryParse(kv[1],NumberStyles.Float,CultureInfo.InvariantCulture,out float v)&&Gfx15Option(kv[0],v)==null)
+                    (afterLevel??=new()).Add((kv[0],v));
             }
             gfx15.preset=Mathf.Clamp(gfx15.preset,0,4);gfx15.mode=Mathf.Clamp(gfx15.mode,0,5);
             gfx15.ao=gfx15.ao<0?gfx15.shadow>0?1:0:Mathf.Min(gfx15.ao,2);
             gfx15.gi=Mathf.Clamp(gfx15.gi,0,2);gfx15.reflect=Mathf.Clamp(gfx15.reflect,0,2);gfx15.shadow=Mathf.Clamp(gfx15.shadow,0,3);
             gfx15.sync=Mathf.Clamp(gfx15.sync,0,2);gfx15.aa=Mathf.Clamp(gfx15.aa,0,3);gfx15.plants=Mathf.Clamp(gfx15.plants,0,2);gfx15.sharp=Mathf.Clamp01(gfx15.sharp);
             gfx15.fov=Mathf.Clamp(gfx15.fov,-10,20);gfx15.crowd=Mathf.Clamp(gfx15.crowd,.35f,1);
+            return afterLevel;
         }
         void Gfx15Store(){
             if(gfx15Pinned)return;
@@ -206,16 +217,13 @@ namespace Amherst
             if(!gfx15On)return;
             var o=gfx15;
             Gfx15Level(o.shadow);
+            // LightRig owns ambient intensity and sky updates. Refresh the sky when it takes over from GI.
+            if(bounceLight.enabled.value&&o.gi==0)DynamicGI.UpdateEnvironment();
             bounceLight.enabled.Override(o.gi>0);
             bounceLight.ApplyPreset(o.gi==2?SurfaceCacheGIVolumeOverride.PresetQuality.Medium:SurfaceCacheGIVolumeOverride.PresetQuality.Low);
             // With the volume off and the feature still active, URP hands every surface a black light map (SurfaceCacheZeroGIPass).
             // With the feature off as well, the ordinary sky light fills the shade.
-            foreach(var part in gfx15Asset.rendererDataList)if(part!=null)foreach(var feature in part.rendererFeatures)
-                if(feature is SurfaceCacheGIRendererFeature)feature.SetActive(bounceLight.enabled.value);
-            // The depth of everything solid is drawn first in any case, for contact shade and bounced light. With depth priming only
-            // the front surface is lit then: leaves lie in many layers, and each layer looked up the bounced light.
-            if(gfx15Asset.scriptableRenderer is UniversalRenderer drawer)drawer.depthPrimingMode=DepthPrimingMode.Auto;
-            RenderSettings.ambientIntensity=1;DynamicGI.UpdateEnvironment();
+            if(gfx15Cache)gfx15Cache.SetActive(bounceLight.enabled.value);
             bounceLight.volumeDistanceFallback.Override(true);
             // Unity stores bounced light in at most 65536 places. A drive through woods at 30 pictures a second filled them all, and shaded trunks,
             // grass and ground without a place went black for a moment. Unity's manual (urp/surface-cache-gi-troubleshoot) says: a lower resolution
@@ -225,9 +233,6 @@ namespace Amherst
             gfx15Mirror.mode.Override(o.reflect==0?ScreenSpaceReflectionVolumeSettings.ReflectionMode.Disabled:
                 ScreenSpaceReflectionVolumeSettings.ReflectionMode.OpaquesAndTransparents);
             gfx15Mirror.maxRayLength.Override(o.reflect==2?90:60);
-            // Keep the existing half-size trace. Give thin hits more tolerance and filter the gaps.
-            gfx15Mirror.objectThickness.Override(.02f);
-            gfx15Mirror.roughnessScale.Override(-1);
             Ao28Apply(o);
             if(!Valley.Has("-quality"))Valley.Quality=o.crowd;
             Neighborhood.gfx15Leaf=o.plants==0?3.5f:o.plants==1?1.6f:1;      // 2: trees change to simpler shapes at 70 % of the distance
@@ -237,9 +242,9 @@ namespace Amherst
             Neighborhood.gfx15Reach=o.plants==0?.6f:o.plants==1?.8f:1;
             // Pop-in (popin21): how much further the near forms of houses, kit pieces, props and parked cars are held, and the
             // head start (m) the near houses are asked for. Low is as it was; the card mostly waits (PERFORMANCE.md).
-            Neighborhood.gfx15Near=o.preset==1?1.15f:o.preset==2?1.3f:o.preset==3?1.5f:1;
-            Neighborhood.gfx15NearLead=o.preset==1?50:o.preset==2?70:o.preset==3?90:0;
-            if(Valley.Has("-popinOff")){Neighborhood.gfx15Near=1;Neighborhood.gfx15NearLead=0;}   // the old reach, for side-by-side runs
+            (Neighborhood.gfx15Near,Neighborhood.gfx15NearLead)=(Valley.Has("-popinOff")?0:o.preset) switch {
+                1=>(1.15f,50f),2=>(1.3f,70f),3=>(1.5f,90f),_=>(1f,0f)
+            };
             town.Pace17Trees(o.trees>0?o.trees-1:o.preset<4?o.preset:Gfx15Guess());
             Gfx15Size();
             Gfx15Upscale();
@@ -303,16 +308,6 @@ namespace Amherst
             float grow=walking||gfx15.blur==0?0:Mathf.SmoothStep(0,1,Mathf.InverseLerp(12,38,Mathf.Abs(speed)));
             gfx15Blur.active=grow>.01f;
             if(gfx15Blur.active)gfx15Blur.intensity.Override(Mathf.Clamp01(grow*.004f/Mathf.Max(Time.unscaledDeltaTime,.004f)));
-        }
-    }
-    public sealed partial class Homecoming
-    {
-        // Townsfolk past the rigged ones are drawn one by one: with last frame's pose they leave no trail behind them.
-        sealed partial class Folk{public Matrix4x4 gfx15Was;public int gfx15Frame=-9;}
-        static Neighborhood.Car10Pose Gfx15Step(Folk f,Matrix4x4 now){
-            var was=f.gfx15Frame==Time.frameCount-1&&((Vector3)(f.gfx15Was.GetColumn(3)-now.GetColumn(3))).sqrMagnitude<1?f.gfx15Was:now;
-            f.gfx15Was=now;f.gfx15Frame=Time.frameCount;
-            return new Neighborhood.Car10Pose{objectToWorld=now,prevObjectToWorld=was};
         }
     }
     public sealed partial class Neighborhood

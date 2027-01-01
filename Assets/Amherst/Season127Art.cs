@@ -101,8 +101,9 @@ namespace Amherst
             Transform root,tag;
             AudioSource source;
             Material paint;
-            Renderer[] imported,near,far;
-            int index,high,low,previous=-1;
+            Renderer[] imported;
+            QuestLod84 lod;
+            int high,low,previous=-1;
             bool ready;
             internal bool Sit215Ready=>ready&&root&&root.gameObject.activeInHierarchy;
             string spoken;
@@ -127,43 +128,20 @@ namespace Amherst
                 }
                 if(!prefab.isDone||!grain.isDone||!finish.isDone||!prefab.asset||!grain.asset||!finish.asset)return false;
                 if(!root){
-                    ready=false;parts.Clear();index=high=low=0;
+                    ready=false;parts.Clear();high=low=0;
                     root=Object.Instantiate((GameObject)prefab.asset,host.transform,false).transform;
                     root.gameObject.SetActive(false);
                     root.localScale=Vector3.one;
                     imported=root.GetComponentsInChildren<MeshRenderer>(true);
-                    near=new Renderer[imported.Length/2];far=new Renderer[near.Length];
-                    if(!paint){
-                        paint=Valley.NewMaterial("Lit");
-                        paint.SetTexture("_BaseMap",grain.asset as Texture);
-                        paint.SetTexture("_MetallicGlossMap",finish.asset as Texture);
-                        paint.EnableKeyword("_METALLICSPECGLOSSMAP");
-                        paint.SetFloat("_Smoothness",1);
-                    }
+                    lod=new QuestLod84(root,parts,imported.Length);
+                    if(!paint)paint=QuestFinish84(grain.asset as Texture,finish.asset as Texture);
                     source=root.gameObject.AddComponent<AudioSource>();
                     source.playOnAwake=false;source.spatialBlend=1;source.dopplerLevel=0;
                     source.minDistance=2.8f;source.maxDistance=28;
                     return false;
                 }
-                for(int i=0;i<4&&index<imported.Length;i++,index++){
-                    Renderer renderer=imported[index];
-                    string name=renderer.name;
-                    bool detail=name.EndsWith("Near",System.StringComparison.Ordinal);
-                    string key=name.Substring(0,name.Length-(detail?4:3));
-                    if(!parts.TryGetValue(key,out var pivot)){
-                        pivot=new GameObject(key).transform;
-                        pivot.SetParent(root,false);parts.Add(key,pivot);
-                    }
-                    var tr=renderer.transform;
-                    tr.SetParent(pivot,false);tr.SetLocalPositionAndRotation(Vector3.zero,Quaternion.identity);
-                    tr.localScale=Vector3.one;
-                    renderer.sharedMaterial=paint;
-                    if(detail)near[high++]=renderer;else far[low++]=renderer;
-                }
-                if(index<imported.Length)return false;
-                var lod=root.gameObject.AddComponent<LODGroup>();
-                lod.SetLODs(new[]{new LOD(.17f,near),new LOD(.009f,far)});
-                lod.localReferencePoint=Vector3.up;lod.size=7;
+                if(!lod.Build(imported,paint,4,ref high,ref low))return false;
+                lod.Finish(.17f,.009f,1,7);
                 ready=true;return true;
             }
             void Cue(int i){

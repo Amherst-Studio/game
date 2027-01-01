@@ -4,7 +4,6 @@ using Unity.Collections;
 using Unity.Jobs;
 using Unity.Mathematics;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 // The two tree loops of Neighborhood.Draw as Burst jobs on the other cores. The switch and the frame are in Burst21.cs.
 //   near trees   GatherGrove: which records of the blocks in view are seen, and how small they are where the valley forest
@@ -15,38 +14,21 @@ namespace Amherst {
     struct Stretch21{public int first,count;}
     struct Hit21{public int tree;public float range,d,taper;}
     struct Crown21{public float x,y,z,cos,sin,height;}                       // a Matrix4x4 of the forest without its zeros
-    struct Page21{public float3 centre,extents;public int first;}
-
-    static class Cull21{
-        // Mathf.SmoothStep(0,1,t)
-        internal static float Smooth(float t){t=math.clamp(t,0f,1f);return -2f*t*t*t+3f*t*t;}
-        // Neighborhood.Inside, for six planes from 'at' on.
-        internal static bool Inside(NativeArray<float4> clip,int at,float x,float y,float z){
-            for(int i=0;i<6;i++){
-                float4 p=clip[at+i];
-                if(p.x*x+p.y*y+p.z*z+p.w<0)return false;
-            }
-            return true;
-        }
-        // GeometryUtility.TestPlanesAABB
-        internal static bool Box(NativeArray<float4> clip,int at,float3 centre,float3 extents){
-            for(int i=0;i<6;i++){
-                float4 p=clip[at+i];
-                if(math.dot(p.xyz,centre)+p.w+math.dot(math.abs(p.xyz),extents)<0)return false;
-            }
-            return true;
-        }
-    }
+    struct Page21{public int slot;public bool whole;}
 
     // One index is one block in view.
     [BurstCompile] struct GroveJob21:IJobFor{
         [ReadOnly] public NativeArray<Trunk21> trunks;
         [ReadOnly] public NativeArray<Stretch21> blocks;
-        [ReadOnly] public NativeArray<float4> clip;          // from 0 the planes for crowns in view, from 6 those for shadow casters, from 12 the camera's own
+        [ReadOnly] public NativeArray<Plane> clip;
         [NativeDisableParallelForRestriction] public NativeArray<Hit21> hits;     // a block writes within its own stretch
         public NativeArray<int> found;
         public float3 eye;
         public float leaf,first,full;                        // gfx15Leaf, FirstWood, FullWood
+        bool Inside(int at,Vector3 point){
+            for(int i=0;i<6;i++)if(clip[at+i].GetDistanceToPoint(point)<0)return false;
+            return true;
+        }
         public void Execute(int b){
             var block=blocks[b];int n=block.first;
             for(int i=0;i<block.count;i++){
@@ -54,11 +36,11 @@ namespace Amherst {
                 float dx=t.x-eye.x,dy=t.y-eye.y,dz=t.z-eye.z;
                 float range=dx*dx+dz*dz,d=range+dy*dy;
                 if(range>=full*full||t.brush>0&&d>=t.brush*t.brush)continue;
-                if(!Cull21.Inside(clip,d>105f*105f?0:6,t.x,t.y,t.z))continue;
+                if(!Inside(d>105f*105f?0:6,new Vector3(t.x,t.y,t.z)))continue;
                 float taper=1;
                 if(range>first*first&&t.brush==0){
-                    float fade=(math.sqrt(range)-first)/(full-first);
-                    taper=1-Cull21.Smooth(fade*fade);
+                    float fade=Mathf.InverseLerp(first,full,math.sqrt(range));
+                    taper=1-Mathf.SmoothStep(0,1,fade*fade);
                     if(taper<.025f)continue;
                 }
                 // Shrubs that have shrunk to nothing. Flora13Add asks again; the small margin leaves the edge to it.
@@ -69,85 +51,6 @@ namespace Amherst {
                 hits[n++]=new Hit21{tree=i,range=range,d=d,taper=taper};
             }
             found[b]=n-block.first;
-        }
-    }
-
-    // One index is one page of 144 m.
-    [BurstCompile] struct ForestSeen21:IJobFor{
-        [ReadOnly] public NativeArray<Page21> pages;
-        [ReadOnly] public NativeArray<int> kinds;            // nine a page: where each kind starts, and the end
-        [ReadOnly] public NativeArray<Crown21> crowns;
-        [ReadOnly] public NativeArray<float4> clip;
-        [NativeDisableParallelForRestriction] public NativeArray<int> counts;     // eight a page
-        public NativeArray<byte> way;                        // 0 not seen, 1 whole, 2 tree by tree
-        public ForestReach21 reach;
-        public void Execute(int p){
-            var page=pages[p];int at=p*8;byte how=0;
-            if(Cull21.Box(clip,12,page.centre,page.extents)){
-                float x=math.abs(page.centre.x-reach.eye.x),z=math.abs(page.centre.z-reach.eye.z);
-                float tx=math.max(0,x-72),tz=math.max(0,z-72);
-                float near=tx*tx+tz*tz,far=(x+72)*(x+72)+(z+72)*(z+72);
-                if(!(near>=reach.last*reach.last*reach.share||far<reach.first*reach.first))
-                    how=near>=reach.full*reach.full&&far<=reach.thin*reach.thin?(byte)1:(byte)2;
-            }
-            way[p]=how;
-            for(int k=0;k<8;k++){
-                int from=page.first+kinds[p*9+k],to=page.first+kinds[p*9+k+1],n=0;
-                if(how==1)n=to-from;
-                else if(how==2)for(int i=from;i<to;i++)if(reach.Taper(crowns[i])>=.025f)n++;
-                counts[at+k]=n;
-            }
-        }
-    }
-    struct ForestReach21{
-        public float3 eye;
-        public float first,full,thin,last,share;
-        // How large a crown is drawn: 1 full, below .025 not at all.
-        public float Taper(in Crown21 c){
-            float dx=c.x-eye.x,dz=c.z-eye.z,d=dx*dx+dz*dz;
-            if(d<first*first||d>=last*last)return 0;
-            if(d>=full*full&&d<=thin*thin)return 1;
-            float fade=d<full*full?(math.sqrt(d)-first)/(full-first):(last-math.sqrt(d))/(last-thin);
-            return Cull21.Smooth(fade);
-        }
-    }
-    // Gives each page its place in the one long list, kind after kind.
-    [BurstCompile] struct ForestPlace21:IJob{
-        [ReadOnly] public NativeArray<int> counts;
-        [WriteOnly] public NativeArray<int> places;
-        public NativeArray<int> starts;                      // nine: where each kind starts, and the end
-        public int pages;
-        public void Execute(){
-            int n=0;
-            for(int k=0;k<8;k++){
-                starts[k]=n;
-                for(int p=0;p<pages;p++){places[p*8+k]=n;n+=counts[p*8+k];}
-            }
-            starts[8]=n;
-        }
-    }
-    [BurstCompile] struct ForestFill21:IJobFor{
-        [ReadOnly] public NativeArray<Page21> pages;
-        [ReadOnly] public NativeArray<int> kinds,places;
-        [ReadOnly] public NativeArray<Crown21> crowns;
-        [ReadOnly] public NativeArray<byte> way;
-        [NativeDisableParallelForRestriction,WriteOnly] public NativeArray<Matrix4x4> poses;
-        public ForestReach21 reach;
-        public void Execute(int p){
-            if(way[p]==0)return;
-            bool whole=way[p]==1;int first=pages[p].first;
-            for(int k=0;k<8;k++){
-                int n=places[p*8+k];
-                for(int i=first+kinds[p*9+k],to=first+kinds[p*9+k+1];i<to;i++){
-                    var c=crowns[i];
-                    float s=whole?1:reach.Taper(c);
-                    if(s<.025f)continue;
-                    var m=default(Matrix4x4);
-                    m.m00=c.cos*s;m.m02=c.sin*s;m.m20=-c.sin*s;m.m22=c.cos*s;m.m11=c.height*s;
-                    m.m03=c.x;m.m13=c.y;m.m23=c.z;m.m33=1;
-                    poses[n++]=m;
-                }
-            }
         }
     }
 
@@ -236,67 +139,108 @@ namespace Amherst {
         }
 
         // ---- far forest
-        Forest forest21;                                     // the one the arrays below were filled from
+        Forest forest21;
         readonly Stack<int> forest21Free=new Stack<int>();
-        NativeArray<Crown21> forest21Crowns;                 // 144 places a page: a page keeps its places while it lives
-        NativeArray<Page21> forest21Pages;NativeArray<int> forest21Kinds,forest21Counts,forest21Places,forest21Starts;
-        NativeArray<byte> forest21Way;NativeArray<Matrix4x4> forest21Poses;
+        NativeArray<Crown21> forest21Crowns;
+        NativeArray<int> forest21Kinds,forest21Starts;
+        NativeArray<Page21> forest21Pages;
+        NativeArray<Matrix4x4> forest21Poses;
         int forest21Count;
         JobHandle forest21Job;bool forest21Out;
         const int Page21Size=144;
 
-        // The ridge worker has put a new forest in place: about 30 of its 709 pages are new.
+        // Each immutable stand keeps its crowns and nine profile offsets across ridge swaps.
         void Forest21Read(){
-            var next=forest;
-            if(forest21!=null)foreach(var pair in forest21.pages){
+            int n=Mathf.Max(1,forest.pages.Count);
+            if(!forest21Pages.IsCreated||forest21Pages.Length<n){
+                Burst21.Renew(ref forest21Pages,n);Burst21.Renew(ref forest21Kinds,n*9);
+                Burst21.Renew(ref forest21Crowns,n*Page21Size,NativeArrayOptions.UninitializedMemory);
+                forest21Free.Clear();for(int i=n-1;i>=0;i--)forest21Free.Push(i);
+                foreach(var page in forest.pages.Values)if(page!=null)page.slot21=-1;
+            }else foreach(var pair in forest21.pages){
                 var old=pair.Value;
-                if(old==null||old.slot21<0||next.pages.TryGetValue(pair.Key,out var same)&&same==old)continue;
+                if(old==null||old.slot21<0||forest.pages.TryGetValue(pair.Key,out var same)&&same==old)continue;
                 forest21Free.Push(old.slot21);old.slot21=-1;
             }
-            forest21=next;forest21Count=0;
-            int n=Mathf.Max(1,next.pages.Count);
-            if(!forest21Pages.IsCreated||forest21Pages.Length<n){
-                Burst21.Renew(ref forest21Pages,n);Burst21.Renew(ref forest21Kinds,n*9);Burst21.Renew(ref forest21Counts,n*8);
-                Burst21.Renew(ref forest21Places,n*8);Burst21.Renew(ref forest21Way,n);
-            }
             if(!forest21Starts.IsCreated)Burst21.Renew(ref forest21Starts,9);
-            // Every page there is may need a place: when there are too few all are given out again.
-            if(!forest21Crowns.IsCreated||forest21Crowns.Length<n*Page21Size){
-                Burst21.Renew(ref forest21Crowns,n*Page21Size);
-                forest21Free.Clear();for(int i=n-1;i>=0;i--)forest21Free.Push(i);
-                foreach(var page in next.pages.Values)if(page!=null)page.slot21=-1;
-            }
-            if(!forest21Poses.IsCreated||forest21Poses.Length<next.count)Burst21.Renew(ref forest21Poses,Mathf.Max(1024,next.count+next.count/8));
-            foreach(var page in next.pages.Values){
-                if(page==null)continue;
-                int p=forest21Count++,at=0;bool fresh=page.slot21<0;
-                if(fresh)page.slot21=forest21Free.Pop();
-                int first=page.slot21*Page21Size;
-                for(int k=0;k<8;k++){
-                    forest21Kinds[p*9+k]=at;
-                    var group=page.groups[k];
-                    if(group==null)continue;
-                    if(fresh)for(int i=0;i<group.Length;i++){
-                        ref readonly var m=ref group[i];
-                        forest21Crowns[first+at+i]=new Crown21{x=m.m03,y=m.m13,z=m.m23,cos=m.m00,sin=m.m02,height=m.m11};
-                    }
-                    at+=group.Length;
-                }
-                forest21Kinds[p*9+8]=at;
-                forest21Pages[p]=new Page21{centre=page.box.center,extents=page.box.extents,first=first};
-            }
+            forest21=forest;
         }
+
+        // Only upload a new stand when it first enters the view.
+        void Forest21Upload(Stand page){
+            int slot=forest21Free.Pop(),at=slot*Page21Size;
+            for(int k=0;k<8;k++){
+                forest21Kinds[slot*9+k]=at;
+                var group=page.groups[k];
+                if(group==null)continue;
+                for(int i=0;i<group.Length;i++){
+                    ref readonly var m=ref group[i];
+                    forest21Crowns[at++]=new Crown21{x=m.m03,y=m.m13,z=m.m23,cos=m.m00,sin=m.m02,height=m.m11};
+                }
+            }
+            forest21Kinds[slot*9+8]=at;
+            page.slot21=slot;
+        }
+
         void Forest21Begin(Vector3 eye){
             if(overhead41)return;
             if(forest21!=forest)Forest21Read();
+            // Cull expanded branch boxes against the current frustum. The atlas handoff uses the
+            // horizontal 144 m planting square, even when the camera is high above it.
+            var footprint=new Bounds(Vector3.zero,new Vector3(144,0,144));
+            int capacity=0;
+            forest21Count=0;
+            foreach(var page in forest.pages.Values){
+                if(page==null||!GeometryUtility.TestPlanesAABB(planes,page.box))continue;
+                var c=page.box.center;
+                var delta=new Vector3(Mathf.Abs(c.x-eye.x),0,Mathf.Abs(c.z-eye.z));
+                float near=footprint.SqrDistance(delta),far=(delta+footprint.extents).sqrMagnitude;
+                if(near>=LastWood*LastWood*gfx15Far||far<FirstWood*FirstWood)continue;
+                if(page.slot21<0)Forest21Upload(page);
+                forest21Pages[forest21Count++]=new Page21{slot=page.slot21,whole=near>=FullWood*FullWood&&far<=ThinWood*ThinWood};
+                capacity+=page.count;
+            }
             if(forest21Count==0)return;
-            var reach=new ForestReach21{eye=eye,first=FirstWood,full=FullWood,thin=ThinWood,last=LastWood,share=gfx15Far};
-            var seen=new ForestSeen21{pages=forest21Pages,kinds=forest21Kinds,crowns=forest21Crowns,clip=burst21Clip,counts=forest21Counts,way=forest21Way,reach=reach}
-                .ScheduleParallel(forest21Count,32,default);
-            var place=new ForestPlace21{counts=forest21Counts,places=forest21Places,starts=forest21Starts,pages=forest21Count}.Schedule(seen);
-            forest21Job=new ForestFill21{pages=forest21Pages,kinds=forest21Kinds,places=forest21Places,crowns=forest21Crowns,way=forest21Way,poses=forest21Poses,reach=reach}
-                .ScheduleParallel(forest21Count,16,place);
+            // Only the populated prefix reaches SubmitTrees41. Keep headroom for turns.
+            if(!forest21Poses.IsCreated||forest21Poses.Length<capacity)
+                Burst21.Renew(ref forest21Poses,Mathf.Max(1024,capacity+capacity/8),NativeArrayOptions.UninitializedMemory);
+            forest21Job=new ForestJob21{pages=forest21Pages,count=forest21Count,kinds=forest21Kinds,crowns=forest21Crowns,
+                starts=forest21Starts,poses=forest21Poses,eye=new float2(eye.x,eye.z)}.Schedule();
             forest21Out=true;
+        }
+
+        // Emit in profile and page order. Each edge crown is faded once, directly into the draw buffer.
+        [BurstCompile] struct ForestJob21:IJob{
+            [ReadOnly] public NativeArray<Page21> pages;
+            [ReadOnly] public NativeArray<int> kinds;
+            [ReadOnly] public NativeArray<Crown21> crowns;
+            [WriteOnly] public NativeArray<int> starts;
+            [WriteOnly] public NativeArray<Matrix4x4> poses;
+            public int count;
+            public float2 eye;
+            public void Execute(){
+                int n=0;
+                for(int k=0;k<8;k++){
+                    starts[k]=n;
+                    for(int p=0;p<count;p++){
+                        var page=pages[p];
+                        int at=page.slot*9+k;
+                        for(int i=kinds[at],to=kinds[at+1];i<to;i++){
+                            var c=crowns[i];
+                            float s=1;
+                            if(!page.whole){
+                                float d=math.distance(eye,new float2(c.x,c.z));
+                                float fade=d<FullWood?Mathf.InverseLerp(FirstWood,FullWood,d):Mathf.InverseLerp(LastWood,ThinWood,d);
+                                s=Mathf.SmoothStep(0,1,fade);
+                                if(s<.025f)continue;
+                            }
+                            poses[n++]=new Matrix4x4{m00=c.cos*s,m02=c.sin*s,m20=-c.sin*s,m22=c.cos*s,m11=c.height*s,
+                                m03=c.x,m13=c.y,m23=c.z,m33=1};
+                        }
+                    }
+                }
+                starts[8]=n;
+            }
         }
         // How many crowns were drawn last, by either way (AuditForest).
         int Forest21Drawn(){
@@ -307,8 +251,8 @@ namespace Amherst {
         void Trees21Release(){
             grove21Job.Complete();forest21Job.Complete();grove21Out=forest21Out=false;grove21Stale=true;
             Burst21.Free(ref grove21Trunks);Burst21.Free(ref grove21Hits);Burst21.Free(ref grove21Blocks);Burst21.Free(ref grove21Found);
-            Burst21.Free(ref forest21Crowns);Burst21.Free(ref forest21Pages);Burst21.Free(ref forest21Kinds);Burst21.Free(ref forest21Counts);
-            Burst21.Free(ref forest21Places);Burst21.Free(ref forest21Starts);Burst21.Free(ref forest21Way);Burst21.Free(ref forest21Poses);
+            Burst21.Free(ref forest21Crowns);Burst21.Free(ref forest21Pages);Burst21.Free(ref forest21Kinds);
+            Burst21.Free(ref forest21Starts);Burst21.Free(ref forest21Poses);
             forest21=null;forest21Count=0;
         }
     }

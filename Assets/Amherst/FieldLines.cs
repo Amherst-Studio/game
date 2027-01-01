@@ -48,16 +48,9 @@ namespace Amherst {
                         if(flat[start+i+j]!=FlipIndex(first,first+j))
                             throw new InvalidDataException("Wrong stripe order");
                 }
-                var pos=new Vector3[n];var uv=new Vector2[n];var order=new int[n];
-                for(int i=0;i<n;i++){
-                    pos[i]=new Vector3(rd.ReadSingle(),rd.ReadSingle(),rd.ReadSingle());
-                    uv[i]=new Vector2(rd.ReadSingle(),rd.ReadSingle());
-                    order[i]=i;
-                }
-                filteredLines=new Mesh{name="Parking line coverage",vertices=pos,uv=uv,triangles=order};
-                filteredLines.RecalculateNormals();
-                filteredLines.RecalculateTangents();
-                filteredLines.UploadMeshData(true);
+                filteredLines=new Mesh{name="Parking line coverage"};
+                ReadCorners(rd,n,false,target:filteredLines);
+                filteredLines.RecalculateTangents();filteredLines.UploadTextured();
                 flat.RemoveRange(start,count*3);
                 Debug.Log($"AMHERST FilteredPaint original={count} support={n/3}");
                 return buffered;

@@ -91,7 +91,7 @@ namespace Amherst {
                 // deck after the read. Its near-vertical faces require the
                 // original tangent solver on the actual post-cut positions.
                 var bed=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,vertices=b.terrain,uv=gridUV,triangles=gridIndices};
-                bed.RecalculateNormals();bed.RecalculateTangents();bed.RecalculateBounds();
+                bed.RecalculateNormals();bed.RecalculateTangents();
                 if(checkGrid){
                     VerifyGrid(bed,b.terrain);
                     Debug.Log("AMHERST verified bridge bed after cut");
