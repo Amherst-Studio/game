@@ -166,12 +166,15 @@ namespace Amherst
             }
             return true;
         }
-        bool RainCover501(Folk f,Vector2 p){
-            if(!RainRoom501(p)||!FolkFree(p,.7f)||coop16On&&Coop16Nearest2(p)<2.2f*2.2f)return false;
+        bool RainFree501(Folk f,Vector2 p){
+            if(!FolkFree(p,.7f,f)||coop16On&&Coop16Nearest2(p)<=2.2f*2.2f)return false;
             // Two walkers can pick the same empty spot before either one arrives.
             foreach(var other in folks)
-                if(other.alive&&other.rainUntil501>Valley.Time&&(other.rainAim501-p).sqrMagnitude<.7f*.7f)return false;
-            if(!folkWalks.Corner(f.map,p,out var next))return false;
+                if(other!=f&&other.alive&&other.rainUntil501>Valley.Time&&(other.rainAim501-p).sqrMagnitude<.7f*.7f)return false;
+            return true;
+        }
+        bool RainCover501(Folk f,Vector2 p){
+            if(!RainRoom501(p)||!RainFree501(f,p)||!folkWalks.Corner(f.map,p,out var next))return false;
             f.walkCorner=next;f.rainAim501=p;f.think=.2f;
             f.rainUntil501=Valley.Time+18;
             return true;
@@ -191,6 +194,7 @@ namespace Amherst
                 }
             }
         }
+        static void RainDelay501(Folk f,float now)=>f.rainSearch501=now+4+3*Valley.Hash01(f.id,501);
         static void RainRelease501(Folk f){
             if(f.rainUntil501==0)return;
             f.rainUntil501=0;f.walkCorner=null;f.think=0;
@@ -207,7 +211,7 @@ namespace Amherst
             if(f.rainUntil501<=now){
                 RainRelease501(f);
                 if(now>=f.rainSearch501&&RainGear501(f)!=RainUmbrella501&&folkWalks.RoutesReady){
-                    f.rainSearch501=now+4+3*Valley.Hash01(f.id,501);
+                    RainDelay501(f,now);
                     RainSeek501(f);
                 }
                 if(f.rainUntil501==0)return false;
@@ -218,6 +222,12 @@ namespace Amherst
             bool arriving=close&&f.walkCorner.HasValue;
             bool displaced=!close&&!f.walkCorner.HasValue;
             if(f.think<=0||arriving||displaced){
+                // Keep the reservation and the actual stopping point clear.
+                if(!RainFree501(f,aim)||close&&f.map!=aim&&!RainFree501(f,f.map)){
+                    RainDelay501(f,now);
+                    RainRelease501(f);
+                    return false;
+                }
                 if(!RainRoom501(close?f.map:aim)){
                     RainRelease501(f);
                     return false;

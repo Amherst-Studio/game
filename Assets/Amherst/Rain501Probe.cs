@@ -8,6 +8,38 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         bool rainPassed501;
+        bool RainYield501(){
+            var home=player;
+            bool online=coop16On;
+            var peers=(Coop16Guest[])coop16Guests.Clone();
+            try{
+                coop16On=true;
+                for(int i=0;i<coop16Guests.Length;i++)coop16Guests[i]=new Coop16Guest{coop29Id=i};
+                var peer=coop16Guests[coop16Guests.Length-1];
+                peer.here=peer.heard=true;
+                var spot=folkCentre+Vector2.up*10;
+                var f=folks[0]=new Folk{alive=true,id=1,state=FolkState.Walking,lead=-1,partner=-1};
+                bool Check(bool remote,bool displaced){
+                    player=peer.map=spot+Vector2.right*5;
+                    f.map=spot-Vector2.right;
+                    if(!RainFree501(f,spot))return false;
+                    f.rainAim501=spot;f.rainUntil501=Valley.Time+10;f.rainSearch501=0;
+                    f.walkCorner=spot;f.think=.2f;
+                    if(displaced)f.walkCorner=null;
+                    if(!RainFree501(f,spot))return false;
+                    if(remote)peer.map=spot;
+                    else player=spot;
+                    if(!displaced)f.map=spot;
+                    float pace=1;
+                    return !RainFree501(f,spot)&&!RainWalk501(f,ref pace,.1f)&&f.rainUntil501==0&&
+                        !f.walkCorner.HasValue&&f.rainSearch501>Valley.Time&&pace>0;
+                }
+                return Check(false,false)&&Check(true,false)&&Check(false,true)&&Check(true,true);
+            }finally{
+                player=home;coop16On=online;
+                peers.CopyTo(coop16Guests,0);
+            }
+        }
         IEnumerator Rain501Probe(){
             yield return null;
             var saved=folks;
@@ -72,8 +104,9 @@ namespace Amherst
                 guest.state=FolkState.Crossing;guest.rainUntil501=Valley.Time+10;guest.walkCorner=Vector2.one;
                 float pace=1;
                 bool crossing=!RainWalk501(guest,ref pace,.1f)&&pace==1&&guest.rainUntil501==0&&!guest.walkCorner.HasValue;
-                rainPassed501=spaced&&umbrellas>0&&hoods>0&&clear&&driving&&mirror&&crossing;
-                Debug.Log($"PROBE {(rainPassed501?"PASS":"FAIL")} rain501 umbrellas={umbrellas} hoods={hoods} spaced={spaced} clear={clear} queue={dry:F2}/{slow:F2} driving={driving} mirror={mirror} crossing={crossing}");
+                bool yields=RainYield501();
+                rainPassed501=yields&&spaced&&umbrellas>0&&hoods>0&&clear&&driving&&mirror&&crossing;
+                Debug.Log($"PROBE {(rainPassed501?"PASS":"FAIL")} rain501 umbrellas={umbrellas} hoods={hoods} spaced={spaced} clear={clear} queue={dry:F2}/{slow:F2} driving={driving} mirror={mirror} crossing={crossing} yields={yields}");
             }finally{
                 folks=saved;Valley.Rain=before;rainFalling501=wet;rainNext501=turn;
             }

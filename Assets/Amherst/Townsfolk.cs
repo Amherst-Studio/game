@@ -353,9 +353,9 @@ namespace Amherst
             for(int i=0;i<folks.Length;i++)if(folks[i].alive&&(folks[i].map-p).sqrMagnitude<4.5f*4.5f&&++near>=2)return false;
             return true;
         }
-        bool FolkFree(Vector2 p,float gap){
+        bool FolkFree(Vector2 p,float gap,Folk claimant501=null){
             if(cine351Count>0&&Cine351Inside(p))return false;
-            for(int i=0;i<folks.Length;i++)if(folks[i].alive&&(folks[i].map-p).sqrMagnitude<gap*gap)return false;
+            for(int i=0;i<folks.Length;i++)if(folks[i]!=claimant501&&folks[i].alive&&(folks[i].map-p).sqrMagnitude<gap*gap)return false;
             return (p-player).sqrMagnitude>2.2f*2.2f;
         }
         int FolkSlot(){for(int i=0;i<folks.Length;i++)if(!folks[i].alive)return i;return -1;}
