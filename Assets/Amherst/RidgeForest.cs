@@ -55,13 +55,14 @@ namespace Amherst {
             mesh.RecalculateTangents();mesh.UploadMeshData(true);
             return mesh;
         }
-        void InitForest(){
+        void InitForest(bool render){
             var blob=Resources.Load<TextAsset>("ValleyTrees");
             woodland=blob.bytes;
             Resources.UnloadAsset(blob);
             if(woodland.Length!=8+218*150*288||System.BitConverter.ToUInt32(woodland,0)!=0x314b414f||
                System.BitConverter.ToUInt16(woodland,4)!=218||System.BitConverter.ToUInt16(woodland,6)!=150)
                 throw new System.IO.InvalidDataException("Invalid valley woodland atlas");
+            if(!render)return;
             ridgeLeaves=new Material(LeafMaterial());
             ridgeLeaves.SetTexture("_BaseMap",Resources.Load<Texture2D>("Woodline"));
             ridgeLeaves.SetFloat("_Smoothness",.072f);
