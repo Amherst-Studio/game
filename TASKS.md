@@ -24,6 +24,7 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 
 | Task | Assigned Agent | Locked Files | Status |
 | --- | --- | --- | --- |
+| Vivian pouch clearance | Codex | `Assets/Amherst/PatrolContact.cs` | In progress |
 
 ## Grok-Build
 
