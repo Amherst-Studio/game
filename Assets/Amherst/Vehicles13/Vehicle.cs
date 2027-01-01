@@ -43,8 +43,8 @@ namespace Amherst {
         public float StrutHeight,Torque,ReverseTorque,Fade,ReverseFade,ThrottleRate,Brake,HandAll,Hold,SteerGain,SteerSoft,SteerExtra,SteerMin,SteerMax,Counter,Catch,Spin,GripX,LoadFall,LoadMax,PeakX,PeakY,Shape,RelaxX,RelaxY,
             RestDamping,RestLoad,LatHeight,Abs,ShiftGap,Governor,Power,Stability,Idle,Redline,CruiseUp,ShiftCut,Peak,PeakAt,Fall,Launch,ReverseTop;
         public bool AnalogBrake,TractionControl,Rally;public float SpinFrom=28,CatchFrom=6,TurboShare,TurboUp=.35f,TurboDown=.2f,TurboFrom=.35f,TurboFull=.55f,StopRate=6,SlideFront,LooseRear;public float[] LockPre={0,0,0},LockPull={0,0,0},LockCoast={0,0,0};public Vec[] Sockets;
-        public float RearPeakSlip=.18f;
-        public float? AsphaltRearGrip;
+        // Rear tread under power. Load is wheel thrust / rated load, grip is relative to the front.
+        public float RearDriveLoad,RearDriveGrip;
         public AxleDrive Layout=>Drive[0]==0?AxleDrive.RWD:Drive[1]==0?AxleDrive.FWD:AxleDrive.AWD;
         public string DriveLabel=>Layout==AxleDrive.FWD?"FWD":Layout==AxleDrive.RWD?"RWD":"AWD";
         public VehicleTable Copy()=>(VehicleTable)MemberwiseClone();

@@ -7,7 +7,8 @@ namespace Amherst
     internal static class NativeTyreSurface
     {
         internal static float Apply(WheelCollider wheel, Drive10Surface surface, float wetness,
-            float tyreGrip, float forwardScale, float lateralScale, VehicleTable row, int axle, float lateralPeak)
+            float tyreGrip, float forwardScale, float lateralScale, VehicleTable row, int axle,
+            float driveUse, float lockup, out float lateralPeak)
         {
             float grip, peak;
             switch (surface)
@@ -22,12 +23,25 @@ namespace Amherst
             // Start from absolute values. Repeated calls must never compound stiffness.
             grip *= tyreGrip;
             wheel.forwardFriction = Curve(.24f * peak, 1.16f, .76f * peak, grip * forwardScale);
-            // Keep the rally tires' loose-surface grip on the shoulder and on stages.
-            float force = axle == 1 && surface == Drive10Surface.Asphalt
-                ? row.AsphaltRearGrip ?? row.GripY[1] : row.GripY[axle];
-            // On pavement the front tires scrub first at large slip. Keep the rear curve flatter.
-            bool rearDrive = surface == Drive10Surface.Asphalt && row.Layout == AxleDrive.RWD;
-            float tail = rearDrive ? (axle == 0 ? .72f : .96f * force) : Mathf.Min(.86f, .96f * force);
+            float force = row.GripY[axle];
+            float tail = Mathf.Min(.86f, .96f * force);
+            lateralPeak = .18f;
+            if (surface == Drive10Surface.Asphalt)
+            {
+                if (axle == 0)
+                    tail = row.Layout == AxleDrive.RWD ? .84f : .89f;
+                else
+                {
+                    // A driven or locked tire reaches its lateral limit earlier.
+                    float front = row.GripY[0];
+                    force = Mathf.Lerp(force, front * row.RearDriveGrip, driveUse);
+                    float locked = row.Rally ? .78f : row.Layout == AxleDrive.RWD ? .55f : .62f;
+                    force = Mathf.Lerp(force, front * locked, lockup);
+                    // Move the peak with the force to preserve the small-slip slope.
+                    lateralPeak *= Mathf.Min(1f, force / front);
+                    tail = force * .97f;
+                }
+            }
             wheel.sidewaysFriction = Curve(lateralPeak * peak, force, .60f * peak, grip * lateralScale, tail);
             return grip;
         }

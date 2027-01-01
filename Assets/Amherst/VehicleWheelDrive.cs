@@ -47,6 +47,15 @@ namespace Amherst
             DiffsDrive21(torque,hand);
             bool held=motoring&&Rally21.Held;
             GridHold21(held);
+            // Use nominal wheel load so unloading the inside tire can't loosen the whole axle.
+            float driveUse=0;
+            if(!held&&!braking&&burnout20Mode==0&&torque>0&&row.RearDriveLoad>0){
+                float rated=row.LoadRef[1]*row.Radius[1]*row.RearDriveLoad;
+                float use=Mathf.Clamp01(torque*row.Drive[1]/rated);
+                float share=HandlingProfile==VehicleHandling.Profile.Simulation?.65f:
+                    HandlingProfile==VehicleHandling.Profile.Street?.8f:1f;
+                driveUse=use*use*share*Mathf.Lerp(1,.4f,drive10Wetness);
+            }
             for(int i=0;i<4;i++){
                 var wheel=tires[i];
                 int axle=i>>1;
@@ -64,14 +73,15 @@ namespace Amherst
                 float tyreGrip=Upgrades20Grip(surface);
                 var damage=Wreck31Current;
                 if(damage!=null)tyreGrip*=damage.wheel[i]>=1?.36f:1-.2f*damage.wheel[i];
-                float sidePeak=axle==1&&surface==Drive10Surface.Asphalt?row.RearPeakSlip:.18f;
+                // A handbrake pull only spends side grip once this tire starts to skid.
+                float lockup=hand&&axle==1&&touching?Mathf.InverseLerp(.24f,.76f,Mathf.Abs(hit.forwardSlip)):0;
                 // Leave the holding axle at full grip. The driven tires use base traction
                 // without the profile bonus, and lose side bite only as they spin.
                 bool overlap=burnout20Mode!=0&&!braking&&!held&&Burnout20Driven(i);
                 float longitudinal=overlap?.9f:.9f+settings.grip*.0075f;
                 float side=overlap&&touching?Mathf.Lerp(lateral,.3f,Mathf.InverseLerp(.24f,.76f,-hit.forwardSlip)):lateral;
                 float grip=NativeTyreSurface.Apply(wheel,surface,drive10Wetness,tyreGrip,
-                    longitudinal,side,row,axle,sidePeak);
+                    longitudinal,side,row,axle,driveUse,lockup,out float sidePeak);
                 var forward=wheel.forwardFriction;
                 if(touching){
                     w.point=hit.point;w.normal=hit.normal;
@@ -98,7 +108,7 @@ namespace Amherst
                     fy.extremumSlip=sidePeak*peak;fy.asymptoteSlip=.60f*peak;
                     fx.stiffness=soilGrip*tyreGrip*longitudinal;
                     fy.stiffness=soilGrip*tyreGrip*side;
-                    fy.asymptoteValue=fy.extremumValue*Mathf.Clamp01(1-tail);
+                    if(surface!=Drive10Surface.Asphalt)fy.asymptoteValue=fy.extremumValue*Mathf.Clamp01(1-tail);
                     wheel.forwardFriction=forward=fx;wheel.sidewaysFriction=fy;
                     w.peak83=peak;
                     chassis.AddForceAtPosition(-w.forward*(rolling*w.load*Mathf.Clamp(w.vx,-1,1)),w.point);
