@@ -282,7 +282,7 @@ namespace Amherst
             // Personal cars use finish for color. FleetPaint78 never emits 11.
             if(loaned78&&!street13Other&&!missions13Lent)paint=11;
             if(Coop29Safe(Coop16Me))flags|=F16Safe;
-            if(!walking&&Drive10On&&!Burnout20Smoking){
+            if(!walking&&!Burnout20Smoking){
                 for(int i=2;i<4;i++)if(drive10Wheels[i].grounded&&drive10Wheels[i].power>9000&&drive10Wetness<.5f)
                     flags|=F16Smoke1;
             }
