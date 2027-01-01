@@ -17,7 +17,6 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 
 | Task | Assigned Agent | Locked Files | Status |
 | --- | --- | --- | --- |
-| #326 street race pace and contact | Codex | `Assets/Amherst/Side15Races.cs`, `Assets/Amherst/StreetRaceRules.cs`, `Assets/Amherst/StreetRaceRules.cs.meta`, `scripts/DrivingTests.cs`, `scripts/DrivingTests.csproj` | In progress |
 | #126 asphalt126 | Codex | `Assets/Amherst/GroundPaving.cs` | In progress |
 | #128 arcade128 | Codex | `Assets/Amherst/Fabric.cs` | In progress |
 | #128 arcade-low | Codex | `Assets/Amherst/SolidWorld.cs` | In progress |
