@@ -1,24 +1,9 @@
-﻿using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.UIElements;
 
 namespace Amherst {
     public sealed partial class Neighborhood {
-        internal void Materials72(Homecoming game,Vector2 at){
-            foreach(var entry in active){
-                if(Gap2(entry.Key,at)>22500)continue;
-                game.Collect72(entry.Value.root);
-                if(streetHomes.TryGetValue(entry.Key,out var group)&&group.near!=null)
-                    foreach(var house in group.near)if(house&&house.activeSelf)game.Collect72(house);
-            }
-            var eye=new Vector3(at.x,0,-at.y);
-            foreach(var entry in fabricLive){
-                if(FabricGap(entry.Key,eye)>450)continue;
-                var live=entry.Value;
-                game.Collect72(live.nearShown?live.near:live.far);
-            }
-        }
         internal Homecoming.Wait72 Missing72(Vector2 at){
             var missing=(Homecoming.Wait72)0;
             // Attach publishes the ground layers and grove together with the cell.
@@ -27,14 +12,19 @@ namespace Amherst {
             foreach(var item in u2Pending)if(item.Gap(at)<=60*60){ground=false;break;}
             if(!ground)missing|=Homecoming.Wait72.CellsAndGround;
             if(waitingHomes72)missing|=Homecoming.Wait72.HouseDetails;
-            if(fabric!=null){
-                if(fabricPending!=0||!fabricDone.IsEmpty||fabricUpload36!=null)missing|=Homecoming.Wait72.HouseShells;
-                foreach(var live in fabricLive.Values){
-                    var page=live.houses68;
-                    if(live.nearShown&&page!=null&&page.next68<page.parts68.Count){
-                        missing|=Homecoming.Wait72.HouseDetails;
+            // Only the home square has to stand for the reveal. Fabric also queues distant towers.
+            if(ground&&fabric!=null){
+                float near=Mathf.Min(FabricAsk18,FabricShow18);
+                foreach(var key in active.Keys){
+                    if(!fabric.cells.TryGetValue(key,out var cell)||cell.count==0)continue;
+                    if(!fabricLive.TryGetValue(key,out var live)||!live.nearShown&&
+                        (live.farMesh is null||FabricGap(key,fabricEye)<near)){
+                        missing|=Homecoming.Wait72.HouseShells;
                         break;
                     }
+                    var page=live.houses68;
+                    if(live.nearShown&&page!=null&&page.next68<page.parts68.Count)
+                        missing|=Homecoming.Wait72.HouseDetails;
                 }
             }
             if(grass9Waiting>0||under18!=null&&under18.waiting>0||yardAsks21.Count>0)
@@ -45,53 +35,20 @@ namespace Amherst {
 
     public sealed partial class Homecoming {
         [System.Flags] internal enum Wait72 {
-            None=0,CellsAndGround=1,HouseShells=2,HouseDetails=4,Plants=8,Shaders=16,Mips=32,
+            None=0,CellsAndGround=1,HouseShells=2,HouseDetails=4,Plants=8,Shaders=16,
             People=64,Cars=128,Sound=256,Poses=512,Lighting=1024,Join=2048,Defeat=4096,Route=8192
         }
         int carsFrame72=-1,folkFrame72=-1;
-        bool use72,active72,bus72,joining72,skipZoom72,passed72,timedOut72;
+        bool use72,active72,bus72,joining72,overhead72,skipZoom72,passed72,timedOut72;
         UIDocument cover72;
         VisualElement curtain72,waitRing72;
         float black72,poseTime72,plantTime72,fade72,zoom72;
-        int renders72,stage72;
+        int renders72;
         double deadline72;
         Wait72 missing72;
         Vector3 high72,shoulder72;
         Quaternion facing72;
         const float duration72=3;
-        readonly List<Renderer> renderers72=new List<Renderer>(256);
-        readonly List<Material> materials72=new List<Material>(32);
-        readonly List<int> properties72=new List<int>(64);
-        readonly HashSet<Material> seen72=new HashSet<Material>();
-        readonly HashSet<Texture2D> textures72=new HashSet<Texture2D>();
-        bool sampled72;
-
-        // Unity may finish the queue at a coarser mip to stay within its budget.
-        internal void Collect72(GameObject root){
-            if(!root)return;
-            root.GetComponentsInChildren(false,renderers72);
-            foreach(var renderer in renderers72){
-                renderer.GetSharedMaterials(materials72);
-                foreach(var material in materials72){
-                    if(!material||!seen72.Add(material))continue;
-                    material.GetTexturePropertyNameIDs(properties72);
-                    foreach(int id in properties72)
-                        if(material.GetTexture(id) is Texture2D t&&t.streamingMipmaps)textures72.Add(t);
-                }
-            }
-        }
-        bool Resident72(){
-            if(!QualitySettings.streamingMipmapsActive)return true;
-            if(Texture.streamingTexturePendingLoadCount!=0||Texture.streamingTextureLoadingCount!=0)return false;
-            if(!sampled72){
-                town.Materials72(this,player);
-                Collect72(walker.gameObject);Collect72(car.gameObject);
-                sampled72=true;
-            }
-            foreach(var t in textures72)
-                if(t&&t.desiredMipmapLevel>=0&&(t.loadedMipmapLevel<0||t.loadedMipmapLevel>t.desiredMipmapLevel))return false;
-            return true;
-        }
 
         void Cover72(){
             if(!cover72){
@@ -125,12 +82,13 @@ namespace Amherst {
         }
         void Begin72(bool bus,bool joining){
             Cover72();
+            // Unity streams from the live lens during the covered renders.
+            if(QualitySettings.streamingMipmapsActive&&!QualitySettings.streamingMipmapsAddAllCameras&&
+                !lens.TryGetComponent<StreamingController>(out _))lens.gameObject.AddComponent<StreamingController>();
             active72=true;bus72=bus;joining72=joining;
-            skipZoom72=passed72=timedOut72=false;
+            overhead72=skipZoom72=passed72=timedOut72=false;
             poseTime72=fade72=zoom72=0;
-            renders72=stage72=0;
-            sampled72=false;
-            seen72.Clear();textures72.Clear();
+            renders72=0;
             deadline72=Time.realtimeSinceStartupAsDouble+25;plantTime72=0;
             if(bus)return;
             if(!intro30Blocked){Actions.Intro30Gameplay(false);intro30Blocked=true;}
@@ -163,7 +121,6 @@ namespace Amherst {
         void Uncover72(){
             if(curtain72!=null)curtain72.style.display=DisplayStyle.None;
             black72=0;active72=false;
-            seen72.Clear();textures72.Clear();materials72.Clear();renderers72.Clear();
             if(!bus72){
                 if(hint72!=null)hint72.style.display=DisplayStyle.None;
                 intro30Input?.Dispose();intro30Input=null;
@@ -177,7 +134,6 @@ namespace Amherst {
             if(street13Outcome!=0)wait|=Wait72.Defeat;
             foreach(var state in warmed)
                 if(state.completedWarmupCount<state.totalGraphicsStateCount)wait|=Wait72.Shaders;
-            if((wait&(Wait72.CellsAndGround|Wait72.HouseShells|Wait72.HouseDetails))==0&&!Resident72())wait|=Wait72.Mips;
             if(!folkReady||folkFrame72!=Time.frameCount-1||folkPrefill>0||coop16Client&&!Coop29OwnCrowd&&!coop16FolkHeard||
                 !coop16Client&&folkTarget>0&&folkAlive==0)wait|=Wait72.People;
             if(!trafficLive||carsFrame72!=Time.frameCount||coop16Client&&!coop16CarsHeard||
@@ -195,7 +151,6 @@ namespace Amherst {
 
         void Frame72(){
             float dt=Mathf.Min(.1f,Time.unscaledDeltaTime);
-            if(!Application.isFocused&&!testing)dt=0;
             if(joining72&&coop16==null)joining72=false;
             if(bus72){
                 walker.gameObject.SetActive(false);
@@ -204,16 +159,18 @@ namespace Amherst {
             shoulder72=lens.transform.position;
             if(!passed72){
                 missing72=Check72(dt);
-                if(!bus72&&stage72<3){
-                    if(missing72==0){stage72++;renders72=0;sampled72=false;}
+                bool expired=Time.realtimeSinceStartupAsDouble>=deadline72;
+                if(!bus72&&!overhead72){
+                    if(missing72==0||expired){
+                        overhead72=true;
+                        renders72=0;
+                    }
                     missing72|=Wait72.Route;
                 }
-                bool expired=Time.realtimeSinceStartupAsDouble>=deadline72;
                 if(!Intro30Covers&&(missing72==0||expired)&&(!soundFading72||bus72)){
                     timedOut72=missing72!=0;
-                    if(timedOut72)Debug.LogWarning($"AMHERST start72 timeout 25s missing={missing72} stage={stage72} frames={renders72}");
+                    if(timedOut72)Debug.LogWarning($"AMHERST start72 timeout 25s missing={missing72} overhead={overhead72} frames={renders72}");
                     passed72=true;
-                    stage72=3;
                     waitRing72.style.display=DisplayStyle.None;
                     if(!bus72){
                         if(Intro30Playing)Intro30Close();
@@ -222,7 +179,7 @@ namespace Amherst {
                         intro30Skip=false;
                     }
                 }
-                if(!bus72&&stage72>0)Descent72(stage72==1?.51f:stage72==2?1.04f:Switch30Up);
+                if(overhead72)Descent72(Switch30Up);
                 high72=lens.transform.position;facing72=lens.transform.rotation;
                 return;
             }
@@ -231,8 +188,7 @@ namespace Amherst {
                 fade72+=dt;
                 black72=1-Mathf.SmoothStep(0,1,fade72/.75f);
                 curtain72.style.backgroundColor=new Color(0,0,0,black72);
-                lens.transform.SetPositionAndRotation(high72,facing72);
-                if(!bus72)lens.fieldOfView=60;
+                DirectedShot536(high72,facing72,bus72?lens.fieldOfView:60);
                 return;
             }
             if(bus72){Uncover72();return;}
@@ -242,7 +198,6 @@ namespace Amherst {
         }
         void Descent72(float step){
             var cam=lens.transform;
-            float h=Switch30Altitude(step);
             var focus=walker.position+Vector3.up*1.35f;
             FlightPose72(step,focus,cam.eulerAngles.y+22,cam.position,cam.rotation,lens.fieldOfView,
                 out var eye,out var rotation,out float fov);
@@ -253,8 +208,7 @@ namespace Amherst {
                 eye.y=Mathf.Max(focus.y,eye.y);
             }
             eye.y=Mathf.Max(eye.y,ground+.45f);
-            cam.SetPositionAndRotation(eye,rotation);
-            lens.fieldOfView=fov;
+            DirectedShot536(eye,rotation,fov);
         }
     }
 }

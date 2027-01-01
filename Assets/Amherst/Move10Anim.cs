@@ -132,8 +132,8 @@ namespace Amherst
         const float Vault144Height=1.2f;
         static void Move10Pelvis(CastRig rig,Vector3 to)=>rig.body.position+=to-rig.pelvis.position;
         void Move10Bend(CastRig rig,Vector3 right,float degrees){
-            rig.spine.rotation=Quaternion.AngleAxis(degrees,right)*rig.spine.rotation;
-            rig.head.rotation=Quaternion.AngleAxis(-degrees*.55f,right)*rig.head.rotation;
+            rig.spine.Rotate(right,degrees,Space.World);
+            rig.head.Rotate(right,-degrees*.55f,Space.World);
         }
         // Ease into a constraint so the shelf foot doesn't feel a sudden stop.
         static float MoveGap496(float gap,float band){
@@ -144,7 +144,7 @@ namespace Amherst
         // An edge out of arm's length draws the body to it (before the feet are placed).
         static void Move10Draw(CastRig rig,BodySide side,Vector3 goal,float weight,float most){
             var to=goal-side.upper.position;
-            float arm=Vector3.Distance(side.upper.position,side.lower.position)+Vector3.Distance(side.lower.position,side.wrist.position);
+            float arm=ArmLength79(side);
             float excess=to.magnitude-arm*.95f;
             float pull=MoveGap496(excess,most*.3f)-MoveGap496(excess-most,most*.3f);
             if(pull>0)rig.body.position+=to.normalized*(pull*weight);

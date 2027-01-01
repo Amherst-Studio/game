@@ -20,7 +20,7 @@ namespace Amherst
         readonly Mesh[] solids=new Mesh[3];
         Material stripes39;
         Texture2D day155Paint;
-        Material metal,black,print,stripeFinish;
+        Material metal,black,platePrint,stripeFinish;
         readonly Material[] lamps=new Material[3];
         Material Solid(Color color,float gloss=.34f){
             var m=Lit(Texture2D.whiteTexture,gloss);
@@ -43,7 +43,7 @@ namespace Amherst
                 stripes39.SetTexture("_BaseMap",day155Paint);
                 stripes39.SetFloat("_Smoothness",.3f);
             }
-            print=Lit(Resources.Load<Texture2D>("RoadPlates"),.21f);
+            platePrint=Lit(Resources.Load<Texture2D>("RoadPlates"),.21f);
             metal=Solid(new Color(.51f,.52f,.51f),.5f);
             black=Solid(new Color(.087f,.094f,.088f));
             MakeLenses();
@@ -54,9 +54,10 @@ namespace Amherst
             }
         }
         void ReleaseRoads(){
+            Props32Town.Release();
             ReleaseSignals();
             Destroy(day155Paint);
-            Destroy(stripes39);Destroy(print);Destroy(stripeFinish);Destroy(metal);Destroy(black);Destroy(unlitLens);Destroy(lensGrid);Destroy(solids[2]);
+            Destroy(stripes39);Destroy(platePrint);Destroy(stripeFinish);Destroy(metal);Destroy(black);Destroy(unlitLens);Destroy(lensGrid);Destroy(solids[2]);
             foreach(var l in lamps)Destroy(l);
             foreach(var sign in plates.Values)Destroy(sign);
         }
@@ -73,7 +74,7 @@ namespace Amherst
             }
             foreach(var p in pts)uv.Add(new Vector2((id%4+.5f+p.x*.989f)*.25f,1-(id/4+.5f-p.y*.989f)*.25f));
             var m=new Mesh();m.SetVertices(pts);m.SetUVs(0,uv);m.SetTriangles(tris,0);
-            m.RecalculateNormals();m.RecalculateBounds();plates[id]=m;return m;
+            m.RecalculateNormals();m.SetMipMetrics();plates[id]=m;return m;
         }
         static long Sign30Key(Vector3 p)=>Homecoming.Key30(new Vector2(p.x,-p.z),Solid8Source.Post);
         Transform Frame(Transform parent,Vector3 p,Vector2 f){
@@ -99,7 +100,7 @@ namespace Amherst
             });
         }
         void Plate(Transform parent,int id,float y,float width,float height){
-            var go=Make(parent,"Plate",Face(id),print);
+            var go=Make(parent,"Plate",Face(id),platePrint);
             go.transform.localPosition=new Vector3(0,y,-.085f);
             go.transform.localScale=new Vector3(width,height,1);
             var back=Make(parent,"Back",Face(id),metal);
@@ -123,11 +124,11 @@ namespace Amherst
             public int count;
             public Vector3[] p,normals;
             public Vector4[] tangents;
-            public Vector2[] uv,grit;
+            public Vector2[] uv;
             internal Color32[] wear39;
             public int[] faces;
             public PaintData(int n){
-                p=new Vector3[n];normals=new Vector3[n];uv=new Vector2[n];grit=new Vector2[n];
+                p=new Vector3[n];normals=new Vector3[n];uv=new Vector2[n];
                 tangents=new Vector4[n];faces=new int[n];
                 for(int i=0;i<n;i++){faces[i]=i;tangents[i]=new Vector4(1,0,0,1);}
             }
@@ -144,7 +145,7 @@ namespace Amherst
                 reads++;
                 if(n>Limit)return new PaintData(n);
                 if(cached==null)cached=new PaintData(Limit);
-                else {hits++;avoided+=60L*n+13L*(n/3);}
+                else {hits++;avoided+=52L*n+13L*(n/3);}
                 return cached;
             }
         }
@@ -159,7 +160,7 @@ namespace Amherst
             int n=raw.Length/13*3;
             var output=packet?.Get(n)??new PaintData(n);
             output.count=n;
-            var p=output.p;var uv=output.uv;var grit=output.grit;
+            var p=output.p;var uv=output.uv;
             var origin=Origin(cell);
             // Exact piecewise planar height on the same diagonal as the
             // rendered road, including at the boundary of two tiles.
@@ -182,7 +183,7 @@ namespace Amherst
                     }
                     float y=top?a*(1-v)+b*(1-u)+c*(u+v-1):a*u+b*v+c*(1-u-v);
                     p[i]=new Vector3(origin.x+x,y+(kind==3?.05f:kind==2&&PaintClean.On?.012f-PaintClean.StripDrop:.012f),-origin.y-z);
-                    uv[i]=swatch;grit[i]=new Vector2(x/Size,z/Size);
+                    uv[i]=swatch;
                 }
             }
             var normals=output.normals;

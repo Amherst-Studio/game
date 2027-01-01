@@ -17,7 +17,6 @@ namespace Amherst
         bool Move10Limp=>Coop29Guest!=null?((Coop29Guest.flags&F16Down)!=0):m10Doll!=null;
         Quaternion m10RigTurn;
         float m10Down,m10LimpTime,m10HitWait,m10CamYaw;
-        Vector3 m10CamEye,m10CamLook,m10LookSpeed;
         readonly Vector3[] m10Free=new Vector3[Rag10Parts];readonly bool[] m10FreeSet=new bool[Rag10Parts];
         // Read by the probe.
         int m10Knocks,m10Shoves,m10Staggers,m10Recovered,m10Fenced,m10Forced,m10Moved;
@@ -50,7 +49,7 @@ namespace Amherst
             m10State=M10.Limp;m10Time=0;m10Vel=default;m10Vy=0;m10Speed=0;pace=0;runWeight=0;
             m10Down=m10LimpTime=0;m10Buffer=0;m10Last=player;
             for(int i=0;i<Rag10Parts;i++)m10FreeSet[i]=false;
-            m10CamEye=lens.transform.position;
+            m10CamYaw=yaw;
             m10Knocks++;m10LastKnock=why;
             Debug.Log(FormattableString.Invariant($"AMHERST move10 limp: {why} at ({player.x:F1},{player.y:F1}) speed {velocity.magnitude:F1}"));
             return true;
@@ -97,6 +96,7 @@ namespace Amherst
                     Move10Compile56((Func<Vector2,bool>)Move277Leave);
                     break;
                 case 2:
+                    Move10Compile56((Func<float,Vector2,bool,float,bool,bool,bool,float,Vector2>)Advance536);
                     Move10Compile56((Func<float,float,bool,float>)Move277Turn);
                     Move10Compile56((Action<Vector2,Vector2,float,bool>)Move277Resolve);
                     Move10Compile56((Action<float>)Move277Safe);
@@ -237,8 +237,12 @@ namespace Amherst
         // Teleport, another traveler, a car: the doll is given up at once.
         void Move10LimpDrop(){
             if(m10Doll==null)return;
+            if(current67?.kind==Rig67.Limp)SuspendCamera67();
+            Move10EndLimp();
+        }
+        void Move10EndLimp(){
             Rag10End(m10Doll);
-            Walk12HitEnd();walk12Shot=false;
+            Walk12HitEnd();
             m10Doll=null;
             if(m10DollRig!=null)m10DollRig.body.localRotation=m10RigTurn;
             m10DollRig=null;m10State=M10.Ground;folk9Traveler=-1;
@@ -300,7 +304,7 @@ namespace Amherst
         void Move10HandBack(){
             var r=m10Doll;
             float turn=r.yaw*Mathf.Deg2Rad;
-            Move10LimpDrop();
+            Move10EndLimp();
             player=m10RiseAt;
             var lost=m10Safe;float lostY=m10SafeY;
             Move10Begin();
@@ -438,19 +442,21 @@ namespace Amherst
             Rag10Thump(low,closing);
             return true;
         }
-        // ---------------------------------------------------------------- the lens
-        // Pose owns the lens through the fall and recovery.
         void Move10After(float dt){
-            if(m10Doll==null)return;
-            if(!Move10Active){Move10LimpDrop();return;}
-            if(!walker.gameObject.activeSelf)walker.gameObject.SetActive(true);
-            m10CamEye=lens.transform.position;
+            if(m10Doll!=null){
+                if(!Move10Active){Move10LimpDrop();return;}
+                if(!walker.gameObject.activeSelf)walker.gameObject.SetActive(true);
+            }
         }
+#if AMHERST_TESTS
+        // The ragdoll probe checks the actual eye independently of the camera pipeline.
         bool Move10EyeFree(Vector3 eye){
             var at=Move10Map(eye);
             if(eye.y<data.Height(at)+.25f)return false;
+            town.NearObstacles(at,Outlook,slideWalls,slidePosts);
             foreach(var h in slideWalls)if(!h.low&&h.Contains(at,.1f,true))return false;
             return true;
         }
+#endif
     }
 }

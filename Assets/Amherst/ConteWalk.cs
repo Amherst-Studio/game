@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 namespace Amherst
 {
@@ -209,17 +208,10 @@ namespace Amherst
             if(Valley.Headless||page.batches.Count==0)return;
             using var r=new BinaryReader(File.OpenRead(Path.Combine(conteDir,"conte.dat")));
             foreach(var part in page.batches){
-                int n=part.count;
-                var v=new Vector3[n];var uv=new Vector2[n];var indices=new int[n];
                 r.BaseStream.Position=part.offset;
-                for(int j=0;j<n;j++){
-                    v[j]=new Vector3(r.ReadSingle(),r.ReadSingle(),r.ReadSingle());
-                    uv[j]=new Vector2(r.ReadSingle(),r.ReadSingle());indices[j]=j;
-                }
-                var mesh=new Mesh{name="Fort River • "+block.tile.cell,vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
-                if(n>65535)mesh.indexFormat=IndexFormat.UInt32;
-                mesh.vertices=v;mesh.uv=uv;mesh.triangles=indices;
-                mesh.RecalculateNormals();mesh.RecalculateTangents();mesh.RecalculateBounds();mesh.UploadMeshData(true);
+                var mesh=ReadCorners(r,part.count,false);
+                mesh.name="Fort River • "+block.tile.cell;
+                mesh.RecalculateTangents();mesh.UploadTextured();
                 (block.bridgeMeshes??=new List<Mesh>()).Add(mesh);
                 Make(block.root.transform,mesh.name,mesh,ConteFinish(part.material));
             }

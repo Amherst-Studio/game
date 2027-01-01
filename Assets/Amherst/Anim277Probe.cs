@@ -352,6 +352,119 @@ namespace Amherst
             return clear;
         }
 
+        // Measure the rendered lens against the capsule. Animated joints can move several inches per stride.
+        struct View536 {
+            float distance,horizontal,height,maxRange,maxHeight;
+            int cut,frame,samples,walls,cuts;
+            bool gap;
+            internal void Read(Homecoming game){
+                var lens=game.lens;
+                var eye=lens.transform.position;
+                var delta=eye-game.walker.position;
+                float range=(delta-Vector3.up*1.62f).magnitude;
+                float radius=new Vector2(delta.x,delta.z).magnitude;
+                if(samples>0){
+                    gap|=Time.frameCount!=frame+1;
+                    if(game.cut536!=cut)cuts++;
+                    else{
+                        maxRange=Mathf.Max(maxRange,Mathf.Max(Mathf.Abs(range-distance),Mathf.Abs(radius-horizontal)));
+                        maxHeight=Mathf.Max(maxHeight,Mathf.Abs(eye.y-height));
+                    }
+                }
+                frame=Time.frameCount;cut=game.cut536;
+                distance=range;horizontal=radius;height=eye.y;samples++;
+                // Include the room's camera-only shapes and check the near plane even on cuts.
+                float near=lens.nearClipPlane;
+                var a=lens.ViewportToWorldPoint(new Vector3(0,0,near));
+                var b=lens.ViewportToWorldPoint(new Vector3(1,1,near));
+                var turn=lens.transform.rotation;
+                var half=Quaternion.Inverse(turn)*(b-a)*.5f;
+                if(!float.IsFinite(range+height)||game.Wall278(eye,out _,out _)||
+                    Physics.CheckSphere(eye,.015f,Outside67,QueryTriggerInteraction.Ignore)||
+                    Physics.CheckBox((a+b)*.5f,new Vector3(Mathf.Abs(half.x),Mathf.Abs(half.y),.005f),
+                        turn,Outside67,QueryTriggerInteraction.Ignore))walls++;
+            }
+
+            internal void Report(Homecoming game,string scene,bool exercised){
+                game.Move10Line(exercised&&!gap&&samples-cuts>=30&&walls==0&&maxRange<=.03f&&maxHeight<=.03f,
+                    Move10F($"play308 camera {scene} exercised={exercised} frames={samples} gap={gap} cuts={cuts} walls={walls} max range={maxRange*100:F3}cm height={maxHeight*100:F3}cm"));
+            }
+        }
+
+        IEnumerator Views536(Vector2 lane,Vector2 way){
+            var end=new WaitForEndOfFrame();
+            SetView33(ViewNormal);
+            Move10Put(lane+way*4,Heading(way));
+            yield return Move10Frames(30);
+            var view=new View536();
+            bool other=false;
+            try{
+                for(int i=0;i<105;i++){
+                    if(i==12)ChooseTraveler(1);
+                    if(i==60)ChooseTraveler(0);
+                    yield return end;
+                    view.Read(this);
+                    other|=traveler==1&&activePerson==travelers[1];
+                }
+                view.Report(this,"switch players",other&&traveler==0);
+                var host=Rooms19Host.Live;
+                int diner=-1;
+                if(host!=null)for(int i=0;i<host.Count;i++)if(host.Room(i).name=="diner"){diner=i;break;}
+                if(diner<0){Move10Line(false,"play308 missing diner");yield break;}
+                var door=host.Doors(diner)[0];
+                var inside=Direction(host.DoorHeading(diner,0)*Mathf.Deg2Rad);
+                yield return Move10Visit(door-inside*3);
+                host.Load(diner);
+                for(int i=0;i<360&&host.Loaded(diner) is {ready:false,failed:false};i++)yield return null;
+                for(int pass=0;pass<2;pass++){
+                    SetView33(pass==0?ViewNormal:3);
+                    Move10Put(door-inside*.42f,Heading(inside));
+                    yield return Move10Frames(40);
+                    view=default;
+                    float standing=lens.transform.position.y,low=standing;
+                    bool doorway=false;
+                    for(int i=0;i<112;i++){
+                        if(i==8||i==60)Move277Crouched=i==8;
+                        yield return end;
+                        view.Read(this);
+                        low=Mathf.Min(low,lens.transform.position.y);
+                        doorway|=Move277Lower>.99f&&weight67>.9f&&host.AtDoor(player,out _,out _)==diner;
+                    }
+                    float drop=standing-low;
+                    view.Report(this,pass==0?"door crouch":"door crouch eyes",doorway&&
+                        Mathf.Abs(drop-.46f*PlayerSize)<.03f&&Mathf.Abs(standing-lens.transform.position.y)<.03f);
+                }
+                SetView33(ViewNormal);
+                if(!WallSpot536(door,inside,out var wall)){Move10Line(false,"play308 missing wall");yield break;}
+                Move10Put(wall-inside*.85f,Heading(-inside));
+                yield return Move10Frames(35);
+                view=default;
+                float start=footDistance;
+                for(int i=0;i<95;i++){
+                    m10InDir=i>=8&&i<38?inside:default;
+                    yield return end;
+                    view.Read(this);
+                }
+                view.Report(this,"shoulder at wall",footDistance<1.5f&&footDistance<start-.25f);
+            }finally{
+                if(traveler!=0)ChooseTraveler(0);
+                m10InDir=default;Move277ClearOrder();SetView33(ViewNormal);
+            }
+        }
+
+        bool WallSpot536(Vector2 door,Vector2 inside,out Vector2 wall){
+            var side=new Vector2(-inside.y,inside.x);
+            for(int k=0;k<32;k++){
+                var spot=door+side*((k%2==0?1:-1)*(2.8f+.4f*(k/2)));
+                for(float d=.35f;d<5;d+=.2f){
+                    var at=spot-inside*d;
+                    if(town.Blocked(at,.28f)||town.Blocked(at-inside*.85f,.28f)||town.CameraRange(at,inside,2,true)>1)continue;
+                    wall=at;return true;
+                }
+            }
+            wall=default;return false;
+        }
+
         IEnumerator Play308Probe(Vector2 lane,Vector2 way,bool climb496){
             bool film=!climb496&&Valley.Has("-playGifs308");
             climbSnaps496=0;
@@ -377,6 +490,10 @@ namespace Amherst
             }
             lane=start;way=forward;
             yield return Move10Visit(lane);
+            if(!film&&!climb496){
+                yield return Views536(lane,way);
+                yield return Move10Visit(lane);
+            }
             var blur=gfx15.blur;
             var host=new GameObject("Clip reference");
             if(film)gfx15.blur=0;
@@ -435,12 +552,15 @@ namespace Amherst
                 var angle=Quaternion.LookRotation(-offset);
                 float launchSpeed=0;
                 bool continuous=true;
+                bool watch=take==null&&!climb496&&(reverse||scene=="down");
+                var view=new View536();
                 for(int n=0;n<frames;n++){
                     Input489(scene,way,bearing,n);
                     if(leap&&n==78)launchSpeed=m10Vel.magnitude;
-                    if(take!=null)lens.transform.SetPositionAndRotation(walker.position+Vector3.up*PlayerSize+offset,angle);
+                    if(take!=null)DirectedShot536(walker.position+Vector3.up*PlayerSize+offset,angle,lens.fieldOfView);
                     yield return end;
                     if(traveler!=0||traveler==Danny14){Move10Line(false,"play308 traveler changed");yield break;}
+                    if(watch)view.Read(this);
                     measure.Read(this);
                     seenWalk|=m10Speed>=M10WalkSpeed-.12f&&m10Speed<=M10WalkSpeed+.12f;
                     seenRun|=m10Speed>M10SprintSpeed-.16f;
@@ -461,6 +581,7 @@ namespace Amherst
                     }
                     yield return null;
                 }
+                if(watch)view.Report(this,scene,saw&&(!reverse||seenRun));
                 film308=null;m10InDir=default;m10InJog=m10InRun=false;
                 bool action=saw&&(!sprint||seenWalk)&&(!reverse||seenRun)&&(!(jump||leap||drop)||landed)&&(!stop||m10Speed<.05f)&&m10Resets==resets&&m10State==M10.Ground;
                 bool expected=scene switch{

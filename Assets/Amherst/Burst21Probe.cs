@@ -72,8 +72,8 @@ namespace Amherst {
         List<Matrix4x4[]> Trees21Now(){
             var all=new List<Matrix4x4[]>();
             if(kinds18!=null)foreach(var k in kinds18)all.Add(k.far.ToArray());
-            var keys=new List<int>(visible.Keys);keys.Sort();
-            foreach(int key in keys)all.Add(visible[key].ToArray());
+            // Keep the same slot even if a model appeared in just one pass, exactly on a limit.
+            for(int i=0;i<models.Count;i++)all.Add(visible.TryGetValue(i,out var poses)?poses.ToArray():Array.Empty<Matrix4x4>());
             foreach(var list in casters)all.Add(list.ToArray());
             return all;
         }
@@ -173,11 +173,13 @@ namespace Amherst {
         }
         static bool At21(in Matrix4x4 a,in Matrix4x4 b)=>Mathf.Abs(a.m03-b.m03)<.001f&&Mathf.Abs(a.m23-b.m23)<.001f;
         static double Ms21(long from)=>(Stopwatch.GetTimestamp()-from)*1000.0/Stopwatch.Frequency;
+        bool recordGrove21;
         void Fresh21(){PrepareGrove();foreach(var list in visible.Values)list.Clear();}
-        // Between two frames. Draw starts by clearing all these lists, so nothing of this is left; the crowns are drawn twice once.
+        // Capture both passes without making a second set of renderers in this frame.
         internal void Compare21(Camera cam,Score21 s){
             bool was=Burst21.On;var eye=cam.transform.position;
             GeometryUtility.CalculateFrustumPlanes(cam,planes);
+            recordGrove21=true;
             Burst21.On=false;Fresh21();
             long t=Stopwatch.GetTimestamp();
             foreach(var block in active.Values)if(GeometryUtility.TestPlanesAABB(planes,block.bounds))GatherGrove(block.grove,eye);
@@ -196,7 +198,7 @@ namespace Amherst {
             s.nearJob.Add(near);s.farJob.Add(far);
             t=Stopwatch.GetTimestamp();Grove21Take(eye);s.nearNew.Add(Ms21(t));
             t=Stopwatch.GetTimestamp();Forest21Take();s.farNew.Add(Ms21(t));
-            Burst21.On=was;
+            Burst21.On=was;recordGrove21=false;
 
             s.looks++;s.stale+=Stale21();
             var now=Trees21Now();

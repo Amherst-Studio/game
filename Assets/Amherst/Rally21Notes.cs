@@ -140,7 +140,9 @@ namespace Amherst
         public const int Size=64;
 
         public static Texture2D Picture(Rally21Icon icon,int grade,int side){
-            var px=new Color32[Size*Size];
+            var tex=new Texture2D(Size,Size,TextureFormat.RGBA32,false){wrapMode=TextureWrapMode.Clamp,hideFlags=HideFlags.HideAndDontSave};
+            var px=tex.GetPixelData<Color32>(0);
+            px.AsSpan().Clear();
             void Dot(float x,float y,float r){
                 for(int j=Mathf.Max(0,(int)(y-r-1));j<=Mathf.Min(Size-1,(int)(y+r+1));j++)
                     for(int i=Mathf.Max(0,(int)(x-r-1));i<=Mathf.Min(Size-1,(int)(x+r+1));i++){
@@ -178,8 +180,7 @@ namespace Amherst
                 Stroke(8,6,8,20);Stroke(8,20,24,42);Stroke(24,42,24,58);
                 Stroke(56,6,56,20);Stroke(56,20,40,42);Stroke(40,42,40,58);
             }
-            var tex=new Texture2D(Size,Size,TextureFormat.RGBA32,false){wrapMode=TextureWrapMode.Clamp,hideFlags=HideFlags.HideAndDontSave};
-            tex.SetPixels32(px);tex.Apply(false,true);
+            tex.Apply(false,true);
             return tex;
         }
     }

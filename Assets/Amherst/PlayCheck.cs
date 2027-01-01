@@ -51,7 +51,23 @@ namespace Amherst
             float targetMps=Mathf.Lerp(testPace,Mathf.Min(8,testPace),Mathf.Abs(turn));
             gas=Mathf.Clamp((targetMps-speed)*.3f+.06f,-1,1);
         }
-        partial void StartTests()=>testing=Valley.Testing;
+        partial void StartTests(){
+            testing=Valley.Testing;
+            if(!testing)return;
+            // These AfterSceneLoad drivers return without starting on a null graphics device.
+            if(Valley.Headless){
+                Require(!Valley.Has("-civic124Probe"),"-civic124Probe requires graphics");
+                Require(!Valley.Has("-season127Probe"),"-season127Probe requires graphics");
+                Require(!Valley.Has("-wild127Probe"),"-wild127Probe requires graphics");
+            }
+            // Only the Coop16 host and guest scripts run Coop28. Match Coop16Boot's role flags.
+            if(Valley.Has("-coop28All")||Valley.Has("-coop28Extra")){
+                var args=Environment.GetCommandLineArgs();
+                Require(Valley.Has("-coop16Probe")&&!coop16ServerOn&&
+                    (Array.IndexOf(args,"-coop16Host")>=0||Array.IndexOf(args,"-coop16Join")>=0),
+                    "-coop28All/-coop28Extra require -coop16Probe with -coop16Host or -coop16Join");
+            }
+        }
         partial void PlayTests(bool lightCheck)=>StartCoroutine(lightCheck?CheckLight():P1DriveTests());
         partial void EndTests()=>crash8Scripted=false;
         IEnumerator P1DriveTests(){
@@ -228,8 +244,6 @@ namespace Amherst
             "-coop16Probe","-friends85Probe",
             "-coop29Base","-shotsCoop","-lawCoop","-seenCoop","-sceneCoop",
             "-echo17Probe",
-            "-coop28All",
-            "-coop28Extra",
             "-scene31Probe",
             "-events16Probe",
             "-events20Probe",

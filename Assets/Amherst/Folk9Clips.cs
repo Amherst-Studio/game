@@ -52,11 +52,15 @@ namespace Amherst
         // Metres covered from the start of the clip to a moment in it (0..1), and the reverse.
         public float Travelled(float phase)=>At(travel,phase);
         public float StrideAt(float phase)=>At(stride,phase);
-        public float PhaseAt(float metres){
-            int a=0,b=travel.Length-1;
-            if(b<1||metres>=travel[b])return 1;
-            while(b-a>1){int m=(a+b)/2;if(travel[m]<=metres)a=m;else b=m;}
-            return (a+Mathf.InverseLerp(travel[a],travel[b],metres))/(travel.Length-1);
+        // The moment in a start clip when so many strides are taken.
+        public float PhaseOfStride(float strides)=>PhaseAt(stride,strides);
+        public float PhaseAt(float metres)=>PhaseAt(travel,metres);
+        // At a pause take the last equal sample, so the next step starts after the pause.
+        static float PhaseAt(float[] line,float value){
+            int a=0,b=line.Length-1;
+            if(b<1||value>=line[b])return 1;
+            while(b-a>1){int m=(a+b)/2;if(line[m]<=value)a=m;else b=m;}
+            return (a+Mathf.InverseLerp(line[a],line[b],value))/(line.Length-1);
         }
     }
     internal sealed class Folk9Library

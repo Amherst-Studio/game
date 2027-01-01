@@ -8,7 +8,6 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         Rooms19Live rooms19Room;                 // null outside
-        float rooms19Range=1.7f;
         internal int Rooms19RainFrame;           // the last frame rain could be drawn (Weather.cs)
 
         internal static bool Rooms19Inside=>Game!=null&&Game.rooms19Room!=null;
@@ -79,9 +78,8 @@ namespace Amherst
             floor=null;
             heading=bodyAngle=yaw=(r.heading+180-r.spawnYaw)*Mathf.Deg2Rad;
             gaze=pitch=speed=pace=runWeight=0;cruise=false;
-            rooms19Range=1.7f;move10Live=false;
+            move10Live=false;
             Move277ClearOrder();
-            lens.nearClipPlane=.05f;
             kitSpray18?.RainOff();
             // A host's police may be after a guest: they stay. Otherwise they are gone, and what they saw is remembered,
             // so that a respray in front of them does not lose them.
@@ -91,13 +89,13 @@ namespace Amherst
                 street13Seen=watched;
             }
             CutHistory();
-            Rooms19Pose(1);
+            Pose(1); // Select the rig before the room submits its target on a lift arrival.
         }
         void Rooms19Shut(){
             thresholdGround=false;
             rooms19Room=null;
-            if(lens)lens.nearClipPlane=.11f;
-            walker.gameObject.SetActive(walking);
+            SetInteriorCamera67(null,0,false,0);
+            walker.gameObject.SetActive(walking&&!aboard14&&(!onFootView||BodyVisible77||ShoulderVisible36));
             CutHistory();
         }
         // Out through the door: at most 3 m before it, facing the street.
@@ -128,7 +126,7 @@ namespace Amherst
             if(!walking){ParkPhysics();parked=player;parkedHeading=heading;parkFloor=floor;walking=true;}
             player=lastPose=at;floor=null;
             heading=bodyAngle=yaw=doorHeading*Mathf.Deg2Rad+Mathf.PI;
-            gaze=pitch=speed=pace=runWeight=0;footDistance=3.12f;move10Live=false;
+            gaze=pitch=speed=pace=runWeight=0;move10Live=false;
             CutHistory();
         }
         // Something else moved the player: only the room's own settings are taken back.
@@ -170,7 +168,7 @@ namespace Amherst
             runWeight=Mathf.MoveTowards(runWeight,moving&&running?1:0,dt*6);
         }
 
-        // Instead of the street's camera. False: not inside after all.
+        // Keep the body on the room floor, including the change of level at the sill.
         bool Rooms19Pose(float dt){
             var live=rooms19Room;
             if(!Rooms19StillIn(live))return false;       // the host notices and puts the room away
@@ -180,36 +178,8 @@ namespace Amherst
             if(OnThreshold)feet.y=thresholdY;
             walker.SetPositionAndRotation(feet+Vector3.up*.009f,Quaternion.Euler(0,bodyAngle*Mathf.Rad2Deg,0));
             PosePerson(dt);
-            yaw+=Angle(yaw,heading)*(1-Mathf.Exp(-dt*19));
-            // In the room's frame: which way the camera looks.
-            float rel=yaw-room.heading*Mathf.Deg2Rad;
-            var ahead=new Vector2(Mathf.Sin(rel),Mathf.Cos(rel));
-            const float head=1.52f;
-            float range=0,want=onFootView?0:1.9f;
-            for(float t=.1f;t<=want;t+=.05f){
-                float h=Mathf.Clamp(head+.3f*t/1.9f+pitch*.28f,.5f,room.height-.2f);
-                var sample=at-ahead*t;
-                if(!room.Airy(sample.x,sample.y,h)){
-                    if(h>room.doorHeight-.1f||room.lift||Rooms19Host.Live==null||
-                        !Rooms19Host.Live.OpenSight(player,room.Map(sample.x,sample.y)))break;
-                }
-                range=t;
-            }
-            rooms19Range=range<rooms19Range?range:Mathf.MoveTowards(rooms19Range,range,dt*2.5f);
-            bool eyes=onFootView||rooms19Range<.65f;
-            walker.gameObject.SetActive(!eyes);
-            if(eyes){
-                lens.transform.SetPositionAndRotation(feet+Vector3.up*1.62f,
-                    Quaternion.Euler(3-pitch*12,yaw*Mathf.Rad2Deg,0));
-                lens.fieldOfView=70;
-                return true;
-            }
-            float up=Mathf.Clamp(head+.3f*rooms19Range/1.9f+pitch*.28f,.5f,room.height-.2f);
-            var eye=live.World(at.x-ahead.x*rooms19Range,at.y-ahead.y*rooms19Range,up);
-            var aim=live.World(at.x+ahead.x*1.1f,at.y+ahead.y*1.1f,1.12f);
-            if(OnThreshold){eye.y+=thresholdY-live.floorY;aim.y+=thresholdY-live.floorY;}
-            lens.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(aim-eye));
-            lens.fieldOfView=66;
+            yaw=heading;
+            Rooms19View67(live,1);
             return true;
         }
     }

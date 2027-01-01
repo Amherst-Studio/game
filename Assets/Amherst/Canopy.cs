@@ -57,7 +57,7 @@ namespace Amherst
                     }
                 }
                 var m=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};m.SetVertices(vertices);m.SetUVs(0,uv);m.SetTriangles(indices,0);
-                m.SetNormals(normals);m.RecalculateBounds();m.UploadMeshData(true);
+                m.SetNormals(normals);m.UploadTextured();
                 vertices.Clear();uv.Clear();normals.Clear();indices.Clear();
                 return m;
             }

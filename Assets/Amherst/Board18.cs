@@ -56,6 +56,7 @@ namespace Amherst
                 internal int fabric64=-1;
                 internal bool shadow64,apart64;
                 internal readonly Doors18.Panel52[] panels52=new Doors18.Panel52[8];
+                public Renderer[] receivers;
                 public Transform[] parts;                // in the order of Cars18Body.pieces
                 public readonly List<MeshRenderer> solid=new List<MeshRenderer>();
                 public readonly List<(bool paint,bool trim)> wears=new List<(bool,bool)>();
@@ -175,6 +176,9 @@ namespace Amherst
                     ticks64+=System.Diagnostics.Stopwatch.GetTimestamp()-begin64;
 #endif
                     foreach(var v in made.solid)Doors18.Moves(v,!first);
+                    bool aisle=Homecoming.BoltwoodAisle(car.pose.GetPosition());
+                    made.receivers??=made.root.GetComponentsInChildren<Renderer>(true);
+                    foreach(var view in made.receivers)view.AisleLight(aisle);
                     made.root.SetPositionAndRotation(car.pose.GetPosition(),car.pose.rotation);
                     var b=Cars18.Body(car.id);
                     for(int i=0;i<made.parts.Length;i++){
@@ -324,8 +328,8 @@ namespace Amherst
             var now=lens.transform;
             // Around the car, not through it: the distance and the direction are blended apart.
             Vector3 centre=board18At+Vector3.up*1.2f,a=board18Eye-centre,b=now.position-centre;
-            now.SetPositionAndRotation(centre+Vector3.Slerp(a,b,k),Quaternion.Slerp(board18Look,now.rotation,k));
-            lens.fieldOfView=Mathf.Lerp(board18Fov,lens.fieldOfView,k);
+            DirectedShot536(centre+Vector3.Slerp(a,b,k),Quaternion.Slerp(board18Look,now.rotation,k),
+                Mathf.Lerp(board18Fov,lens.fieldOfView,k));
         }
     }
 }

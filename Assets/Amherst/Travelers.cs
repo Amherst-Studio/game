@@ -9,8 +9,7 @@ namespace Amherst {
         Transform walker,driver,castStore;
         int traveler;
         float stride,pace,runWeight,idleTime,seatTime;
-        float gaitBlend,landingLift;
-        int landingSide;
+        float gaitBlend;
         CastRig[] travelers;
         CastRig activePerson;
 
@@ -40,19 +39,6 @@ namespace Amherst {
             public readonly int sign;
             public readonly Quaternion restFoot;
             public bool planted;
-            Vector3 contact;
-            public Vector3 PinToe(Vector3 toePosition,float lift){
-                // Keep the toe on the same piece of pavement from touchdown
-                // until toe-off. Ease out before it swings through.
-                float hold=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.012f,.042f,lift));
-                var delta=contact-toePosition;
-                delta.y=0;
-                var correction=planted&&delta.sqrMagnitude<.24f*.24f?
-                    Vector3.ClampMagnitude(delta,.092f)*hold:Vector3.zero;
-                contact=toePosition+correction;
-                planted=hold>0;
-                return correction;
-            }
             public BodySide(Dictionary<string,Transform> lookup,Transform body,int sign){
                 this.sign=sign;
                 string side=sign<0?"Bip01 L":"Bip01 R";
@@ -71,10 +57,6 @@ namespace Amherst {
             }
             public void Look(Quaternion look){
                 if(eye)eye.rotation=look*eye.rotation;
-            }
-            public void RestArm(Vector3 right,float elbow,float rest){
-                upper.rotation=Quaternion.AngleAxis(elbow*.4f*rest,right)*upper.rotation;
-                lower.rotation=Quaternion.AngleAxis(-elbow*rest,right)*lower.rotation;
             }
         }
         sealed partial class CastRig {
@@ -189,7 +171,7 @@ namespace Amherst {
             if(rig.body.parent!=mount){
                 rig.body.SetParent(mount,false);
                 rig.left.planted=rig.right.planted=false;
-                gaitBlend=pace;landingSide=0;
+                gaitBlend=pace;
             }
             bool seated165=!walking&&!paint165Hidden;
             if(driver.gameObject.activeSelf!=seated165)driver.gameObject.SetActive(seated165);
@@ -200,7 +182,7 @@ namespace Amherst {
                 idleTime=Mathf.Repeat(idleTime+dt,rig.idle.duration);
                 if(!walker.gameObject.activeSelf){
                     rig.left.planted=rig.right.planted=false;
-                    gaitBlend=pace;landingSide=0;
+                    gaitBlend=pace;
                     return;
                 }
 #if AMHERST_TESTS
@@ -226,7 +208,7 @@ namespace Amherst {
             Board18Pose(rig,dt);
             if(Switch30Lives!=null){
                 if(walking)Switch30Act(traveler,Switch30Weight);
-                else if(Switch30Weight>0)rig.head.rotation=Quaternion.AngleAxis(30*Switch30Weight,Vector3.up)*rig.head.rotation;
+                else if(Switch30Weight>0)rig.head.Rotate(Vector3.up,30*Switch30Weight,Space.World);
             }
         }
 
@@ -861,7 +843,7 @@ namespace Amherst {
         }
         // turn: how far the wheel is turned now, 1 at the stop. The driver leans in by up to 8 degrees there by himself.
         float ArmShort(BodySide side,Vector3 middle,float radius,float turn){
-            float arm=((side.lower.position-side.upper.position).magnitude+(side.wrist.position-side.lower.position).magnitude)*.995f;
+            float arm=ArmLength79(side)*.995f;
             float palm=(side.digits[2,0].position-side.wrist.position).magnitude-.01f,worst=-1;
             var axis=car.rotation*(Taken18?Quaternion.LookRotation(-Cars18.V(Body18.wheelAxis)):Quaternion.Euler(20,0,0));
             for(int a=-1;a<=1;a++){
@@ -903,7 +885,7 @@ namespace Amherst {
                 Transform a=fingers[i,0],b=fingers[i,1],c=fingers[i,2];
                 a.rotation=Quaternion.FromToRotation(b.position-a.position,.35f*forward-outwards)*a.rotation;
                 b.rotation=Quaternion.FromToRotation(c.position-b.position,-forward-.79f*outwards)*b.rotation;
-                c.rotation=Quaternion.AngleAxis(-side.sign*23,up)*c.rotation;
+                c.Rotate(up,-side.sign*23,Space.World);
             }
         }
         void Pedal(BodySide side,Vector3 seat){

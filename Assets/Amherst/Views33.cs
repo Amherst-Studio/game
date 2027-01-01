@@ -9,10 +9,9 @@ namespace Amherst {
         int chase33,stroll33;       // the outside view in the car (never bonnet or seat) and on foot (never first person)
         internal int View33=>walking?onFootView?3:stroll33:hood?ViewBonnet:cockpit?ViewSeat:chase33;
 
-        // Against the normal view: distance, height above the ground, least height, where it looks.
+        // Against the normal view: distance, lift and composition.
         float ChaseRange33=>chase33==ViewClose?.72f:chase33==ViewFar?1.5f:chase33==ViewLow?.82f:1;
         float ChaseLift33(float normal)=>chase33==ViewClose?normal*.82f:chase33==ViewFar?normal*1.55f:chase33==ViewLow?.72f:normal;
-        float ChaseFloor33=>chase33==ViewLow?.5f:chase33==ViewClose?1.3f:1.53f;
         float ChaseAim33=>chase33==ViewLow?1.12f:.92f;
         float StrollRange33=>stroll33==1?.68f:stroll33==2?1.55f:1;
         float StrollLift33=>stroll33==1?1.72f:stroll33==2?2.3f:1.78f;
@@ -32,11 +31,12 @@ namespace Amherst {
                 if(!onFootView)stroll33=Mathf.Clamp(view,0,2);
                 return;
             }
+            bool cut=hood||cockpit||view==ViewBonnet||view==ViewSeat;
             hood=view==ViewBonnet;cockpit=view==ViewSeat;
             if(cockpit)seatFresh=true;
             if(!hood&&!cockpit)chase33=view==ViewCinema?view:Mathf.Clamp(view,0,ViewLow);
             cinemaOn=false;
-            CutCamera();
+            if(cut)CutCamera();
         }
 
         // Cinematic: the camera stands beside the road ahead, follows the car with a long lens as it comes past, and
@@ -50,7 +50,7 @@ namespace Amherst {
             for(float d=0;d<length-2.5f;d+=1.5f)if(town.InBuilding(from+line*(d/length)))return true;
             return false;
         }
-        bool Cinema33(float dt,ref Vector3 eye,ref Vector3 aim,ref float fov){
+        bool Cinema33(float dt){
             var body=car.position+Vector3.up*.75f;
             var here=new Vector2(body.x,-body.z);
             cinemaAge+=dt;cinemaLook-=dt;cinemaRest-=dt;
@@ -63,11 +63,10 @@ namespace Amherst {
                 if(cinemaRest>0)return false;
                 bool was=cinemaOn;
                 cinemaOn=FindCinema33(here,v);
-                if(cinemaOn||was)CutCamera();
+                if(cinemaOn&&was)CutCamera();
                 if(!cinemaOn){cinemaRest=.6f;return false;}
             }
-            eye=cinemaAt;aim=body;
-            fov=Mathf.Clamp(2*Mathf.Atan(3.6f/Mathf.Max(1,Vector3.Distance(eye,body)))*Mathf.Rad2Deg,15,56);
+            Roadside536(dt,Mathf.Clamp(2*Mathf.Atan(3.6f/Mathf.Max(1,Vector3.Distance(cinemaAt,body)))*Mathf.Rad2Deg,15,56));
             return true;
         }
         bool FindCinema33(Vector2 here,float v){

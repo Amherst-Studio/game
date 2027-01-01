@@ -38,7 +38,7 @@ namespace Amherst
                 v.Add((n-a-b)*.5f);v.Add((n+a-b)*.5f);v.Add((n+a+b)*.5f);v.Add((n-a+b)*.5f);
                 t.Add(at);t.Add(at+1);t.Add(at+2);t.Add(at);t.Add(at+2);t.Add(at+3);
             }
-            cube.SetVertices(v);cube.SetTriangles(t,0);cube.RecalculateNormals();cube.RecalculateBounds();
+            cube.SetVertices(v);cube.SetTriangles(t,0);cube.RecalculateNormals();
             return cube;
         }
         static Material Street13Paint(Color color,float smooth){

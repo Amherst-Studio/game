@@ -41,7 +41,7 @@ namespace Amherst
         }
         void Move10Put(Vector2 p,float bearing){
             player=p;heading=bodyAngle=yaw=bearing;gaze=pitch=0;
-            // Teleporting without resetting the boom leaves FinishEye278 chasing from the prior spot at 30 m/s.
+            // Each placement starts a new Cinemachine shot.
             footDistance=3.12f;ResetSlide();
             floor=data.spans.Enter(p,Direction(bearing));
             // Each independent lane starts with the same rested participant.
@@ -62,6 +62,7 @@ namespace Amherst
             return most;
         }
         IEnumerator Move10Probe(){
+            if(Valley.Has("-lensProbe")){yield return PlayerLensProbe();yield break;}
             mute=true;
             if(auditTarget==null){auditTarget=TestPicture(1920,1080);lens.targetTexture=auditTarget;}
             Directory.CreateDirectory(TestFolder);
@@ -364,7 +365,7 @@ namespace Amherst
                 Debug.Log($"AMHERST move10 {move10AreaNames[a]}: {move10Shapes.Count} shapes, {move10Spots.Count} places to climb so far");
             }
         }
-        const float move300LensLimit=travel278PerSecond+.05f;
+        const float move300LensLimit=30.05f;
         float move10CamMost,move10CamHere;int move10LensIn;bool move10Gone;
         IEnumerator Move10Do(Move10Spot spot,bool[] ok){
             // A trip across town retires the street. Stand there first, then wait for its props
@@ -416,10 +417,7 @@ namespace Amherst
             m10InDir=default;
             var camera=lens.transform.position;move10CamHere=0;
             int peakFrame=-1;M10 peakState=m10State;
-            string peakPath=cam365Path;
-            bool peakReady=cam365WasReady,peakSteady=steady,peakEscape=move277BoomEscape,peakWallG=cam365WallGoal;
-            bool peakWallS=cam365WallStart,peakFloorS=cam365FloorStart,peakSlid=slid,peakBoxed=boxedIn,peakEyes=onFootView;
-            float peakDist=footDistance,peakTurn=slideTurn,peakLift=slideLift,peakGoalStep=cam365GoalStep;
+            float peakDist=footDistance;bool peakEyes=onFootView;
             // The load precedes the vault. Count it only when the planner accepts the target.
             bool started=false;
             for(int i=0;i<150&&(m10State!=M10.Ground||i<10);i++){
@@ -430,10 +428,7 @@ namespace Amherst
                     float stepSpeed=(now-camera).magnitude/Time.deltaTime;
                     if(stepSpeed>move10CamHere){
                         move10CamHere=stepSpeed;peakFrame=i;peakState=m10State;
-                        peakPath=cam365Path;peakReady=cam365WasReady;peakSteady=steady;peakEscape=move277BoomEscape;
-                        peakWallG=cam365WallGoal;peakWallS=cam365WallStart;peakFloorS=cam365FloorStart;
-                        peakSlid=slid;peakBoxed=boxedIn;peakEyes=onFootView;
-                        peakDist=footDistance;peakTurn=slideTurn;peakLift=slideLift;peakGoalStep=cam365GoalStep;
+                        peakDist=footDistance;peakEyes=onFootView;
                     }
                 }
                 move10CamMost=Mathf.Max(move10CamMost,move10CamHere);
@@ -450,7 +445,7 @@ namespace Amherst
                 Debug.Log(Move10F($"AMHERST move10 climb detail shape={spot.shapeKey} waited={waited} present={present} broken={solid8.broken.Contains(spot.shapeKey)} rise={rise:F2} started={started} jump={m10Jumps>jumps} refusal={reason} state={m10State} resets={m10Resets-resets} settleDrift={drift:F3} heightDrift={heightDrift:F3} landingError={(player-spot.centre).magnitude:F3} house={Move10House(player,0)} legal={Move10Legal(player,m10Y)}"));
             }
             if(!ok[0]||move10CamHere>move300LensLimit){
-                Debug.Log(Move10F($"AMHERST move10 climb fail365 refuse=\"{m10PlanWhy}\"@Move10.cs:{m10PlanLine} ran={m10PlanRan} plan(near={m10PlanNear:F2} peak={m10PlanPeak:F2} depth={m10PlanDepth:F2} m10To=({m10PlanTo.x:F2},{m10PlanTo.y:F2})) cell({cellKey.x},{cellKey.y} yard={hasYard} done={yardDone} floors={yardFloors} fabric={town.FabricFloorsReady(cellKey)} ready321={ready321}) peakCam(frame={peakFrame} speed={move10CamHere:F2} state={peakState} path={peakPath} ready={peakReady} steady={peakSteady} escape={peakEscape} wallG={peakWallG} wallS={peakWallS} floorS={peakFloorS} slid={peakSlid} boxed={peakBoxed} dist={peakDist:F2} turn={peakTurn:F2} lift={peakLift:F2} goalStep={peakGoalStep:F2} eyes={peakEyes})"));
+                Debug.Log(Move10F($"AMHERST move10 climb fail365 refuse=\"{m10PlanWhy}\"@Move10.cs:{m10PlanLine} ran={m10PlanRan} plan(near={m10PlanNear:F2} peak={m10PlanPeak:F2} depth={m10PlanDepth:F2} m10To=({m10PlanTo.x:F2},{m10PlanTo.y:F2})) cell({cellKey.x},{cellKey.y} yard={hasYard} done={yardDone} floors={yardFloors} fabric={town.FabricFloorsReady(cellKey)} ready321={ready321}) peakCam(frame={peakFrame} speed={move10CamHere:F2} state={peakState} dist={peakDist:F2} eyes={peakEyes})"));
             }
         }
         IEnumerator Move10Climbs(){

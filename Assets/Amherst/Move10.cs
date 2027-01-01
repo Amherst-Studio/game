@@ -17,14 +17,13 @@ namespace Amherst
         enum M10{Ground,Air,Land,Roll,Stagger,Vault,Mantle,Hang,Lower,Limp,Swim}
 
         const float M10Radius=.24f,M10Step=.42f,M10Gravity=9.81f;
-        const float M10WalkSpeed=1.6f,M10JogSpeed=3.6f,M10SprintSpeed=6.9f;
 
         // A rag doll, when the system that makes one is present (Rag10).
         partial void Move10Ragdoll(Vector3 velocity,ref bool handled);
 
         bool move10Known,move10On,move10Live,move10Scripted;
         M10 m10State;
-        float m10Y,m10ViewY,m10CamY,m10CamSpeed,m10Vy,m10Peak,m10Time,m10Length,m10Buffer,m10Coyote,m10RunHeld;
+        float m10Y,m10ViewY,m10CamY,m10Vy,m10Peak,m10Time,m10Length,m10Buffer,m10Coyote,m10RunHeld;
         float m10Impact,m10Fall,m10Stuck,m10SafeWait,m10SafeY,m10Speed;
         Vector2 m10Vel,m10Last,m10Safe,m10From,m10To,m10Dir;
         float m10FromY,m10ToY,m10TopY,m10Depth;
@@ -55,7 +54,7 @@ namespace Amherst
             float g=data.Height(c);s.y0=g-.2f;s.y1=g+1.5f;
             return s;
         }
-        Solid8Shape m10Block;bool m10HasBlock;float m10CamSlow;
+        Solid8Shape m10Block;bool m10HasBlock;
         void Move10ParkedCar(Vector2 p,float reach){
             if(Summon124Moving)return;
             if((parked-p).sqrMagnitude>=(reach+4)*(reach+4))return;
@@ -351,7 +350,7 @@ namespace Amherst
             if(Rag10On&&activePerson!=null)Rag10DollFor(activePerson);
             Move10Gather(player,6);
             m10Y=Move10Top(player,Move10Base(player),Move10Base(player)+.3f,.05f);
-            m10ViewY=m10CamY=m10Y;m10CamSpeed=0;m10Vy=0;m10Vel=default;m10Speed=0;
+            m10ViewY=m10CamY=m10Y;m10Vy=0;m10Vel=default;m10Speed=0;
             Move277ClearOrder();
             move277HeightRate=0;
             m10Last=player;m10Safe=player;m10SafeY=m10Y;m10HasSafe=true;
@@ -526,13 +525,12 @@ namespace Amherst
                 folk9Metres+=metres;
             }
             m10Last=player;
-            m10CamSlow=Move10Busy?.7f:Mathf.Max(0,m10CamSlow-dt);
-            // Smooth steps for the body, and a slower follow for the lens.
+            // Smooth steps for the body. The camera damps its own tracking target.
             bool onFoot=m10State==M10.Ground||m10State==M10.Land||m10State==M10.Stagger||m10State==M10.Roll;
             if(onFoot&&Mathf.Abs(m10ViewY-m10Y)<.48f)
                 m10ViewY=Mathf.SmoothDamp(m10ViewY,m10Y,ref move277HeightRate,.054f,5,dt);
             else{m10ViewY=m10Y;move277HeightRate=0;}
-            m10CamY=Mathf.SmoothDamp(m10CamY,m10State==M10.Swim?swim21Surf-1.1f:m10ViewY,ref m10CamSpeed,m10State==M10.Air?.14f:.11f,30,dt);
+            m10CamY=m10State==M10.Swim?swim21Surf-1.1f:m10ViewY;
         }
         bool Move300CapAhead(Vector2 face,Vector2 move){
             // At 30 Hz a stride can cross a whole rail between samples.

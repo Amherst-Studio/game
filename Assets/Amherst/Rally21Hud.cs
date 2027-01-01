@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.UIElements;
+using static Amherst.ScreenLayer;
 
 // The rally's HUD (UI/Resources/Rally21Hud.uxml and .uss): the card, the lights, the clock and splits, pace notes,
 // Marge, the result and the fade. Words are built when they change, not every frame.
@@ -34,16 +35,7 @@ namespace Amherst
         bool Open(){
             if(page)return true;
             if(missing||Valley.Headless)return false;
-            var panel=Resources.Load<PanelSettings>("AmherstPanel");
-            var layout=Resources.Load<VisualTreeAsset>("Rally21Hud");
-            if(!panel||!layout){missing=true;Debug.LogError("AMHERST rally: UI/Resources/Rally21Hud.uxml or the panel is missing");return false;}
-            var host=new GameObject("Rally HUD");
-            host.SetActive(false);
-            host.transform.SetParent(g.transform,false);
-            page=host.AddComponent<UIDocument>();
-            page.panelSettings=panel;page.visualTreeAsset=layout;page.sortingOrder=-1;      // the menus lie over it
-            host.SetActive(true);
-            page.rootVisualElement.StretchToParentSize();       // by itself it is as large as what flows in it: nothing does
+            if(!OpenHud(ref page,ref missing,g,"Rally HUD","Rally21Hud","rally"))return false;
             root=page.rootVisualElement.Q("rally");
             run=root.Q("run");noteBox=root.Q("note");nextBox=root.Q("next");lampRow=root.Q("lamps");offerBox=root.Q("offer");offerBar=root.Q("offer-bar");
             card=root.Q("stage-card");result=root.Q("result-card");marge=root.Q("marge");fade=root.Q("fade");
@@ -63,10 +55,6 @@ namespace Amherst
             how="panel "+root.panel?.visualTree.worldBound.size+", document "+page.rootVisualElement.resolvedStyle.position+" "+page.rootVisualElement.worldBound.size+", page "+all.width.ToString("0")+"x"+all.height.ToString("0")+", clock \""+clock.text+"\" "+box.width.ToString("0")+"x"+box.height.ToString("0")
                 +" at "+box.x.ToString("0")+","+box.y.ToString("0")+", font "+(font?font.name:"none")+", "+root.resolvedStyle.display+" "+run.resolvedStyle.display+" opacity "+root.resolvedStyle.opacity;
             return root.panel!=null&&box.width>40&&box.height>20&&all.width>1000&&font&&root.resolvedStyle.display==DisplayStyle.Flex&&run.resolvedStyle.display==DisplayStyle.Flex;
-        }
-        static void Show(VisualElement part,bool on){
-            var want=on?DisplayStyle.Flex:DisplayStyle.None;
-            if(part.style.display!=want)part.style.display=want;
         }
 
         public void Drop(){

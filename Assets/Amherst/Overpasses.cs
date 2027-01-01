@@ -224,7 +224,6 @@ namespace Amherst
                     tris[r+3]=k+1;tris[r+4]=k+2;tris[r+5]=k+3;
                 }
                 var contact=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,vertices=verts,triangles=tris};
-                contact.RecalculateBounds();
                 var surface=new GameObject("Travel deck "+b.id);
                 surface.transform.SetParent(go.transform,false);
                 // A continuous span can reach well beyond its midpoint tile.

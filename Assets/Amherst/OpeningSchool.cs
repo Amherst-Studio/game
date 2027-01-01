@@ -132,8 +132,7 @@ namespace Amherst
             float blend=SchoolEase(13,SchoolLength-.12f,t);
             var cam=lens.transform;
             var rotation=Quaternion.Slerp(Quaternion.LookRotation(aim-eye),cam.rotation,blend);
-            cam.SetPositionAndRotation(Vector3.Lerp(eye,cam.position,blend),rotation);
-            lens.fieldOfView=Mathf.Lerp(fov,lens.fieldOfView,blend);
+            DirectedShot536(Vector3.Lerp(eye,cam.position,blend),rotation,Mathf.Lerp(fov,lens.fieldOfView,blend));
         }
 
         // Ease to a halt, wait until the player has cleared the door, follow the
@@ -191,9 +190,9 @@ namespace Amherst
 
         // back: the saved game that the player returns to, or null for a new game.
         IEnumerator SchoolOpening(Progress back=null){
-            bool film=false,check=false,fast=false;
+            bool check=false,fast=false;
 #if AMHERST_TESTS
-            film=Valley.Has("-schoolFilm");check=Valley.Has("-schoolCheck")||film;
+            bool film=Valley.Has("-schoolFilm");check=Valley.Has("-schoolCheck")||film;
             fast=Valley.Has("-schoolSkip")||Valley.Has("-first31Probe");
             if(openingProbe)fast=false;
             else if(testing){
