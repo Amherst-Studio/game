@@ -432,23 +432,23 @@ namespace Amherst
             // Strayed into the carriageway off a crossing: go their own way.
             if(g.state!=FolkState.Crossing&&f.state!=FolkState.Crossing&&folkWalks.Kind(f.map)==FolkWalks.None&&FolkOnRoad(f.map)){f.lead=-1;f.think=0;return false;}
             var ahead=Direction(g.heading);var right=new Vector2(-ahead.y,ahead.x);
-            // Someone still crossing finishes first, even when the other one waits for a conversation shot.
-            if(g.state==FolkState.Waiting||g.cine132Wait&&f.state!=FolkState.Crossing){
-                f.state=FolkState.Walking;wanted=(g.map-f.map).sqrMagnitude>1.2f*1.2f&&!g.cine132Wait?.7f:0;
-                if(!g.cine132Wait)f.heading=FolkTurn(f.heading,wanted>0?Heading(g.map-f.map):Heading(g.goal-f.map),4*dt);
-                return true;
-            }
-            if(g.state==FolkState.Crossing){
-                if(f.state!=FolkState.Crossing){f.state=FolkState.Crossing;folkCrossings++;}
-                f.goal=g.goal+right*f.beside;
-                if(folkWalks.Kind(f.goal)!=FolkWalks.Walk||town.Paving(f.goal)==1)f.goal=g.goal;
-                f.heading=FolkTurn(f.heading,Heading(f.goal-f.map),5*dt);wanted=1.14f;
-                if((f.goal-f.map).sqrMagnitude<.3f)f.state=FolkState.Walking;
-                return true;
-            }
+            // A companion may reach the curb after the light changes.
             if(f.state==FolkState.Crossing){
                 if((f.goal-f.map).sqrMagnitude<.3f||folkWalks.Kind(f.map)==FolkWalks.Walk&&(f.goal-f.map).sqrMagnitude<2)f.state=FolkState.Walking;
                 else{f.heading=FolkTurn(f.heading,Heading(f.goal-f.map),5*dt);wanted=1.12f;return true;}
+            }
+            if(f.state==FolkState.Waiting)return false;
+            if((g.state==FolkState.Crossing||g.state==FolkState.Waiting&&!g.cine132Wait&&(g.map-f.map).sqrMagnitude<2.25f)
+               &&(g.goal-f.map).sqrMagnitude>4&&WalkersNear497(f.map)){
+                var landing=g.goal+Right22((g.goal-g.from).normalized)*f.beside;
+                if(folkWalks.Kind(landing)!=FolkWalks.Walk||town.Paving(landing)==1)landing=g.goal;
+                WalkersCurb497(f,landing);
+                return false;
+            }
+            if(g.state==FolkState.Waiting||g.cine132Wait){
+                wanted=(g.map-f.map).sqrMagnitude>1.2f*1.2f&&!g.cine132Wait?.7f:0;
+                if(!g.cine132Wait)f.heading=FolkTurn(f.heading,wanted>0?Heading(g.map-f.map):Heading(g.goal-f.map),4*dt);
+                return true;
             }
             var target=g.map+right*f.beside;
             // Where the walk narrows, fall in behind.
