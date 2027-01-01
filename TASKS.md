@@ -24,7 +24,6 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 
 | Task | Assigned Agent | Locked Files | Status |
 | --- | --- | --- | --- |
-| Native patrol arm clearance | Codex | `Assets/Amherst/People20Rig.cs`, `Assets/Amherst/PatrolRig.cs`, `Assets/Amherst/Police28.cs`, `Assets/Amherst/Street13Police.cs`, `Assets/Amherst/ArmRest.cs`, `Assets/Amherst/PatrolContact.cs`, `Assets/Amherst/Police28Probe.cs` | In progress |
 
 ## Grok-Build
 
