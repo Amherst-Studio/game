@@ -17,9 +17,10 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 
 | Task | Assigned Agent | Locked Files | Status |
 | --- | --- | --- | --- |
+| #367 furniture | Codex | `Assets/Amherst/KerbsideKit.cs`, `Assets/Amherst/KerbsideProps.cs`, `Assets/Amherst/Front22Art.cs` | In progress |
 | #364 runtime audit | Codex | `Assets/Amherst/Rally21Event.cs`, `Assets/Amherst/Rally21Ghost.cs` | In progress |
 | #365 runtime audit | Codex | `Assets/Amherst/Homecoming.cs`, `Assets/Amherst/Horizon.cs`, `Assets/Amherst/RidgeForest.cs`, `Assets/Amherst/Townsfolk.cs` | In progress |
-| #366 runtime audit | Codex | `Assets/Amherst/Vehicles13/Vehicle.cs` | In progress |
+| #366 runtime audit | Codex | `Assets/Amherst/Vehicles13/Vehicle.cs`, `scripts/driving-evidence.txt` | In progress |
 | #357 cleanup | Codex | `Assets/Amherst/Side15Races.cs` | In progress |
 | #358 cleanup | Codex | `Assets/Amherst/Autumn21Mesh.cs`, `Assets/Amherst/Solid18.cs`, `Assets/Amherst/Burst21Trees.cs`, `Assets/Amherst/Patches21.cs`, `Assets/Amherst/KerbsideProps.cs` | In progress |
 | #359 cleanup | Codex | `Assets/Amherst/Streaming.cs`, `Assets/Amherst/MeshStaging.cs`, `Assets/Amherst/RoadFurniture.cs` | In progress |
