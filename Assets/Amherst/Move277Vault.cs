@@ -307,7 +307,11 @@ namespace Amherst
                     Brace308(rig.left,forward,edge,step.leftBrace478);
                     Brace308(rig.right,forward,edge,step.rightBrace478);
                 }else if(climb)step.stand478=Move10Ease(clip.contact.Length-12,clip.contact.Length-3,frame);
-                bool brace=wall&&clip.Contact(phase)!=0;
+                if(wall){
+                    step.wallFeet489=clip.Contact(phase);
+                    step.floor489=floor;
+                }
+                bool brace=step.wallFeet489!=0;
                 Support308(rig,dt,guest,down,frame>=clip.shelf?end:brace?float.NaN:floor,step);
             }
             EdgeArm374(rig.left,l,lPoint,lFlat,edge,forward,depth,left,dt);

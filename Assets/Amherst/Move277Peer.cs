@@ -14,6 +14,10 @@ namespace Amherst
                 (p.flags&(F16Walking|F16Riding|F16Triumph))!=F16Walking)return;
             if((p.flags&F16Down)!=0){
                 // The two physics worlds need not settle on the same side.
+                if(m10Doll?.doll!=null&&!m10Doll.rising){
+                    var hips=m10Doll.doll.now[0];
+                    p.x=hips.x;p.z=hips.z;
+                }
                 if(m10Doll!=null&&m10Doll.rising){
                     p.pose.pose=0;p.pose.held=0;p.pose.aim=m10Doll.faceUp?2:1;
                     p.pose.phase=Coop29Phase(m10Doll.rise/RiseLength489);
@@ -61,23 +65,43 @@ namespace Amherst
             // A turn's final angle and a stop's support foot are unknown at the first yaw or speed change.
             p.pose.phase=128|player308.Motion489|(Move277Lower>0?16:0)|(m10State!=M10.Ground&&m10LastLandFall>1.15f?64:0);
             p.roll=100*Mathf.Clamp01(player308.Progress489);
+            p.run=Mathf.Clamp(Mathf.RoundToInt(folk9Gait.speed*25),0,255);
+            p.pace=Coop29Phase(player308.first489);
+            // Date the first sample of this motion. Bail70 owns both fields while the car rolls.
+            if(!bailRoll70){
+                p.pitch=100*Mathf.Min(1,player308.age489);
+                p.steer=100*player308.entry489;
+            }
         }
 
         void DrawFall489(Coop16Guest g,in Move277Packet sample){
             var fall=g.coop29Fall;
-            if(sample.action is not (Front489 or Back489)){P1DrawDoll(fall);return;}
             if(!fall.rising){
+                // Rag10Late must not put the uncorrected local doll back over this pose.
+                fall.remote489=true;
                 P1DrawDoll(fall);
+                // Mirror horizontal travel while they fall. Keep local limb rotations and floor clearance.
+                var d=fall.doll;
+                var hips=d.hips.position;
+                var shift=(sample.action is Front489 or Back489?sample.spot:g.at)-hips;
+                shift.y=Rag10Ground(hips+shift)-Rag10Ground(hips);
+                d.root.position+=shift;
+                if(sample.action is not (Front489 or Back489))return;
+                g.rig.steps48.gait.Reset48(0,0);
                 Rag10Rise(fall,sample.action==Back489,sample.yaw*Mathf.Rad2Deg,sample.spot);
             }
-            if(fall.used)Rag10Rising(fall,Mathf.Max(0,sample.progress*RiseLength489-fall.rise));
+            if(!fall.used)return;
+            float dt=Mathf.Max(0,sample.progress*RiseLength489-fall.rise);
+            Rag10Rising(fall,dt);
+            // Hands and knees carry the first two keys. Both soles support the stand from crouch.
+            if(fall.rise>=Rag10Rise1+Rag10Rise2)Support308(g.rig,dt,true,3);
         }
 
         sealed class Move277Peer:Move277Playback {
             Player308 player;
             int previous=-1,lastStride321;
             float peak,airTime;
-            internal float phase,progress489;
+            internal float phase,progress489,blend489;
             internal int motion489;
             internal bool other489;
             Ledge489 ledge;
@@ -90,10 +114,12 @@ namespace Amherst
                 bool feet=(p.flags&(F16Walking|F16Riding|F16Triumph|F16Other|F16Indoors))==F16Walking;
                 int stride=p.stride,action=pose.pose==28&&pose.aim!=0?0:pose.pose;
                 float progress=pose.phase/255f;
+                float age=-1,entry=0,blend=-1,first=0;
                 int flags=pose.pose==28&&pose.aim is >=1 and <=64?7:
                     p.speed<.04f?0:pose.pose is 5 or 6 or 7?8:p.speed>3.7f?3:p.speed>1.7f?2:1;
                 if((p.flags&F16Down)!=0){
                     action=pose.pose==0&&pose.aim==1?Front489:pose.pose==0&&pose.aim==2?Back489:Fallen489;
+                    if(action!=Fallen489)age=progress*RiseLength489;
                 }else if(feet&&pose.pose is 10 or 11){
                     // Latch the lip once. Packet rounding must not walk the hands along the rail.
                     if(Empty||g.pose.pose!=pose.pose||pose.phase<g.pose.phase||g.rigPerson!=p.person||
@@ -109,15 +135,21 @@ namespace Amherst
                             palm=palm?edge+lateral+forward*((pose.aim-64)*.01f):(Vector3?)null};
                     }
                     stride=lastStride321;
+                    age=progress*EdgeLength489(pose.pose==11,ledge.height,ledge.depth,ledge.height<=Vault144Height);
                     g.pitch=g.roll=g.steer=0;
                 }else{
                     lastStride321=stride;
-                    if(pose.pose==9)flags=pose.aim;
+                    if(pose.pose==9){flags=pose.aim;age=progress*.85f;}
                     else if(feet&&pose.pose==0&&pose.aim==90&&(pose.phase&128)!=0){
                         flags=pose.phase;progress=Mathf.Clamp01(p.roll*.01f);g.roll=0;
+                        blend=p.run*.04f;first=p.pace/255f;
+                        if((p.ride&48)==0){
+                            age=Mathf.Clamp01(p.pitch*.01f);entry=Mathf.Clamp01(p.steer*.01f);
+                            g.pitch=g.steer=0;
+                        }
                     }
                 }
-                if(Store(p.stamp,p.person,p.speed,stride,flags,feet,action,progress,ledge,p.yaw,at)){
+                if(Store(p.stamp,p.person,p.speed,stride,flags,feet,action,progress,ledge,p.yaw,at,age,entry,blend,first)){
                     previous=-1;player=default;direction489=default;
                 }
             }
@@ -126,11 +158,17 @@ namespace Amherst
                 var s=rig.steps48;
                 if(dt<=0||s.frame48==Time.frameCount)return;
                 var root=rig.body;
-                var delta=root.position-s.at48;
                 var packet=Sample(g.track.Shown);
+                if(packet.takeoffY489.HasValue){
+                    var at=root.position;at.y=packet.takeoffY489.Value;root.position=at;
+                }
+                var delta=root.position-s.at48;
                 bool drop=packet.action==9&&Mathf.Abs(delta.y)<3&&delta.x*delta.x+delta.z*delta.z<1;
                 if(s.frame48!=Time.frameCount-1||delta.sqrMagnitude>1&&!drop){
-                    player=default;previous=-1;s.Clear48();s.gait.Reset48(0,packet.phase);delta=direction489=default;
+                    player=default;previous=-1;delta=direction489=default;
+                    // Keep the two marks from the crouch through the last recovery blend.
+                    if(s.move221Rise?.Started489!=true)s.Clear48();
+                    s.gait.Reset48(0,packet.phase);
                 }
                 s.at48=root.position;s.frame48=Time.frameCount;s.facing48=root.rotation;
                 var set=game.folk9Library.players[rig.person.female?1:0];
@@ -156,6 +194,7 @@ namespace Amherst
                     bool follow=!Empty&&g.elapsed52<0&&action is >=0 and <=8;
                     int flags=packet.flags;
                     motion489=follow&&(flags&128)!=0?flags&15:-1;
+                    blend489=motion489>=0?packet.blend489:-1;
                     other489=(flags&32)!=0;progress489=t;phase=packet.phase;
                     if(previous==9)player.Land(set,motion489>=0?(flags&64)!=0?2:0:peak-g.at.y);
                     float distance=new Vector2(delta.x,delta.z).magnitude;
@@ -169,6 +208,7 @@ namespace Amherst
                     player.Ground(game,rig,root,set,pose,s.fade48,ref s.gait,actual,distance,rig.stepSize48,g.idle,
                         dt,delta,moving,actual>2.4f,motion489>=0&&(flags&16)!=0?1:0,follow?this:null,false);
                     pose.Apply(rig.person);
+                    s.move221Rise?.Move221Stand(dt);
                     if(action is 12 or 13 or 27 or Coop29PronePose)s.soles.Clear();
                     else game.PlantFeet(rig,dt,true);
                 }

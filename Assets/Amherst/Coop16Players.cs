@@ -24,7 +24,8 @@ namespace Amherst
             readonly double[] when=new double[Keep];readonly Vector3[] at=new Vector3[Keep];readonly float[] turn=new float[Keep];
             int count,head;double offset;public double Shown;
             int plane79;
-            public void Clear(){count=head=0;Shown=0;plane79=0;}
+            double lastFrame489;
+            public void Clear(){count=head=0;Shown=lastFrame489=0;plane79=0;}
             public void Add(int stamp,double now,Vector3 p,float yaw,int id=-1,int weapon=0,int arc79=0){
                 if(count>0&&(ids[head]!=id||plane79!=arc79))Clear();
                 double t=stamp*.001;
@@ -94,10 +95,14 @@ namespace Amherst
                 p.z=at[a].z+along*chord.z+side*plane79*chord.x;
             }
             // About 100 ms behind what was last heard.
-            public bool Sample(double now,out Vector3 p,out float yaw){
+            public bool Sample(double now,out Vector3 p,out float yaw,bool walking489=false){
                 p=default;yaw=0;if(count==0)return false;
                 // A late packet can change the clock estimate. Never replay a jump backward.
                 double t=Math.Max(Shown,now-offset-.1);
+                // After an underrun, recover the delay over several strides instead of skipping a plant.
+                if(walking489&&lastFrame489>0&&now-lastFrame489<.25&&t-Shown<.48)
+                    t=Math.Min(t,Shown+Math.Max(0,now-lastFrame489)*1.04);
+                lastFrame489=walking489?now:0;
                 int newer=head;
                 if(t>=when[head]){Shown=when[head];p=at[head];yaw=turn[head];return true;}
                 for(int k=1;k<count;k++){
@@ -555,7 +560,7 @@ namespace Amherst
                 bool late=now-g.last>1.5;
                 if(late&&Time.unscaledTime>coop16LineUntil)Coop16Say(g.name+" is lagging");
                 var previous79=g.at;
-                g.track.Sample(now,out g.at,out g.yaw);
+                g.track.Sample(now,out g.at,out g.yaw,(g.flags&(F16Walking|F16Riding))==F16Walking);
                 if(Coop29Phone(g)){
                     var delta=g.at-previous79;
                     if(delta.sqrMagnitude<400)g.travel+=delta.magnitude*Mathf.Sign(Vector2.Dot(new Vector2(delta.x,-delta.z),Direction(g.yaw)));
@@ -711,8 +716,9 @@ namespace Amherst
                     (rig.steps48.move221Rise??=new Move277Transfer(rig)).Move221Rise(fall.skeleton);
                 Rag10End(fall);g.coop29Fall=null;
             }
-            if(!near||!foot||riding||triumph||down){
-                if(g.elapsed52<0)rig.steps48.Clear48();
+            bool hidden489=!near||!foot||riding||triumph;
+            if(hidden489||down){
+                if(g.elapsed52<0&&(hidden489||g.coop29Fall?.rising!=true))rig.steps48.Clear48();
                 if(g.swim30!=null){g.swim30.seen=g.swim30.swimming=false;g.swim30.pose.leaving=0;}
             }
             if(g.coop29Fall!=null){DrawFall489(g,sample);return;}
@@ -792,7 +798,6 @@ namespace Amherst
             Shelter28Guest(g,rig,dt);
             Coop29Dress(g,rig,dt);
             PoseFriend52(g,turn,dt);
-            rig.steps48.move221Rise?.Move221Stand(dt);
         }
         void PoseFriend52(Coop16Guest g,Quaternion turn,float dt){
             var m=g.boarding52;

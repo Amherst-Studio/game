@@ -44,6 +44,26 @@ namespace Amherst
             internal bool back489,stood489;
             internal float height489,top489;
             internal bool complete489=true;
+            Vector3 lying489,body489,root489;
+            float bodyTravel489,riseStep489,runWeight489,phaseWas489;
+            float slideBody489,slideRoot489,slidePhase489,slideTarget489;
+            string slideFrom489,slideTo489;
+            Folk9Clip slideOld489,slideNew489;
+            static string State489(in Folk9Foot foot)=>foot.Missed308?"missed":foot.flight450?"stair":
+                foot.Planted?foot.brace443?"brace":foot.OnToe?"toe":"heel":foot.Swing308?"swing":"free";
+            internal string Detail489(){
+                bool l=left.worst>=right.worst;
+                var hold=l?left:right;
+                return Move10F($"slideFrame={hold.end} foot={(l?"left":"right")} plantFrom={hold.begin} rootStep={100*slideRoot489:F2}cm pelvisStep={100*slideBody489:F2}cm phaseStep={slidePhase489:F3} ({slideOld489?.name}>{slideNew489?.name}) targetStep={100*slideTarget489:F2}cm ({slideFrom489}>{slideTo489}) riseXZ={100*bodyTravel489:F2}cm riseMaxStepXZ={100*riseStep489:F2}cm own_runWeight={runWeight489:F3}");
+            }
+
+            internal void Layers489(Folk9Pose pose){
+                // In a fast launch the run contributes between jog and sprint without ever leading.
+                for(int i=0;i<pose.count;i++){
+                    ref var layer=ref pose.layers[i];
+                    if(layer.clip.name=="own_run")runWeight489=Mathf.Max(runWeight489,layer.weight);
+                }
+            }
             void Note489(Folk9Clip clip){
                 if(count489<clips489.Length&&(count489==0||clip!=clips489[count489-1]))clips489[count489++]=clip;
             }
@@ -55,15 +75,15 @@ namespace Amherst
                 }
                 return list.ToString();
             }
-            static bool Ground489(BodySide side,float floor)=>
-                Mathf.Min(side.ankle.position.y-side.heelHeight,side.toe.position.y-side.toeHeight)<=floor+.012f;
-
             internal void Frame489(Homecoming game,Coop16Guest g){
                 var rig=g.rig;
                 if(rig==null||!rig.body.gameObject.activeInHierarchy){complete489=false;return;}
                 var fall=g.coop29Fall;
+                var hips=rig.pelvis.position;
+                bool standing=stood489;
                 if(fall!=null){
                     if(!fall.rising){
+                        lying489=body489=hips;
                         // Seed the first recovery delta from the last frame under physics.
                         for(int i=0;i<joints.Length;i++)previous[i]=joints[i]==rig.pelvis?joints[i].rotation:joints[i].localRotation;
                         left.Read(rig.left,false,frames,null);right.Read(rig.right,false,frames,null);
@@ -75,20 +95,41 @@ namespace Amherst
                     float clock=fall.rise;
                     key=clock<Rag10Rise1?1:clock<Rag10Rise1+Rag10Rise2?2:3;
                     lead=key==2?fall.crouch489:fall.idle489;
-                    float floor=game.Rag10Ground(rig.pelvis.position);
-                    support=(byte)((Ground489(rig.left,floor)?1:0)|(Ground489(rig.right,floor)?2:0));
+                    leadPhase=clock/RiseLength489;
+                    // A trailing toe skims the floor as the legs fold. Both feet bear weight from crouch.
+                    support=(byte)(key==3?3:0);
                 }else{
                     if(game.sampled489!=Time.frameCount){complete489=false;return;}
                     if(game.action489==9)support=0;
                     if(game.action489 is 10 or 11)height489=game.lip489;
                     if(rising489>0&&rig.head.position.y-g.at.y>1.25f)stood489=true;
                 }
+                if(rising489>0&&!standing){
+                    bodyTravel489=Mathf.Max(bodyTravel489,Move10Map(hips-lying489).magnitude);
+                    riseStep489=Mathf.Max(riseStep489,Move10Map(hips-body489).magnitude);
+                }
+                var old=last;
+                float before=Slide;
                 Read(game,rig);
+                var soles=rig.steps48.soles;
+                if(Slide>before){
+                    bool l=left.worst>=right.worst;
+                    var was=l?soles348.left:soles348.right;
+                    var now=l?soles.left:soles.right;
+                    slideOld489=old;slideNew489=lead;
+                    slideRoot489=Vector3.Distance(rig.body.position,root489);
+                    slideBody489=Vector3.Distance(hips,body489);
+                    slidePhase489=leadPhase-phaseWas489;
+                    if(old==lead&&lead.Loops)slidePhase489-=Mathf.Round(slidePhase489);
+                    slideTarget489=Vector3.Distance(was.target489,now.target489);
+                    slideFrom489=State489(was);slideTo489=State489(now);
+                }
+                body489=hips;root489=rig.body.position;phaseWas489=leadPhase;soles348=soles;
             }
 
             internal bool Expected489(string scene)=>scene switch{
                 "walk"=>Saw("own_walk_start")&&Saw("own_walk"),
-                "jog"=>Saw("own_jog"),"sprint"=>Saw("own_run")&&Saw("own_sprint"),
+                "jog"=>Saw("own_jog"),"sprint"=>runWeight489>0&&Saw("own_sprint"),
                 "walk-stop"=>Saw("own_walk_stop"),"sprint-stop"=>Saw("own_run_start")&&Saw("own_run_stop"),
                 "turn90"=>Saw("own_turn_90_l")&&!Saw("own_pivot_180"),
                 "turn180"=>Saw("own_turn_180_l")&&!Saw("own_pivot_180"),
@@ -111,6 +152,7 @@ namespace Amherst
         void SamplePeer489(Coop16Guest g,Folk9Pose pose,int key,int action,float height){
             if(film489==null||g!=watched489)return;
             sampled489=Time.frameCount;action489=action;lip489=height;
+            film489.Layers489(pose);
             film489.Sample(pose,key);
         }
 
@@ -174,7 +216,53 @@ namespace Amherst
             bool ok=coop16On&&coop16PeerStage>=done&&measure.complete489&&measure.samples>=60&&measure.Holds>0&&
                 measure.Expected489(scene)&&measure.Slide<=.03f&&measure.added<=25;
             Coop16Check(ok,"peer489 "+(coop16Client?"host-to-guest ":"guest-to-host ")+scene,
-                Move10F($"clips={measure.List489()} frames={measure.frames} complete={measure.complete489} holds={measure.Holds} slide={100*measure.Slide:F2}cm jump={measure.jump:F2}deg extra={measure.added:F2}deg joint={measure.worst?.name} frame={measure.worstFrame} lip={measure.height489:F2} rise={measure.rising489}"));
+                Move10F($"clips={measure.List489()} frames={measure.frames} complete={measure.complete489} holds={measure.Holds} slide={100*measure.Slide:F2}cm jump={measure.jump:F2}deg extra={measure.added:F2}deg joint={measure.worst?.name} frame={measure.worstFrame} lip={measure.height489:F2} rise={measure.rising489} {measure.Detail489()}"));
+        }
+
+        // At 20 Hz the missing sample straddles the end of a start or the first airborne frame.
+        void Gap489(bool late){
+            var g=new Coop16Guest();
+            var writer=new Net16.Net16Writer(128);
+            var reader=new Net16.Net16Reader();
+            bool ok=true;
+            int received=0,bytes=0;
+            double previous=0;
+            for(int frame=0;frame<66;frame++){
+                double now=frame/60.0;
+                while(received<20){
+                    int n=received;
+                    if(!late&&n==7){received++;continue;}
+                    // Hold the following packet too so the late one is accepted after the buffer drains.
+                    double arrival=n*.05+(late&&n==7?.12:late&&n==8?.075:.03);
+                    if(arrival>now)break;
+                    received++;
+                    float age=n*.05f-.325f;
+                    var p=new Coop29Player{seat=1,flags=F16Walking,stamp=n*50,speed=6,run=150,z=n*.3f,
+                        stride=Mathf.FloorToInt(Mathf.Repeat(.5f+2*age,1)*256),pitch=100*Mathf.Max(0,age),steer=50,
+                        pose=new Coop29Pose{aim=90,phase=128|(age<0?3:1)}};
+                    if(late&&age>=0)p.pose=new Coop29Pose{pose=9,aim=2,phase=Coop29Phase(age/.85f)};
+                    p.Write(writer.Reset());
+                    bytes=writer.Length;
+                    if(!writer.Ok||!p.Read(reader.Set(writer.Data,0,bytes))){ok=false;break;}
+                    if(g.heard&&!Coop16Newer(p.stamp,g.stamp))continue;
+                    g.heard=true;g.stamp=p.stamp;
+                    var at=new Vector3(p.x,p.y,p.z);
+                    g.track.Add(p.stamp,arrival,at,p.yaw,p.seat);
+                    g.Move277Track.Read(p,g,at);g.pose=p.pose;
+                }
+                if(!g.track.Sample(now,out var point,out _,true))continue;
+                double shown=g.track.Shown;
+                ok&=shown>=previous&&shown-previous<=1.04/60+.000001&&System.Math.Abs(point.z-shown*6)<.003;
+                previous=shown;
+            }
+            // Query inside the gap after the buffer refills.
+            var before=g.Move277Track.Sample(.31);
+            var after=g.Move277Track.Sample(.34);
+            ok&=previous>.9&&before.action==0&&(before.flags&15)==3;
+            ok&=late?after.action==9&&Mathf.Abs(after.progress*.85f-.015f)<.002f:
+                after.action==0&&(after.flags&15)==1&&Mathf.Abs(after.phase-.53f)<1f/256&&Mathf.Abs(after.blend489-6)<.001f;
+            Coop16Check(ok,late?"peer489 late takeoff":"peer489 dropped stride",
+                Move10F($"bytes={bytes} phase={after.phase:F3} air={after.progress*.85f:F3}s"));
         }
 
         IEnumerator PeerPair489(){
@@ -184,6 +272,7 @@ namespace Amherst
             if(!host)yield return Coop29Connect();
             yield return Coop16Until(()=>coop16On&&coop16Client!=host&&coop16.Count==2&&coop16Guests[Coop16Other()].heard,180);
             if(!coop16Waited||!Move10On||!Rag10On){Coop16Check(false,"peer489 connection, movement or ragdolls unavailable");yield break;}
+            Gap489(false);Gap489(true);
             mute=true;page=0;testThrottle=false;cleanFrame=showStats=onFootView=false;
             ReleaseCamera();Navigate(-1);ChooseTraveler(0);
             trafficNone=crash8NoParked=true;Valley.TrafficCap=0;

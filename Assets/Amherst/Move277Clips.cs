@@ -61,7 +61,8 @@ namespace Amherst
 
             // Keep the choice made before the motor slows down or changes its support foot.
             int edge489,turn489;
-            internal int Motion489=>turn!=null?turn489:edge!=null?edge489:step==Step20.Rest?0:1;
+            internal int Motion489;
+            internal float age489,entry489,first489;
             internal float Progress489=>turn!=null?lastTurn478:edge!=null?phase:0;
 
             static Folk9Clip Edge489(Folk9Library.Set set,int kind,bool other)=>set.clips[kind switch{
@@ -160,17 +161,29 @@ namespace Amherst
                 if(low>0){
                     direction=set.clips[speed<=.08f?"own_crouch_idle":"own_crouch_walk"];
                     turn=null;
+                }else if(peer!=null&&peer.motion489>=0){
+                    // A packet can span a curb or the first backward step. Use the sender's choice.
+                    direction=peer.motion489 switch{
+                        9=>set.clips["own_back"],
+                        10=>set.clips["own_side_l"],
+                        11=>set.clips["own_side_l_other"],
+                        12=>set.clips["own_stairs_up"],
+                        13=>set.clips["own_stairs_down"],
+                        _=>null
+                    };
                 }else if(turn==null&&speed>.05f){
                     if(Mathf.Abs(x)>Mathf.Abs(z))direction=set.clips[x>0?"own_side_l_other":"own_side_l"];
                     else if(z<0)direction=set.clips["own_back"];
-                    else if(tread!=0||Mathf.Abs(grade)>.22f){
+                    else if(tread!=0||Mathf.Abs(grade)>.22f)
                         direction=set.clips[(tread!=0?tread:grade)>0?"own_stairs_up":"own_stairs_down"];
-                        gait.stairRun450=runLength;
-                        gait.stairRise450=tread;
-                    }
+                }
+                if(direction!=null&&direction.name is "own_stairs_up" or "own_stairs_down"){
+                    gait.stairRun450=runLength;
+                    gait.stairRise450=tread;
                 }
 
-                gait.speed=Mathf.MoveTowards(gait.speed,speed,dt*12);
+                // The sender already smoothed the clip mix. Filtering again delays the faster stride.
+                gait.speed=peer!=null&&peer.blend489>=0?peer.blend489:Mathf.MoveTowards(gait.speed,speed,dt*12);
                 gait.move=Mathf.Clamp01(gait.speed/M10WalkSpeed);
                 float cycle=direction!=null&&direction.cycle>0?direction.cycle:Folk9Gait.Cycle(set,gait.speed)*Mathf.Max(.25f,gait.move);
                 if(runLength>.12f&&direction!=null&&tread!=0)cycle=2*runLength/size;
@@ -185,7 +198,8 @@ namespace Amherst
                     edge489=kind;
                     step=kind switch{0=>Step20.Rest,2 or 3=>Step20.Start,4 or 5=>Step20.Stop,_=>Step20.Move};
                     edge=kind is >=2 and <=5?Edge489(set,kind,peer.other489):null;
-                    phase=peer.progress489;
+                    // Add wraps 1 to frame zero, even for a one-shot clip.
+                    phase=Mathf.Min(.99999f,peer.progress489);
                     if(edge!=null){
                         direction=null;
                         // Weapon overlays can take back the phase byte halfway through a stop.
@@ -210,6 +224,18 @@ namespace Amherst
                 gait.turn478=turn!=null;
                 previousSpeed=speed;
                 if(peer!=null)gait.phase=peer.phase;
+
+                if(local){
+                    int motion=turn!=null?turn489:edge!=null?edge489:step==Step20.Rest?0:1;
+                    if(direction!=null&&low<=0)motion=direction.name switch{
+                        "own_back"=>9,"own_side_l"=>10,"own_side_l_other"=>11,
+                        "own_stairs_up"=>12,"own_stairs_down"=>13,_=>motion
+                    };
+                    if(returning||motion!=Motion489||mode!=direction&&direction!=null){
+                        age489=0;entry489=Mathf.Repeat(gait.phase,1);first489=Progress489;
+                    }else age489+=dt;
+                    Motion489=motion;
+                }
 
                 var use=turn??direction??edge;
                 bool idle=use==null&&step==Step20.Rest;

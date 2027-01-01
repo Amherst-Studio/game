@@ -400,6 +400,10 @@ namespace Amherst
         internal Vector3 lift450,tread450;
         internal Quaternion takeoff450,landing450;
         internal float progress450,roll450,pitch450;
+        internal float liftPhase489;
+#if AMHERST_TESTS
+        internal Vector3 target489;
+#endif
         internal bool brace443;
         internal bool sampled321;
         internal Vector3 pole321;
