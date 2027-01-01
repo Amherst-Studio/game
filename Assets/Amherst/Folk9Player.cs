@@ -16,9 +16,9 @@ namespace Amherst
         bool folk9Turning;
         Vector3 move277Root;
         Folk9Soles anim124Floor;
-        float anim124TurnRate,anim124LookWait,anim124LookTime;
-        int anim124Passer=-1,anim124Idle;
-        float anim124IdleTime,anim124LookYaw;
+        float anim124TurnRate;
+        int anim124Idle;
+        float anim124IdleTime;
         enum Step20{Rest,Start,Move,Stop}
         Player308 player308;
         byte poseReset536;
@@ -38,7 +38,7 @@ namespace Amherst
                 poseReset536=(byte)((poseReset536+1)&7);
                 folk9Traveler=traveler;folk9Metres=0;anim128Player.Reset();
                 player308=default;fade308.Reset();
-                anim124Floor.Clear();anim124TurnRate=anim124LookTime=folk9TurnWait=0;
+                anim124Floor.Clear();anim124TurnRate=folk9TurnWait=0;
                 folk9Gait.Reset48(0,0);folk9Turning=false;delta=default;
             }
             move277Root=walker.position;
@@ -57,26 +57,7 @@ namespace Amherst
             Play308Raw();
 #endif
             Folk9Turn(folk9Dt);
-            Anim124Look(folk9Dt);
             return player308.grade;
-        }
-        // Only scan occupied near slots, and leave a pause between people.
-        void Anim124Look(float dt){
-            anim124LookTime-=dt;anim124LookWait-=dt;
-            if(step20!=Step20.Rest||inspecting||Anim125Directed||anim125Talking||folkPoolUser==null){anim124LookTime=0;return;}
-            if(anim124LookWait>0)return;
-            anim124LookWait=.32f;
-            float best=20;int last=anim124Passer;
-            for(int i=0;i<folkPoolUser.Length;i++){
-                int slot=folkPoolUser[i];
-                if(slot<0)continue;
-                var f=folks[slot];var offset=f.map-player;
-                if(!f.alive||f.id==last||f.vel.sqrMagnitude<.25f||offset.sqrMagnitude>=best||f.rag!=null)continue;
-                float angle=Angle(bodyAngle,Heading(offset))*Mathf.Rad2Deg;
-                if(Mathf.Abs(angle)>64)continue;
-                best=offset.sqrMagnitude;anim124Passer=f.id;anim124LookYaw=angle*.56f;
-                anim124LookTime=.85f;anim124LookWait=3.4f;
-            }
         }
         // How far a start or stop may run ahead of its own pace to keep up with the ground.
         const float Walk23Rush=1.6f;

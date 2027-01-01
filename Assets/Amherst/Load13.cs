@@ -1,7 +1,7 @@
 using System;
 using System.Diagnostics;
 
-// Main-thread load timers for the streaming probe (-streamProbe). Off (one bool test) unless the probe turns it on.
+// Main-thread load timers for the streaming probe (-streamProbe). Keep frame slicing in every build.
 namespace Amherst {
     internal static class Load13 {
         // Only while loading. Each step finishes a whole object or pose before we can yield.
@@ -59,6 +59,7 @@ namespace Amherst {
 #else
             Count=181;
 #endif
+#if AMHERST_TESTS
         internal static readonly string[] Names={"ring","retire","attach","ground-page","horizon","night-cell","folk-cell","traffic-cell",
             "kerbside-cell","roadwear-cell","nature-cell","errands-cell","cell-hooks","fabric-stream","fabric-publish","fabric-kitmesh",
             "stream-total","draw-total","tick-total","late-total",
@@ -83,16 +84,13 @@ namespace Amherst {
             "pit-shop-fronts","landmark-upload","garage-ground","footing-to-aim",
             "attach-trim","attach-posts","attach-wayside","attach-roots",
             "attach-yard","attach-lots","attach-river","attach-footprints"
-#if AMHERST_TESTS
             ,"late-to-stream","door-apron","solid-gather","solid-publish","paving-buffers","paving-renderer",
             "Step162Aprons-scan","Switch30Run-MoveNext",
             "flight-solid","nature-take","nature-beds","yard-fronts","yard-walks","folk-park","lots-stream","lots-gather",
             "nature-litter","nature-cover","folk-routine","folk-outfits",
             "controls-begin","switch-input","switch-advance","menus-input","track-traffic","flight-road-survey","flight-props",
             "traffic-clear","traffic-trace","traffic-stream-fill","traffic-sites","traffic-spawn","traffic-publish","traffic-place"
-#endif
         };
-#if AMHERST_TESTS
         // The cut is inside Switch30Advance. Rank its children once in both reports.
         internal static double Flight312Part(double[] parts,int offset,int k){
             double ms=parts[offset+k];
@@ -131,31 +129,22 @@ namespace Amherst {
         static readonly long[] hitch130Start=new long[Count],hitch130Cycles=new long[Count];
         internal static readonly double[] Hitch130Cpu=new double[Count];
         static bool Hitch130Clock(int k)=>k==Hitch130Stream||k==Hitch130Grass||k==Hitch130Under;
-#else
-        internal const bool Hitch130Active=false;
-#endif
         [Conditional("AMHERST_TESTS")]
         internal static void Hitch130Begin(int k){
-#if AMHERST_TESTS
             if(!Hitch130Active)return;
             hitch130Start[k]=Stopwatch.GetTimestamp();
             if(Hitch130Clock(k))hitch130Cycles[k]=Cycles();
-#endif
         }
         [Conditional("AMHERST_TESTS")]
         internal static void Hitch130End(int k){
-#if AMHERST_TESTS
             if(!Hitch130Active)return;
             if(Hitch130Clock(k))Hitch130Cpu[k]+=(Cycles()-hitch130Cycles[k])*CyclesToMs();
             Ms[k]+=(Stopwatch.GetTimestamp()-hitch130Start[k])*Scale;
             Calls[k]++;
-#endif
         }
         [Conditional("AMHERST_TESTS")]
         internal static void Hitch130Count(int k,int n=1){
-#if AMHERST_TESTS
             if(Hitch130Active)Calls[k]+=n;
-#endif
         }
         internal static bool On;
         internal static readonly double[] Ms=new double[Count];
@@ -200,7 +189,6 @@ namespace Amherst {
         }
         internal static void End(int k,long from){
             if(from==0)return;
-#if AMHERST_TESTS
             if(Hitch130Active){
                 if(k==Tick){
                     Hitch131Step(Track312,0,from);
@@ -213,9 +201,18 @@ namespace Amherst {
                     Hitch131Start(Hitch131Roads,Stopwatch.GetTimestamp());
                 }
             }
-#endif
             Ms[k]+=Busy?(Cycles()-from)*CyclesToMs():(Stopwatch.GetTimestamp()-from)*Scale;Calls[k]++;
         }
         internal static void Clear(){Array.Clear(Ms,0,Count);Array.Clear(Calls,0,Count);}
+#else
+        internal const bool Hitch130Active=false;
+        internal static long Begin()=>0;
+        [Conditional("AMHERST_TESTS")] internal static void Next(int k,ref long from){}
+        [Conditional("AMHERST_TESTS")] internal static void Steps268Page(int k,ref long from){}
+        [Conditional("AMHERST_TESTS")] internal static void End(int k,long from){}
+        [Conditional("AMHERST_TESTS")] internal static void Hitch130Begin(int k){}
+        [Conditional("AMHERST_TESTS")] internal static void Hitch130End(int k){}
+        [Conditional("AMHERST_TESTS")] internal static void Hitch130Count(int k,int n=1){}
+#endif
     }
 }

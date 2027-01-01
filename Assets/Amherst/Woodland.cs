@@ -15,19 +15,26 @@ namespace Amherst
             if(curbPixels==null)return;
             // Filter after all plant placement to keep random choices stable.
             // The mask includes every adjoining cell's approach triangles.
-            for(int i=block.grove.Count-1;i>=0;i--){
-                if(block.grove[i].treeWell)continue;
-                var m=block.grove[i].pose;
-                int x=1+Mathf.FloorToInt((m.m03-origin.x)*2);
-                int y=1+Mathf.FloorToInt((-m.m23-origin.y)*2);
-                if((uint)x>=290||(uint)y>=290)continue;
-                int k=4*(290*y+x);
-                // The low bit also clears unsurveyed plants on narrow verges.
-                // Individually checked roots still obey both paving channels.
-                bool clearWild=!block.grove[i].yardRoot&&(curbPixels[k+1]&1)!=0;
-                if(clearWild||curbPixels[k+2]>=65||curbPixels[k+3]>=65)
-                    block.grove.RemoveAt(i);
+            var grove=block.grove;
+            int kept=0;
+            for(int i=0;i<grove.Count;i++){
+                var tree=grove[i];
+                if(!tree.treeWell){
+                    var m=tree.pose;
+                    int x=1+Mathf.FloorToInt((m.m03-origin.x)*2);
+                    int y=1+Mathf.FloorToInt((-m.m23-origin.y)*2);
+                    if((uint)x<290&&(uint)y<290){
+                        int k=4*(290*y+x);
+                        // The low bit clears unsurveyed roots on narrow verges.
+                        // Individually checked roots still obey both paving channels.
+                        bool clearWild=!tree.yardRoot&&(curbPixels[k+1]&1)!=0;
+                        if(clearWild||curbPixels[k+2]>=65||curbPixels[k+3]>=65)continue;
+                    }
+                }
+                if(kept!=i)grove[kept]=tree;
+                kept++;
             }
+            if(kept<grove.Count)grove.RemoveRange(kept,grove.Count-kept);
         }
         readonly System.Collections.Generic.Dictionary<Vector2Int,byte[]> shoulders=new System.Collections.Generic.Dictionary<Vector2Int,byte[]>();
         void LoadShoulders(){
@@ -200,57 +207,63 @@ namespace Amherst
                 // limbs over the south gable without moving the trunk or root.
                 if(cell.x==0 && cell.y==-4 &&
                    (point-new Vector2(113.345f,-471.004f)).sqrMagnitude<.01f)angle+=160f;
-                var spin=Quaternion.Euler(0,angle,0);
                 int variety=pine?15+random.Next(3):random.Next(15);
-                // Use the same road envelope as the driver. A crown above
-                // pavement does not imply the trunk grows at the lane edge.
-                var road=Data.Nearest(tile,point);
-                float setback=road.distance-road.width;
-                bool clear=!occupied && setback>1.6f && !PleasantSurvey(point) &&
+                bool clear=!occupied && !PleasantSurvey(point) &&
                     (point-new Vector2(651,-1045)).sqrMagnitude>6.25f &&
                     // The inferred crown across the road from the beach
                     // placed a trunk directly in the arrival camera.
                     (point-new Vector2(-177,-2832)).sqrMagnitude>4f &&
                     (point-new Vector2(-183.8f,-2849)).sqrMagnitude>40f;
-                if(setback<7&&!scrub)variety=9+variety%6;
-                if(woods&&measured>0){
-                    h=measured/Canopy.Heights[variety];
-                    // Keep tall, closely competing stands narrow. Tall pines
-                    // carry a smaller spread than open-grown deciduous trees.
-                    breadth=Mathf.Clamp((.29f+.047f*measured)*(.86f+.14f*breadth),.57f,1.72f);
+                WorldData.Match road=default;
+                float setback=0;
+                if(clear){
+                    // Use the same road envelope as the driver.
+                    road=Data.Nearest(tile,point);
+                    setback=road.distance-road.width;
+                    clear=setback>1.6f;
                 }
-                if(setback<7&&!scrub){
-                    float rise=Data.Height(road.point)-Data.Height(point);
-                    h=Mathf.Max(h,1.32f+Mathf.Max(0,rise)*.21f);
-                    breadth=Mathf.Min(breadth,.72f+.085f*setback);
-                }
-                // Keep the root, total height and palette. Face the existing
-                // trained mesh's short side towards the surveyed west wall.
-                // The surveyed pine beside 7761 keeps its normal pose and
-                // upper leader. Only use the stair-facing branch variant.
-                int trim=east4623&&j==14&&variety==17?8:0;
-                if(train3515){
-                    int slot=variety%6;
-                    h*=Canopy.Heights[variety]/trainedHeight[slot];
-                    variety=varieties[slot];
-                    trim=slot+1;
-                    spin=Quaternion.Euler(0,.159379128f*Mathf.Rad2Deg,0);
-                }
-                var pose=Matrix4x4.TRS(Data.World(point,-.13f),spin,new Vector3(breadth,h,breadth));
-                // Suppress only the generated plant, after its random draws.
-                // Check its offshoot separately so other roots stay put.
+                // Check the main stem and its offshoot separately. Only sample
+                // the terrain and build transforms for roots that will be added.
                 if(clear&&!Data.rural.TrackRoot(tile,point)&&!FittedLots(point)&&!InsideIsland(point)&&!NorthGround(point)&&!RiverOpening(point)){
+                    bool roadside=setback<7&&!scrub;
+                    if(roadside)variety=9+variety%6;
+                    if(woods&&measured>0){
+                        h=measured/Canopy.Heights[variety];
+                        // Keep tall, closely competing stands narrow. Tall pines
+                        // carry a smaller spread than open-grown deciduous trees.
+                        breadth=Mathf.Clamp((.29f+.047f*measured)*(.86f+.14f*breadth),.57f,1.72f);
+                    }
+                    float ground=Data.Height(point);
+                    if(roadside){
+                        float rise=Data.Height(road.point)-ground;
+                        h=Mathf.Max(h,1.32f+Mathf.Max(0,rise)*.21f);
+                        breadth=Mathf.Min(breadth,.72f+.085f*setback);
+                    }
+                    // Keep the root, total height and palette. Face the existing
+                    // trained mesh's short side towards the surveyed west wall.
+                    // The surveyed pine beside 7761 keeps its normal pose and
+                    // upper leader. Only use the stair-facing branch variant.
+                    int trim=east4623&&j==14&&variety==17?8:0;
+                    if(train3515){
+                        int slot=variety%6;
+                        h*=Canopy.Heights[variety]/trainedHeight[slot];
+                        variety=varieties[slot];
+                        trim=slot+1;
+                        angle=.159379128f*Mathf.Rad2Deg;
+                    }
+                    var spin=Quaternion.Euler(0,angle,0);
                     // SolidWorld reads these same axes. Keep short brush and trained trees unchanged.
                     if(woods&&trim==0&&h>=.5f&&meadow&&!Woods156Clearing(point)&&
                         !Rally21.Near(point,2,out _)&&!WayBlocked(tile,point,1)&&!RuralGround.IsLoose(tile,point-origin,1)){
-                        float width=breadth*Woods156Width(point.x,-point.y);
-                        float height=h*Woods156Height(point.x,-point.y);
+                        breadth*=Woods156Width(point.x,-point.y);
+                        h*=Woods156Height(point.x,-point.y);
                         // Local roll keeps the forward axis level. Limit drift at head height to 8% of the stem radius.
-                        float limit=Mathf.Min(1.7f,Canopy.Radius[variety]*width*2.29f);
+                        float limit=Mathf.Min(1.7f,Canopy.Radius[variety]*breadth*2.29f);
                         float roll=Valley.Hash01(point.x,-point.y,1563);
                         float lean=(roll<.5f?-1:1)*limit*(.15f+.85f*Mathf.Abs(2*roll-1));
-                        pose=Matrix4x4.TRS(pose.GetColumn(3),spin*Quaternion.Euler(0,0,lean),new Vector3(width,height,width));
+                        spin*=Quaternion.Euler(0,0,lean);
                     }
+                    var pose=Matrix4x4.TRS(new Vector3(point.x,ground-.13f,-point.y),spin,new Vector3(breadth,h,breadth));
                     var tree=new Tree(6+variety,pose,trim:trim);
                     // Conifers in unbuilt C-CAP evergreen stands share their
                     // distant crown's form. Never change seeds, trunk geometry,
@@ -269,11 +282,15 @@ namespace Amherst
                     if((!reservoir||Data.lakes.Distance(p)<-.72f)&&coverAtPlant.r==146 && coverAtPlant.a==c.a && WorldData.Cell(p)==cell){
                         float spread=.19f+R()*.23f;
                         int sapling=6+random.Next(4);
-                        var low=Matrix4x4.TRS(Data.World(p,-.2f),Quaternion.Euler(0,360*R(),0),
-                            new Vector3(spread,spread*(.32f+.4f*R()),spread));
+                        // Draw even when clearance rejects this offshoot.
+                        float turn=360*R();
+                        float height=spread*(.32f+.4f*R());
                         if(clear&&setback>4.2f&&!Data.rural.TrackRoot(tile,p)&&!PleasantSurvey(p)&&!FittedLots(p)&&!InsideIsland(p)&&!NorthGround(p)&&!RiverOpening(p)){
                             var local=Data.Nearest(tile,p);
-                            if(local.distance-local.width>1.6f)items.Add(new Tree(sapling,low,shrub:Plants150Brush(p)));
+                            if(local.distance-local.width>1.6f){
+                                var low=Matrix4x4.TRS(Data.World(p,-.2f),Quaternion.Euler(0,turn,0),new Vector3(spread,height,spread));
+                                items.Add(new Tree(sapling,low,shrub:Plants150Brush(p)));
+                            }
                         }
                     }
                 }
@@ -286,6 +303,7 @@ namespace Amherst
             if(i0<0||j0<0||i0+36>woodWidth||j0+36>woodHeight)return;
             var rng=new System.Random(7733+tile.cell.x*437+tile.cell.y*3989);
             float R()=>(float)rng.NextDouble();
+            bool lakeNearby=Data.lakes.Nearby(tile.cell);
             for(int j=0;j<36;j++)for(int i=0;i<36;i++){
                 int hits=lowerReturns[(j0+j)*woodWidth+i0+i];
                 if(hits<2||R()>Mathf.Min(.94f,.09f*hits))continue;
@@ -294,9 +312,10 @@ namespace Amherst
                 if(colony<.31f&&hits<9)continue;
                 int count=(colony>.56f?4:2)+(hits>9?2:0);
                 var road=Data.Nearest(tile,seed);
+                float setback=road.distance-road.width;
                 // Protect the driver, the pedestrian path, trail junctions,
                 // beach, existing bank plantings and authored signs.
-                if(road.distance-road.width<.5f||road.distance-road.width>72)continue;
+                if(setback<.5f||setback>72)continue;
                 // Share a center in pairs or threes. Check every root against the same exclusions.
                 int start=items.Count;
                 Vector2 anchor=default;
@@ -309,25 +328,27 @@ namespace Amherst
                     var p=member==0?anchor:anchor+new Vector2(Mathf.Cos(angle),Mathf.Sin(angle))*(.68f+.26f*offset.y);
                     var c=tile.At(p);
                     if(c.r!=146||c.g!=155||(c.a!=9&&c.a!=10&&c.a!=13))continue;
-                    if((Data.lakes.Nearby(tile.cell)&&Data.lakes.Distance(p)>-.65f)||RiverOpening(p)||(p.x<0&&p.y< -2736&&Data.controls.ShoreNode(3*Mathf.RoundToInt(p.x/3),3*Mathf.RoundToInt(p.y/3))> -14.2f)||
+                    if((lakeNearby&&Data.lakes.Distance(p)>-.65f)||RiverOpening(p)||(p.x<0&&p.y< -2736&&Data.controls.ShoreNode(3*Mathf.RoundToInt(p.x/3),3*Mathf.RoundToInt(p.y/3))> -14.2f)||
                        (p.x> -199&&p.x< -156&&p.y< -2841&&p.y> -2900))continue;
                     bool cane=k==0&&hits>4&&R()<.64f;
                     float scale=cane?.101f+.105f*R():.057f+.095f*R();
                     float spread=cane?scale*(1.37f+.77f*R()):scale*(1.18f+.68f*R());
-                    if(road.distance-road.width<7){
+                    if(setback<7){
                         var local=Data.Nearest(tile,p);
                         if(local.distance-local.width<.69f+spread*6)continue;
                     }
                     bool blocked=false;
                     foreach(var house in tile.houses)if(house.Contains(p,2.4f)){blocked=true;break;}
                     if(blocked)continue;
-                    var root=Data.World(p,-.065f-.39f*scale);
+                    // Track exclusions still spend the original pose draws.
                     float turn=R()*360;
-                    var rot=Quaternion.Slerp(Quaternion.Euler(0,turn,0),Data.Orientation(p,turn*Mathf.Deg2Rad),cane?.32f:.83f);
                     int variant=24+(cane?3:0)+rng.Next(3);
-                    var pose=Matrix4x4.TRS(root,rot,new Vector3(spread,scale,spread*(.68f+.42f*R())));
-                    if(!Data.rural.TrackRoot(tile,p))
-                        items.Add(new Tree(variant,pose,shrub:Plants150Brush(p)));
+                    float depth=spread*(.68f+.42f*R());
+                    if(Data.rural.TrackRoot(tile,p))continue;
+                    var root=Data.World(p,-.065f-.39f*scale);
+                    var rot=Quaternion.Slerp(Quaternion.Euler(0,turn,0),Data.Orientation(p,turn*Mathf.Deg2Rad),cane?.32f:.83f);
+                    var pose=Matrix4x4.TRS(root,rot,new Vector3(spread,scale,depth));
+                    items.Add(new Tree(variant,pose,shrub:Plants150Brush(p)));
                 }
                 // Keep occasional outliers where a path split a group.
                 if(items.Count==start+1&&Valley.Hash01(seed.x,seed.y,1475)<.68f)

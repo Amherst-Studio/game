@@ -185,7 +185,6 @@ namespace Amherst
             crash8LastDv=dv;crash8PeakDv=Mathf.Max(crash8PeakDv,dv);
             crash8Impacts++;
             crash8Hot=2.5f;
-            Crash8Watch(dv);
             Crash8Burst(point,normal,dv);
             Wreck31Impact(point,normal,dv,kind);
             Crash8Dent(point,normal,dv);

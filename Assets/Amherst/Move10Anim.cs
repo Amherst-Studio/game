@@ -106,7 +106,6 @@ namespace Amherst
                 m10Leapt=m10State==M10.Air&&m10Vy>1;
                 leap308=m10Leapt&&m10Vel.sqrMagnitude>4;
                 if(m10State is not (M10.Air or M10.Mantle or M10.Vault))anim124Floor.Clear();
-                anim124LookTime=0;
                 folk9Turning=false;folk9TurnWait=anim124TurnRate=0;
             }
             m10Posed=m10State;

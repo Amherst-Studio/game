@@ -62,25 +62,9 @@ namespace Amherst
                     .35f+.35f*Crash8Random(),.6f+.7f*Crash8Random());
             }
         }
-        // No hit-stop: holding the world for a moment read as a stutter to the owner (24 Dec).
-        // What a player can feel instead is a slow frame, so the frames after a hit are watched.
-        float crash8WatchLeft,crash8WatchWorst,crash8WatchDv,crash8FrameUsual=.0167f;
-        int crash8WatchSlow,crash8WatchGC;
-        void Crash8WatchFrames(){
-            float now=Time.unscaledDeltaTime;
-            if(crash8WatchLeft<=0){crash8FrameUsual=Mathf.Lerp(crash8FrameUsual,Mathf.Min(now,.05f),.05f);return;}
-            crash8WatchWorst=Mathf.Max(crash8WatchWorst,now);
-            if(now>crash8FrameUsual*1.6f)crash8WatchSlow++;
-            crash8WatchLeft-=now;
-            if(crash8WatchLeft<=0)UnityEngine.Debug.Log($"AMHERST crash frames: hit {crash8WatchDv:F1} m/s, usual {crash8FrameUsual*1000:F1} ms, worst {crash8WatchWorst*1000:F1} ms, slow {crash8WatchSlow}, collections {System.GC.CollectionCount(0)-crash8WatchGC}");
-        }
-        void Crash8Watch(float dv){
-            if(dv>4&&crash8WatchLeft<=0){crash8WatchLeft=.7f;crash8WatchWorst=0;crash8WatchSlow=0;crash8WatchDv=dv;crash8WatchGC=System.GC.CollectionCount(0);}
-        }
         // LateUpdate, after Update has posed the camera and submitted the town.
         internal void Crash8Frame(){
             if(!ready||!crash8Built)return;
-            Crash8WatchFrames();
 #if AMHERST_TESTS
             long began=System.Diagnostics.Stopwatch.GetTimestamp();
 #endif
