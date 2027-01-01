@@ -510,11 +510,24 @@ namespace Amherst {
                 if(paved){
                     if(conifer)continue;
                     // The gutter and the edge of a walk catch what blows across.
+                    // Probe the same spot on the walk triangles and the ground page.
+                    // At a seam prefer the resident neighbour, otherwise use the
+                    // half-metre border of the current page for this 30 cm step.
+                    bool RimPaved(Vector2 offset){
+                        var sample=p+offset;
+                        var uv=sample-origin;
+                        var owner=tile;
+                        if(uv.x<0||uv.y<0||uv.x>=WorldData.Size||uv.y>=WorldData.Size){
+                            owner=Tile(sample)??tile;
+                            uv=sample-WorldData.Origin(owner.cell);
+                        }
+                        return YardPaved(owner,sample,uv,0,road);
+                    }
                     Vector2 rim=Vector2.zero;
-                    if(!YardPaved(tile,p,local+new Vector2(.3f,0),0,road))rim.x+=1;
-                    if(!YardPaved(tile,p,local-new Vector2(.3f,0),0,road))rim.x-=1;
-                    if(!YardPaved(tile,p,local+new Vector2(0,.3f),0,road))rim.y+=1;
-                    if(!YardPaved(tile,p,local-new Vector2(0,.3f),0,road))rim.y-=1;
+                    if(!RimPaved(new Vector2(.3f,0)))rim.x+=1;
+                    if(!RimPaved(new Vector2(-.3f,0)))rim.x-=1;
+                    if(!RimPaved(new Vector2(0,.3f)))rim.y+=1;
+                    if(!RimPaved(new Vector2(0,-.3f)))rim.y-=1;
                     if(rim.sqrMagnitude>.1f){if(roll<(.06f+.7f*leaves)*(.3f+heaped))Drift(rim.normalized,.2f,.006f);}
                     else if(roll<.09f*leaves)Put(SparseId+family,even,.004f);
                     continue;
