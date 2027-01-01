@@ -493,7 +493,7 @@ namespace Amherst
             r.paid=Mathf.Max(r.paid,Full(Stage,Stars,Versus?Place:0));
             int before=g.StreetCash;g.StreetPay(Money,"rally");Banked=g.StreetCash-before;
             Award();
-            Save();
+            Save(NewBest?s:null);
             Play(chime);Say(Stars>=2?Lines.Good:Lines.Done);
             Now=State.Results;resultsAge=0;CardStamp++;
         }
@@ -721,10 +721,12 @@ namespace Amherst
             }
             return true;
         }
-        void Save(){
+        void Save(Rally21Stage improved=null){
             if(!Keeps||Rally21.Stages.Length<4)return;
             Homecoming.U4Save.Set(Rally21.SaveKey,Pack());
-            foreach(var s in Rally21.Stages)if(Ghosts[s.index].BestCount>0)Homecoming.U4Save.Set(Rally21.SaveKey+".ghost."+s.key,Ghosts[s.index].Pack());
+            // Discovery, payouts and shutdown do not change the recorded drives.
+            if(improved!=null&&Ghosts[improved.index].BestCount>0)
+                Homecoming.U4Save.Set(Rally21.SaveKey+".ghost."+improved.key,Ghosts[improved.index].Pack());
             Homecoming.U4Save.Flush();
         }
         void Load(){

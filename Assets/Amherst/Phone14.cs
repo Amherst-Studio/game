@@ -20,7 +20,7 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         public const Key PhoneKey14=Key.O;
-        enum Screen14 {Home,Contacts,Friend,Call,Where,Map,Messages,Thread,Settings,Vehicles,Market,Feed,Giver,Journal,Friends132,Talk132}
+        enum Screen14 {Home,Contacts,Friend,Call,Where,Map,Messages,Thread,Settings,Vehicles,Market,Giver,Journal,Friends132,Talk132}
         bool live14,up14;
         float lift14;                       // 0 in the pocket, 1 up
         readonly Screen14[] stack14=new Screen14[8];int depth14;
@@ -36,31 +36,23 @@ namespace Amherst
         sealed class Message14 {public int friend;public string text,when;public bool mine,read;public float made;}
         readonly List<Message14> messages14=new List<Message14>(64);
         Message14 banner14;float bannerTime14=99;
-        // The three phone apps share one corner. Drain it in arrival order after the fade.
-        readonly Queue<(Message14 text,string body,string heading,int author)> banners36=
-            new Queue<(Message14,string,string,int)>(16);
+        // Message and market notices share one corner. Drain them in arrival order after the fade.
+        readonly Queue<(Message14 text,string body)> banners36=new Queue<(Message14,string)>(16);
         bool replayBanner36;
         bool QueueBanners36=>QuestOn84||HoldNotices36||replayBanner36||banners36.Count>0;
         void NextBanner36(){
-            if(up14||lift14>0||page!=0||Talk16BannerUp||market15BannerLeft<=6.2f||feedBannerLeft21<=6.2f)return;
+            if(up14||lift14>0||page!=0||Talk16BannerUp||market15BannerLeft<=6.2f)return;
             replayBanner36=banners36.Count>0;
             if(!replayBanner36)return;
             var item=banners36.Dequeue();
             if(item.text!=null){
                 banner14=item.text;
                 bannerTime14=0;
-                if(!silent14)voice14?.Chime();
-            }else if(item.heading!=null){
-                feedBannerHead21=item.heading;
-                feedBannerAuthor21=item.author;
-                feedBannerBody21=item.body;
-                feedBannerLeft21=0;
-                if(!silent14)voice14?.Chime();
             }else{
                 market15BannerShown=item.body;
                 market15BannerLeft=0;
-                if(!silent14)voice14?.Chime();
             }
+            if(!silent14)voice14?.Chime();
         }
         string say14="",sayWho14="";float sayTime14=99,sayLong14;
         int sayDraw14;
@@ -99,17 +91,16 @@ namespace Amherst
             if(GetComponent<AudioSource>()!=null)voice14=gameObject.AddComponent<Phone14Sound>();
             HandStart14();
             gameObject.AddComponent<Phone14View>().game=this;
-            FeedStart21();
         }
-        partial void ErrandsDispose(){Summon124Dispose();if(voice14!=null)Destroy(voice14);CabinDispose14();I5bDispose();HandDispose14();ModelDispose14();Market15DropArt();FeedDispose21();}
+        partial void ErrandsDispose(){Summon124Dispose();if(voice14!=null)Destroy(voice14);CabinDispose14();I5bDispose();HandDispose14();ModelDispose14();Market15DropArt();}
         partial void ErrandsSave(Valley.Store store){
             if(!live14)return;
             store.SetInt("errands.ring14",ring14Kind);store.SetInt("errands.paper14",paper14);store.SetBool("errands.silent14",silent14);
-            SaveQuest74(store);FeedSave21(store);
+            SaveQuest74(store);
         }
         partial void ErrandsLoad(Valley.Store store){
             ring14Kind=Mathf.Clamp(store.GetInt("errands.ring14"),0,2);paper14=Mathf.Clamp(store.GetInt("errands.paper14",1),0,2);silent14=store.GetBool("errands.silent14");
-            LoadQuest74(store);FeedLoad21(store);
+            LoadQuest74(store);
         }
         partial void ErrandsReset(){
             if(!live14)return;
@@ -139,7 +130,7 @@ namespace Amherst
         }
         void Lower14(bool sound76=true){if(!up14)return;up14=false;if(sound76)PhoneCue76("close");}
         void Go14(Screen14 to,bool fresh=false){
-            if(fresh){depth14=0;focus14[0]=HasQuest74?9:0;}
+            if(fresh){depth14=0;focus14[0]=HasQuest74?QuestApp14:0;}
             if(to==Screen14.Home){depth14=0;stack14[0]=to;return;}
             if(fresh){stack14[0]=Screen14.Home;}
             if(stack14[depth14]!=to){if(depth14<stack14.Length-1)depth14++;stack14[depth14]=to;}
@@ -148,14 +139,12 @@ namespace Amherst
                 focus14[(int)to]=0;scroll14[(int)to]=0;
             }
             if(to==Screen14.Thread)foreach(var m in messages14)if(m.friend==chosen14)m.read=true;
-            if(to==Screen14.Feed)FeedOpened21();
         }
         void Back14(){
             if(depth14>0)PhoneCue76("back");
             if(Showing14==Screen14.Talk132){Lower14();return;}
             if(Showing14==Screen14.Call&&ride14.OnCall){HangUp14();return;}
             if(Showing14==Screen14.Market&&Market15Back())return;
-            if(Showing14==Screen14.Feed&&FeedBack21())return;
             if(fromPause74&&Showing14==Screen14.Journal){Lower14();page=3;}
             else if(depth14>0)depth14--;else Lower14();
         }
@@ -178,12 +167,10 @@ namespace Amherst
             if(I1Phone(Cmd.Up))f-=home?4:1;
             if(home&&I1Phone(Cmd.Next))f++;
             if(home&&I1Phone(Cmd.Previous))f=f==0?n-1:f-1;
-            bool market=Showing14==Screen14.Market&&market15Page==0;
-            bool feed=Showing14==Screen14.Feed&&feedPage21==0;
-            if(market||feed){
+            if(Showing14==Screen14.Market&&market15Page==0){
                 int step=I1Phone(Cmd.Next)?1:I1Phone(Cmd.Previous)?-1:0;
                 if(step!=0){
-                    f=market?(market15Tab+3+step)%3:(feedTab21+1)%2;
+                    f=(market15Tab+3+step)%3;
                     Press14(f);PhoneCue76("move");return;
                 }
             }
@@ -196,7 +183,7 @@ namespace Amherst
             if(!home&&I1Phone(Cmd.Previous)){Back14();return;}
             f=n==0?0:home?f<0||f>=n?was:f:Mathf.Clamp(f,0,n-1);
             if(f!=was)PhoneCue76("move");
-            if(I1Phone(Cmd.Select)||!home&&I1Phone(Cmd.Next)&&Showing14!=Screen14.Settings&&Showing14!=Screen14.Market&&Showing14!=Screen14.Feed){ChoosePhone76(f);return;}
+            if(I1Phone(Cmd.Select)||!home&&I1Phone(Cmd.Next)&&Showing14!=Screen14.Settings&&Showing14!=Screen14.Market){ChoosePhone76(f);return;}
             if(!testing)Point14();
         }
         // Where the pointer is on the glass. The overlay and the model share one panel.
@@ -219,12 +206,12 @@ namespace Amherst
         }
 
         // ------------------------------------------------------------ what the rows of a screen do
-        const int Apps14=10;
+        const int QuestApp14=8,FriendsApp14=QuestApp14+1;
         bool Mine14=>friend14!=null&&Friends14.All.IndexOf(friend14)==chosen14;
         bool Riding14=>ride14.state==Ride14.Riding||ride14.state==Ride14.Arriving;
         int Rows14(){
             switch(Showing14){
-                case Screen14.Home:return Apps14+(coop16On?1:0);
+                case Screen14.Home:return FriendsApp14+(coop16On?1:0);
                 case Screen14.Contacts:return Friends14.All.Count+(coop16On?1:0);
                 case Screen14.Friends132:return Talk132Friends()*2;
                 case Screen14.Talk132:return talk132Call!=0?6:1;
@@ -238,7 +225,6 @@ namespace Amherst
                 case Screen14.Journal:return JournalCount31();
                 case Screen14.Vehicles:return OwnCount78+1;
                 case Screen14.Market:return Market15Rows();
-                case Screen14.Feed:return FeedRows21();
                 default:return 0;
             }
         }
@@ -262,9 +248,8 @@ namespace Amherst
                         case 5:Go14(Screen14.Settings);break;
                         case 6:Go14(Screen14.Market);break;
                         case 7:Lower14();Switch30Show(true);break;
-                        case 8:Go14(Screen14.Feed);break;
-                        case 9:Go14(Screen14.Journal);break;
-                        case 10:Go14(Screen14.Friends132);break;
+                        case QuestApp14:Go14(Screen14.Journal);break;
+                        case FriendsApp14:Go14(Screen14.Friends132);break;
                     }
                     break;
                 case Screen14.Friends132:Talk132Dial(row);break;
@@ -305,7 +290,6 @@ namespace Amherst
                     else{mode31=(mode31+1)%3;U4Save.Set(Mode31,mode31.ToString());U4Save.Flush();}
                     break;
                 case Screen14.Market:Market15Press(row);break;
-                case Screen14.Feed:FeedPress21(row);break;
             }
         }
         void Where14(int row){
@@ -410,7 +394,7 @@ namespace Amherst
             messages14.Add(m);
             // Save the thread immediately. Only the banner and its chime wait.
             if(!open&&QueueBanners36){
-                banners36.Enqueue((m,null,null,0));
+                banners36.Enqueue((m,null));
                 return;
             }
             if(!open){banner14=m;bannerTime14=0;}
@@ -453,7 +437,6 @@ namespace Amherst
             // A heist he stays out of: a car on the way is called off, and whoever sits in it is let out.
             if(Heist29NoRide!=null){if(ride14.state==Ride14.OnTheWay||ride14.state==Ride14.Waiting)CallOff14();else if(Riding14)LetOut14();}
             if(summon124Active)Summon124Tick(dt);else CarTick14(dt);
-            FeedTick21(dt);
             var facts=new Ride14Machine.Facts{standing=stand14&&!pending14&&!roam14&&rideCar14!=null&&rideCar14.crash8==0,
                 gone=rideCar14==null,broken=rideCar14!=null&&rideCar14.crash8!=0&&crash8Cars[rideCar14.crash8-1].wreck};
             ride14.Tick(dt,in facts);

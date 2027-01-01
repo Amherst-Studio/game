@@ -71,9 +71,29 @@ namespace Amherst
                     (Array.IndexOf(args,"-coop16Host")>=0||Array.IndexOf(args,"-coop16Join")>=0),
                     "-coop28All/-coop28Extra require -coop16Probe with -coop16Host or -coop16Join");
             }
+            if(Application.isBatchMode&&!Valley.Headless&&Valley.Has("-offscreenTour"))
+                StartCoroutine(OffscreenFrames347());
+        }
+        // Batch players have no automatic camera loop. During long loads and simulation
+        // waits, URP loses its renderer change history after 64 frames without a draw.
+        // Leave the probe's own draws alone whenever they keep the camera current.
+        int lastDraw347;
+        void Drawn347(UnityEngine.Rendering.ScriptableRenderContext context,Camera camera){
+            if(camera==lens)lastDraw347=Time.frameCount;
+        }
+        IEnumerator OffscreenFrames347(){
+            lastDraw347=Time.frameCount;
+            UnityEngine.Rendering.RenderPipelineManager.endCameraRendering+=Drawn347;
+            while(true){
+                yield return null;
+                if(lens&&lens.targetTexture&&Time.frameCount-lastDraw347>=32)lens.Render();
+            }
         }
         partial void PlayTests(bool lightCheck)=>StartCoroutine(lightCheck?CheckLight():P1DriveTests());
-        partial void EndTests()=>crash8Scripted=false;
+        partial void EndTests(){
+            UnityEngine.Rendering.RenderPipelineManager.endCameraRendering-=Drawn347;
+            crash8Scripted=false;
+        }
         IEnumerator P1DriveTests(){
             try{yield return DriveTest();}
             finally{crash8Scripted=false;}

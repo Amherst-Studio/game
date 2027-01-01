@@ -4,10 +4,7 @@ using UnityEngine;
 
 namespace Amherst
 {
-    // Procedural street furniture. Every mesh stands on y=0, its front faces local +Z
-    // and its long side runs along X. All of them share one generated atlas: a grid of
-    // paint swatches with grain and a darkening toward the ground, so faces do not
-    // read flat. The far level of detail has fewer sides and no trim.
+    // Imported street furniture, plus the shared paint atlas and pumpkin builder.
     internal static class KerbsideKit
     {
         public enum Kind{
@@ -193,234 +190,53 @@ namespace Amherst
             }
         }
 
-        public static Mesh Build(Kind kind,bool far){
-            var b=new Builder{far=far};
-            switch(kind){
-                case Kind.Hydrant:Hydrant(b);break;
-                case Kind.Mailbox:Mailbox(b);break;
-                case Kind.CollectionBox:Collection(b);break;
-                case Kind.BinGrey:Wheelie(b,Paint.BinGreen,Paint.BinLid);break;
-                case Kind.BinBlue:Wheelie(b,Paint.BinBlue,Paint.BinBlue);break;
-                case Kind.Crate:Crate(b);break;
-                case Kind.Meter:Meter(b);break;
-                case Kind.BikeRack:Rack(b);break;
-                case Kind.Bollard:Bollard(b);break;
-                case Kind.Planter:Planter(b);break;
-                case Kind.NewsRed:News(b,Paint.NewsRed);break;
-                case Kind.NewsYellow:News(b,Paint.NewsYellow);break;
-                case Kind.Cabinet:Utility(b);break;
-                case Kind.CafeSet:Cafe(b);break;
-                case Kind.AFrame:Sandwich(b);break;
-                case Kind.Pumpkins:Pumpkins(b);break;
-                case Kind.LawnChair:Chair(b);break;
+        internal static Material Import(Kind kind,out Mesh near,out Mesh far){
+            string path="Props29/"+kind+"/"+kind;
+            var model=Resources.Load<GameObject>(path);
+            near=far=null;
+            if(model)foreach(var part in model.GetComponentsInChildren<MeshFilter>(true)){
+                if(part.name.EndsWith("_LOD0"))near=part.sharedMesh;
+                else if(part.name.EndsWith("_LOD1"))far=part.sharedMesh;
             }
-            return b.Make("Kerbside "+Info[(int)kind].name+(far?" far":""));
+            var material=Resources.Load<Material>(path);
+            if(!near||!far||!material)throw new InvalidOperationException("Incomplete town prop "+path);
+            return material;
+        }
+
+        // The dedicated server uses only collision and placement. Preserve the original
+        // simulated footprints without constructing the old geometry or loading FBXs.
+        internal static Bounds HostBounds(Kind kind){
+            if(Props32Town.Furniture(kind,out var box))return box;
+            return kind switch{
+                Kind.Hydrant=>new Bounds{center=V(0f,0.375f,0.0375f),extents=V(0.22f,0.375f,0.207500011f)},
+                Kind.Mailbox=>new Bounds{center=V(0.00450000167f,0.5825f,0.06125f),extents=V(0.1105f,0.5825f,0.25125f)},
+                Kind.CollectionBox=>new Bounds{center=V(0f,0.62f,0.025000006f),extents=V(0.29f,0.62f,0.275f)},
+                Kind.BinGrey=>new Bounds{center=V(0f,0.5526919f,-0.0160000026f),extents=V(0.34f,0.547308147f,0.406f)},
+                Kind.BinBlue=>new Bounds{center=V(0f,0.5526919f,-0.0160000026f),extents=V(0.34f,0.547308147f,0.406f)},
+                Kind.Crate=>new Bounds{center=V(0f,0.22f,0f),extents=V(0.276f,0.210000008f,0.19600001f)},
+                Kind.Meter=>new Bounds{center=V(0f,0.6895f,0.00299999863f),extents=V(0.099f,0.6895f,0.073f)},
+                Kind.BikeRack=>new Bounds{center=V(-0.0150000155f,0.5066574f,0f),extents=V(0.8864484f,0.5066574f,0.45f)},
+                Kind.Bollard=>new Bounds{center=V(-3.7252903E-09f,0.4675f,0f),extents=V(0.10461621f,0.4675f,0.11f)},
+                Kind.Planter=>new Bounds{center=V(0f,0.360829234f,0f),extents=V(0.59f,0.360829234f,0.27f)},
+                Kind.NewsRed=>new Bounds{center=V(0f,0.542499959f,0.00500000268f),extents=V(0.24f,0.542499959f,0.225f)},
+                Kind.NewsYellow=>new Bounds{center=V(0f,0.542499959f,0.00500000268f),extents=V(0.24f,0.542499959f,0.225f)},
+                Kind.Cabinet=>new Bounds{center=V(0f,0.616250038f,0f),extents=V(0.58f,0.616250038f,0.28f)},
+                Kind.CafeSet=>new Bounds{center=V(0f,0.4498732f,0f),extents=V(0.7302167f,0.4502113f,0.33f)},
+                Kind.AFrame=>new Bounds{center=V(0f,0.45f,0f),extents=V(0.29f,0.44794935f,0.257579744f)},
+                Kind.LawnChair=>new Bounds{center=V(0f,0.486913979f,-0.12728925f),extents=V(0.385f,0.486913979f,0.427289248f)},
+                _=>throw new ArgumentOutOfRangeException(nameof(kind))
+            };
+        }
+
+        internal static Mesh Pumpkins(bool far){
+            var b=new Builder{far=far};
+            Pumpkin(b,-.08f,0,.2f);Pumpkin(b,.2f,.09f,.135f);Pumpkin(b,.12f,-.16f,.1f);
+            return b.Make("Kerbside "+Info[(int)Kind.Pumpkins].name+(far?" far":""));
         }
         static Vector3 V(float x,float y,float z)=>new Vector3(x,y,z);
-        static void Hydrant(Builder b){
-            b.Cyl(0,0,0,.06f,.17f,Paint.Red,12);
-            b.Cyl(0,0,.06f,.52f,.115f,Paint.Red,12);
-            b.Cyl(0,0,.5f,.56f,.15f,Paint.Red,12);
-            b.Ball(V(0,.56f,0),.128f,.13f,Paint.Silver,12,3,true);
-            b.Cyl(0,0,.66f,.75f,.033f,Paint.Silver,6);
-            foreach(int s in new[]{-1,1}){
-                b.Tube(V(s*.09f,.4f,0),V(s*.19f,.4f,0),.062f,.062f,Paint.Red,b.Sides(8));
-                b.Tube(V(s*.18f,.4f,0),V(s*.22f,.4f,0),.072f,.072f,Paint.Silver,b.Sides(8));
-            }
-            b.Tube(V(0,.36f,.09f),V(0,.36f,.19f),.085f,.085f,Paint.Red,b.Sides(10));
-            b.Tube(V(0,.36f,.185f),V(0,.36f,.225f),.096f,.096f,Paint.Silver,b.Sides(10));
-            if(b.far)return;
-            b.Tube(V(0,.36f,.22f),V(0,.36f,.245f),.028f,.028f,Paint.Silver,6);
-            for(int i=0;i<6;i++){
-                float a=i*Mathf.PI/3;
-                b.Box(V(Mathf.Cos(a)*.145f,.07f,Mathf.Sin(a)*.145f),V(.028f,.025f,.028f),Paint.Silver);
-            }
-        }
-        static void Mailbox(Builder b){
-            b.Box(V(0,.45f,-.02f),V(.095f,.9f,.095f),Paint.OldWood);
-            b.Box(V(0,.89f,.04f),V(.11f,.05f,.4f),Paint.OldWood);
-            b.Box(V(0,.975f,.05f),V(.2f,.12f,.48f),Paint.MailDark);
-            // Rounded lid along the box.
-            b.Tube(V(0,1.035f,-.19f),V(0,1.035f,.29f),.1f,.1f,Paint.MailDark,b.Sides(12),true,true);
-            b.Box(V(.108f,1.05f,-.05f),V(.014f,.2f,.025f),Paint.FlagRed);
-            b.Box(V(.108f,1.13f,.01f),V(.014f,.07f,.11f),Paint.FlagRed);
-            if(b.far)return;
-            b.Box(V(0,1.075f,.3f),V(.05f,.025f,.025f),Paint.Silver);
-            b.Box(V(.102f,.98f,.06f),V(.008f,.05f,.2f),Paint.White);
-            b.Box(V(-.102f,.98f,.06f),V(.008f,.05f,.2f),Paint.White);
-            b.Tube(V(0,.62f,-.02f),V(0,.87f,.18f),.025f,.025f,Paint.OldWood,4);
-        }
-        static void Collection(Builder b){
-            foreach(int x in new[]{-1,1})foreach(int z in new[]{-1,1})
-                b.Box(V(x*.24f,.11f,z*.2f),V(.06f,.22f,.06f),Paint.MailBlue);
-            b.Box(V(0,.6f,0),V(.58f,.78f,.5f),Paint.MailBlue);
-            b.Tube(V(-.29f,.99f,0),V(.29f,.99f,0),.25f,.25f,Paint.MailBlue,b.Sides(16),true,true);
-            b.Box(V(0,1.11f,.235f),V(.4f,.11f,.05f),Paint.Black);
-            b.Box(V(0,1.175f,.255f),V(.44f,.03f,.09f),Paint.MailBlue);
-            if(b.far)return;
-            b.Box(V(0,.78f,.253f),V(.34f,.17f,.008f),Paint.White);
-            b.Box(V(0,.73f,.258f),V(.26f,.018f,.006f),Paint.MailBlue);
-            b.Box(V(0,.79f,.258f),V(.26f,.035f,.006f),Paint.MailBlue);
-            b.Box(V(0,.45f,.252f),V(.46f,.012f,.006f),Paint.Black);
-            b.Box(V(.17f,.4f,.26f),V(.06f,.03f,.03f),Paint.Silver);
-        }
-        static void Wheelie(Builder b,Paint body,Paint lid){
-            b.Box(V(0,.53f,0),V(.6f,.92f,.68f),body,null,1,1);
-            b.Box(V(0,.09f,.04f),V(.5f,.1f,.52f),body,null,1.15f,1.15f);
-            b.Box(V(0,1.02f,.015f),V(.66f,.07f,.75f),lid);
-            b.Box(V(0,1.075f,.03f),V(.54f,.05f,.58f),lid,null,.85f,.85f);
-            foreach(int s in new[]{-1,1})b.Tube(V(s*.25f,.11f,-.3f),V(s*.34f,.11f,-.3f),.11f,.11f,Paint.Rubber,b.Sides(10),true,true);
-            b.Tube(V(-.27f,1.05f,-.4f),V(.27f,1.05f,-.4f),.022f,.022f,Paint.Black,b.Sides(6),true,true);
-            if(b.far)return;
-            foreach(int s in new[]{-1,1}){
-                b.Box(V(s*.24f,1.02f,-.38f),V(.05f,.05f,.07f),Paint.Black);
-                b.Box(V(s*.22f,.55f,.345f),V(.04f,.7f,.014f),body);
-            }
-            b.Box(V(0,.93f,.35f),V(.56f,.06f,.03f),body);
-            b.Box(V(0,.67f,.344f),V(.24f,.2f,.008f),Paint.White);
-        }
-        static void Crate(Builder b){
-            b.Box(V(0,.03f,0),V(.52f,.04f,.36f),Paint.BinBlue);
-            foreach(int s in new[]{-1,1}){
-                b.Box(V(0,.18f,s*.185f),V(.55f,.3f,.022f),Paint.BinBlue);
-                b.Box(V(s*.265f,.18f,0),V(.022f,.3f,.37f),Paint.BinBlue);
-            }
-            b.Box(V(-.08f,.26f,.02f),V(.24f,.12f,.26f),Paint.Newsprint,Quaternion.Euler(8,20,6));
-            b.Cyl(.13f,-.06f,.05f,.37f,.042f,Paint.Leaf,8);
-            b.Cyl(.15f,.07f,.05f,.33f,.048f,Paint.Silver,8);
-            if(b.far)return;
-            b.Cyl(.13f,-.06f,.37f,.43f,.015f,Paint.Leaf,6);
-        }
-        static void Meter(Builder b){
-            b.Cyl(0,0,0,1.02f,.033f,Paint.Silver,8);
-            b.Cyl(0,0,0,.05f,.07f,Paint.Iron,8);
-            b.Box(V(0,1.15f,0),V(.19f,.27f,.13f),Paint.Iron,null,1.04f,1);
-            b.Tube(V(0,1.28f,-.065f),V(0,1.28f,.065f),.099f,.099f,Paint.Iron,b.Sides(12),true,true);
-            b.Panel(V(-.065f,1.17f,.068f),V(.065f,1.17f,.068f),V(.065f,1.34f,.068f),V(-.065f,1.34f,.068f),Vector3.forward,Paint.MeterFace);
-            b.Panel(V(.065f,1.17f,-.068f),V(-.065f,1.17f,-.068f),V(-.065f,1.34f,-.068f),V(.065f,1.34f,-.068f),Vector3.back,Paint.MeterFace);
-            if(b.far)return;
-            b.Box(V(0,1.075f,.07f),V(.07f,.012f,.012f),Paint.Silver);
-        }
-        static void Bike(Builder b,float z,Paint paint,float shift){
-            Vector3 rear=V(shift-.52f,.33f,z),front=V(shift+.52f,.33f,z),crank=V(shift-.08f,.3f,z),
-                seat=V(shift-.2f,.82f,z),head=V(shift+.34f,.8f,z);
-            foreach(var hub in new[]{rear,front}){
-                b.Ring(hub,Vector3.right,Vector3.up,.31f,.022f,Paint.Rubber,14);
-                if(b.far)continue;
-                for(int i=0;i<4;i++){
-                    float a=i*Mathf.PI/4;
-                    var d=V(Mathf.Cos(a),Mathf.Sin(a),0)*.3f;
-                    b.Tube(hub-d,hub+d,.005f,.005f,Paint.Silver,3);
-                }
-            }
-            void T(Vector3 p,Vector3 q,float r,Paint c)=>b.Tube(p,q,r,r,c,b.far?3:5);
-            T(rear,crank,.015f,paint);T(crank,seat,.019f,paint);T(rear,seat,.013f,paint);
-            T(seat+V(0,-.07f,0),head,.019f,paint);T(crank,head+V(.02f,-.09f,0),.022f,paint);
-            T(head+V(-.02f,.08f,0),head+V(.04f,-.14f,0),.022f,paint);T(head+V(.04f,-.12f,0),front,.015f,paint);
-            T(seat,seat+V(-.03f,.11f,0),.012f,Paint.Silver);
-            b.Box(seat+V(-.04f,.13f,0),V(.24f,.04f,.11f),Paint.Black,null,.8f,.7f);
-            T(head+V(-.02f,.08f,0),head+V(.0f,.2f,0),.012f,Paint.Silver);
-            T(head+V(0,.2f,-.24f),head+V(0,.2f,.24f),.014f,Paint.Black);
-        }
-        static void Rack(Builder b){
-            foreach(int s in new[]{-1,1}){
-                float x=s*.42f;
-                b.Tube(V(x,0,-.34f),V(x,.82f,-.34f),.03f,.03f,Paint.Silver,b.Sides(8));
-                b.Tube(V(x,0,.34f),V(x,.82f,.34f),.03f,.03f,Paint.Silver,b.Sides(8));
-                b.Tube(V(x,.81f,-.35f),V(x,.81f,.35f),.03f,.03f,Paint.Silver,b.Sides(8),true,true);
-            }
-            Bike(b,-.21f,Paint.BikeRed,.02f);
-            Bike(b,.21f,Paint.BinBlue,-.05f);
-        }
-        static void Bollard(Builder b){
-            b.Cyl(0,0,0,.05f,.11f,Paint.Iron,10);
-            b.Cyl(0,0,.05f,.86f,.072f,Paint.Iron,10,.065f);
-            b.Ball(V(0,.86f,0),.082f,.075f,Paint.Iron,10,3,true);
-            b.Cyl(0,0,.7f,.77f,.076f,Paint.White,10);
-        }
-        static void Planter(Builder b){
-            b.Box(V(0,.21f,0),V(1.08f,.42f,.46f),Paint.Concrete,null,1.05f,1.08f);
-            b.Box(V(0,.445f,0),V(1.18f,.05f,.54f),Paint.Concrete);
-            b.Box(V(0,.48f,0),V(1.04f,.03f,.4f),Paint.Soil);
-            int blooms=b.far?7:26;
-            for(int i=0;i<blooms;i++){
-                float x=(Valley.Hash01(i,11)-.5f)*.94f,z=(Valley.Hash01(i,12)-.5f)*.34f,h=.54f+Valley.Hash01(i,13)*.13f;
-                float r=(b.far?.13f:.075f)*(.8f+Valley.Hash01(i,14)*.5f);
-                var paint=i%5==0?Paint.Leaf:x<-.12f?Paint.Orange:x>.22f?Paint.Orange:Paint.Purple;
-                b.Ball(V(x,h,z),r,r*.7f,paint,7,3);
-                if(!b.far&&i%2==0)b.Ball(V(x*1.06f,h-.07f,z*1.1f),.09f,.05f,Paint.Leaf,6,2);
-            }
-        }
-        static void News(Builder b,Paint body){
-            b.Box(V(0,.16f,0),V(.12f,.32f,.12f),Paint.Iron);
-            b.Box(V(0,.025f,0),V(.34f,.05f,.3f),Paint.Iron);
-            b.Box(V(0,.66f,0),V(.46f,.7f,.4f),body);
-            b.Box(V(0,1.045f,-.01f),V(.48f,.08f,.42f),body,null,.9f,.75f);
-            b.Box(V(0,.79f,.204f),V(.39f,.34f,.012f),Paint.Black);
-            b.Panel(V(-.17f,.64f,.213f),V(.17f,.64f,.213f),V(.17f,.94f,.213f),V(-.17f,.94f,.213f),Vector3.forward,Paint.Newsprint);
-            if(b.far)return;
-            b.Box(V(0,.55f,.215f),V(.2f,.03f,.03f),Paint.Silver);
-            b.Box(V(.14f,.45f,.207f),V(.08f,.1f,.016f),Paint.Silver);
-        }
-        static void Utility(Builder b){
-            b.Box(V(0,.04f,0),V(1.16f,.08f,.56f),Paint.Concrete);
-            b.Box(V(0,.63f,0),V(1.0f,1.1f,.42f),Paint.Cabinet);
-            b.Box(V(0,1.205f,0),V(1.07f,.055f,.49f),Paint.Cabinet);
-            if(b.far)return;
-            b.Box(V(0,.63f,.213f),V(.014f,1.02f,.008f),Paint.Black);
-            foreach(int s in new[]{-1,1})b.Box(V(s*.06f,.68f,.225f),V(.025f,.13f,.025f),Paint.Silver);
-            b.Box(V(.3f,.94f,.213f),V(.16f,.11f,.006f),Paint.White);
-        }
-        static void CafeChair(Builder b,float x,float turn){
-            var q=Quaternion.Euler(0,turn,0);
-            Vector3 P(float a,float y,float c)=>V(x,0,0)+q*V(a,y,c);
-            b.Box(P(0,.455f,0),V(.4f,.035f,.4f),Paint.Iron,q);
-            b.Box(P(0,.82f,-.215f),V(.4f,.14f,.028f),Paint.Iron,q);
-            foreach(int s in new[]{-1,1}){
-                b.Tube(P(s*.17f,0,.18f),P(s*.17f,.45f,.17f),.016f,.016f,Paint.Iron,b.far?3:5);
-                b.Tube(P(s*.17f,0,-.21f),P(s*.17f,.9f,-.215f),.016f,.016f,Paint.Iron,b.far?3:5);
-            }
-            if(!b.far)b.Box(P(0,.65f,-.213f),V(.06f,.28f,.012f),Paint.Iron,q);
-        }
-        static void Cafe(Builder b){
-            b.Cyl(0,0,.715f,.745f,.33f,Paint.Silver,14);
-            b.Cyl(0,0,0,.72f,.025f,Paint.Iron,8);
-            b.Cyl(0,0,0,.035f,.22f,Paint.Iron,10);
-            CafeChair(b,-.5f,90);CafeChair(b,.5f,-90);
-            if(b.far)return;
-            b.Cyl(.08f,.06f,.745f,.85f,.035f,Paint.White,8);
-        }
-        static void Sandwich(Builder b){
-            foreach(int s in new[]{-1,1}){
-                var q=Quaternion.Euler(-s*15,0,0);
-                var c=V(0,.45f,s*.125f);
-                b.Box(c,V(.58f,.92f,.028f),Paint.Wood,q);
-                Vector3 P(float x,float y)=>c+q*V(x,y,s*.018f);
-                b.Panel(P(-.24f*s,-.3f),P(.24f*s,-.3f),P(.24f*s,.38f),P(-.24f*s,.38f),q*V(0,0,s),Paint.Chalk);
-            }
-        }
         static void Pumpkin(Builder b,float x,float z,float r){
             b.Ball(V(x,r*.74f,z),r,r*.76f,Paint.Pumpkin,12,6);
             b.Tube(V(x,r*1.45f,z),V(x+r*.15f,r*1.78f,z),r*.11f,r*.07f,Paint.Leaf,b.Sides(6));
-        }
-        static void Pumpkins(Builder b){
-            Pumpkin(b,-.08f,0,.2f);Pumpkin(b,.2f,.09f,.135f);Pumpkin(b,.12f,-.16f,.1f);
-        }
-        static void Chair(Builder b){
-            var seat=Quaternion.Euler(-12,0,0);
-            foreach(int s in new[]{-1,1}){
-                b.Box(V(s*.3f,.26f,.24f),V(.05f,.52f,.09f),Paint.ChairTeal);
-                b.Box(V(s*.27f,.22f,-.1f),V(.035f,.1f,.82f),Paint.ChairTeal,Quaternion.Euler(-22,0,0));
-                b.Box(V(s*.32f,.535f,-.02f),V(.13f,.028f,.64f),Paint.ChairTeal);
-                b.Box(V(s*.3f,.4f,-.31f),V(.05f,.26f,.06f),Paint.ChairTeal);
-            }
-            int boards=b.far?2:5;
-            for(int i=0;i<boards;i++)b.Box(V(0,.31f-i*(.1f/boards),.24f-i*(.45f/boards)),V(.54f,.022f,b.far?.2f:.075f),Paint.ChairTeal,seat);
-            int back=b.far?1:5;
-            for(int i=0;i<back;i++){
-                float x=b.far?0:(i-2)*.105f,tall=b.far?.74f:.82f-Mathf.Abs(i-2)*.06f;
-                b.Box(V(x,.22f+tall*.45f,-.25f-tall*.17f),V(b.far?.5f:.09f,tall,.025f),Paint.ChairTeal,Quaternion.Euler(-22,0,0));
-            }
         }
     }
 }

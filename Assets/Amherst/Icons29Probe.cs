@@ -109,8 +109,6 @@ namespace Amherst
             yield return Icons29Screen("phone-home",d=>new string[0]);
             Go14(Screen14.Journal,true);
             yield return Icons29Screen("journal",d=>JournalCount31()>0?new[]{d==0?"{Select}":"{Accept}"}:new string[0]);
-            Go14(Screen14.Feed,true);
-            yield return Icons29Screen("quad",d=>new string[0]);
             Go14(Screen14.Vehicles,true);
             yield return Icons29Screen("vehicles",d=>new[]{d==0?"{SwapCar} swaps":"{Wheel}: Swap car"});
             Lower14();yield return Icons29Wait(1);

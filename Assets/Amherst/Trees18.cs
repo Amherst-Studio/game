@@ -23,7 +23,7 @@ namespace Amherst
 
             // Trees18Import puts every renderer directly under the LODGroup.
             // Read the variant's current shared slots into one reusable list.
-            internal void Restore(GameObject go,List<Material> slots){
+            internal LODGroup Restore(GameObject go,List<Material> slots){
                 go.layer=prefab.layer;
                 var t=go.transform;
                 foreach(var source in parts){
@@ -50,7 +50,8 @@ namespace Amherst
                 var lod=go.GetComponent<LODGroup>();
                 lod.localReferencePoint=group.localReferencePoint;lod.size=size;
                 lod.fadeMode=group.fadeMode;lod.animateCrossFading=group.animateCrossFading;
-                lod.ForceLOD(-1);lod.enabled=group.enabled;
+                lod.enabled=group.enabled;
+                return lod;
             }
         }
         struct Stand18{public GameObject go;public Kind18 kind;public float keep,since;}
@@ -72,12 +73,14 @@ namespace Amherst
                 go=kind.pool.Get();
             }while(reuse&&!Poolable18(go));
             if(go.activeSelf)go.SetActive(false);
-            if(reuse)kind.Restore(go,slots18);
+            LODGroup lod=null;
+            if(reuse)lod=kind.Restore(go,slots18);
             else go.transform.SetParent(root18,false);
             go.transform.SetPositionAndRotation(pose.GetColumn(3),pose.rotation);
             go.transform.localScale=pose.lossyScale;
             stand18.Add(at,new Stand18{go=go,kind=kind,keep=keep,since=Time.time});
             go.SetActive(true);
+            if(lod&&lod.enabled&&go.activeInHierarchy)lod.ForceLOD(-1);
 #if AMHERST_TESTS
             if(reuse)stats18.reused++;else stats18.created++;
 #endif
