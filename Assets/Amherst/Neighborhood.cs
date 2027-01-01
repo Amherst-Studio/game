@@ -739,6 +739,7 @@ namespace Amherst
             // Lit samples its normal through the base map transform. Scroll even in dry weather. Water18.cs moves by itself.
             float time=Time.time;
             if(!Water18Frame(wet))lake.SetTextureOffset("_BaseMap",new Vector2(.009f,.027f)*time);
+            if(conteWood!=null&&Mathf.Abs(conteSky-(1-Valley.Night))>.015f)ConteDaylight();
             MoveCascade(time);
             if(wet==damp)return;
             lake.SetFloat("_BumpScale",Mathf.Lerp(.15f,.38f,wet));

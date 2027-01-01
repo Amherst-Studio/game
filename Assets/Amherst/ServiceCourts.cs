@@ -157,6 +157,7 @@ namespace Amherst {
                 }
             }
             internal void ServiceMarks(Vector2Int key){
+                InspectionCovers(key);
                 if(key.x==-5&&key.y==10){
                     // Two separate drives. No new connection across the yards.
                     Inlet(-590.2f,1471.4f);

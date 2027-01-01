@@ -47,7 +47,8 @@ namespace Amherst
             if(ride14.Wanted||aboard14)return LaneOdd84.Ride;
             if(bus30Seat!=null)return LaneOdd84.Bus;
             if(life21Busy[1]||life21Busy[2]||life21Busy[3])return LaneOdd84.Accident;
-            if(rage27Car!=null&&rage27Guest==null||coop16Client&&Life21Mirroring&&rage27Mirror>=0)return LaneOdd84.Driver;
+            if(rage27Car!=null&&rage27Guest==null||coop16Client&&
+               (quarry440==-1-Coop16Me||Life21Mirroring&&rage27Mirror>=0))return LaneOdd84.Driver;
             if(DealerUp78)return LaneOdd84.Dealer;
             if(Rooms19Inside||Rooms19Host.Live!=null&&Rooms19Host.Live.Fading||window16||Shops15Host.Pad16MenuUp||Homes16Host.Pad16MenuUp)return LaneOdd84.Shop;
             if(PondAiming||stone.phase==SkipPhase.Flight)return LaneOdd84.Stones;

@@ -197,7 +197,64 @@ namespace Amherst
                 half[i]=new Vector2(Mathf.Max(box.max.x,-box.min.x),Mathf.Max(box.max.z,-box.min.z));
                 int type=field.Register(near,far,KerbsideKit.Info[i].reach,madeNear,madeFar);
                 if(own)field.Own(type,own);
+                if(kind==Kind.Planter&&own&&!madeNear&&!madeFar)field.NearDetail(type,PlanterFlowers);
             }
+        }
+        // The imported trough already has a tall centre plant. Fill its two low ends without
+        // reading the trough mesh, changing its clearance or adding another street placement.
+        Mesh[] flowers;
+        Material flowerMaterial;
+        bool triedFlowers;
+        (Mesh,Material) PlanterFlowers(Vector2 p){
+            if(!Urban(p))return default;
+            if(!triedFlowers){
+                triedFlowers=true;
+                try{MakeFlowers();}
+                catch(Exception error){
+                    ReleaseFlowers();
+                    UnityEngine.Debug.LogWarning("Street planter detail unavailable: "+error.Message);
+                }
+            }
+            if(flowers==null)return default;
+            return (flowers[(int)(Valley.Hash01(p.x,p.y,731)*flowers.Length)],flowerMaterial);
+        }
+        void ReleaseFlowers(){
+            if(flowers!=null)foreach(var mesh in flowers)if(mesh)UnityEngine.Object.Destroy(mesh);
+            flowers=null;flowerMaterial=null; // The shared material and original plants belong to Resources.
+        }
+        void MakeFlowers(){
+            flowerMaterial=Resources.Load<Material>("Props29/CornStalks/CornStalks");
+            if(!flowerMaterial)return;
+            var mums=new Mesh[3];
+            for(int i=0;i<mums.Length;i++){
+                Autumn21Mesh.Levels(Autumn21Mesh.MumBase+i,out _,out var plant);
+                if(!plant||!plant.isReadable||plant.subMeshCount!=1||plant.GetIndexCount(0)>159*3)return;
+                mums[i]=plant;
+            }
+            // Opaque earth swatch in the shared foliage atlas. Bury the flowerpots just under the rim.
+            var uv=new Vector2(32f/2048,224f/2048);
+            var tangent=new Vector4(1,0,0,-1);
+            var soil=new Mesh();
+            try{
+                soil.vertices=new[]{new Vector3(-.56f,.40f,-.10f),new Vector3(-.56f,.40f,.22f),
+                                    new Vector3(.56f,.40f,.22f),new Vector3(.56f,.40f,-.10f)};
+                soil.normals=new[]{Vector3.up,Vector3.up,Vector3.up,Vector3.up};
+                soil.tangents=new[]{tangent,tangent,tangent,tangent};
+                soil.uv=new[]{uv,uv,uv,uv};
+                soil.triangles=new[]{0,1,2,0,2,3};
+                var parts=new[]{
+                    new CombineInstance{mesh=soil,transform=Matrix4x4.identity},
+                    new CombineInstance{transform=Matrix4x4.TRS(new Vector3(-.402f,.25f,.06f),Quaternion.identity,Vector3.one*.74f)},
+                    new CombineInstance{transform=Matrix4x4.TRS(new Vector3(.402f,.25f,.06f),Quaternion.Euler(0,180,0),Vector3.one*.74f)}
+                };
+                flowers=new Mesh[mums.Length];
+                for(int i=0;i<flowers.Length;i++){
+                    parts[1].mesh=mums[i];parts[2].mesh=mums[(i+1)%mums.Length];
+                    var mesh=flowers[i]=new Mesh{name="Street flowers "+i,vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
+                    mesh.CombineMeshes(parts,true,true);
+                    mesh.UploadMeshData(true);
+                }
+            }finally{UnityEngine.Object.Destroy(soil);}
         }
         public void Attach(Vector2Int key)=>resident.Add(key);
         // Streaming: cells ahead of travel come first, a cell that is already
@@ -220,6 +277,7 @@ namespace Amherst
             if(current==this)current=null;
             job?.Dispose();job=null;
             field.Destroy();
+            ReleaseFlowers();
             if(field.material!=null)UnityEngine.Object.Destroy(field.material);
             if(atlas!=null)UnityEngine.Object.Destroy(atlas);
         }
@@ -386,6 +444,17 @@ namespace Amherst
                         PlaceFixture(fixture);
                         yield return false;
                     }
+                }
+                // Inferred cafe seating on the plaza after the mapped fixtures.
+                // Keep the two-metre gap and all normal street placement tests.
+                if(k.x==-3&&k.y==10){
+                    var facing=new Vector2(-.17364818f,-.98480775f);
+                    void Table(float east,float south){
+                        var p=new Vector2(east,south);
+                        if(town.Paving(p)==2)Place(Kind.CafeSet,p,facing,true);
+                    }
+                    Table(-333.75f,1544.35f);
+                    Table(-329.95f,1543.75f);
                 }
                 foreach(int id in tile.roadIds){
                     var road=data.roads[id];

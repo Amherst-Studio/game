@@ -53,7 +53,7 @@ namespace Amherst
             foreach(VehicleHandling.Profile profile in Enum.GetValues(typeof(VehicleHandling.Profile))){
                 handling.profile=profile;
                 ApplyHandling(handling);
-                VehicleWheels(torque,0,false,false,0);
+                VehicleWheels(torque,0,false,false);
                 float stiffness=tires[0].forwardFriction.stiffness;
                 if(HandlingProfile!=profile||!settingsForVehicle.Equals(handling.Active)||
                    stiffness<=0||Mathf.Approximately(stiffness,previous))

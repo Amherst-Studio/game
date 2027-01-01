@@ -87,6 +87,7 @@ namespace Amherst
             }
             if(patrol)patrol.Sync(graph);
             graph.Evaluate(0);
+            if(patrol)patrol.ClearArms(graph);
             float close=0;
             for(int i=0;i<pose.count;i++){
                 float own=pose.layers[i].clip.close;

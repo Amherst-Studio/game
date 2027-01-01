@@ -66,16 +66,16 @@ namespace Amherst
                 ApplyHandling(handling);
                 Tune18Fit();
                 Check(HandlingProfile==profile,"live profile");
-                VehicleWheels(100,0,false,false,0);
+                VehicleWheels(100,0,false,false);
                 float grip=tires[0].forwardFriction.stiffness;
                 if(profile==VehicleHandling.Profile.Arcade)arcadeGrip=grip;
                 Check(grip>0&&(profile==VehicleHandling.Profile.Arcade||grip<arcadeGrip),"profile grip");
                 for(int i=0;i<4;i++)
                     Check(tires[i].motorTorque==(i<2?0:200),$"wheel {i} drive");
-                VehicleWheels(0,100,false,false,0);
+                VehicleWheels(0,100,false,false);
                 for(int i=0;i<4;i++)
                     Check(Mathf.Approximately(tires[i].brakeTorque,i<2?125:85),$"wheel {i} bias");
-                VehicleWheels(0,0,true,false,0);
+                VehicleWheels(0,0,true,false);
                 for(int i=0;i<4;i++)
                     Check(tires[i].brakeTorque==(i<2?0:stock.Hand[1]),$"wheel {i} handbrake");
             }

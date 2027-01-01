@@ -262,6 +262,7 @@ namespace Amherst
             "-radar15Probe",
             "-radio15Probe",
             "-rage27Probe",
+            "-rules440Probe","-rules440Pair",
             "-routine22Probe",
             "-rooms19Probe",
             "-score17Probe",
@@ -598,6 +599,15 @@ namespace Amherst
                 Application.Quit(Weight134Finished&&move10Fails==0?0:3);yield break;
             }
             if(Valley.Has("-hadley425Probe")){yield return ShotGuard(Hadley425Probe());Application.Quit();yield break;}
+            if(Valley.Has("-rules440Pair")){
+                yield return ShotGuard(RulesPair440());
+                Coop16Done();yield break;
+            }
+            if(Valley.Has("-rules440Probe")){
+                Directory.CreateDirectory(TestFolder);
+                yield return ShotGuard(Rules440Probe());
+                Application.Quit(passed440?0:3);yield break;
+            }
             foreach(var own in ownTests)if(Valley.Has(own)){Directory.CreateDirectory(TestFolder);yield break;}
             Directory.CreateDirectory(TestFolder);
             if(Valley.Has("-pace17Probe")){yield return ShotGuard(Pace17Probe());yield break;}
