@@ -505,7 +505,7 @@ namespace Amherst
                 data.controls.direction[road.id]==0&&SpawnAt(road,-step,from,p,prefill,false)!=null;
         }
         // Put one car on a lane if the spot is clear and cannot be watched.
-        Neighbor SpawnAt(Road road,int step,int to,Vector2 p,bool prefill,bool streamed,Duty22 duty=Duty22.None,bool scheduled=false){
+        Neighbor SpawnAt(Road road,int step,int to,Vector2 p,bool prefill,bool streamed,Duty22 duty=Duty22.None,bool scheduled=false,int rescueType505=-1){
             // Scheduled buses bypass the density target on empty-road probes.
             if(trafficNone||data.controls.direction[road.id]==-step)return null;
             int from=to-step;
@@ -525,7 +525,7 @@ namespace Amherst
             int draw=unchecked(++carDraw440)&int.MaxValue;
             car.road=road;car.step=step;car.to=to;car.position=p;
             int seed=unchecked(road.id*8317+draw*2381)&int.MaxValue;
-            car.type=Cars18.Pick(seed);car.color=(seed/23)%12;
+            car.type=rescueType505>=0?rescueType505:Cars18.Pick(seed);car.color=(seed/23)%12;
             car.factor=1;
             var layout=lanes71[road.id];
             if(!scheduled&&duty==Duty22.None&&layout.count71>1&&Valley.Hash01(draw,731)<.35f)
@@ -534,7 +534,10 @@ namespace Amherst
             car.stream=streamed;
             car.lane=TrafficLane(car,p,to,out car.forward);
             if(!SpawnClear440(car.lane,car.forward,duty==Duty22.Bus?5.71f:3.6f))return null;
-            if(!prefill&&distance<HiddenBeyond){
+            // The dedicated server has no host camera. Its players are all guests.
+            bool rescue=rescueType505>=0;
+            if(rescue&&GuestSees90(car.lane,520))return null;
+            if(!prefill&&(rescue?!coop16ServerOn:distance<HiddenBeyond)){
                 var deckAt=data.spans.ForRoad(car.lane,road.id);
                 // A wide margin: the view may be swinging round a corner.
                 if(Valley.Visible(data.spans.Position(car.lane,deckAt,.9f),14))return null;
@@ -625,7 +628,7 @@ namespace Amherst
             float farthest=0;int spare=-1;
             for(int i=traffic.Count-1;i>=0;i--){
                 var car=traffic[i];
-                if(car.ride14||car.life21!=0)continue;
+                if(car.ride14||car.life21!=0||car.manners22.call505!=null)continue;
                 float d=coop16On?Coop16Nearest2(car.lane):(car.lane-player).sqrMagnitude;
                 bool seen=!coop16ServerOn&&d<520*520&&Valley.Visible(data.spans.Position(car.lane,car.deck,.9f),4);
                 // The host's frustum says nothing about a guest's street.

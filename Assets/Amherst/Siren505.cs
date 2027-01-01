@@ -140,6 +140,12 @@ namespace Amherst
         }
         readonly Call505[] sirenCalls505={new(),new()};
 
+        // A guest's crash needs the same response without effects on the host's windshield.
+        void SirenImpact505(Folk f,float speedIn,Vector3 velocity,bool localCar,bool high=false){
+            if(!Guns27Kept(f)&&Guns27CarHarm(speedIn)>0)SirenCall505(f.map,false);
+            FolkHit80(f,speedIn,velocity,localCar,high);
+        }
+
         void SirenCall505(Vector2 scene,bool fire){
             if(coop16Client||!trafficLive||trafficNone||!mannersLive22||Coop16Nearest2(scene)>160*160)return;
             var call=sirenCalls505[fire?1:0];
@@ -159,71 +165,106 @@ namespace Amherst
                         SirenEnd505(call,c);
                     continue;
                 }
-                if(call.expires<=Valley.Time||call.retry>Valley.Time||traffic.Count>=PoolCars-1)continue;
+                if(call.expires<=Valley.Time||call.retry>Valley.Time||trafficNone)continue;
                 call.retry=Valley.Time+.65f;
-                if(Coop16Nearest2(call.scene)>210*210||!RoadNear(call.scene,out var hit)||hit.distance>24)continue;
-                var road=data.roads[hit.id];
-                if(road.type<1)continue;
-                int at=0;
-                for(int k=1;k<road.points.Length;k++){
-                    var a=road.points[k-1];var d=road.points[k]-a;
-                    var p=a+d*Mathf.Clamp01(Vector2.Dot(hit.point-a,d)/Mathf.Max(.001f,d.sqrMagnitude));
-                    if((hit.point-p).sqrMagnitude<.04f){at=k;break;}
-                }
-                if(at==0)continue;
+                if(Coop16Nearest2(call.scene)>210*210||!SirenRoad505(call.scene,out var road,out int at,out var point))continue;
                 int attempt=call.attempt++;
                 int step=data.controls.direction[road.id];
                 if(step==0)step=((attempt+i)&1)==0?1:-1;
-                SirenStart505(call,i==0?Job22.Ambulance:Job22.Fire,road,step,step>0?at:at-1,
-                    hit.point,85+attempt*17%165);
+                float distance=85+attempt*17%165;
+                int budget=96;
+                call.count=0;
+                SirenTrace505(call,i==0?Job22.Ambulance:Job22.Fire,road,step,step>0?at:at-1,
+                    point,distance,distance,0,ref budget);
             }
         }
 
-        // Trace legal inbound links backward so the ordinary traffic planner can drive the trip.
-        bool SirenStart505(Call505 call,Job22 job,Road road,int step,int to,Vector2 p,float distance){
-            call.count=0;
-            while(call.count<call.route.Length){
-                int from=to-step;
-                var back=road.points[from]-p;
-                float length=back.magnitude;
-                if(length>=distance){
-                    p+=back*(distance/length);
-                    if(Coop16Nearest2(p)<65*65||GuestSees90(p,230)||data.spans.At(p)!=null)return false;
-                    var c=SpawnAt(road,step,to,p,false,false,scheduled:true);
-                    if(c==null)return false;
-                    c.type=job==Job22.Fire?Cars18.BoxTruck:Cars18.Ambulance;
-                    c.manners22=new Intent22{job=job,driver=Driver22.Hurried,call505=call,
-                        cap=float.PositiveInfinity,contour=float.PositiveInfinity,headway71=1.2f,throttle71=3,brake71=7};
-                    c.factor=1.14f;
-                    call.uid=c.uid;call.expires=Valley.Time+65;
-                    return true;
+        // The nearest line can be a driveway that traffic never uses.
+        bool SirenRoad505(Vector2 scene,out Road road,out int at,out Vector2 point){
+            road=null;at=0;point=default;
+            var tile=town.Tile(scene);
+            if(tile==null)return false;
+            float best=24*24;
+            foreach(int id in tile.roadIds){
+                var r=data.roads[id];
+                if(r.type<1)continue;
+                for(int k=1;k<r.points.Length;k++){
+                    var a=r.points[k-1];var d=r.points[k]-a;
+                    if(d.sqrMagnitude<.001f)continue;
+                    var p=a+d*Mathf.Clamp01(Vector2.Dot(scene-a,d)/d.sqrMagnitude);
+                    float gap=(p-scene).sqrMagnitude;
+                    if(gap>=best)continue;
+                    best=gap;road=r;at=k;point=p;
                 }
-                distance-=length;p=road.points[from];
-                int id=NodeAt(p);
-                if(id<0)return false;
-                var n=roadNodes[id];
-                call.route[call.count]=new RoadLink{road=road.id,index=from};
-                call.step[call.count++]=step;
-                var onward=(road.points[to]-p).normalized;
+            }
+            return road!=null;
+        }
+
+        // Try the straightest approach first. A dead end or visible spawn leaves other turns open.
+        bool SirenTrace505(Call505 call,Job22 job,Road road,int step,int to,Vector2 p,
+            float left,float distance,int junctions,ref int budget){
+            if(--budget<0)return false;
+            int from=to-step;
+            var back=road.points[from]-p;
+            float length=back.magnitude;
+            if(length>=left)
+                return SirenStart505(call,job,road,step,to,p+back*(left/length),distance,junctions);
+            p=road.points[from];
+            int id=NodeAt(p);
+            if(id<0||call.count==call.route.Length)return false;
+            for(int i=0;i<call.count;i++){
+                var used=call.route[i];
+                if(data.roads[used.road].points[used.index]==p)return false;
+            }
+            var n=roadNodes[id];
+            if(n.legs>=3)junctions++;
+            call.route[call.count]=new RoadLink{road=road.id,index=from};
+            call.step[call.count++]=step;
+            var onward=(road.points[to]-p).normalized;
+            float previous=2;
+            int last=-1;
+            while(budget>0){
                 float best=-.54f;
-                int next=0;
-                RoadLink entry=default;
+                int pick=-1;
                 for(int j=n.first;j<n.first+n.count;j++){
                     var link=roadLinks[j];var line=data.roads[link.road].points;
                     for(int s=-1;s<=1;s+=2){
                         int prev=link.index-s;
                         if((uint)prev>=line.Length||data.controls.direction[link.road]==-s)continue;
                         var dir=(p-line[prev]).normalized;
-                        if(dir==default)continue;
                         float score=Vector2.Dot(dir,onward);
-                        if(score<=best)continue;
-                        best=score;next=s;entry=link;
+                        int key=2*j+(s>0?1:0);
+                        if(dir==default||score<=best||score>previous||score==previous&&key<=last)continue;
+                        best=score;pick=key;
                     }
                 }
-                if(next==0)return false;
-                road=data.roads[entry.road];step=next;to=entry.index;
+                if(pick<0)break;
+                previous=best;last=pick;
+                var entry=roadLinks[pick/2];
+                if(SirenTrace505(call,job,data.roads[entry.road],(pick&1)==0?-1:1,entry.index,p,
+                    left-length,distance,junctions,ref budget))return true;
             }
+            call.count--;
             return false;
+        }
+
+        bool SirenStart505(Call505 call,Job22 job,Road road,int step,int to,Vector2 p,float distance,int junctions){
+            if(Coop16Nearest2(p)<70*70||data.spans.At(p)!=null)return false;
+            if(traffic.Count>=PoolCars){
+                int spare=Spare22();
+                if(spare<0||GuestSees90(traffic[spare].lane,520))return false;
+                traffic.RemoveAt(spare);retiredCars++;
+            }
+            var c=SpawnAt(road,step,to,p,false,false,scheduled:true,
+                rescueType505:job==Job22.Fire?Cars18.BoxTruck:Cars18.Ambulance);
+            if(c==null)return false;
+            c.manners22=new Intent22{job=job,driver=Driver22.Hurried,call505=call,
+                cap=float.PositiveInfinity,contour=float.PositiveInfinity,headway71=1.2f,throttle71=3,brake71=7};
+            c.factor=1.14f;
+            // Budget for slow streets and red lights along the actual route.
+            call.uid=c.uid;
+            call.expires=Valley.Time+Mathf.Clamp(20+distance/5+junctions*20,65,180);
+            return true;
         }
 
         bool SirenExit505(Neighbor c,int node,int at){
@@ -302,10 +343,19 @@ namespace Amherst
 
         bool SirenLanding505(ref BusVisit22 v,Vector2 facing){
             for(int k=0;k<3;k++){
-                v.walk=v.step+facing*(4.4f-k*1.5f)+v.right*.3f;
-                if(MannersAisle22(in v,v.walk,-1))return true;
+                var walk=v.step+facing*(4.4f-k*1.5f)+v.right*.3f;
+                if(folkWalks.Near(walk,1.5f,out var curb)&&Vector2.Dot(curb-v.step,v.right)>=0)walk=curb;
+                if(Vector2.Dot(walk-v.step,facing)<1||!SirenAisle505(in v,walk))continue;
+                v.walk=walk;return true;
             }
             return false;
+        }
+
+        bool SirenAisle505(in BusVisit22 v,Vector2 walk){
+            // The door and a fallen patient can both be off the sidewalk.
+            if(!town.Resident(Cell(walk))||FolkCarAcross(v.step,walk)||!MannersAisle22(in v,walk,-1))return false;
+            if(folkWalks.Kind(walk)==FolkWalks.None)return town.Paving(walk)!=2;
+            return folkWalks.Near(v.step,Vector2.Distance(v.step,walk)+.5f,out var curb)&&folkWalks.WalkLine(curb,walk);
         }
 
         bool SirenCanTreat505(int slot,Folk p)=>p.alive&&p.hurt&&p.rag==null&&p.coop29Down<=0&&
@@ -320,8 +370,7 @@ namespace Amherst
                 float d=(p.map-v.scene505).sqrMagnitude;
                 if(d>=best)continue;
                 var walk=Vector2.MoveTowards(p.map,v.step,.95f);
-                // The door check ignores our own vehicle. The walk beyond it must clear it too.
-                if(FolkCarAcross(v.step,walk)||!MannersAisle22(in v,walk,-1))continue;
+                if(!SirenAisle505(in v,walk))continue;
                 best=d;v.patientSlot505=i;v.patientId505=p.id;v.walk=walk;
             }
             if(v.patientId505==0)return false;
@@ -359,9 +408,11 @@ namespace Amherst
                     m.retry=.5f;
                     var visit=SirenDoor505(c);
                     if((fire||!SirenPatient505(ref visit))&&!SirenLanding505(ref visit,c.Facing))return false;
-                    int slot=StreetNewAt(visit.inside,Heading(visit.right));
+                    // A crew can use the last two slots that StreetNewAt leaves free.
+                    int slot=FolkSlot();
                     if(slot>=0){
-                        var worker=folks[slot];
+                        var worker=FolkMake(slot,visit.inside,Heading(visit.right));
+                        worker.jogger=false;
                         worker.wear=Worker22|(fire?0:Bag22);worker.grow22=1;
                         worker.lift=.26f;
                         MannersStartStep22(ref visit,slot);

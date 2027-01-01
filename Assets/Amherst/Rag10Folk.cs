@@ -153,13 +153,13 @@ namespace Amherst
                 if(speedIn>Rag10HitSpeed&&f.spared<=Valley.Time){
                     // A member's harm is counted by Factions28, which may put them down itself.
                     if(f.faction28!=0){Factions28Car(i,car,speedIn);
-                        if(!f.alive||f.rag!=null){if(f.alive)FolkHit80(f,speedIn,near,car==chassis,at.y+middle.y-ground>1.1f);continue;}}
+                        if(!f.alive||f.rag!=null){if(f.alive)SirenImpact505(f,speedIn,near,car==chassis,at.y+middle.y-ground>1.1f);continue;}}
                     if(car==chassis&&Coop29ReportFolk(f,4,Direction(bailRoll70?parkedHeading:heading),speedIn)){
                         f.spared=Valley.Time+.5f;
                         continue;
                     }
                     if(Rag10Hit(i,default,speedIn)){
-                        FolkHit80(f,speedIn,near,car==chassis,at.y+middle.y-ground>1.1f);
+                        SirenImpact505(f,speedIn,near,car==chassis,at.y+middle.y-ground>1.1f);
                         if(f.faction28==0||speedIn>21&&car!=chassis)Guns27RunDown(i,car,speedIn);
                         continue;
                     }

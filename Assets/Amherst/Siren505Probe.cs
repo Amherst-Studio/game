@@ -39,6 +39,85 @@ namespace Amherst
             return slot;
         }
 
+        IEnumerator SirenDispatchProbe505(){
+            sirenPassed505=false;
+            double end=Time.realtimeSinceStartupAsDouble+180;
+            while(!ready&&Time.realtimeSinceStartupAsDouble<end)yield return null;
+            if(!ready||!Living||!folkReady||!Rag10On||!Guns27Live||coop16On||!Valley.Has("-detail")){
+                Debug.LogError("PROBE FAIL siren505Dispatch needs solo -amherstTest -detail");yield break;
+            }
+            float saved=Time.captureDeltaTime;
+            bool solid=SolidWorldLive,parkedBefore=crash8NoParked;
+            try{
+                testing=mute=crash8Scripted=rag10Calm=crash8NoParked=SolidWorldLive=true;
+                page=0;Time.captureDeltaTime=1/30f;StreetSetStars(0);
+                // Van Meter Drive meets Frost Lane at a T. Keep the approach behind the camera.
+                var road=data.roads[449];var corner=road.points[0];int node=NodeAt(corner);
+                crash8Along=(road.points[1]-corner).normalized;crash8Side=Right22(crash8Along);
+                crash8Origin=corner+crash8Along*60;
+                if(node<0||roadNodes[node].legs<3||data.roads[691].points[6]!=corner){
+                    Debug.LogError("PROBE FAIL siren505Dispatch junction");yield break;
+                }
+                // Hold traffic through the impact so the pending call is observable between ticks.
+                frozenTraffic=true;
+                Crash8Start(-6,0,0,0);
+                EmptyRoad22();
+                yield return Rag10Quiet();
+                yield return Settle(20);
+                var call=sirenCalls505[0];
+                if(call.uid!=0||call.expires>Valley.Time||traffic.Count!=0){
+                    Debug.LogError("PROBE FAIL siren505Dispatch dirty start");yield break;
+                }
+                var victim=Rag10Person(0,0,WorldData.Heading(-crash8Along),0,false);
+                int person=victim.id;
+                victim.wear&=~Child22;
+                for(int k=0;k<4;k++)yield return null;
+                Rag10Launch(11.7f);
+                for(int k=0;k<90&&victim.rag==null;k++)yield return null;
+                if(victim.rag==null||victim.id!=person||victim.guns27HurtId!=person||victim.guns27Hurt<=0||
+                    Guns27Dead(victim)||call.uid!=0||call.expires<=Valley.Time||(call.scene-crash8Origin).sqrMagnitude>4){
+                    Debug.LogError($"PROBE FAIL siren505Dispatch impact damage={victim.guns27Hurt} uid={call.uid} expires={call.expires}");
+                    yield break;
+                }
+                Debug.Log($"PROBE STEP siren505Dispatch injured={person} damage={victim.guns27Hurt:F1} pending uid={call.uid}");
+                ProbeMove(Crash8At(25,0),WorldData.Heading(crash8Along));Pose(1);SolidShell();
+                for(int k=0;k<6;k++)yield return null;
+                frozenTraffic=false;
+                for(int k=0;k<1200&&call.uid==0&&Valley.Time<call.expires;k++)yield return null;
+                int uid=call.uid;
+                var unit=ById22(uid);
+                if(uid==0||unit==null||unit.manners22.call505!=call||unit.road.id!=691||unit.to!=6||
+                    unit.step!=1||!Unit505(unit,Job22.Ambulance,Service505.Responding,false)){
+                    Debug.LogError($"PROBE FAIL siren505Dispatch spawn uid={uid} road={unit?.road.id} attempts={call.attempt}");
+                    yield break;
+                }
+                float deadline=call.expires;
+                Debug.Log($"PROBE STEP siren505Dispatch assigned={uid} from={unit.road.id} distance={(unit.lane-call.scene).magnitude:F1}");
+                bool turning=false,turned=false,arrived=false,crew=false;
+                for(int k=0;k<6000&&Valley.Time<deadline&&Valley.Time<call.expires&&call.uid==uid&&ById22(uid)==unit;k++){
+                    turning|=unit.curving&&unit.planNode==node&&unit.turnKind!=0&&unit.exit==road;
+                    turned|=turning&&!unit.curving&&unit.road==road&&unit.step==1&&Vector2.Dot(unit.forward,crash8Along)>.95f;
+                    if(turned&&unit.manners22.move==Move22.Dwell&&unit.speed<.04f&&(unit.lane-call.scene).sqrMagnitude<21*21)
+                        arrived=true;
+                    if(arrived&&Unit505(unit,Job22.Ambulance,Service505.Scene,true)){
+                        var v=SirenVisit505(Job22.Ambulance);
+                        if(v.uid==uid&&v.rescue505&&v.atStep&&!v.boarding&&(uint)v.slot<folks.Length){
+                            var worker=folks[v.slot];
+                            crew=worker.alive&&worker.id==v.person&&worker.act==Doing.Bus&&
+                                Vector2.Dot(worker.map-v.door,v.right)>.25f;
+                            if(crew)break;
+                        }
+                    }
+                    yield return null;
+                }
+                sirenPassed505=turned&&arrived&&crew;
+                Debug.Log($"PROBE {(sirenPassed505?"PASS":"FAIL")} siren505Dispatch uid={uid} turn={turned} arrived={arrived} crew={crew} remaining={deadline-Valley.Time:F2} road={unit.road.id} move={unit.manners22.move}");
+            }finally{
+                frozenTraffic=crash8Scripted=rag10Calm=false;crash8NoParked=parkedBefore;SolidWorldLive=solid;
+                Time.captureDeltaTime=saved;ParkPhysics();ProbeQuiet();FolkClear();
+            }
+        }
+
         IEnumerator SirenProbe505(){
             sirenPassed505=false;
             double end=Time.realtimeSinceStartupAsDouble+180;
@@ -93,9 +172,10 @@ namespace Amherst
                 if(medic==null){Debug.LogError("PROBE FAIL siren505 medic fixture");yield break;}
                 SirenCall505(a+f*115,false);
                 var call=sirenCalls505[0];
-                bool dispatched=call.expires>Valley.Time;
+                bool pending=call.uid==0&&call.expires>Valley.Time;
+                // This fixture isolates treatment. Dispatch is covered by -siren505Dispatch.
                 call.uid=medic.uid;medic.manners22.call505=call;
-                Debug.Log($"PROBE STEP siren505 call={dispatched} ambulance={medic.uid}");
+                Debug.Log($"PROBE STEP siren505 call={pending} ambulance={medic.uid}");
                 bool stopped=false,out505=false,care=false,treated=false,returning=false,left=false;
                 for(int k=0;k<1050&&!left;k++){
                     yield return null;
@@ -124,8 +204,8 @@ namespace Amherst
                     left=call.uid==0&&medic.speed>1&&!medic.manners22.Priority&&!DriverOut23(medic);
                 }
                 Debug.Log($"PROBE STEP siren505 left={left} move={medic.manners22.move} dwell={medic.manners22.dwell:F2} speed={medic.speed:F2}");
-                sirenPassed505=order&&geometry&&red&&merged&&dispatched&&out505&&care&&treated&&left;
-                Debug.Log($"PROBE {(sirenPassed505?"PASS":"FAIL")} siren505 geometry={geometry} order={order} red={red} shift={shift:F2} merged={merged} call={dispatched} out={out505} care={care} left={left} treated={treated}");
+                sirenPassed505=order&&geometry&&red&&merged&&pending&&out505&&care&&treated&&left;
+                Debug.Log($"PROBE {(sirenPassed505?"PASS":"FAIL")} siren505 geometry={geometry} order={order} red={red} shift={shift:F2} merged={merged} call={pending} out={out505} care={care} left={left} treated={treated}");
             }finally{
                 if(patientSlot>=0&&folks[patientSlot].alive&&folks[patientSlot].id==patientId)FolkRemove(patientSlot);
                 Time.captureDeltaTime=saved;crash8Scripted=false;ProbeQuiet();
