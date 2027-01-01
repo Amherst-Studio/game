@@ -21,7 +21,7 @@ On Dec 25 the owner decided to move the game to URP for Unity's live bounced lig
 - Curve: straight to .6, then a soft shoulder that reaches white at 4. Middle gray stays .18.
 - Targets: gray card .15 to .20 in sun, sun to shade 4 to 6, white ball not clipped.
 - Surfaces to correct: white trim .86-.89 to .72, white clapboard .76 to .65, red_bricks_04 .064 to .11, white cars .82 to .70, solid car paint metal to 0.
-- 17 shaders write finished screen colors and ignore exposure (windows, water, rain, lamp glows). Notes/exposure-shader-edits.py has untested edits for them.
+- 17 HDRP shaders wrote finished screen colors and ignored exposure (windows, water, rain, lamp glows).
 
 **It is off by default.** Until the hours and weather work, the game looks as before without the switch.
 
