@@ -110,7 +110,10 @@ namespace Amherst
             static float Wheel79(float damage)=>damage>=1?.36f:1-.2f*damage;
             static float Tire79(float request,float capacity,float shape){
                 float ratio=request/Mathf.Max(.01f,capacity);
-                return ratio<=1?request:capacity*Drive10Pacejka.Curve79(shape,ratio);
+                if(ratio<=1)return request;
+                // Traffic follows a kinematic path and needs its own saturation curve.
+                float scale=Mathf.Tan(Mathf.PI/(2*shape));
+                return capacity*Mathf.Sin(shape*Mathf.Atan(scale*ratio));
             }
             public void Drive79(ref Vector2 position,ref Vector2 forward,ref float speed,Vector2 target,
                 float want,int shape,float dt,Homecoming game,Wreck31Damage damage=null,float gain=100){

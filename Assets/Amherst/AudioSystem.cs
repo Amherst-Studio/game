@@ -177,7 +177,7 @@ namespace Amherst
             w.Tune75=build?.engine??0;
             w.Boost75=w.Kind==TownSound.EngineKind.Rally75?1:build?.turbo??0;
             w.Burn75=walking?0:Burnout20Squeal;
-            if(w.Kind==null||bike||!Drive10On||!drive10Ready){grounded75=0;return;}
+            if(w.Kind==null||bike||!drive10Ready){grounded75=0;return;}
             w.Idle=Gears.idle;w.Redline=Gears.redline;
             float load=0;int mask=0,touch83=0;
             w.SlipFront=w.SlipRear=0;

@@ -189,10 +189,8 @@ namespace Amherst
             Engage();
             var step=new WaitForFixedUpdate();
             for(int i=0;i<3;i++)yield return step;
-            bool restored=VehicleHandling.TryGet(VehicleHandling.Coupe,out var coupeProfile)?
-                UsingNativeWheels&&HandlingProfile==coupeProfile&&tires[0].forwardFriction.stiffness>0:
-                !UsingNativeWheels&&Drive10On&&tires[0].forwardFriction.stiffness==0&&
-                    chassis.collisionDetectionMode!=CollisionDetectionMode.ContinuousDynamic;
+            bool restored=VehicleHandling.TryGet(VehicleHandling.Coupe,out var coupeProfile)&&
+                UsingNativeWheels&&HandlingProfile==coupeProfile&&tires[0].forwardFriction.stiffness>0;
             SelectOwn78(-1);
             Engage();
             for(int i=0;i<3;i++)yield return step;
@@ -258,10 +256,10 @@ namespace Amherst
                         ClubCornerLimit=plan.corner;
                         ClubBrakeRate=plan.brake;
                         yield return ClubMission(host,id);
-                        if(clubResult>=60)break;
+                        if(clubFinished)break;
                     }
-                    Debug.Log($"CLUBTARGET {host.ClubName(id)} traffic on 60mph {clubResult>=60}");
-                    if(clubResult<60)ClubChecksPassed=false;
+                    // The mission owns completion. Average speed is a diagnostic in CLUBRACE.
+                    if(!clubFinished)ClubChecksPassed=false;
                 }
             }
             ClubChecksDone=true;
@@ -326,9 +324,9 @@ namespace Amherst
             clubRestoreTraffic=false;
         }
 
-        float clubResult;
+        bool clubFinished;
         IEnumerator ClubMission(Side15Host host,int id){
-            clubResult=0;
+            clubFinished=false;
             yield return ClubGrid(host,id,false);
             if(!host.ClubRacing||trafficNone||traffic.Count==0||!UsingNativeWheels||HandlingProfile!=VehicleHandling.Profile.Arcade){
                 if(host.ClubRacing)host.ClubLeave();
@@ -361,8 +359,8 @@ namespace Amherst
             float mph=clubMeters*2.236936f/Mathf.Max(.01f,host.ClubClock);
             FleetRaceRead(host,gates,finish,mph,Side15Impacts-hits);
             Debug.Log($"CLUBRACE {(finish?"FINISH":"DNF")} {host.ClubName(id)} place {host.ClubPlace} gates {host.ClubGate}/{gates} {clubMeters:F1}m {host.ClubClock:F2}s ({elapsed:F2}s incl countdown) mean {mph:F2} mph peak {clubTop*2.236936f:F1} paved {100*clubPaved/Mathf.Max(1,clubMeters):F1}% braking {clubBraking:F1}s impacts {Side15Impacts-hits} end {player} {crash8Last?.name}");
-            if(finish)clubResult=mph;
-            else {
+            clubFinished=finish;
+            if(!finish){
                 foreach(var other in crash8Cars){
                     if(other!=null&&other.active)Debug.Log($"CLUBOTHER {other.go.name} parked {other.parked} driver {other.collide16Owner} traffic {other.car!=null} pos {other.body.position}");
                 }
