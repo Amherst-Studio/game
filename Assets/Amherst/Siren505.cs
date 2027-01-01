@@ -278,31 +278,71 @@ namespace Amherst
             f.life21Pose=Life21Pose.None;f.wear&=~Worker22;
         }
 
+        ref BusVisit22 SirenVisit505(Job22 job)=>ref mannersVisits22[mannersVisits22.Length-(job==Job22.Fire?1:2)];
+
+        BusVisit22 SirenDoor505(Neighbor c){
+            var f=c.Facing;var r=Right22(f);
+            var door=c.lane+f*1.15f+r*(BodyWidth(c)*.5f);
+            return new BusVisit22{uid=c.uid,rescue505=true,scene505=c.manners22.call505.scene,door=door,
+                right=r,inside=door-r*.52f,step=door+r*.46f,slot=-1};
+        }
+
+        bool SirenLanding505(ref BusVisit22 v,Vector2 facing){
+            for(int k=0;k<3;k++){
+                v.walk=v.step+facing*(4.4f-k*1.5f)+v.right*.3f;
+                if(MannersAisle22(in v,v.walk,-1))return true;
+            }
+            return false;
+        }
+
+        bool SirenCanTreat505(int slot,Folk p)=>p.alive&&p.hurt&&p.rag==null&&p.coop29Down<=0&&
+            !p.pinned&&p.flee<=0&&p.bump<=0&&!p.backing&&p.faction28==0&&!Protected22(slot,p);
+
+        // Leave room to kneel beside the nearest injured survivor.
+        bool SirenPatient505(ref BusVisit22 v){
+            float best=10*10;
+            for(int i=0;i<folks.Length;i++){
+                var p=folks[i];
+                if(!SirenCanTreat505(i,p))continue;
+                float d=(p.map-v.scene505).sqrMagnitude;
+                if(d>=best)continue;
+                var walk=Vector2.MoveTowards(p.map,v.step,.95f);
+                // The door check ignores our own vehicle. The walk beyond it must clear it too.
+                if(FolkCarAcross(v.step,walk)||!MannersAisle22(in v,walk,-1))continue;
+                best=d;v.patientSlot505=i;v.patientId505=p.id;v.walk=walk;
+            }
+            if(v.patientId505==0)return false;
+            v.scene505=folks[v.patientSlot505].map;
+            return true;
+        }
+
+        void SirenAid505(in BusVisit22 v,Folk worker){
+            var p=folks[v.patientSlot505];
+            if(coop16Client||p.id!=v.patientId505||!SirenCanTreat505(v.patientSlot505,p)||
+                (p.map-worker.map).sqrMagnitude>1.5f*1.5f)return;
+            p.hurt=false;p.speed=1.3f;
+            if(p.guns27HurtId==p.id)p.guns27Hurt*=.5f;
+        }
+
         // Use the shuttle's door, aisle checks and crowd slots for the round trip.
         bool SirenCrew505(Neighbor c){
             ref var m=ref c.manners22;
             m.service505=Service505.Scene;
             bool fire=m.job==Job22.Fire;
-            ref var v=ref mannersVisits22[mannersVisits22.Length-(fire?1:2)];
+            ref var v=ref SirenVisit505(m.job);
             if(v.uid!=c.uid){
                 if(m.dwell<.5f)return false;
                 if(m.dwell<7&&folkReady&&StreetLife&&On(Valley.Sys.Folk)&&m.retry<=0){
                     m.retry=.5f;
-                    var f=c.Facing;var r=Right22(f);
-                    var door=c.lane+f*1.15f+r*(BodyWidth(c)*.5f);
-                    var visit=new BusVisit22{uid=c.uid,rescue505=true,scene505=m.call505.scene,door=door,
-                        right=r,inside=door-r*.52f,step=door+r*.46f,slot=-1};
-                    for(int k=0;k<3;k++){
-                        visit.walk=visit.step+f*(4.4f-k*1.5f)+r*.3f;
-                        if(!MannersAisle22(in visit,visit.walk,-1))continue;
-                        int slot=StreetNewAt(visit.inside,Heading(r));
-                        if(slot<0)break;
+                    var visit=SirenDoor505(c);
+                    if((fire||!SirenPatient505(ref visit))&&!SirenLanding505(ref visit,c.Facing))return false;
+                    int slot=StreetNewAt(visit.inside,Heading(visit.right));
+                    if(slot>=0){
                         var worker=folks[slot];
                         worker.wear=Worker22|(fire?0:Bag22);worker.grow22=1;
                         worker.lift=.26f;
                         MannersStartStep22(ref visit,slot);
                         v=visit;c.away23=c.uid;
-                        break;
                     }
                 }
                 if(v.uid!=c.uid&&m.dwell<10)return false;
@@ -316,6 +356,13 @@ namespace Amherst
                         SirenRelease505(worker);
                         if(worker.act==Doing.Bus)worker.act=Doing.None;
                     }else{
+                        // Let the patient face the medic until the visit ends or something interrupts it.
+                        if(v.patientId505!=0&&!v.boarding){
+                            var p=folks[v.patientSlot505];
+                            if(p.id==v.patientId505&&SirenCanTreat505(v.patientSlot505,p)){
+                                p.gawkAt=worker.map;p.gawkWait=0;p.gawk=Mathf.Max(p.gawk,.3f);
+                            }
+                        }
                         if(fire&&v.tending505&&v.tended505>1){
                             foreach(var wreck in wreck31Live){
                                 var d=wreck.damage;

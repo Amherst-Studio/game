@@ -14,6 +14,7 @@ namespace Amherst
             public bool boarding,atStep,insideCabin;
             internal bool rescue505,tending505;
             internal float tended505;
+            internal int patientSlot505,patientId505;
             internal Vector2 scene505;
         }
         readonly BusVisit22[] mannersVisits22=new BusVisit22[6];
@@ -101,7 +102,7 @@ namespace Amherst
         // Sample just the short walk from the stair to the footpath, once per exchange.
         bool MannersAisle22(in BusVisit22 v,Vector2 end,int except){
             float distance=Vector2.Distance(v.step,end);
-            if(distance<.1f||distance>4.65f)return false;
+            if(distance<.1f||distance>(v.rescue505?11:4.65f))return false;
             var mid=(v.step+end)*.5f;
             int count=solid8==null?0:solid8.Query(mid,distance*.5f+.32f,mannersFootHits22);
             if(count==mannersFootHits22.Length)return false;
@@ -159,6 +160,7 @@ namespace Amherst
                 if(v.tending505){
                     f.heading=f.want=FolkTurn(f.heading,Heading(v.scene505-f.map),dt*4);
                     if((v.tended505+=dt)<5)return true;
+                    if(v.patientId505!=0)SirenAid505(in v,f);
                     v.tending505=v.atStep=false;v.boarding=true;f.life21Pose=Life21Pose.None;
                 }
                 var to=(v.atStep?v.boarding?v.inside:v.walk:v.step)-f.map;
