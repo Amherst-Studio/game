@@ -116,7 +116,8 @@ namespace Amherst
             // Only choose the view here. Third Person Follow handles the actual
             // distance, collision response and recovery using the same obstacles.
             bool eyes=onFootView||obstacles.Tight(walker.position,back);
-            rooms19Target67.SetPositionAndRotation(WalkTarget536(eyes),Quaternion.Euler(0,yaw*Mathf.Rad2Deg,0));
+            // Both room views run during a blend. Keep their shared target at the feet.
+            rooms19Target67.SetPositionAndRotation(WalkTarget536(eyes:true),Quaternion.Euler(0,yaw*Mathf.Rad2Deg,0));
             if(weight>.9f)
                 walker.gameObject.SetActive(!eyes||onFootView&&BodyVisible77||ShoulderVisible36);
             SetInteriorCamera67(rooms19Target67,live.room.height,eyes,weight);
