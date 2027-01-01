@@ -516,7 +516,7 @@ namespace Amherst
         // Keep the 5 cm school-route sampler in lockstep with normal movement.
         static float FootSpeed(bool running)=>running?3.95f:1.63f;
         void Walk(float dt,float forward,float strafe){
-            if(ThresholdWalk(dt,forward,strafe))return;
+            if(ThresholdWalk(dt,forward,strafe)){Move277ClearOrder();return;}
             if(rooms19Room!=null){Rooms19Walk(dt,forward,strafe);return;}
             if(Move10On){Move10Walk(dt,forward,strafe);return;}
             Vector2 dir=Direction(heading)*forward+Direction(heading+Mathf.PI/2)*strafe;
@@ -694,10 +694,11 @@ namespace Amherst
             }
             BoltwoodCamera(ref eye,ref aim);
             if(walking){
-                // Boom retraction and shoulder swaps must never steer the reticle.
+                // Follow the wall slide without changing the player's look input or pitch.
                 float down=(StrollLift33-StrollAim33)*PlayerSize+pitch-Mathf.Max(0,-pitch-.9f)*1.64f;
                 float tilt278=Mathf.Atan2(down,3.12f*StrollRange33+2.34f)*Mathf.Rad2Deg;
-                lens.transform.SetPositionAndRotation(eye,Quaternion.Euler(tilt278,yaw*Mathf.Rad2Deg,0));
+                float viewYaw511=slid&&!guns27Aiming&&guns27AimW<=0?Mathf.Atan2(aim.x-eye.x,aim.z-eye.z):yaw;
+                lens.transform.SetPositionAndRotation(eye,Quaternion.Euler(tilt278,viewYaw511*Mathf.Rad2Deg,0));
             }else lens.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(aim-eye));
             lens.fieldOfView=walking?53+4*run32-(event81!=null?5*Mathf.Clamp01(elapsed81*4):0):hood?63:48.5f+v*.25f;
             if(walking){ThresholdView(dt);Guns27Camera(dt,false);FinishEye278(dt);FinishWalkCamera(dt);}

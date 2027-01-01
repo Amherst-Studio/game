@@ -41,8 +41,8 @@ namespace Amherst
                 float d=next.phase-prev.phase;
                 d-=MathF.Floor(d);
                 // A new start can choose the opposite foot at rest, without having traveled half a cycle.
-                bool wasRest=prev.flags!=8&&(prev.flags&7)==0;
-                bool rest=next.flags!=8&&(next.flags&7)==0;
+                bool wasRest=(prev.flags&15)==0;
+                bool rest=(next.flags&15)==0;
                 if(rest&&!wasRest&&next.speed<.04f&&a<.5f){
                     // Rest resets phase to zero mid-plant. Do not unwind the last braking step.
                     float advance=(float)(time-prev.time)*(.5f/.335f);
