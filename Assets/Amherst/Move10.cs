@@ -36,7 +36,7 @@ namespace Amherst
         Vector2 m10InDir;bool m10InRun,m10InJump,m10InDrop,m10InJog;
 
         bool Move10On{get{
-            if(!move10Known){move10Known=true;move10On=!Valley.Off("move10")&&(!testing||Valley.Probe("-start72Probe")||Valley.Probe("-switch30Probe")||Valley.Has("-moveProbe")||Valley.Has("-climb496Probe")||Valley.Has("-play308Probe")||Valley.Has("-playGifs308")||Valley.Has("-moveGifs")||Valley.Has("-store30Probe")||Valley.Has("-town84Probe")||Valley.Has("-guns30Coop")||Valley.Has("-fight30Probe")||Valley.Has("-swim30Probe")||Valley.Has("-pieces33Probe")||Valley.Has("-pad16Probe")||Valley.Has("-guns27Probe")||Valley.Has("-arms30Probe")||Valley.Has("-wheel70Probe")||Valley.Has("-swim21Probe")||Valley.Has("-rooms19Probe")||Valley.Has("-height27Probe")||Valley.Has("-lake27Probe")||Valley.Has("-seenCoop")||Valley.Has("-shotsCoop")||Valley.Has("-lawCoop")||Valley.Has("-sceneCoop")||Valley.Probe("-hoops21Probe")||Valley.Probe("-shelter28Probe")||Valley.Has("-shelter28Coop"));}
+            if(!move10Known){move10Known=true;move10On=!Valley.Off("move10")&&(!testing||Valley.Probe("-start72Probe")||Valley.Probe("-switch30Probe")||Valley.Has("-moveProbe")||Valley.Has("-climb496Probe")||Valley.Has("-peer489Pair")||Valley.Has("-play308Probe")||Valley.Has("-playGifs308")||Valley.Has("-moveGifs")||Valley.Has("-store30Probe")||Valley.Has("-town84Probe")||Valley.Has("-guns30Coop")||Valley.Has("-fight30Probe")||Valley.Has("-swim30Probe")||Valley.Has("-pieces33Probe")||Valley.Has("-pad16Probe")||Valley.Has("-guns27Probe")||Valley.Has("-arms30Probe")||Valley.Has("-wheel70Probe")||Valley.Has("-swim21Probe")||Valley.Has("-rooms19Probe")||Valley.Has("-height27Probe")||Valley.Has("-lake27Probe")||Valley.Has("-seenCoop")||Valley.Has("-shotsCoop")||Valley.Has("-lawCoop")||Valley.Has("-sceneCoop")||Valley.Probe("-hoops21Probe")||Valley.Probe("-shelter28Probe")||Valley.Has("-shelter28Coop"));}
             return move10On;
         }}
         bool Move10Active=>move10Live&&walking&&Move10On;
@@ -931,7 +931,7 @@ namespace Amherst
                     float yb=Move10Top(b,y,peak-.25f,.05f);
                     if(yb<y-2.0f||!Move10Room(b,yb)||!Move10Path(player,b,y)||!Move10Open(b,yb,.6f))continue;
                     m10Over=!low1;
-                    Move10Start(M10.Vault,f,vaultEdge,peak,b,yb,low1?Mathf.Lerp(.9f,1.05f,rise/1.15f)+depth*.12f:1.25f+rise*.15f,depth);
+                    Move10Start(M10.Vault,f,vaultEdge,peak,b,yb,EdgeLength489(false,rise,depth,low1),depth);
                     m10HasPalm=hasPalm;
                     m10Palm=new Vector3(vaultPalm.x,peak,-vaultPalm.y);
                     m10NoHands=noHands;
@@ -955,7 +955,7 @@ namespace Amherst
                     float yb=Move10Top(b,y,peak+.05f,.04f);
                     if(yb<peak-.28f||!Move10Room(b,yb)||!Move10Path(player,b,y))continue;
                     m10Over=false;
-                    Move10Start(M10.Mantle,f,edge,peak,b,yb,rise<=1.15f?.7f:Mathf.Lerp(1.05f,1.6f,(rise-1.15f)/1.3f),depth);
+                    Move10Start(M10.Mantle,f,edge,peak,b,yb,EdgeLength489(true,rise,depth),depth);
                     m10Mantles++;
 #if AMHERST_TESTS
                     m10PlanTo=m10To;
@@ -974,6 +974,10 @@ namespace Amherst
                 if(Move10Wall(q,y)||Move10House(q,.12f)||BridgeBarrier(q,.1f))return false;
             }
             return true;
+        }
+        static float EdgeLength489(bool climb,float rise,float depth,bool low=true){
+            if(climb)return rise<=1.15f?.7f:Mathf.Lerp(1.05f,1.6f,(rise-1.15f)/1.3f);
+            return low?Mathf.Lerp(.9f,1.05f,rise/1.15f)+depth*.12f:1.25f+rise*.15f;
         }
         void Move10Start(M10 state,Vector2 f,Vector2 edge,float top,Vector2 to,float toY,float length,float depth){
             m10State=state;m10Time=0;m10Length=length;m10Depth=depth;

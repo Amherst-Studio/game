@@ -129,7 +129,6 @@ namespace Amherst
         }
         bool leap308;
         const float Vault144Height=1.2f;
-        bool Vault144Plant=>m10State==M10.Vault&&!m10Over&&!m10NoHands&&m10TopY-m10FromY>=.48f&&arms29Held==0;
         static void Move10Pelvis(CastRig rig,Vector3 to)=>rig.body.position+=to-rig.pelvis.position;
         void Move10Bend(CastRig rig,Vector3 right,float degrees){
             rig.spine.rotation=Quaternion.AngleAxis(degrees,right)*rig.spine.rotation;

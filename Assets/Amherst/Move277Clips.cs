@@ -10,7 +10,7 @@ namespace Amherst
             internal float phase,grade;
             internal bool onStairs;
             Folk9Clip mode,turn;
-            float gradeRate,yaw,turnAngle,turned,turnTime,rest,landing,landingEnd,distance,stopDistance,previousSpeed;
+            float gradeRate,rest,landing,landingEnd,distance,stopDistance,previousSpeed;
             float settle450,remaining450,advance450,lastTurn478;
             int key;
             bool seen,idleB;
@@ -41,11 +41,11 @@ namespace Amherst
                 landing=rest=0;idleB=false;landingEnd=land.length;
             }
 
-            static Folk9Clip Turn(Folk9Library.Set set,float angle,bool moving){
-                bool right=angle>0;
-                return set.clips[Mathf.Abs(angle)<125?(right?"own_turn_90_l_other":"own_turn_90_l"):
-                    moving?(right?"own_pivot_180_other":"own_pivot_180"):(right?"own_turn_180_l_other":"own_turn_180_l")];
-            }
+            static Folk9Clip Turn489(Folk9Library.Set set,int kind,bool right)=>set.clips[kind switch{
+                6=>right?"own_turn_90_l_other":"own_turn_90_l",
+                7=>right?"own_turn_180_l_other":"own_turn_180_l",
+                _=>right?"own_pivot_180_other":"own_pivot_180"
+            }];
 
             // Fit the moving pivot to the middle half of the motor's smooth turn.
             // Inverting the last degree of yaw skips the swing through to touchdown.
@@ -59,48 +59,46 @@ namespace Amherst
                 return first+rate*(t-.25f)+2*tail*tail*(duration/clip.length-rate);
             }
 
-            // Follow the capsule's yaw. A reversal must stay a pivot as speed drops through zero.
-            float Turning(Homecoming game,Folk9Library.Set set,float heading,float dt,bool local){
-                float delta=seen?Mathf.DeltaAngle(yaw,heading):0;
-                yaw=heading;
-                if(local){
-                    turn=game.move277Turning?Turn(set,game.move277Angle,!game.move277Pivot):null;
-                    if(turn==null)return 0;
-                    if(!game.move277Pivot&&Mathf.Abs(game.move277Angle)>=125)
-                        return Pivot478(turn,game.move277TurnTime/game.move277TurnLength,game.move277TurnLength);
-                    return turn.TurnPhase(Mathf.Abs(Mathf.DeltaAngle(game.move277From,heading)/game.move277Angle));
+            // Keep the choice made before the motor slows down or changes its support foot.
+            int edge489,turn489;
+            internal int Motion489;
+            internal float age489,entry489,first489;
+            internal float Progress489=>turn!=null?lastTurn478:edge!=null?phase:0;
+
+            static Folk9Clip Edge489(Folk9Library.Set set,int kind,bool other)=>set.clips[kind switch{
+                2=>other?"own_walk_start_other":"own_walk_start",
+                3=>other?"own_run_start_other":"own_run_start",
+                4=>other?"own_walk_stop_other":"own_walk_stop",
+                _=>other?"own_run_stop_other":"own_run_stop"
+            }];
+
+            float Turning(Homecoming game,Folk9Library.Set set,float heading,Move277Peer peer,bool local){
+                if(!local){
+                    int kind=peer==null?0:peer.motion489;
+                    turn=kind is >=6 and <=8?Turn489(set,kind,peer.other489):null;
+                    return turn==null?0:peer.progress489;
                 }
-                // Peers already send interpolated facing and speed, with no turn command.
-                float rate=dt>0?Mathf.Abs(delta)/dt:0;
-                if(turn!=null&&(rate<30||delta*turnAngle<0||turnTime>.6f))turn=null;
-                if(turn==null&&rate>145){
-                    turnAngle=Mathf.Sign(delta)*(previousSpeed>2.4f?180:90);
-                    turn=Turn(set,turnAngle,previousSpeed>2.4f);
-                    turned=turnTime=0;
-                }
-                if(turn==null)return 0;
-                turned+=delta;turnTime+=dt;
-                if(Mathf.Abs(turnAngle)<125&&(rate>430||Mathf.Abs(turned)>100)){
-                    turnAngle*=2;turn=Turn(set,turnAngle,false);
-                }
-                float fraction=Mathf.Clamp01(turned/turnAngle);
-                if(turn==set.clips["own_pivot_180"]||turn==set.clips["own_pivot_180_other"]){
-                    // Recover the motor clock from the facing already sent to peers.
-                    float t=.5f+Mathf.Sin(Mathf.Asin(2*fraction-1)/3);
-                    return Pivot478(turn,t,.50f);
-                }
-                return turn.TurnPhase(fraction);
+                if(!game.move277Turning){turn=null;return 0;}
+                int code=Mathf.Abs(game.move277Angle)<125?6:game.move277Pivot?7:8;
+                bool right=game.move277Angle>0;
+                turn489=code|(right?32:0);
+                turn=Turn489(set,code,right);
+                if(!game.move277Pivot&&Mathf.Abs(game.move277Angle)>=125)
+                    return Pivot478(turn,game.move277TurnTime/game.move277TurnLength,game.move277TurnLength);
+                return turn.TurnPhase(Mathf.Abs(Mathf.DeltaAngle(game.move277From,heading)/game.move277Angle));
             }
 
             void Transition(Folk9Library.Set set,Folk9Fade fade,ref Folk9Gait gait,float speed,float metres,float size,
                 float dt,bool wants,bool fast){
                 if(wants&&speed>.01f&&step is Step20.Rest or Step20.Stop){
                     bool other=gait.contact==1;
-                    edge=set.clips[fast?(other?"own_run_start_other":"own_run_start"):(other?"own_walk_start_other":"own_walk_start")];
+                    edge489=(fast?3:2)|(other?32:0);
+                    edge=Edge489(set,edge489&15,other);
                     step=Step20.Start;distance=phase=0;
                 }else if(!wants&&step is Step20.Start or Step20.Move){
                     bool other=gait.contact==2||gait.contact!=1&&Mathf.Repeat(gait.phase+.25f,1)>=.5f;
-                    edge=set.clips[previousSpeed>2.4f?(other?"own_run_stop_other":"own_run_stop"):(other?"own_walk_stop_other":"own_walk_stop")];
+                    edge489=(previousSpeed>2.4f?5:4)|(other?32:0);
+                    edge=Edge489(set,edge489&15,other);
                     stopDistance=BrakeDistance308(previousSpeed);
                     step=Step20.Stop;distance=phase=settle450=remaining450=advance450=0;
                 }
@@ -128,8 +126,7 @@ namespace Amherst
                 if(phase<1)return;
                 if(start){
                     gait.phase=edge.exitPhase;
-                    bool run=edge==set.clips["own_run_start"]||edge==set.clips["own_run_start_other"];
-                    fade.Continue(edge,set.clips[run?"own_jog":"own_walk"],gait.phase);
+                    fade.Continue(edge,set.clips[(edge489&15)==3?"own_jog":"own_walk"],gait.phase);
                 }
                 else{idleB=false;rest=0;}
                 step=start?Step20.Move:Step20.Rest;
@@ -144,7 +141,7 @@ namespace Amherst
                 air=null;
                 var priorTurn=turn;
                 if(returning){turn=null;seen=false;}
-                float turnPhase=Turning(game,set,root.eulerAngles.y,dt,local);
+                float turnPhase=Turning(game,set,root.eulerAngles.y,peer,local);
                 if(!seen){
                     step=speed>.12f?Step20.Move:Step20.Rest;
                     edge=null;seen=true;gait.speed=speed;
@@ -164,17 +161,29 @@ namespace Amherst
                 if(low>0){
                     direction=set.clips[speed<=.08f?"own_crouch_idle":"own_crouch_walk"];
                     turn=null;
+                }else if(peer!=null&&peer.motion489>=0){
+                    // A packet can span a curb or the first backward step. Use the sender's choice.
+                    direction=peer.motion489 switch{
+                        9=>set.clips["own_back"],
+                        10=>set.clips["own_side_l"],
+                        11=>set.clips["own_side_l_other"],
+                        12=>set.clips["own_stairs_up"],
+                        13=>set.clips["own_stairs_down"],
+                        _=>null
+                    };
                 }else if(turn==null&&speed>.05f){
                     if(Mathf.Abs(x)>Mathf.Abs(z))direction=set.clips[x>0?"own_side_l_other":"own_side_l"];
                     else if(z<0)direction=set.clips["own_back"];
-                    else if(tread!=0||Mathf.Abs(grade)>.22f){
+                    else if(tread!=0||Mathf.Abs(grade)>.22f)
                         direction=set.clips[(tread!=0?tread:grade)>0?"own_stairs_up":"own_stairs_down"];
-                        gait.stairRun450=runLength;
-                        gait.stairRise450=tread;
-                    }
+                }
+                if(direction!=null&&direction.name is "own_stairs_up" or "own_stairs_down"){
+                    gait.stairRun450=runLength;
+                    gait.stairRise450=tread;
                 }
 
-                gait.speed=Mathf.MoveTowards(gait.speed,speed,dt*12);
+                // The sender already smoothed the clip mix. Filtering again delays the faster stride.
+                gait.speed=peer!=null&&peer.blend489>=0?peer.blend489:Mathf.MoveTowards(gait.speed,speed,dt*12);
                 gait.move=Mathf.Clamp01(gait.speed/M10WalkSpeed);
                 float cycle=direction!=null&&direction.cycle>0?direction.cycle:Folk9Gait.Cycle(set,gait.speed)*Mathf.Max(.25f,gait.move);
                 if(runLength>.12f&&direction!=null&&tread!=0)cycle=2*runLength/size;
@@ -182,7 +191,24 @@ namespace Amherst
                 if(direction!=null&&mode!=direction&&step is Step20.Rest or Step20.Stop&&direction==set.clips["own_back"])
                     gait.phase=.22f;
                 gait.phase=Mathf.Repeat(gait.phase+metres/Mathf.Max(.3f,cycle*size),60);
-                if(turn!=null||direction!=null){
+                if(peer!=null&&peer.motion489>=0){
+                    int kind=peer.motion489;
+                    if(edge!=null&&step==Step20.Start&&kind==1&&direction==null)
+                        fade.Continue(edge,set.clips[(edge489&15)==3?"own_jog":"own_walk"],peer.phase);
+                    edge489=kind;
+                    step=kind switch{0=>Step20.Rest,2 or 3=>Step20.Start,4 or 5=>Step20.Stop,_=>Step20.Move};
+                    edge=kind is >=2 and <=5?Edge489(set,kind,peer.other489):null;
+                    // Add wraps 1 to frame zero, even for a one-shot clip.
+                    phase=Mathf.Min(.99999f,peer.progress489);
+                    if(edge!=null){
+                        direction=null;
+                        // Weapon overlays can take back the phase byte halfway through a stop.
+                        distance=edge.Travelled(phase)*size;
+                        stopDistance=Mathf.Max(.01f,edge.Travelled(1)*size);
+                        settle450=remaining450=advance450=0;
+                    }
+                    if(kind!=0)idleB=false;
+                }else if(turn!=null||direction!=null){
                     step=speed>.08f||wants?Step20.Move:Step20.Rest;
                     edge=null;
                 }else if(priorTurn!=null){
@@ -199,6 +225,18 @@ namespace Amherst
                 gait.pivot496=turn!=null&&(turn==set.clips["own_pivot_180"]||turn==set.clips["own_pivot_180_other"]);
                 previousSpeed=speed;
                 if(peer!=null)gait.phase=peer.phase;
+
+                if(local){
+                    int motion=turn!=null?turn489:edge!=null?edge489:step==Step20.Rest?0:1;
+                    if(direction!=null&&low<=0)motion=direction.name switch{
+                        "own_back"=>9,"own_side_l"=>10,"own_side_l_other"=>11,
+                        "own_stairs_up"=>12,"own_stairs_down"=>13,_=>motion
+                    };
+                    if(returning||motion!=Motion489||mode!=direction&&direction!=null){
+                        age489=0;entry489=Mathf.Repeat(gait.phase,1);first489=Progress489;
+                    }else age489+=dt;
+                    Motion489=motion;
+                }
 
                 var use=turn??direction??edge;
                 bool idle=use==null&&step==Step20.Rest;

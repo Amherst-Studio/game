@@ -291,6 +291,8 @@ namespace Amherst {
         struct Step443 {
             internal float run,rise,phase,entry,stand478,leftBrace478,rightBrace478;
             internal bool stage,turn478,vault478,pivot496,fast496;
+            internal byte wallFeet489;
+            internal float floor489;
         }
         float ShoeFloor443(Vector3 ankle,Vector3 point,Transform root,bool guest,out bool stairs){
             var tread=ankle;
@@ -315,6 +317,8 @@ namespace Amherst {
             foot.tread450=target;
             foot.takeoff450=foot.Facing450;
             foot.landing450=root.rotation*leg.restFoot;
+            // A walk-start fade can release the remote shoe partway through its first stair swing.
+            foot.liftPhase489=guest?Mathf.Max(.6f,phase):.6f;
             foot.progress450=0;
         }
         const float Ball478=14;
@@ -346,12 +350,19 @@ namespace Amherst {
             leg.planted=false;
             float phase=Mathf.Repeat(step.phase-(leg.sign>0?.5f:0),1);
             const float lift=.6f;
+            // The outgoing idle can still support one shoe when the other reaches the wall.
+            if(guest&&step.wallFeet489!=0&&(step.wallFeet489&(leg.sign<0?1:2))==0)stage=step.floor489;
+            // A short climb can enter the wall contact without a sampled frame of free swing.
+            if(guest&&stage.HasValue&&down&&foot.Planted&&foot.brace443!=float.IsNaN(stage.Value)){
+                foot.Release308(a,ref rotation,hips,0,false,true);
+                rotation=leg.ankle.rotation;
+            }
             if(step.stage)foot.flight450=false;
             else if(step.run>0&&!down&&foot.Planted&&phase>=lift-.0001f)Lift450(leg,ref foot,root,step,phase,guest);
             if(foot.flight450&&!down){
                 // Finish the same step if the stride clock stops at the landing.
                 if(step.run==0)foot.progress450=Mathf.MoveTowards(foot.progress450,1,dt/.16f);
-                else foot.progress450=phase<lift-.0001f?1:Mathf.Max(foot.progress450,Mathf.InverseLerp(lift,1,phase));
+                else foot.progress450=phase<lift-.0001f?1:Mathf.Max(foot.progress450,Mathf.InverseLerp(foot.liftPhase489,1,phase));
             }
             if(!down||foot.Missed308)return foot.Release308(a,ref rotation,hips,dt,down,stage.HasValue);
             var b=leg.toe.position;
@@ -602,6 +613,9 @@ namespace Amherst {
                 }
             }
             if(!stage&&!foot.Planted&&!foot.flight450&&ClearSole443(leg,root,guest,rotation,ref goal))late=true;
+#if AMHERST_TESTS
+            foot.target489=goal;
+#endif
             if(foot.Planted||foot.Swing308||late){
                 var bend=Vector3.ProjectOnPlane(leg.knee.position-leg.thigh.position,leg.ankle.position-leg.thigh.position);
                 // Only a nearly straight knee needs a hint. A bent knee turns with the clip.

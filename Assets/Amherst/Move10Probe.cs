@@ -123,13 +123,17 @@ namespace Amherst
             var p=new Coop29Player{seat=1,stamp=100,flags=F16Walking,person=traveler,pose=pose,
                 x=player.x,y=m10Y,z=-player.y,yaw=bodyAngle,cars128Id=1,echo85=true,count85=5};
             Move277Send(ref p);
+            if(p.pose.pose==10){
+                p.flags|=F16Parked;p.ride=16;p.coastSpeed536=8.25f;p.coastDoor536=.6f;
+            }
             var w=new Net16Writer(Net16Session.Part-1);
             p.Write(w);
             var q=new Coop29Player();
-            if(!w.Ok||!q.Read(new Net16Reader().Set(w.Data,0,w.Length))||q.cars128Id!=1||!q.echo85||q.count85!=5)
+            if(!w.Ok||!q.Read(new Net16Reader().Set(w.Data,0,w.Length))||q.cars128Id!=1||!q.echo85||q.count85!=5||
+                q.coastSpeed536!=p.coastSpeed536||Mathf.Abs(q.coastDoor536-p.coastDoor536)>.002f)
                 throw new InvalidDataException("Movement packet with all optional fields");
             guest=new Coop16Guest();
-            guest.Move277Track.Read(q,true,guest,new Vector3(q.x,q.y,q.z));
+            guest.Move277Track.Read(in q,guest,new Vector3(q.x,q.y,q.z));
             guest.pose=q.pose;
             return guest.Move277Track.Sample(.1);
         }
@@ -158,6 +162,10 @@ namespace Amherst
                 var sample=ReplayMove511(pose,out var guest);
                 Move10Line((sample.flags&16)!=0&&sample.action==gun&&guest.pose.aim==pose.aim&&
                     guest.pose.phase==pose.phase&&guest.pose.lamps==7,"peer stays crouched in gun pose "+gun);
+                var stand=new Coop29Player{stamp=150,flags=F16Walking,person=traveler,pose=pose};
+                guest.Move277Track.Read(in stand,guest,default);
+                Move10Line((guest.Move277Track.Sample(.11).flags&16)!=0&&(guest.Move277Track.Sample(.14).flags&16)==0,
+                    "peer changes stance on the display clock in gun pose "+gun);
             }
             castTaps.Add(down);yield return null;castTaps.Clear();
             yield return Move10Frames(18);
@@ -245,8 +253,8 @@ namespace Amherst
             yield return null;m10InJump=true;yield return Move10Frames(40);
             Move10Line(m10Jumps==jumps+1,"jump just after the edge still counted");
             // Falls from set heights.
-            float[] heights={.7f,2,4.6f,4.6f,6.5f};bool[] moving={false,false,true,false,false};
-            M10[] expect={M10.Land,M10.Land,M10.Roll,walk12Lands?M10.Land:M10.Stagger,M10.Stagger};   // still, under 5 m: a crouch
+            float[] heights={.7f,2,2,4.6f,4.6f,6.5f};bool[] moving={false,false,true,true,false,false};
+            M10[] expect={M10.Land,M10.Land,M10.Land,M10.Roll,walk12Lands?M10.Land:M10.Stagger,M10.Stagger};   // still, under 5 m: a crouch
             for(int k=0;k<heights.Length;k++){
                 Move10Put(lane,bearing);yield return Move10Frames(10);
                 m10State=M10.Air;m10Time=0;m10Vy=0;m10Y+=heights[k];m10Peak=m10Y;m10Vel=moving[k]?way*3.6f:default;
@@ -254,6 +262,10 @@ namespace Amherst
                 m10LastLandKind=M10.Ground;
                 int i=0;for(;i<150&&m10LastLandKind==M10.Ground;i++)yield return null;
                 var kind=m10LastLandKind;m10InDir=default;
+                if(moving[k]&&heights[k]==2){
+                    var sample=ReplayMove511(default,out _);
+                    Move10Line((sample.flags&64)!=0,"peer keeps the hard landing when running on");
+                }
                 if(heights[k]==6.5f){
                     var sample=ReplayMove511(default,out var peer);
                     Move10Line(peer.pose.aim==90&&sample.action==28,"peer plays the hard landing stagger");
@@ -445,14 +457,20 @@ namespace Amherst
             Move10Put(player,.7f);
             var way511=Direction(bodyAngle);
             m10Over=false;
-            Move10Start(M10.Vault,way511,player+way511*.6f,m10Y+.95f,player+way511*1.6f,m10Y,1,.1f);
+            Move10Start(M10.Vault,way511,player+way511*.95f,m10Y+.95f,player+way511*1.6f,m10Y,1,.1f);
             var forward511=Hit132World(way511);
+            var side536=Vector3.Cross(Vector3.up,forward511);
+            m10Edge+=side536*.09f;
             m10HasPalm=true;
-            m10Palm=m10Edge+Vector3.Cross(Vector3.up,forward511)*.15f+forward511*.04f;
-            var vault511=ReplayMove511(default,out var peer511);
-            Move10Line(vault511.action==10&&Vector3.Distance(peer511.Vault144Edge,m10Edge)<.015f&&
-                peer511.Move277Track.palm511 is Vector3 grip&&Vector3.Distance(grip,m10Palm)<.015f,
+            m10Palm=m10Edge+side536*.15f-forward511*.72f;
+            var vault511=ReplayMove511(default,out _);
+            Move10Line(vault511.action==10&&Vector3.Distance(vault511.ledge.edge,m10Edge)<.015f&&
+                vault511.ledge.palm is Vector3 grip&&Vector3.Distance(grip,m10Palm)<.015f,
                 "peer keeps the rail edge and separate end grip");
+            m10HasPalm=false;
+            var plain536=ReplayMove511(default,out _);
+            Move10Line(plain536.ledge.hands&&!plain536.ledge.palm.HasValue&&Vector3.Distance(plain536.ledge.edge,m10Edge)<.015f,
+                "a regular vault sends only the rail edge");
             Move10Put(player,bodyAngle);
             yield return Move10FindSpots();
             // Spread over sorts and places.

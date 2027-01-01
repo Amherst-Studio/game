@@ -88,6 +88,7 @@ namespace Amherst
             if(testing&&Valley.Has("-events128Coop"))StartCoroutine(Events128Deadline());
             coop16OnlyIds=Missions13Value("-coop16Only");
             coop16PeerStage=-1;
+            if(testing&&Valley.Has("-peer489Pair")){coop16Probing=true;return;}
             coop29Testing=testing&&Coop29ProbeSelected;
             coop16Probing=testing&&(Valley.Has("-coop16Probe")||coop29Testing);
             if(testing&&Valley.Has("-wreck31Probe")&&!coop16Probing)StartCoroutine(Wreck31Probe());

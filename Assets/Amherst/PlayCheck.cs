@@ -194,6 +194,8 @@ namespace Amherst
             "-season127Probe",
             "-valley127Probe",
             "-verse127Probe",
+            "-moveProbe",
+            "-peer489Pair",
             "-play308Probe","-playGifs308",
             "-wild127Probe",
             "-campus124Probe",
@@ -524,10 +526,15 @@ namespace Amherst
                 yield return ShotGuard(Move10Probe());
                 Application.Quit(climbFinished496&&move10Fails==0?0:3);yield break;
             }
+            if(Valley.Has("-peer489Pair")){
+                yield return ShotGuard(PeerPair489());
+                Application.Quit(peerDone489&&coop16Fails==0?0:3);yield break;
+            }
             if(Valley.Has("-play308Probe")||Valley.Has("-playGifs308")){
                 yield return ShotGuard(Move10Probe());
                 Application.Quit(play308Finished&&move10Fails==0?0:3);yield break;
             }
+            if(Valley.Has("-moveProbe")){yield return ShotGuard(Move10Probe());Application.Quit();yield break;}
             if(Valley.Has("-ground96Probe")){
                 Directory.CreateDirectory(TestFolder);
                 yield return ShotGuard(GroundProbe96());
@@ -628,7 +635,6 @@ namespace Amherst
             if(Valley.Has("-dents184Pictures")){yield return ShotGuard(Dent184Pictures());Application.Quit(dent184PicturesDone?0:3);yield break;}
             if(Valley.Has("-crashProbe")){yield return ShotGuard(Crash8Probe());Application.Quit();yield break;}
             if(Valley.Has("-lots10Probe")){yield return ShotGuard(Lots10Probe());Application.Quit();yield break;}
-            if(Valley.Has("-moveProbe")){yield return ShotGuard(Move10Probe());Application.Quit();yield break;}
             if(Valley.Has("-ragProbe")){yield return ShotGuard(Rag10Probe());Application.Quit();yield break;}
             if(Valley.Has("-dealGifs310")){yield return ShotGuard(DealGifs310());Application.Quit(deal310Passed?0:3);yield break;}
             if(Valley.Has("-summon124Probe")){yield return ShotGuard(Summon124Probe());Application.Quit(summon124Fails==0?0:3);yield break;}
@@ -651,7 +657,7 @@ namespace Amherst
 #endif
             Debug.Log("AMHERST -amherstTest requires one of " + string.Join(" ",ownTests) +
                 " -lightCheck -pace17Probe -dayProbe -feelProbe -audioProbe -trafficProbe -folkProbe9 -folkProbe -solidProbe -driveProbe -steer30Probe" +
-                " -cars128Probe -dealGifs310 -summon124Probe -props124Probe -cars124Probe -course18Probe -crashFirst -crashProbe -lots10Probe -moveProbe -ragProbe -phoneProbe -phoneShots" +
+                " -cars128Probe -dealGifs310 -summon124Probe -props124Probe -cars124Probe -course18Probe -crashFirst -crashProbe -lots10Probe -ragProbe -phoneProbe -phoneShots" +
                 " -streamProbe -measure32 -live18 -menuTour -shakeTest -rideTest -groundEdges -gfxBench -gfxDrive -blurProbe -shotTour"
 #if DEVELOPMENT_BUILD
                 + " -traceAmherst"

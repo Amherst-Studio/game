@@ -64,6 +64,7 @@ namespace Amherst
             int move221Frame;
 
             internal void Move221Cut()=>move221Body=null;
+            internal bool Started489=>move221Body!=null&&move221Frame==Time.frameCount;
 
             // Save the solved pose before the walker takes back the root.
             internal void Move221Rise(Folk9Body body){
