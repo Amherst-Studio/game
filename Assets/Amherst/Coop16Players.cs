@@ -282,9 +282,12 @@ namespace Amherst
             // Personal cars use finish for color. FleetPaint78 never emits 11.
             if(loaned78&&!street13Other&&!missions13Lent)paint=11;
             if(Coop29Safe(Coop16Me))flags|=F16Safe;
-            if(!walking&&!Burnout20Smoking){
-                for(int i=2;i<4;i++)if(drive10Wheels[i].grounded&&drive10Wheels[i].power>9000&&drive10Wetness<.5f)
-                    flags|=F16Smoke1;
+            if(motoring&&!walking&&!Burnout20Smoking&&drive10Wetness<.5f){
+                for(int i=0;i<4;i++){
+                    ref var wheel=ref drive10Wheels[i];
+                    if(wheel.grounded&&wheel.surface==Drive10Surface.Asphalt&&wheel.power>9000)
+                        flags|=i<2?F16Smoke2:F16Smoke1;
+                }
             }
             // At rest the sprung offset is visual only. Send the same body origin as at speed.
             if(!motoring&&!walking&&!triumph&&!riding&&!phone&&!lake27Riding)at+=car.up*Upgrades20Lift;

@@ -56,6 +56,9 @@ namespace Amherst
             var turn=Crash8Turn(angle);
             Crash8Box(Crash8World(along,side,1.2f)+turn*Vector3.forward*.6f,turn,new Vector3(length,2.6f,1.2f));
         }
+        void RollingWheels491(float velocity){
+            for(int i=0;i<4;i++){tires[i].motorTorque=0;tires[i].brakeTorque=0;tires[i].rotationSpeed=velocity/tires[i].radius*Mathf.Rad2Deg;}
+        }
         void Crash8Start(float along,float side,float yaw,float velocity){
             var map=Crash8At(along,side);
             float bearing=Mathf.Atan2(crash8Along.x,-crash8Along.y)+yaw*Mathf.Deg2Rad;
@@ -65,7 +68,7 @@ namespace Amherst
             town.Stream(map,true);
             Crash8CarsClear();
             speed=velocity;Engage();
-            for(int i=0;i<4;i++){tires[i].motorTorque=0;tires[i].brakeTorque=0;tires[i].rotationSpeed=velocity/tires[i].radius*Mathf.Rad2Deg;}
+            RollingWheels491(velocity);
             crash8Impacts=0;crash8Scrapes=0;crash8RuleHits=0;crash8PeakDv=0;crash8LastDv=0;
             foreach(var body in crash8Bodies)if(body!=null)body.deepest=0;
         }

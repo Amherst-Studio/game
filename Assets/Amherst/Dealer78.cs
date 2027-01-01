@@ -16,7 +16,7 @@ namespace Amherst
             var row=model==0?VehicleTables.Coupe:model==1?VehicleTables.Roadster:Tune18Row(ShapeOf78(model));
             var gears=model==0?coupeGears.top:model==1?gtGears.top:row.Gears;
             var figures=Upgrades20Figures(row,null);
-            return specs78[model]=$"Top {gears[gears.Length-1]*2.237f:F0} mph   /   0-62 mph {figures.sprint:F1} s   /   Grip {row.GripY[0]:F2} g";
+            return specs78[model]=$"{row.DriveLabel}   /   Top {gears[gears.Length-1]*2.237f:F0} mph   /   0-62 mph {figures.sprint:F1} s   /   Grip {row.GripY[0]:F2} g";
         }
         const int Deposit78=500;
         readonly I3Menu counter78=new I3Menu();

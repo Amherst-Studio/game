@@ -35,10 +35,10 @@ namespace Amherst {
             SpinFrom=30,CatchFrom=12,TurboShare=.5f,TurboUp=.35f,TurboDown=.15f,TurboFrom=.30f,TurboFull=.55f,LockPre=A(40,80,120),LockPull=A(.15f,.45f,.35f),LockCoast=A(.1f,.25f,.2f)};
 
         // Rear-drive pickup on long-travel springs.
-        public static readonly VehicleTable Quabbin=new VehicleTable{Name="rally_quabbin",Rally=true,Mass=1750,Com=new Vec(0,.72f,.171f),Inertia=new Vec(3380,3630,790),Damping=0,SpinDamping=.2f,Drag=.72f,
+        public static readonly VehicleTable Quabbin=new VehicleTable{Name="rally_quabbin",Rally=true,Mass=1750,Com=new Vec(0,.68f,.171f),Inertia=new Vec(3380,3630,790),Damping=0,SpinDamping=.2f,Drag=.72f,
             Spring=A(28000,27500),Damper=A(4300,4100),Rest=A(.42f,.42f),Travel=A(.32f,.36f),StrutHeight=.25f,Bar=A(6500,2500),WheelMass=A(38,38),AxleInertia=A(0,1.6f),Drive=A(0,2),BrakeShare=A(1.12f,.88f),Hand=A(0,3000),SteerAxles=A(1,0),
             Torque=1500,ReverseTorque=680,Fade=1e6f,ReverseFade=8,ThrottleRate=6,Brake=1770,HandAll=0,Hold=1560,AnalogBrake=true,Rack=A(6.5f,2.6f,7,2,4.8f),SteerGain=8,SteerSoft=21,SteerExtra=13,SteerMin=14,SteerMax=36,Counter=.4f,Catch=.6f,Spin=5,
-            GripX=1,GripY=A(1.03f,1.27f),LooseRear=1.15f,LoadFall=.10f,LoadRef=A(4464,4120),LoadMax=36000,PeakX=.14f,PeakY=.16f,Shape=1.35f,RelaxX=.15f,RelaxY=.42f,RestDamping=9400,RestLoad=2270,LatHeight=.03f,Traction=A(9,9),TractionControl=false,Abs=0,
+            GripX=1,GripY=A(1.03f,1.27f),AsphaltRearGrip=.82f,RearPeakSlip=.20f,LooseRear=1.15f,LoadFall=.10f,LoadRef=A(4464,4120),LoadMax=36000,PeakX=.14f,PeakY=.16f,Shape=1.35f,RelaxX=.15f,RelaxY=.42f,RestDamping=9400,RestLoad=2270,LatHeight=.03f,Traction=A(9,9),TractionControl=false,Abs=0,
             ShiftGap=.5f,Coast=A(77,250),Governor=0,Power=150000,Stability=0,Idle=800,Redline=6000,CruiseUp=2800,ShiftCut=.2f,Peak=1.07f,PeakAt=.66f,Fall=.5f,Launch=.9f,Gears=A(12.5f,21,30,40,48),ReverseTop=11,Radius=A(.40f,.40f),Sockets=S(1.56f,1.56f,1.655f,-1.435f,.40f),
             SpinFrom=30,CatchFrom=12,LockPre=A(0,250,0),LockPull=A(0,.6f,0),LockCoast=A(0,.5f,0)};
     }

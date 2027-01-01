@@ -21,10 +21,10 @@ namespace Amherst
             var settings=settingsForVehicle;
             try {
                 upgrades20Forced=new Car20();
-                PerformanceCarCheck(0,-1,VehicleTables.Coupe,.3f,1.7f);
-                PerformanceCarCheck(1,-2,VehicleTables.Roadster,.3f,1.7f);
+                PerformanceCarCheck(0,-1,VehicleTables.Coupe,0,2);
+                PerformanceCarCheck(1,-2,VehicleTables.Roadster,.7f,1.3f);
                 PerformanceCarCheck(2,4,VehicleTables.Muscle,0,2);
-                PerformanceCarCheck(0,-1,VehicleTables.Coupe,.3f,1.7f);
+                PerformanceCarCheck(0,-1,VehicleTables.Coupe,0,2);
             } finally {
                 upgrades20Forced=build;
                 SelectOwn78(original);

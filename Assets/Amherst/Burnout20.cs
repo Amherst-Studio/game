@@ -10,10 +10,9 @@ namespace Amherst
     {
         const float Burnout20Wait=.15f,Burnout20Slow=4.2f,Burnout20Fast=19.4f;    // s, m/s (15 and 70 km/h)
         const int Burnout20Stand=1,Burnout20Slide=2;
-        const int Burnout20Rear=0,Burnout20Front=1,Burnout20All=2;
 
         float burnout20Go,burnout20Stop,burnout20Both,burnout20Age,burnout20Spin;
-        int burnout20Mode,burnout20Drive;
+        int burnout20Mode;
         bool burnout20BrakeWins,burnout20Weak,burnout20Dead,burnout20Cheered,burnout20Cheer;
         internal int burnout20Puffs;
         internal static float Burnout20Squeal;
@@ -78,19 +77,17 @@ namespace Amherst
         // What this car can do, as built and on what it stands on.
         void Burnout20Car(){
             var row=tune18;
-            float rear=row.Drive[1]/Mathf.Max(.01f,row.Drive[0]+row.Drive[1]);
-            burnout20Drive=rear>=.8f?Burnout20Rear:rear<=.1f?Burnout20Front:Burnout20All;
             // Power against weight (your own two have no power figure: strong). Sticky tires ask for more.
             float power=row.Power>0?row.Power/row.Mass:150*row.Torque/1070;
             float grip=Upgrades20Grip(Drive10Surface.Asphalt);
             power/=grip*grip*grip*grip*(1-.25f*drive10Wetness);
-            burnout20Weak=burnout20Drive!=Burnout20All&&power<50;
-            burnout20Dead=burnout20Drive==Burnout20All&&power<75;
+            burnout20Weak=row.Layout!=AxleDrive.AWD&&power<50;
+            burnout20Dead=row.Layout==AxleDrive.AWD&&power<75;
         }
-        bool Burnout20Driven(int wheel)=>burnout20Drive==Burnout20All||(wheel<2)==(burnout20Drive==Burnout20Front);
+        bool Burnout20Driven(int wheel)=>tune18.Drive[wheel>>1]>0;
         float Burnout20Brake(int i,float demand){
             // All-wheel drive has no free axle. Keep normal brake bias on all four.
-            if(burnout20Drive!=Burnout20All&&Burnout20Driven(i))return demand;
+            if(tune18.Layout!=AxleDrive.AWD&&Burnout20Driven(i))return demand;
             return Mathf.Max(demand,tune18.Brake*tune18.BrakeShare[i>>1]*Mathf.Clamp01(burnout20Stop));
         }
         // The engine against the limiter. True when it did the gearbox's work.

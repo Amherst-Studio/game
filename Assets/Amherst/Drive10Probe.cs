@@ -36,7 +36,7 @@ namespace Amherst
             Physics.SyncTransforms();
         }
         // Put the car on the pad, facing 'bearing' degrees from north, rolling at 'velocity'.
-        IEnumerator Drive10Start(float velocity,float bearing=0,float tilt=0,float settle=1.2f){
+        IEnumerator Drive10Start(float velocity,float bearing=0,float tilt=0,float settle=1.2f,int yieldEvery=2){
             drive10OnPad=true;
             Drive10Build(tilt);
             Place(drive10Base,bearing*Mathf.Deg2Rad);
@@ -46,7 +46,7 @@ namespace Amherst
             chassis.transform.SetPositionAndRotation(chassis.position,turn);
             chassis.linearVelocity=chassis.angularVelocity=Vector3.zero;
             Physics.SyncTransforms();
-            for(int i=0;i<settle*100;i++){Motor(Step,0,0,false);if(i%2==1)yield return null;}
+            for(int i=0;i<settle*100;i++){Motor(Step,0,0,false);if((i+1)%yieldEvery==0)yield return null;}
             if(velocity!=0){
                 chassis.linearVelocity=chassis.rotation*Vector3.forward*velocity;
                 speed=velocity;Drive10Rest();

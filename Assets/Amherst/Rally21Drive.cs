@@ -120,8 +120,10 @@ namespace Amherst
         // Limited slip in both axles and between them: torque from the faster side to the slower.
         void DiffsDrive21(float torque,bool handbrake){
             for(int i=0;i<4;i++)diffDrive21[i]=0;
-            if(!RallyDrive21)return;
-            var row=tune18;float radius=row.Radius[0];
+            var row=tune18;
+            // Road differentials lock only under power. Leave both wheels free on the brakes.
+            if(!RallyDrive21&&(row.LockPull[1]<=0||braking||torque==0))return;
+            float radius=row.Radius[0];
             for(int d=0;d<3;d++){
                 if(d<2&&row.LockPre[d]+row.LockPull[d]+row.LockCoast[d]<=0)continue;
                 if(d==2&&(row.LockPre[2]<=0||handbrake))continue;
@@ -138,8 +140,8 @@ namespace Amherst
             }
         }
         void WheelDrive21(int i,ref float drive,ref float demand){
-            if(!RallyDrive21)return;
             drive+=diffDrive21[i];
+            if(!RallyDrive21)return;
             demand+=footDrive21*easeDrive21*tune18.Brake*tune18.BrakeShare[i>>1];
         }
         // Freeze horizontal travel once on the grid. Suspension can still settle.

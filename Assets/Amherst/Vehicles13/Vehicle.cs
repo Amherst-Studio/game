@@ -34,6 +34,8 @@ namespace Amherst {
         public static float Sign(float v)=>v>=0?1:-1;
         public static float Toward(float a,float b,float d)=>MathF.Abs(b-a)<=d?b:a+Sign(b-a)*d;
     }
+    public enum AxleDrive { FWD, RWD, AWD }
+
     /// <summary>All numbers of one vehicle. Arrays are per axle, front first; the fields are explained in ../README.md.</summary>
     public class VehicleTable {
         public string Name;public float Mass;public Vec Com,Inertia;public float Damping,SpinDamping,Drag;
@@ -41,6 +43,10 @@ namespace Amherst {
         public float StrutHeight,Torque,ReverseTorque,Fade,ReverseFade,ThrottleRate,Brake,HandAll,Hold,SteerGain,SteerSoft,SteerExtra,SteerMin,SteerMax,Counter,Catch,Spin,GripX,LoadFall,LoadMax,PeakX,PeakY,Shape,RelaxX,RelaxY,
             RestDamping,RestLoad,LatHeight,Abs,ShiftGap,Governor,Power,Stability,Idle,Redline,CruiseUp,ShiftCut,Peak,PeakAt,Fall,Launch,ReverseTop;
         public bool AnalogBrake,TractionControl,Rally;public float SpinFrom=28,CatchFrom=6,TurboShare,TurboUp=.35f,TurboDown=.2f,TurboFrom=.35f,TurboFull=.55f,StopRate=6,SlideFront,LooseRear;public float[] LockPre={0,0,0},LockPull={0,0,0},LockCoast={0,0,0};public Vec[] Sockets;
+        public float RearPeakSlip=.18f;
+        public float? AsphaltRearGrip;
+        public AxleDrive Layout=>Drive[0]==0?AxleDrive.RWD:Drive[1]==0?AxleDrive.FWD:AxleDrive.AWD;
+        public string DriveLabel=>Layout==AxleDrive.FWD?"FWD":Layout==AxleDrive.RWD?"RWD":"AWD";
         public VehicleTable Copy()=>(VehicleTable)MemberwiseClone();
     }
     public static class Tyre {

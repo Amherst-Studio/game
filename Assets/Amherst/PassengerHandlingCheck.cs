@@ -16,7 +16,7 @@ namespace Amherst
             if(!Application.isPlaying||!game||game.town==null||game.chassis==null)
                 throw new InvalidOperationException("Load the town in Play mode before checking passenger handling.");
             game.PassengerCheckHandling();
-            Debug.Log("PASSENGERCHECK passed: ids, geometry, FWD torque, profiles, car changes and stock tables");
+            Debug.Log("PASSENGERCHECK passed: ids, geometry, FWD and AWD torque, profiles, car changes and stock tables");
         }
 
         static void PassengerRequire(bool valid,string message){
@@ -50,9 +50,10 @@ namespace Amherst
                     var fittedBefore=(Vec[])row.Sockets.Clone();
                     var axle=town.Axles18(key);
                     PassengerRequire(tune18Kind[key]==stock[i],"stock table "+key);
+                    float front=key==Cars18.Wagon?1:2;
                     PassengerRequire(Mathf.Approximately(row.Torque,torque[i])&&
                         Mathf.Approximately(row.ReverseTorque,stock[i].ReverseTorque)&&
-                        row.Drive[0]==2&&row.Drive[1]==0,"front axle torque/bias "+key);
+                        row.Drive[0]==front&&row.Drive[1]==2-front,"axle torque/bias "+key);
                     for(int w=0;w<4;w++){
                         var hub=row.Sockets[w];
                         PassengerRequire(Mathf.Approximately(hub.X,(w%2==0?1:-1)*axle.y)&&

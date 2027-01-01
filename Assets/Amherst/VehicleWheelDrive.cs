@@ -64,8 +64,9 @@ namespace Amherst
                 float tyreGrip=Upgrades20Grip(surface);
                 var damage=Wreck31Current;
                 if(damage!=null)tyreGrip*=damage.wheel[i]>=1?.36f:1-.2f*damage.wheel[i];
+                float sidePeak=axle==1&&surface==Drive10Surface.Asphalt?row.RearPeakSlip:.18f;
                 float grip=NativeTyreSurface.Apply(wheel,surface,drive10Wetness,tyreGrip,
-                    .9f+settings.grip*.0075f,lateral,row.GripY[axle]);
+                    .9f+settings.grip*.0075f,lateral,row,axle,sidePeak);
                 var forward=wheel.forwardFriction;
                 if(touching){
                     w.point=hit.point;w.normal=hit.normal;
@@ -89,7 +90,7 @@ namespace Amherst
                     // Absolute Unity curves: no stiffness accumulation or second tyre solver.
                     var fx=wheel.forwardFriction;var fy=wheel.sidewaysFriction;
                     fx.extremumSlip=.24f*peak;fx.asymptoteSlip=.76f*peak;
-                    fy.extremumSlip=.18f*peak;fy.asymptoteSlip=.60f*peak;
+                    fy.extremumSlip=sidePeak*peak;fy.asymptoteSlip=.60f*peak;
                     fx.stiffness=soilGrip*tyreGrip*(.9f+settings.grip*.0075f);
                     fy.stiffness=soilGrip*tyreGrip*lateral;
                     fy.asymptoteValue=fy.extremumValue*Mathf.Clamp01(1-tail);
@@ -112,10 +113,8 @@ namespace Amherst
                     motor=Mathf.Min(motor,Mathf.Max(0,capacity));
                 }
                 float demand=brake*row.BrakeShare[axle]+(hand?row.Hand[axle]:0);
-                if(RallyDrive21){
-                    WheelDrive21(i,ref motor,ref demand);
-                    if(hand&&row.Hand[axle]<=0&&!service&&Mathf.Abs(p1Along)>1)demand=0;
-                }
+                WheelDrive21(i,ref motor,ref demand);
+                if(RallyDrive21&&hand&&row.Hand[axle]<=0&&!service&&Mathf.Abs(p1Along)>1)demand=0;
                 if(service)demand=touching?ServiceTorque(wheel,in hit,forward,demand):0;
                 if(burnout20Mode!=0)demand=Burnout20Brake(i,demand);
                 // Countdown hold must be last, including during a burnout.
