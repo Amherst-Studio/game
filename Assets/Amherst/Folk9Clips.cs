@@ -171,7 +171,7 @@ namespace Amherst
         struct Old { public Folk9Clip clip;public float phase,rate,weight; }
         readonly Old[] old=new Old[20],shown=new Old[20];
         int olds,showns,key;
-        float time=1,length=1;
+        float time=1,length=1,entryPhase536;
         bool any;
         internal int Key=>key;
         public bool Blending48=>olds>0&&time<length;
@@ -185,6 +185,7 @@ namespace Amherst
                 olds=0;
                 for(int i=0;i<showns;i++)if(shown[i].weight>.001f)old[olds++]=shown[i];
                 time=0;length=Mathf.Max(.01f,seconds);
+                entryPhase536=pose.layers[0].phase;
             }
             this.key=key;any=true;
             float total=0;
@@ -201,6 +202,10 @@ namespace Amherst
                     float reach=t<rise?t*t/(2*rise)*cruise:t>1-fall?
                         1-(1-t)*(1-t)/(2*fall)*cruise:(t-rise*.5f)*cruise;
                     k=Mathf.Lerp(reach,t,.2f);
+                    // A low ledge skips the windup. Release idle before the wall brace
+                    // and keep the shoulder easing through the grip change.
+                    float skip=Mathf.InverseLerp(.24f,.31f,entryPhase536);
+                    k+=1.7f*skip*k*(1-k)*(1-k);
                 }
                 bool pivot=pose.player&&pose.layers[0].clip.name is "own_pivot_180" or "own_pivot_180_other";
                 for(int i=0;i<olds;i++)sum+=old[i].weight;
