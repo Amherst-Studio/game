@@ -39,7 +39,7 @@ namespace Amherst
                 look.shadowCastingMode=ShadowCastingMode.Off;look.receiveShadows=false;
                 look.lightProbeUsage=LightProbeUsage.Off;look.reflectionProbeUsage=ReflectionProbeUsage.Off;
                 look.motionVectorGenerationMode=MotionVectorGenerationMode.Camera;
-                look.renderingLayerMask=LitMesh.Receives;
+                look.Unbounced();
                 look.applyActiveColorSpace=false;
                 for(int i=0;i<tiles.Length;i++){
                     float x=(i&1)*.5f+.004f,y=(i>>1)*.5f+.004f;
@@ -119,17 +119,14 @@ namespace Amherst
             if(film)Object.Destroy(film);
             cards.Dispose();
         }
-        static Texture2D Texture(string name,int n,Color32[] pixels,bool linear){
-            var map=new Texture2D(n,n,TextureFormat.RGBA32,true,linear){
-                name=name,wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Trilinear,anisoLevel=2};
-            map.SetPixels32(pixels);map.Apply(true,true);
-            return map;
-        }
+        static Texture2D Texture(string name,int n,bool linear)=>new Texture2D(n,n,TextureFormat.RGBA32,true,linear){
+            name=name,wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Trilinear,anisoLevel=2};
         // Four colour families on one sheet. Dark freckling, a cream midrib
         // and fine chevrons pick up the light when a blade turns over.
         static Texture2D Paint(bool wet){
             const int n=128;
-            var pixels=new Color32[n*n];
+            var map=Texture(wet?"Rain film":"October veins",n,false);
+            var pixels=map.GetPixelData<Color32>(0).AsSpan();
             Color[] autumn={new Color(.89f,.42f,.075f),new Color(.70f,.20f,.066f),
                 new Color(.93f,.64f,.13f),new Color(.49f,.245f,.073f)};
             for(int j=0;j<n;j++)for(int i=0;i<n;i++){
@@ -149,11 +146,12 @@ namespace Amherst
                     c.a=1;pixels[k]=c;
                 }
             }
-            return Texture(wet?"Rain film":"October veins",n,pixels,false);
+            map.Apply(true,true);return map;
         }
         internal static Texture2D ParticleMap(){
             const int n=256;
-            var pixels=new Color32[n*n];
+            var map=Texture("Mist, ring, drop and spray",n,true);
+            var pixels=map.GetPixelData<Color32>(0).AsSpan();
             for(int j=0;j<n;j++)for(int i=0;i<n;i++){
                 float x=((i%128)+.5f)/64-1,y=((j%128)+.5f)/64-1,r=Mathf.Sqrt(x*x+y*y);
                 float noise=Mathf.PerlinNoise(17+x*3,31+y*3);
@@ -164,7 +162,7 @@ namespace Amherst
                     tile==Bead?edge:Ease((1-Mathf.Abs(y))*3)*(.31f+.83f*noise);
                 pixels[j*n+i]=new Color(1,1,1,Mathf.Clamp01(a));
             }
-            return Texture("Mist, ring, drop and spray",n,pixels,true);
+            map.Apply(true,true);return map;
         }
 
         // One folded lobed blade in the air, or a scattered mat of blades as

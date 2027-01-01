@@ -19,19 +19,15 @@ namespace Amherst {
         }
         Stop[] stops=System.Array.Empty<Stop>();
         Material shelterPane,stopBoard;
-        static Mesh ReadPanel(BinaryReader r){
+        static Mesh ReadPanel(BinaryReader r,bool board){
             int n=r.ReadInt32();
             if(n==0)return null;
             if(n<0||n>65535||n%3!=0)throw new InvalidDataException("Bad transit panel");
-            var vs=new Vector3[n];var uv=new Vector2[n];var order=new int[n];
-            for(int i=0;i<n;i++){
-                vs[i]=new Vector3(r.ReadSingle(),r.ReadSingle(),-r.ReadSingle());
-                uv[i]=new Vector2(r.ReadSingle(),r.ReadSingle());
-                order[i]=FlipIndex(i-i%3,i);
-            }
-            var m=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,vertices=vs,uv=uv,triangles=order};
-            m.RecalculateNormals();m.RecalculateTangents();m.UploadMeshData(true);
-            return m;
+            var mesh=ReadCorners(r,n,true);
+            mesh.RecalculateTangents();
+            if(board)mesh.SetMipMetrics();
+            mesh.UploadMeshData(true);
+            return mesh;
         }
         // Four columns per repeat, four metres high. Mips merge distant dots.
         static Texture2D ShelterDots(){
@@ -63,7 +59,7 @@ namespace Amherst {
                         s.t=new Vector2(r.ReadSingle(),r.ReadSingle());
                     }
                     s.body=ToMesh(r.ReadBytes(r.ReadInt32()));
-                    s.glass=ReadPanel(r);s.board=ReadPanel(r);
+                    s.glass=ReadPanel(r,false);s.board=ReadPanel(r,true);
                 }
                 if(r.BaseStream.Position!=r.BaseStream.Length)throw new InvalidDataException("Trailing transit geometry");
             }

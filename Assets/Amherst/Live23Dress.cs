@@ -116,7 +116,7 @@ namespace Amherst
                 public Mesh Mesh(string name){
                     var m=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name=name};
                     m.SetVertices(v);m.SetUVs(0,uv);m.SetTriangles(t,0);
-                    m.RecalculateNormals();m.RecalculateTangents();m.RecalculateBounds();
+                    m.RecalculateNormals();m.RecalculateTangents();
                     return m;
                 }
             }

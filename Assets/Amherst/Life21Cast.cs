@@ -9,6 +9,8 @@ namespace Amherst
             public int slot,id,stalls;
             public byte scene;
             public Vector2 goal,face;
+            public Vector2? corner;
+            public float replan;
             public bool moving,backwards,facing,road,chasing;
             public int slide;               // 1 out of the car, -1 back into it
             public float slid;              // 0 on the seat, 1 beside the door
@@ -64,7 +66,7 @@ namespace Amherst
             if(!Life21Has(actor,out var f))return;
             ref var a=ref life21Cast[actor];
             if((a.goal-goal).sqrMagnitude>.01f||!a.moving){
-                a.best=(goal-f.map).magnitude;a.blocked=0;
+                a.best=(goal-f.map).magnitude;a.blocked=a.replan=0;a.corner=null;
             }
             a.goal=goal;a.pace=pace;a.moving=(goal-f.map).sqrMagnitude>((a.scene==5||a.scene==1) ? .0001f:.0225f);
             a.backwards=backwards;a.facing=false;a.road=road;
@@ -107,6 +109,10 @@ namespace Amherst
         }
         bool Wreck124WalkClear(Folk f,Vector2 target)=>Wreck124WalkClear(f,f.map,target,false);
         bool Wreck124WalkClear(Folk f,Vector2 from,Vector2 target,bool returning){
+            // Car doors and escape legs can be on the roadway. On the public
+            // walk also require an unobstructed native segment.
+            if(folkWalks.Kind(from)!=FolkWalks.None&&folkWalks.Kind(target)!=FolkWalks.None&&
+                !folkWalks.WalkLine(from,target))return false;
             var delta=target-from;
             int steps=Mathf.CeilToInt(delta.magnitude/.2f);
             // Leave room for a corner between samples, even when starting against a bumper.
@@ -120,16 +126,11 @@ namespace Amherst
             return true;
         }
         void Wreck124Landing(Folk f){
-            // A follower can stop half a step short when the leader arrives.
-            for(int k=-1;k<12;k++){
-                var p=k<0?f.goal:f.map+Direction(k*Mathf.PI/6)*.8f;
-                var d=p-f.map;
-                if(d.sqrMagnitude>4||d.sqrMagnitude<.0001f||folkWalks.Kind(p)!=FolkWalks.Walk||
-                   FolkOnRoad(p)||!Wreck124WalkClear(f,p))continue;
-                f.lead=-1;f.want=Heading(d);f.think=.6f;
-                f.curb100=d.normalized;
-                return;
-            }
+            if(!folkWalks.Near(f.map,2,out var p)||folkWalks.Kind(p)!=FolkWalks.Walk||
+                FolkOnRoad(p)||!Wreck124WalkClear(f,p))return;
+            var d=p-f.map;
+            if(d.sqrMagnitude<.0001f)return;
+            f.lead=-1;f.want=Heading(d);f.think=.6f;f.curb100=d.normalized;
         }
         bool Life21Step(Folk f,float dt){
             long start=System.Diagnostics.Stopwatch.GetTimestamp();
@@ -151,14 +152,23 @@ namespace Amherst
                 if(a.slide!=0){Life21Slide(ref a,f,dt);return true;}
                 var delta=a.goal-f.map;
                 float distance=delta.magnitude;
-                // A return trip must get across the raster boundary, even if
-                // the nearest point on the pavement is less than a step away.
+                // A return trip must reach the pavement even within one step.
                 if(distance<((a.scene==5||a.scene==1) ? .01f:.15f)){a.moving=false;a.stalls=0;}
+                if(a.moving&&!a.road){
+                    a.replan-=dt;
+                    if(a.corner is not Vector2 corner||(corner-f.map).sqrMagnitude<.01f||
+                        !folkWalks.WalkLine(f.map,corner)){
+                        corner=f.map;
+                        if(a.replan<=0&&folkWalks.Corner(f.map,a.goal,out var next))a.corner=corner=next;
+                        else if(a.replan<=0)a.replan=.15f;
+                    }
+                    delta=corner-f.map;
+                }
                 Vector2 look=a.facing?a.face-f.map:a.moving?(a.backwards?-delta:delta):default;
                 if(look.sqrMagnitude>.001f)f.heading=FolkTurn(f.heading,Heading(look),dt*4.5f);
                 Vector2 move=default;
                 if(a.moving){
-                    float pace=Mathf.Min(a.pace,distance/dt);
+                    float pace=Mathf.Min(a.pace,delta.magnitude/dt);
                     var dir=delta.normalized;
                     if(!a.facing&&Vector2.Dot(Direction(f.heading),a.backwards?-dir:dir)<.45f)pace=0;
                     move=dir*pace;
@@ -167,11 +177,7 @@ namespace Amherst
                         move=default;
                         // A new obstacle invalidates the leg. Sidestepping can trap us at the bumper.
                         if(returning){a.moving=false;a.stalls++;}
-                        else if(a.scene==5){
-                            var side=new Vector2(-dir.y,dir.x)*pace;
-                            if(Life21ClearStep(f,f.map+side*dt))move=side;
-                            else if(Life21ClearStep(f,f.map-side*dt))move=-side;
-                        }
+                        else{a.corner=null;a.replan=.15f;}
                     }
                     if(distance<a.best-.08f){a.best=distance;a.blocked=0;}
                     else if((a.blocked+=dt)>=2){
@@ -306,14 +312,10 @@ namespace Amherst
             f.act=Doing.None;f.want=f.heading;f.think=f.clock=0;
             if(remove)FolkRemove(slot);
         }
-        // Eight clear metres, as near to this bearing as the pavement allows. A walk two metres wide
-        // leaves only a few degrees to either side of its own line.
         bool Life21Runway(Vector2 p,float bearing,out Vector2 dir){
-            for(int k=0;k<48;k++){
-                dir=Direction(bearing+((k+1)/2)*(k%2==0?1:-1)*Mathf.PI/24);
-                if(FolkRun(p,dir,8.4f)>=8)return true;
-            }
-            dir=default;return false;
+            dir=folkWalks.Along(p);
+            if(Vector2.Dot(dir,Direction(bearing))<0)dir=-dir;
+            return FolkRun(p,dir,8.4f)>=8;
         }
         void Life21Give(int actor,Life21Exit how,Vector2 from){
             if(!Life21Has(actor,out var f))return;
@@ -371,12 +373,8 @@ namespace Amherst
                    (walk-f.map).sqrMagnitude>.0001f){
                     Life21Go(i,walk,1.65f,true);continue;
                 }
-                // A mapped pavement can end short of the walk raster.
-                for(int ring=1;ring<=(a.age>10?20:10)&&!a.moving;ring++)for(int k=0;k<12;k++){
-                    var p=f.map+Direction((k+a.stalls)*Mathf.PI/6)*ring;
-                    if(folkWalks.Kind(p)!=FolkWalks.Walk||!StreetRoom(p))continue;
-                    Life21Go(i,p,1.65f,true);break;
-                }
+                if(folkWalks.Near(f.map,a.age>10?20:10,out var p)&&
+                    folkWalks.Kind(p)==FolkWalks.Walk&&StreetRoom(p))Life21Go(i,p,1.65f,true);
             }
             if(!sweep)return;
             for(int slot=0;slot<folks.Length;slot++){

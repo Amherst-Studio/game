@@ -31,7 +31,7 @@ namespace Amherst
             }
             Mesh Bake(string label){
                 var m=new Mesh{name=label,vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
-                m.SetVertices(vertices);m.SetTriangles(indices,0);m.RecalculateNormals();m.RecalculateBounds();
+                m.SetVertices(vertices);m.SetTriangles(indices,0);m.RecalculateNormals();
                 vertices.Clear();indices.Clear();return m;
             }
             Block(46,70,66,72,270);Block(37,110,55,14,230);

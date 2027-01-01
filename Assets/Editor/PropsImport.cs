@@ -28,8 +28,19 @@ static class PropsImport{
 sealed class PropsAssets:AssetPostprocessor{
     bool Ours=>assetPath.StartsWith(PropsImport.Home,System.StringComparison.Ordinal);
     void OnPreprocessTexture(){
-        if(!Ours)return;
+        // The parked club bikes share the rider's color sheet.
+        if(assetPath=="Assets/Resources/Factions28/bike.png"){
+            ((TextureImporter)assetImporter).maxTextureSize=1024;
+            return;
+        }
+        bool In(string root)=>assetPath.StartsWith(root,System.StringComparison.Ordinal);
+        if(!Ours&&!In(Props32People.Home)&&!In(Props32Town.Home)&&!In(Props32Wheels.Home)&&!In(Props32Races.Home))return;
         var t=(TextureImporter)assetImporter;
+        // Autumn yards read this atlas on the CPU before merging stalks.
+        if(In(PropsImport.Home+"CornStalks/")&&assetPath.EndsWith("_Base.png")){
+            t.isReadable=true;
+            t.ignoreMipmapLimit=true;
+        }
         bool normal=assetPath.Contains("_Normal"),mask=assetPath.Contains("_Mask");
         t.textureType=normal?TextureImporterType.NormalMap:TextureImporterType.Default;
         t.sRGBTexture=!normal&&!mask;t.mipmapEnabled=true;t.filterMode=FilterMode.Trilinear;t.anisoLevel=4;t.maxTextureSize=2048;

@@ -10,7 +10,7 @@ void PaneDepth_float(float3 PositionOS, out float3 Biased)
     Biased = TransformWorldToObject(world + ray * (min(.006 + .0007 * distanceToEye, .12) / distanceToEye));
 }
 
-// A constant fractional shift is affine, so TownRoom can recover the exact
+// A constant fractional shift is affine, so Glass18 can recover the exact
 // world point after interpolation, even on long triangles spanning many rooms.
 void TownDepth_float(float3 PositionOS, out float3 Biased)
 {

@@ -10,7 +10,6 @@ namespace Amherst
         readonly Matrix4x4[] crash8Poses=new Matrix4x4[Crash8Pool];
         readonly Collider[] crash8Near=new Collider[8];
         int crash8Seed;
-        long crash8FrameTicks,crash8FrameWorst;int crash8FrameCount;
 
         static Mesh Crash8Chips(){
             const int chips=6;
@@ -26,13 +25,13 @@ namespace Amherst
                 for(int k=0;k<3;k++){indices[c*9+k*3]=c*5;indices[c*9+k*3+1]=c*5+k+2;indices[c*9+k*3+2]=c*5+k+1;}
             }
             var mesh=new Mesh{name="Glass chips",vertices=points,normals=up,triangles=indices};
-            mesh.RecalculateBounds();return mesh;
+            return mesh;
         }
         float Crash8Random()=>Valley.Hash01(++crash8Seed,17);
         Vector3 Crash8Scatter()=>new Vector3(Crash8Random()-.5f,Crash8Random()-.5f,Crash8Random()-.5f)*2;
         // Wood gives no sparks: a thin static upright capsule is a trunk or a pole.
         bool Crash8Wood(Vector3 point){
-            int found=Physics.OverlapSphereNonAlloc(point,.3f,crash8Near,~0,QueryTriggerInteraction.Ignore);
+            int found=Physics.OverlapSphereNonAlloc(point,.3f,crash8Near,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
             for(int i=0;i<found;i++)
                 if(crash8Near[i].attachedRigidbody==null&&crash8Near[i] is CapsuleCollider trunk&&trunk.radius*trunk.transform.lossyScale.x<.7f)return true;
             return false;
@@ -82,7 +81,9 @@ namespace Amherst
         internal void Crash8Frame(){
             if(!ready||!crash8Built)return;
             Crash8WatchFrames();
+#if AMHERST_TESTS
             long began=System.Diagnostics.Stopwatch.GetTimestamp();
+#endif
             bool paused=page!=0&&!Coop16Runs||World16Frozen;
             float dt=paused?0:Mathf.Min(.066f,Time.deltaTime);
             if(!paused&&!coop16ServerOn){
@@ -94,8 +95,10 @@ namespace Amherst
                 CrashFrameSpray18(dt);
             }
             Crash8Hazards();
+#if AMHERST_TESTS
             long spent=System.Diagnostics.Stopwatch.GetTimestamp()-began;
             crash8FrameTicks+=spent;crash8FrameCount++;if(spent>crash8FrameWorst)crash8FrameWorst=spent;
+#endif
         }
         // Struck cars flash their own amber lamps (the same glow the indicators use).
         EffectCards crash8Blinker;

@@ -138,7 +138,7 @@ namespace Amherst
                     }
                 }
                 var skin=go.AddComponent<SkinnedMeshRenderer>();
-                skin.renderingLayerMask=LitMesh.Receives;
+                skin.Unbounced();
                 skin.sharedMesh=mesh;
                 skin.bones=e.bones;
                 skin.rootBone=e.visual;

@@ -229,7 +229,7 @@ namespace Amherst
         void Wound80(Vector3 at,Vector3 dir,bool shot){
             if(!root80||gore80==2)return;
             Burst80(at,dir,shot?14:4);Fx76("gore_light",at,shot?.8f:.45f);
-            if(shot&&Physics.Raycast(at+dir*.38f,dir,out var h,4,~0,QueryTriggerInteraction.Ignore)&&!h.rigidbody&&Mathf.Abs(h.normal.y)<.65f)
+            if(shot&&Physics.Raycast(at+dir*.38f,dir,out var h,4,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)&&!h.rigidbody&&Mathf.Abs(h.normal.y)<.65f)
                 MarkAt80(h.point,h.normal,.29f,1.55f);
         }
         void Clean80(){
@@ -341,7 +341,7 @@ namespace Amherst
             var t=chassis.transform;
             for(int i=0;i<19;i++){
                 var at=t.TransformPoint(new Vector3((Valley.Hash01(i,89)-.5f)*1.48f,2.4f,.42f+1.65f*Valley.Hash01(i,90)));
-                if(Physics.Raycast(at,-t.up,out var hit,3,~0,QueryTriggerInteraction.Ignore)&&hit.rigidbody==chassis)
+                if(Physics.Raycast(at,-t.up,out var hit,3,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)&&hit.rigidbody==chassis)
                     MarkAt80(hit.point,hit.normal,.08f+.22f*Valley.Hash01(i,91),1.7f,t,true);
             }
             foreach(var body in crash8Bodies){

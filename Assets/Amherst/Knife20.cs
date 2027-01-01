@@ -747,10 +747,9 @@ namespace Amherst
             var m=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name="Knife20 blade"};
             m.SetVertices(v);
             m.subMeshCount=2;
-            m.SetTriangles(brass,0);
+            m.SetTriangles(brass,0,false);
             m.SetTriangles(steel,1);
             m.RecalculateNormals();
-            m.RecalculateBounds();
             return m;
         }
 
@@ -779,7 +778,7 @@ namespace Amherst
             Knife20Tri(v,t,1,3,5,new Vector3(-1,-1,-1));
             Knife20Tri(v,t,1,4,3,new Vector3(-1,-1,1));
             var m=new Mesh{name="Knife20 glint"};
-            m.SetVertices(v);m.SetTriangles(t,0);m.RecalculateNormals();m.RecalculateBounds();
+            m.SetVertices(v);m.SetTriangles(t,0);m.RecalculateNormals();
             return m;
         }
     }

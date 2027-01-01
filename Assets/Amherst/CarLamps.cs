@@ -1,10 +1,8 @@
 using System;
-using System.Diagnostics;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
 using static Amherst.WorldData;
-using Debug=UnityEngine.Debug;
 
 namespace Amherst {
     // Runs after Homecoming.Update: by then the car is posed, the game has written its own lamp colours and
@@ -12,7 +10,6 @@ namespace Amherst {
     sealed class CarLampDriver:MonoBehaviour {
         public Homecoming game;
         void LateUpdate(){if(game)game.LampFrame();}
-        void OnDestroy(){if(game)game.LampRelease();}
     }
 
     // Car lamps: the player's headlights (one shadowless spot with a low beam cookie), tail, brake, reverse and
@@ -30,9 +27,7 @@ namespace Amherst {
         sealed class LampBatch {
             readonly EffectCards cards;
             readonly float size;
-            public Color tint;
             public readonly Matrix4x4[] poses;
-            public bool shared;   // traffic pools, which give way to the player's beam
             public int count;
             public LampBatch(int cap,float size,Material source,EffectCards.Shape shape){
                 poses=new Matrix4x4[cap];this.size=size;
@@ -40,7 +35,7 @@ namespace Amherst {
             }
             public void Release()=>cards.Release();
             public void Add(in Matrix4x4 pose){if(count<poses.Length)poses[count++]=pose;}
-            public void Draw(Camera camera){
+            public void Draw(Camera camera,Color tint){
                 if(count==0)return;
                 cards.Begin(camera);
                 for(int i=0;i<count;i++){
@@ -57,14 +52,18 @@ namespace Amherst {
         int lampMode,lampTurn;
         bool lampTurnArmed,lampHeadOn,lampAutoNight,lampTailOn,lampBrakeOn,lampReverseOn;
         float lampBlinkFrom,lampBeamCandela,lampCookieMean=1;
-        int lampTrafficDrawn,lampPoolsDrawn,lampCulled;
-        long lampTicks;
-        int lampFrames;
         Texture2D lampCookie;
         Light lampPlayerBeam;
         LampBatch lampGlowHead,lampGlowTail,lampGlowBrake,lampGlowReverse,lampGlowAmber,lampPoolAhead,lampPoolTail,lampPoolBrake,lampPoolReverse;
         // 0 GT head, 1 GT running strip, 2 GT tail, 3 GT reverse, 4 coupe lens, 5 coupe strip, 6 coupe tail, 7 coupe reverse.
         readonly LampLensState[] lampLens=new LampLensState[8];
+
+        // The first LightTick freezes the last requested nits, including any earlier wheel pose.
+        // A lens without a request restores black without changing its template at creation.
+        void StockLens(int slot,Material material,Color? nits=null){
+            if(!lampReady)lampLens[slot]=new LampLensState{material=material,stock=nits??Color.black};
+            if(nits.HasValue)LitGlow.Set(material,nits.Value);
+        }
 
         partial void LightTick(float dt){
             if(!lampReady){
@@ -108,18 +107,11 @@ namespace Amherst {
             lampGlowHead=new LampBatch(LampGlowCap,Glare173Radius,new Material(glow),EffectCards.Shape.Head);
             lampGlowTail=Glow(LampGlowCap,.30f);lampGlowBrake=Glow(LampGlowCap,.44f);
             lampGlowReverse=Glow(LampGlowCap,.19f);lampGlowAmber=Glow(24,.32f);
-            lampPoolAhead=Pool(LampPoolCap,0);lampPoolAhead.shared=true;lampPoolTail=Pool(LampPoolCap,1);lampPoolBrake=Pool(LampPoolCap,1);lampPoolReverse=Pool(LampPoolCap,1);
+            lampPoolAhead=Pool(LampPoolCap,0);lampPoolTail=Pool(LampPoolCap,1);lampPoolBrake=Pool(LampPoolCap,1);lampPoolReverse=Pool(LampPoolCap,1);
             // A lamp at bumper height needs r/h times more light on whatever faces it than on the road: mailboxes,
             // posts and banks burnt out. Raised and capped, the road gets the same light and they get a few times less.
             lampCookie=LowBeamCookie(out lampBeamCandela);
             lampPlayerBeam=MakeBeam("Player headlights",car,new Vector3(0,LampHeight,2.3f),60);
-            void Lens(int slot,System.Collections.Generic.Dictionary<int,Material> from,int key){
-                if(from.TryGetValue(key,out var m)&&m)lampLens[slot]=new LampLensState{material=m,stock=LitGlow.Get(m)};
-            }
-            Lens(0,finish,14);Lens(2,finish,13);
-            if(running)lampLens[1]=new LampLensState{material=running,stock=LitGlow.Get(running)};
-            if(reverse)lampLens[3]=new LampLensState{material=reverse,stock=Color.black};
-            Lens(4,coachwork,4);Lens(5,coachwork,5);Lens(6,coachwork,20);Lens(7,coachwork,21);
             var host=gameObject.AddComponent<CarLampDriver>();host.game=this;
             lampReady=true;
             int lenses=0;
@@ -134,7 +126,7 @@ namespace Amherst {
             if(parent)go.transform.SetParent(parent,false);
             go.transform.localPosition=local;
             go.transform.localRotation=Quaternion.Euler(LampPitch,0,0);
-            var light=go.AddComponent<Light>();light.type=LightType.Spot;
+            var light=go.AddComponent<Light>().TownLight();light.type=LightType.Spot;
             light.shadows=LightShadows.None;light.useColorTemperature=false;
             light.spotAngle=LampCone;light.innerSpotAngle=LampCone*.86f;
             light.range=range;
@@ -197,11 +189,11 @@ namespace Amherst {
         // Road illuminance of the brightest part of the beam, in lux of this game's night (its moon is 450).
         const float LampRoadLux=2300;
 
-        internal void LampRelease(){
-            if(!lampReady)return;
+        void LampRelease(){
             lampReady=false;
             foreach(var batch in new[]{lampGlowHead,lampGlowTail,lampGlowBrake,lampGlowReverse,lampGlowAmber,lampPoolAhead,lampPoolTail,lampPoolBrake,lampPoolReverse})
                 batch?.Release();
+            if(lampPlayerBeam)Destroy(lampPlayerBeam.gameObject);
             if(lampCookie)Destroy(lampCookie);
         }
 
@@ -210,9 +202,7 @@ namespace Amherst {
             if(!lampReady)return;
             if(Valley.Failed("light")){Darken();return;}
             try{
-                long began=Stopwatch.GetTimestamp();
                 DrawLamps();
-                lampTicks+=Stopwatch.GetTimestamp()-began;lampFrames++;
             }catch(Exception e){
                 Darken();
                 Fault(Valley.Sys.Light,e);
@@ -265,7 +255,8 @@ namespace Amherst {
             Vector3 rear=touring?new Vector3(.765f,.870f,-1.91f):new Vector3(.66f,.718f,-1.93f);
             Vector3 white=touring?new Vector3(.325f,.560f,-2.09f):new Vector3(.32f,.705f,-1.99f);
             // A street car: its own lamps. After dark TrafficLamps lights it with the others.
-            bool street=Taken18&&!walking,lit=street&&Mathf.Max(night,foul?.45f:0)>.01f;
+            float level=Mathf.Max(night,foul?.45f:0);
+            bool street=Taken18&&!walking,lit=street&&level>.01f;
             if(street){front=lampFleetHead[DrivenShape56];rear=lampFleetTail[DrivenShape56];white=rear-new Vector3(.12f,.08f,0);}
             var ahead=rotation;var behind=rotation*Quaternion.Euler(0,180,0);
             bool drawn=car.gameObject.activeInHierarchy;
@@ -298,31 +289,24 @@ namespace Amherst {
 
             lampGlare=shine;
             if(coop16On)Coop29Lamps();
-            TrafficLamps(night,foul,camera);
+            TrafficLamps(night,level,camera);
             SpecialReverse79(night);
             Ride14Hazards();
 
-            float level=Mathf.Max(night,foul?.45f:0);
             var lampTint=new Color(1,.93f,.8f);
-            lampGlowHead.tint=lampTint*(4.8f*Mathf.Max(level,.2f));
-            lampGlowTail.tint=new Color(1,.035f,.012f)*(2.4f*tailLevel);
-            lampGlowBrake.tint=new Color(1,.05f,.015f)*(6.5f*Mathf.Lerp(.35f,1,night));
-            lampGlowReverse.tint=lampTint*(2.2f*Mathf.Lerp(.3f,1,night));
-            lampGlowAmber.tint=new Color(1,.42f,.01f)*(5*Mathf.Lerp(.45f,1,night));
-            lampPoolAhead.tint=new Color(1,.86f,.62f)*(6.5f*night);
-            lampPoolTail.tint=new Color(1,.05f,.025f)*(3.5f*night);
-            lampPoolBrake.tint=new Color(1,.05f,.025f)*(8*night);
-            lampPoolReverse.tint=new Color(.9f,.92f,1)*(3.5f*night);
-            lampPoolsDrawn=lampPoolAhead.count+lampPoolTail.count+lampPoolBrake.count+lampPoolReverse.count;
-
 #if AMHERST_TESTS
             if(glare173Subtract)lampGlowHead.count=0;
 #endif
-            lampGlowHead.Draw(camera);lampGlowTail.Draw(camera);lampGlowBrake.Draw(camera);
-            lampGlowReverse.Draw(camera);lampGlowAmber.Draw(camera);
+            lampGlowHead.Draw(camera,lampTint*(4.8f*Mathf.Max(level,.2f)));
+            lampGlowTail.Draw(camera,new Color(1,.035f,.012f)*(2.4f*tailLevel));
+            lampGlowBrake.Draw(camera,new Color(1,.05f,.015f)*(6.5f*Mathf.Lerp(.35f,1,night)));
+            lampGlowReverse.Draw(camera,lampTint*(2.2f*Mathf.Lerp(.3f,1,night)));
+            lampGlowAmber.Draw(camera,new Color(1,.42f,.01f)*(5*Mathf.Lerp(.45f,1,night)));
             if(night>.01f){
-                lampPoolAhead.Draw(camera);lampPoolTail.Draw(camera);
-                lampPoolBrake.Draw(camera);lampPoolReverse.Draw(camera);
+                lampPoolAhead.Draw(camera,new Color(1,.86f,.62f)*(6.5f*night));
+                lampPoolTail.Draw(camera,new Color(1,.05f,.025f)*(3.5f*night));
+                lampPoolBrake.Draw(camera,new Color(1,.05f,.025f)*(8*night));
+                lampPoolReverse.Draw(camera,new Color(.9f,.92f,1)*(3.5f*night));
             }
         }
         // A pool from 'from' to 'to' metres along the car, laid on the road in short slices that follow the ground.
@@ -344,7 +328,7 @@ namespace Amherst {
                 var along=next-last;
                 var mid=(next+last)*.5f;
                 float shade=strength;
-                if(lampGlare&&batch.shared){
+                if(lampGlare&&batch==lampPoolAhead){
                     // The pool multiplies the road's light: on road the player's beam already lights it must stay faint.
                     var rel=mid-car.position;var nose=car.forward;
                     float reachAlong=rel.x*nose.x+rel.z*nose.z,reachAcross=Mathf.Abs(rel.x*nose.z-rel.z*nose.x);
@@ -422,9 +406,13 @@ namespace Amherst {
                 Reverse79(pose,lampFleetTail[shape],night);
             }
         }
-        void TrafficLamps(float night,bool foul,Camera camera){
-            lampTrafficDrawn=0;lampCulled=0;
-            float level=Mathf.Max(night,foul?.45f:0);
+#if AMHERST_TESTS
+        int lampTrafficDrawn;
+#endif
+        void TrafficLamps(float night,float level,Camera camera){
+#if AMHERST_TESTS
+            lampTrafficDrawn=0;
+#endif
             var cars=town.passing;
             var eye=camera.transform.position;
             for(int i=0;i<cars.Count;i++){
@@ -438,8 +426,10 @@ namespace Amherst {
                     if(Wreck31Finish(pose.GetPosition()) is Wreck31Damage wreck&&wreck.Dead&&!Wreck31Flicker(wreck))continue;
                     Vector3 pos=pose.GetColumn(3);
                     float d2=(pos-eye).sqrMagnitude;
-                    if(d2>420*420||!Valley.Visible(pos,18)){lampCulled++;continue;}
+                    if(d2>420*420||!Valley.Visible(pos,18))continue;
+#if AMHERST_TESTS
                     lampTrafficDrawn++;
+#endif
                     Vector3 forward=pose.GetColumn(2);
                     var rotation=pose.rotation;
                     var back=rotation*Quaternion.Euler(0,180,0);

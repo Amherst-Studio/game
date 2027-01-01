@@ -13,7 +13,7 @@ namespace Amherst
         readonly List<Vector3> hearthFloor=new List<Vector3>(900);
         Material hearthGlass;
         byte[] meadowData;
-        void ReadApproach(SurfaceBuffers mesh){
+        void ReadApproach(SurfaceBuffers mesh,int packet){
             void Keep(int surface){
                 var verts=mesh.vertices;
                 var ix=mesh.groups[surface];
@@ -28,7 +28,8 @@ namespace Amherst
                         // A continuous wet highlight across the grade grid.
                         // Each duplicated corner receives the same gradient.
                         // Keep the mesh and dry and wet contact identical.
-                        if(surface!=8)continue;
+                        // East used the original survey normals for drawing, before this wet contact pass.
+                        if(surface!=8||packet==0)continue;
                         const float h=1.25f;
                         var at=new Vector2(v.x,-v.z);
                         var dx=Vector2.right*h;
@@ -58,27 +59,25 @@ namespace Amherst
                 throw new InvalidDataException("Bad Hearth section length");
             return reader.ReadBytes(bytes);
         }
+        GameObject CherryPart(Transform parent,string label,SurfaceBuffers b){
+            var slots=UsedSlots(b.groups,b.groupCount);
+            var mesh=UploadSurface(b,-3,slots);
+            loopMeshes.Add(mesh);
+            var materials=Array.ConvertAll(slots,i=>i==14?hearthGlass:fronts[i]);
+            var obj=Make(parent,label,mesh,materials[0]);
+            obj.GetComponent<MeshRenderer>().sharedMaterials=materials;
+            return obj;
+        }
         void LoadHearth(){
-            hearthGlass=new Material(fronts[14]);
-            hearthGlass.SetFloat("_Cherry",1);
+            hearthGlass=Glass18.Create(Glass18.Cherry);
             var file=Resources.Load<TextAsset>("Hearth");
             using(var input=new BinaryReader(new MemoryStream(file.bytes))){
                 if(input.ReadUInt32()!=0x31545248)throw new InvalidDataException("Expected HRT1 details");
                 LoadSiding(HearthSection(input));
                 foreach(var name in new[]{"Gallery and bay","Foundation garden"}){
                     var buffer=DecodeSurface(HearthSection(input),-3);
-                    var mats=new List<Material>();
-                    for(int i=0;i<buffer.groupCount;i++){
-                        if(buffer.groups[i].Count==0)continue;
-                        buffer.groups[mats.Count]=buffer.groups[i];
-                        mats.Add(i==14?hearthGlass:fronts[i]);
-                    }
-                    buffer.groupCount=mats.Count;
-                    var part=UploadSurface(buffer,-3);
-                    loopMeshes.Add(part);
                     var parent=name=="Gallery and bay"?porchHome:porchNear;
-                    var obj=Make(parent.transform,name,part,mats[0]);
-                    obj.GetComponent<MeshRenderer>().sharedMaterials=mats.ToArray();
+                    CherryPart(parent.transform,name,buffer);
                 }
                 meadowData=HearthSection(input);
                 if(input.BaseStream.Position!=input.BaseStream.Length)throw new InvalidDataException("Trailing yard data");

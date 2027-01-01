@@ -12,8 +12,14 @@ namespace Amherst
     // drawn whole, as it always was; only while a door moves do those three stand in its place, each on its own object.
     static class Doors18
     {
-        sealed class Entry {public int triangles;public int[][] runs=new int[2][];}
+        sealed class Entry {
+            public int triangles;public int[][] runs=new int[2][];
+            public Mesh[] shut;
+            public Panel52 left,right;
+        }
         static Dictionary<string,Entry> table;
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        internal static void Clear()=>table=null;
         static Dictionary<string,Entry> Table{get{
             if(table!=null)return table;
             table=new Dictionary<string,Entry>();
@@ -40,25 +46,32 @@ namespace Amherst
             for(int s=0;s<3;s++)for(int t=0;t<side.Length;t++)if(side[t]==s){ids[at++]=from[t*3];ids[at++]=from[t*3+1];ids[at++]=from[t*3+2];}
         }
         // Body, left door, right door of each part. Taken just before it goes to the graphics card, where it cannot be read.
-        static readonly Dictionary<string,Mesh[]> shut=new Dictionary<string,Mesh[]>();
+        static Entry Kept(string name)=>table!=null&&table.TryGetValue(name,out var e)&&e.shut!=null?e:null;
 #if AMHERST_TESTS
-        internal static Mesh[] Dent217Panels(string name)=>shut.TryGetValue(name,out var panels)?panels:null;
+        internal static Mesh[] Dent217Panels(string name)=>Kept(name)?.shut;
 #endif
-        public static void Keep(Mesh mesh){
-            var part=mesh.name;
-            if(!Table.ContainsKey(part)||shut.TryGetValue(part,out var made)&&(made[0]||made[1]))return;
-            shut[part]=Cut(mesh,part);
+        public static void Keep(Mesh mesh,List<Mesh> fascia){
+            if(Table.TryGetValue(mesh.name,out var e)&&e.shut==null){
+                e.shut=Cut(mesh,e,out e.left,out e.right);
+                foreach(var piece in e.shut)if(piece)fascia.Add(piece);
+            }
+            mesh.UploadMeshData(true);fascia.Add(mesh);
         }
-        static Mesh[] Cut(Mesh mesh,string part){
-            var e=Table[part];var whole=new Whole(mesh,mesh.GetVertexAttributeDimension(VertexAttribute.TexCoord0)==4);
+        static Mesh[] Cut(Mesh mesh,Entry e,out Panel52 l,out Panel52 r){
+            var part=mesh.name;var whole=new Whole(mesh,mesh.GetVertexAttributeDimension(VertexAttribute.TexCoord0)==4);
             int Count(int s){int n=0;for(int i=1;i<e.runs[s].Length;i+=2)n+=e.runs[s][i];return n*3;}
             int left=Count(0),right=Count(1),body=e.triangles*3-left-right;
+            l=left>0?whole.Panel(body,left):default;
+            r=right>0?whole.Panel(body+left,right):default;
             return new[]{whole.Take(part+" body",(0,body)),whole.Take(part+" left door",(body,left)),whole.Take(part+" right door",(body+left,right))};
         }
 
         internal struct Panel52 {
             internal Bounds box;
             internal Vector3 grip;
+            internal void Include(Panel52 p){
+                if(p.box.size.z*p.box.size.y>box.size.z*box.size.y)this=p;
+            }
         }
         // Cast across the panel, so mirrors and flared wheel arches cannot set the grip depth.
         internal static Panel52 Measure52(Vector3[] points,int[] indices,int start,int count,int trim=0,int trimCount=0){
@@ -98,14 +111,13 @@ namespace Amherst
             Face(start,count);Face(trim,trimCount);
             return new Panel52{box=box,grip=grip};
         }
-        static readonly Dictionary<Mesh,Panel52> panels52=new Dictionary<Mesh,Panel52>();
         internal static Panel52 PanelFor52(Transform model,int side){
             Panel52 panel=default;
             for(int i=0;i<model.childCount;i++){
                 var filter=model.GetChild(i).GetComponent<MeshFilter>();
-                if(!filter||!filter.sharedMesh||!shut.TryGetValue(filter.sharedMesh.name,out var three))continue;
-                var mesh=three[side+1];
-                if(mesh&&panels52.TryGetValue(mesh,out var p)&&p.box.size.z*p.box.size.y>panel.box.size.z*panel.box.size.y)panel=p;
+                if(!filter||!filter.sharedMesh)continue;
+                var e=Kept(filter.sharedMesh.name);
+                if(e!=null&&e.shut[side+1])panel.Include(side==0?e.left:e.right);
             }
             return panel;
         }
@@ -209,8 +221,6 @@ namespace Amherst
                 mesh.subMeshCount=parts.Count;
                 for(int i=0;i<parts.Count;i++)mesh.SetTriangles(parts[i],i,false);
                 mesh.RecalculateBounds();
-                if(name.EndsWith(" door",System.StringComparison.Ordinal))
-                    panels52[mesh]=Panel(stretches[0].first,stretches[0].count);
                 mesh.UploadMeshData(true);
                 foreach(int v in from)place[v]=0;
                 return mesh;
@@ -264,15 +274,14 @@ namespace Amherst
                     var mesh=filter.sharedMesh;
                     // Scratches lie on the shut door: not to be left hanging in the air.
                     if(child.name.StartsWith("Crash8 scrapes")){hidden.Add(view);view.forceRenderingOff=true;continue;}
-                    if(!shut.TryGetValue(mesh.name,out var three)||mesh.subMeshCount!=1)continue;
+                    var e=Kept(mesh.name);
+                    if(e==null||mesh.subMeshCount!=1)continue;
+                    var three=e.shut;var left=e.left;var right=e.right;
                     // A dented body is a copy that can be read: its doors have dents of their own.
-                    if(mesh.isReadable){three=Cut(mesh,mesh.name);foreach(var m in three)if(m)dented.Add(m);}
+                    if(mesh.isReadable){three=Cut(mesh,e,out left,out right);foreach(var m in three)if(m)dented.Add(m);}
                     for(int i=0;i<3;i++){
                         if(!three[i])continue;
-                        if(i>0&&panels52.TryGetValue(three[i],out var p)){
-                            var old=panel52[i-1].box.size;
-                            if(p.box.size.y*p.box.size.z>old.y*old.z)panel52[i-1]=p;
-                        }
+                        if(i>0)panel52[i-1].Include(i==1?left:right);
                         var v=Stand(i==0?stand:doors[i-1],three[i],view.shadowCastingMode,view.sharedMaterial);
                         v.gameObject.layer=view.gameObject.layer;v.renderingLayerMask=view.renderingLayerMask;
                         v.receiveShadows=view.receiveShadows;v.reflectionProbeUsage=view.reflectionProbeUsage;
@@ -282,10 +291,10 @@ namespace Amherst
                 }
             }
             public void Stop(){
-                if(root==null)return;
+                if(ReferenceEquals(root,null))return;
                 foreach(var v in hidden)if(v)v.forceRenderingOff=false;
                 if(stand){stand.gameObject.SetActive(false);Object.Destroy(stand.gameObject);}
-                foreach(var m in dented){panels52.Remove(m);Object.Destroy(m);}
+                foreach(var m in dented)Object.Destroy(m);
                 panel52[0]=panel52[1]=default;
                 hidden.Clear();views.Clear();dented.Clear();root=stand=null;
             }

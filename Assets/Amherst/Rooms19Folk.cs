@@ -1,19 +1,19 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.AI;
 
 // Guests and staff on the room's spots, with the game's own townspeople (Folk9): at most eight, by the hour, made one a
 // frame while the room is put up.
 namespace Amherst
 {
-    // One street visitor at a time per entrance. This carries no rig,
-    // GameObject or pooled street-actor reference across a stream-out.
+    // One temporary navigation agent per visit. The street keeps its actor and rig.
     sealed class Rooms19Visit
     {
-        internal Rooms19Room room;
-        internal int index,stop;
-        internal float side,blocked,until,wait=3;
+        internal Rooms19Host.RoomNavigation nav;
+        internal NavMeshAgent agent;
+        internal float facing,blocked,until,retry,wait=3;
         internal Vector2 at;
-        internal bool leaving,yielding;
+        internal bool indoors,leaving,retreat;
     }
 
     sealed class Rooms19Guest
@@ -34,63 +34,164 @@ namespace Amherst
         readonly Dictionary<Rooms19Room,Rooms19Visit> visits=new();
 
         internal bool HasVisitor(Rooms19Live site) =>
-            site!=null&&visits.TryGetValue(site.room,out var v)&&Time.time<v.until;
+            site!=null&&visits.TryGetValue(site.room,out var v)&&Valley.Time<v.until;
 
-        internal Rooms19Visit BeginVisit(Vector2 frontage,Vector2 from){
+        internal Rooms19Visit BeginVisit(Vector2 frontage,Vector2 from,float height){
             if(failed||!game||book==null||Fading)return null;
-            for(int i=0;i<live.Length;i++){
-                var site=live[i];
-                if(site==null||!site.ready||site.failed||!site.leaf||site.leaf.Locked||
-                    !site.leaf.isActiveAndEnabled||site.aperture==null||!site.aperture.Ready||
-                    HasVisitor(site)||(frontage-doors[i][0]).sqrMagnitude>4)continue;
+            foreach(var nav in navigation.Values){
+                var site=nav.site;
                 var r=site.room;
+                if(!nav.link||!nav.link.isActiveAndEnabled||!nav.link.activated||nav.link.occupied||
+                    site.failed||site.seats.Count!=0||!site.leaf.isActiveAndEnabled||site.leaf.Locked||!r.Open(Valley.Hour)||
+                    visits.ContainsKey(r)||(frontage-new Vector2(r.x,r.y)).sqrMagnitude>4)continue;
                 var p=r.Local(from);
-                if(!r.Open(Valley.Hour)||p.y>-.35f||p.y< -4||Mathf.Abs(p.x)>3.5f||
-                    !game.Rooms19Clear(r.Map(0,-1.45f))||!r.Walkable(0,1.75f))continue;
-                // Stop beside the aisle rather than blocking it during the visit.
-                foreach(float side in BrowseSides){
-                    if(!r.Walkable(side,1.75f)||!r.Walkable(side*.5f,1.75f))continue;
-                    var v=new Rooms19Visit{room=r,index=i,at=p,side=side,until=Time.time+2};
-                    visits[r]=v;
-                    return v;
+                if(p.y>-.35f||p.y< -4||Mathf.Abs(p.x)>3.5f||!game.Rooms19Clear(from)||
+                    Mathf.Abs(height-game.Rooms19Ground(from))>.2f||Rooms19Room.InRing(r.outline,p.x,p.y)||
+                    !nav.Sample(new Vector3(from.x,height,-from.y),.04f,out var start))continue;
+                var go=new GameObject("Street visitor");
+                go.SetActive(false);
+                go.transform.SetParent(site.leaf.transform,false);
+                go.transform.position=start;
+                var agent=go.AddComponent<NavMeshAgent>();
+                agent.agentTypeID=nav.filter.agentTypeID;
+                agent.areaMask=nav.filter.areaMask;
+                agent.radius=BodyRadius;
+                agent.stoppingDistance=.08f;
+                agent.updatePosition=false;
+                agent.autoTraverseOffMeshLink=false;
+                go.SetActive(true);
+                // Require a complete path through this door before taking over the street actor.
+                var path=new NavMeshPath();
+                if(agent.isOnNavMesh&&agent.navMeshOwner!=site.root.gameObject){
+                    foreach(var (x,y,yaw) in nav.Destinations()){
+                        if(!nav.Sample(site.World(x,y),.12f,out var goal))continue;
+                        var local=site.root.InverseTransformPoint(goal);
+                        if(!r.Walkable(local.x,local.z)||site.guests.Exists(g=>(goal-g.floor).sqrMagnitude<.36f))continue;
+                        if(!agent.CalculatePath(goal,path)||path.status!=NavMeshPathStatus.PathComplete||!agent.SetPath(path))continue;
+                        var door=agent.nextOffMeshLinkData;
+                        if(!door.valid||door.owner!=nav.link)break;
+                        if(!playerObstacle){
+                            playerObstacle=PersonObstacle(new GameObject("Visitor avoidance"),false);
+                            playerObstacle.transform.SetParent(transform,false);
+                        }
+                        return visits[r]=new Rooms19Visit{nav=nav,agent=agent,at=p,until=Valley.Time+2,
+                            facing=(r.heading+180-yaw)*Mathf.Deg2Rad};
+                    }
                 }
+                go.SetActive(false);
+                Destroy(go);
             }
             return null;
         }
-        static readonly float[] BrowseSides={-.72f,.72f};
 
-        internal bool VisitReady(Rooms19Visit v){
-            if(failed||!game||book==null||v.index>=live.Length||
-                !visits.TryGetValue(v.room,out var owner)||owner!=v)return false;
-            var site=live[v.index];
-            if(site==null||site.failed||!site.leaf||!site.leaf.isActiveAndEnabled)return false;
-            v.until=Time.time+2;
-            return true;
-        }
         internal void EndVisit(Rooms19Visit v){
-            if(visits.TryGetValue(v.room,out var owner)&&owner==v)visits.Remove(v.room);
-        }
-        internal bool VisitStep(Rooms19Visit v,Vector2 from,Vector2 to,float dt,out float y){
-            var site=live[v.index];
-            var r=v.room;
-            var a=r.Local(from);
-            var b=r.Local(to);
-            y=Surface(site,to,b.y);
-            if(b.y<0&&!game.Rooms19Clear(to))return false;
-            if(b.y>1.4f&&!r.Walkable(b.x,b.y))return false;
-            if(b.y>0&&b.y<=1.4f)
-                foreach(var box in r.boxes)
-                    if(box.z0<1.5f&&box.z1>.25f&&Rooms19Room.InBox(box,b.x,b.y,BodyRadius))return false;
-            foreach(var guest in site.guests){
-                var p=new Vector2(guest.spot.x,guest.spot.y);
-                if((p-b).sqrMagnitude<.25f&&(p-b).sqrMagnitude<(p-a).sqrMagnitude)return false;
+            if(v.nav==null)return;
+            visits.Remove(v.nav.site.room);
+            v.nav=null;
+            if(v.agent)Destroy(v.agent.gameObject);
+            if(visits.Count==0&&playerObstacle){
+                Destroy(playerObstacle.gameObject);
+                playerObstacle=null;
             }
-            var vel=(to-from)/dt;
-            site.leaf.Sense(site.World(a.x,a.y),new Vector3(vel.x,0,-vel.y),BodyRadius);
-            if(Mathf.Min(a.y,b.y)<BodyRadius&&Mathf.Max(a.y,b.y)>-BodyRadius&&
-                (!site.aperture.Ready||!site.leaf.CanPass(site.World(b.x,b.y),BodyRadius)))return false;
+        }
+
+        internal bool VisitStep(Rooms19Visit v,int index,Vector2 from,float speed,float dt,
+                                out Vector2 next,out float y,ref float heading){
+            next=from;
+            y=game?game.Rooms19Ground(from):0;
+            var agent=v.agent;
+            if(failed||!game||!agent||!agent.isOnNavMesh)return false;
+            var site=v.nav.site;
+            var r=site.room;
+            if(v.indoors)y=site.floorY;
+            v.until=Valley.Time+2;
+            agent.speed=speed;
+            bool open=r.Open(Valley.Hour);
+            var a=r.Local(from);
+            var link=agent.currentOffMeshLinkData;
+            Vector2 proposed,target=default;
+            if(link.valid){
+                // Only the moving leaf needs manual traversal. Unity retains
+                // ownership of the link until the actor reaches the other end.
+                if(link.owner!=v.nav.link||v.indoors&&!v.leaving)return false;
+                if(v.blocked>1.5f||!v.indoors&&a.y<0&&!open)v.retreat=true;
+                var end=v.retreat?link.startPos:link.endPos;
+                target=new Vector2(end.x,-end.z);
+                var dir=(target-from).normalized;
+                heading=WorldData.Heading(dir);
+                y=VisitSurface(site,from,a.y);
+                site.leaf.Sense(new Vector3(from.x,y,-from.y),new Vector3(dir.x,0,-dir.y)*speed,BodyRadius);
+                proposed=Vector2.MoveTowards(from,target,Mathf.Min(.12f,speed*dt));
+            }else{
+                if((agent.navMeshOwner==site.root.gameObject)!=v.indoors)return false;
+                if(agent.pathPending)return true;
+                bool complete=agent.pathStatus==NavMeshPathStatus.PathComplete;
+                bool done=!open||v.blocked>1.5f||!complete;
+                if(!v.indoors&&done)return false;
+                if(v.indoors&&!v.leaving&&!done&&agent.remainingDistance<=agent.stoppingDistance){
+                    heading=v.facing;
+                    v.wait-=dt;
+                    if(v.wait>0)return true;
+                    done=true;
+                }
+                // Unity repaths around a moving cart. Renew the exit request only
+                // if the public tile or door link was lost during the visit.
+                bool needsExit=v.leaving ? !agent.hasPath||!complete : done;
+                if(v.indoors&&needsExit&&Valley.Time>=v.retry){
+                    v.retry=Valley.Time+.5f;
+                    if(agent.SetDestination(v.nav.pavement))v.leaving=true;
+                }
+                var pos=agent.nextPosition;
+                proposed=new Vector2(pos.x,-pos.z);
+            }
+            var b=r.Local(proposed);
+            bool street=link.valid?b.y<0:!v.indoors;
+            if((proposed-from).sqrMagnitude>.18f*.18f||(!link.valid&&Mathf.Abs(agent.nextPosition.y-y)>.3f)||
+                (link.valid&&!VisitorPassage(site,a,b))||(street&&!game.Rooms19Clear(proposed))||
+                (!link.valid&&v.indoors&&!r.Walkable(b.x,b.y))||
+                !game.Rooms19VisitorClear(index,from,proposed,street)){
+                if(!link.valid)agent.nextPosition=new Vector3(from.x,y,-from.y);
+                v.blocked+=dt;
+                return true;
+            }
+            v.blocked=(proposed-from).sqrMagnitude<1e-8f?v.blocked+dt:0;
+            next=proposed;
             v.at=b;
-            return true;
+            y=link.valid?VisitSurface(site,next,b.y):street?game.Rooms19Ground(next):site.floorY;
+            if(!link.valid||next!=target)return true;
+            v.blocked=0;
+            if(v.retreat)v.retreat=false;
+            else{
+                agent.CompleteOffMeshLink();
+                v.indoors=!v.indoors;
+            }
+            return v.indoors;
+        }
+
+        float VisitSurface(Rooms19Live site,Vector2 map,float depth){
+            if(site.room.name!="townhall"||depth>=-2.2f)return Surface(site,map,depth);
+            return Mathf.Lerp(Surface(site,map,-2.2f),game.Rooms19Ground(map),Mathf.InverseLerp(-2.2f,-2.5f,depth));
+        }
+
+        static bool VisitorPassage(Rooms19Live site,Vector2 a,Vector2 b){
+            var room=site.room;
+            if(!site.aperture.Ready||site.leaf.Locked||Mathf.Abs(b.x)+BodyRadius>room.doorWidth*.5f||
+                (room.name=="townhall"&&b.y<-.87f&&Mathf.Abs(b.x)<.31f))return false;
+            if(b.y>0)foreach(var box in room.boxes)
+                if(box.z0<1.5f&&box.z1>.25f&&Rooms19Room.InBox(box,b.x,b.y,BodyRadius))return false;
+            return Mathf.Min(a.y,b.y)>=BodyRadius||Mathf.Max(a.y,b.y)<=-BodyRadius||
+                site.leaf.CanPass(site.World(b.x,b.y),BodyRadius);
+        }
+
+        NavMeshObstacle playerObstacle;
+        static NavMeshObstacle PersonObstacle(GameObject body,bool stationary){
+            var obstacle=body.AddComponent<NavMeshObstacle>();
+            obstacle.shape=NavMeshObstacleShape.Capsule;
+            obstacle.center=Vector3.up*.85f;
+            obstacle.height=1.7f;
+            obstacle.radius=BodyRadius;
+            obstacle.carving=stationary;
+            return obstacle;
         }
 
         static int Stamp(Rooms19Room r)=>r.Open(Valley.Hour)?1+(int)(Valley.Hour/3):0;
@@ -98,7 +199,8 @@ namespace Amherst
         // Which spots are taken at this hour.
         public void Plan(Rooms19Live live){
             var r=live.room;
-            Release(live);
+            if(!planned.ContainsKey(live)&&Continuous(r))navigation.Add(live,new RoomNavigation(live));
+            ReleaseGuests(live);
             planned[live]=Stamp(r);
             if(!r.Open(Valley.Hour))return;
             float h=Valley.Hour;
@@ -140,10 +242,15 @@ namespace Amherst
 #if AMHERST_TESTS
             guestWorst=System.Math.Max(guestWorst,(System.Diagnostics.Stopwatch.GetTimestamp()-clock)*1000.0/System.Diagnostics.Stopwatch.Frequency);
 #endif
-            if(guest!=null)live.guests.Add(guest);
+            if(guest==null)return;
+            live.guests.Add(guest);
+            if(Continuous(live.room))PersonObstacle(guest.body,true);
         }
         void Release(Rooms19Live live){
-            visits.Remove(live.room);
+            navigation.Remove(live);
+            ReleaseGuests(live);
+        }
+        void ReleaseGuests(Rooms19Live live){
             foreach(var g in live.guests){
                 if(g.body)Destroy(g.body);
             }
@@ -154,7 +261,7 @@ namespace Amherst
         }
         // Somebody standing there. A step away from them is always allowed.
         public bool Stands(Rooms19Room r,float px,float py,Vector2 from){
-            if(visits.TryGetValue(r,out var v)&&Time.time<v.until){
+            if(visits.TryGetValue(r,out var v)&&Valley.Time<v.until){
                 float d=(v.at-new Vector2(px,py)).sqrMagnitude;
                 if(d<.25f&&d<(v.at-from).sqrMagnitude)return true;
             }
@@ -171,6 +278,14 @@ namespace Amherst
 
     public sealed partial class Homecoming
     {
+        internal bool Rooms19VisitorClear(int index,Vector2 from,Vector2 to,bool outdoors){
+            bool Closer(Vector2 p)=>(p-to).sqrMagnitude<.25f&&(p-to).sqrMagnitude<(p-from).sqrMagnitude;
+            if(walking&&Closer(player)||outdoors&&(FolkCarStep(from,to)||FolkBumps(from,to)))return false;
+            foreach(int j in NearPeople22(from,2))
+                if(index!=j&&folks[j].alive&&Closer(folks[j].map))return false;
+            return true;
+        }
+
         internal Rooms19Guest Rooms19MakeGuest(Rooms19Live live,Rooms19Spot spot,int seed){
             if(!folk9On||folk9Library==null||walker==null)return null;
             int who=Valley.HashInt(seed,folk9Bodies);

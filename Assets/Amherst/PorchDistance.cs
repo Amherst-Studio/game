@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
@@ -19,6 +18,30 @@ namespace Amherst {
             porchNear.transform.SetParent(porchHome.transform,false);
         }
 
+        // Preserve per-material order and the original winding in both disjoint face ranges.
+        static SurfaceBuffers CherryRange(SurfaceBuffers src,int a,int b,int c=0,int d=0,int removed=0){
+            int n=3*(b-a+d-c);
+            var q=new SurfaceBuffers{vertexCount=n,vertices=new Vector3[n],normals=new Vector3[n],
+                uv=new Vector2[n],groups=new List<int>[src.groupCount],groupCount=src.groupCount};
+            CopyBendLeafRange(src,3*a,q,0,3*(b-a));
+            if(d>c)CopyBendLeafRange(src,3*c,q,3*(b-a),3*(d-c));
+            int drawn=0;
+            for(int i=0;i<q.groupCount;i++){
+                var old=src.groups[i];
+                var indices=q.groups[i]=new List<int>();
+                for(int j=0;j<old.Count;j+=3){
+                    int v=old[j],shift;
+                    if(v>=3*a&&v<3*b)shift=3*a;
+                    else if(v>=3*c&&v<3*d)shift=3*(c-b+a);
+                    else continue;
+                    for(int k=0;k<3;k++)indices.Add(old[j+k]-shift);
+                }
+                if(i!=0&&indices.Count!=0)q.mappedUV=true;
+                drawn+=indices.Count;
+            }
+            if(drawn!=n-removed)throw new InvalidDataException("Incomplete Cherry index partition");
+            return q;
+        }
         // The source has one independent triplet per triangle. Partition
         // AFTER wet normals and the 688 LAP1 faces have been accounted for.
         // Never decode original faces again or regenerate removed indices.
@@ -35,58 +58,13 @@ namespace Amherst {
                    parcel!=47641||parcel!=firstRun||count!=56404)
                     throw new InvalidDataException("Stale 175 packet ranges");
 
-                // Preserve per-material triangle order and the 021 winding.
-                SurfaceBuffers Select(int a,int b,int c,int d){
-                    int n=3*(b-a+d-c);
-                    var q=new SurfaceBuffers{vertexCount=n,vertices=new Vector3[n],
-                        normals=new Vector3[n],uv=new Vector2[n],
-                        groups=new List<int>[src.groupCount],groupCount=src.groupCount};
-                    void Copy(int start,int end,int to){
-                        if(start==end)return;
-                        Array.Copy(src.vertices,3*start,q.vertices,3*to,3*(end-start));
-                        Array.Copy(src.normals,3*start,q.normals,3*to,3*(end-start));
-                        Array.Copy(src.uv,3*start,q.uv,3*to,3*(end-start));
-                    }
-                    Copy(a,b,0);Copy(c,d,b-a);
-                    int drawn=0;
-                    for(int i=0;i<q.groupCount;i++){
-                        var old=src.groups[i];
-                        var indices=q.groups[i]=new List<int>();
-                        for(int j=0;j<old.Count;j+=3){
-                            int v=old[j],p;
-                            if(v>=3*a&&v<3*b)p=v-3*a;
-                            else if(v>=3*c&&v<3*d)p=v+3*(b-a-c);
-                            else continue;
-                            indices.Add(p);
-                            indices.Add(p+old[j+1]-v);
-                            indices.Add(p+old[j+2]-v);
-                        }
-                        drawn+=indices.Count;
-                    }
-                    if(drawn!=n-(a==0?688*3:0))
-                        throw new InvalidDataException("Incomplete 175 index partition");
-                    return q;
-                }
-                void Part(Transform parent,string title,SurfaceBuffers q){
-                    var materials=new List<Material>();
-                    for(int j=0;j<q.groupCount;j++){
-                        if(q.groups[j].Count==0)continue;
-                        q.groups[materials.Count]=q.groups[j];
-                        materials.Add(j==14?hearthGlass:fronts[j]);
-                    }
-                    q.groupCount=materials.Count;
-                    var mesh=UploadSurface(q,-3);
-                    loopMeshes.Add(mesh);
-                    var obj=Make(parent,title,mesh,materials[0]);
-                    obj.GetComponent<MeshRenderer>().sharedMaterials=materials.ToArray();
-                }
-                var shell=Select(0,walk,deck,after);
-                var near=Select(walk,deck,after,parcel);
+                var shell=CherryRange(src,0,walk,deck,after,688*3);
+                var near=CherryRange(src,walk,deck,after,parcel);
                 if(shell.groups[14].Count!=62*3||shell.groups[16].Count!=8*3||
                    near.groups[8].Count!=172*3||near.groups[22].Count!=55*3)
                     throw new InvalidDataException("Stale 175 materials");
-                Part(porchHome.transform,"House, retaining walls and rear deck",shell);
-                Part(porchNear.transform,"Drive 1077 and walk 2428",near);
+                CherryPart(porchHome.transform,"House, retaining walls and rear deck",shell);
+                CherryPart(porchNear.transform,"Drive 1077 and walk 2428",near);
                 for(int i=0;i<porchGround.Length;i++){
                     var paving=DecodeSurface(HearthSection(r),-3);
                     var p=porchGround[i]=UploadSurface(paving,-3);
@@ -102,7 +80,7 @@ namespace Amherst {
                    r.BaseStream.Position!=r.BaseStream.Length)
                     throw new InvalidDataException("Invalid 175 support");
                 // Remaining 110 runs are curb and other loop fragments.
-                return Select(parcel,count,0,0);
+                return CherryRange(src,parcel,count);
             }finally{Resources.UnloadAsset(asset);}
         }
 

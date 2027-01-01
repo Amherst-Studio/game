@@ -176,13 +176,16 @@ namespace Amherst
             if(!live14||!aboard14&&blend14>=1)return;
             if(aboard14&&rideCar14!=null){
                 var pose=CarPose14(rideCar14);
-                if(chase14)Chase14(pose);
-                else{
-                    // The body gives a little when the car brakes, and the road is felt.
-                    float sway=.0035f*Mathf.Sin(rideCar14.traveled*.9f)*Mathf.Clamp01(rideCar14.speed/9);
+                if(chase14){
+                    fov14=55+rideCar14.speed*.25f;
+                    var offset=new Vector3(0,2.45f+pitch,-6.5f-rideCar14.speed*.045f);
+                    var focus=new Vector3(0,1.05f+Mathf.Max(0,-pitch-.9f)*1.6f,5);
+                    (eye14,aim14)=RideCamera67(pose.GetColumn(3),Heading(rideCar14.forward)+look14,offset,focus,fov14,dt);
+                }else{
                     var passenger=rear14?body14.rearEye:body14.frontEye;
                     passenger.y+=(passenger.y-(rear14?body14.rearSeat:body14.frontSeat).y)*(PlayerSize-1);
-                    eye14=pose.MultiplyPoint3x4(passenger+new Vector3(Mathf.Abs(look14)>1.5f?-.10f:0,sway,0));
+                    if(Mathf.Abs(look14)>1.5f)passenger.x-=.10f;
+                    eye14=pose.MultiplyPoint3x4(passenger);
                     var turn=pose.rotation*Quaternion.Euler((rear14?4:7)-pitch*12,look14*Mathf.Rad2Deg,0);
                     aim14=eye14+turn*Vector3.forward*8;fov14=64;
                 }
@@ -195,25 +198,6 @@ namespace Amherst
             }
             handled=true;
         }
-        void Chase14(in Matrix4x4 pose){
-            float yawNow=Heading(rideCar14.forward)+look14;
-            if(blend14>=1&&chaseReady14){
-                // The lens comes round after the car rather than with it.
-                chaseYaw14+=Angle(chaseYaw14,yawNow)*(1-Mathf.Exp(-Valley.Dt*5.5f));
-            }else chaseYaw14=yawNow;
-            chaseReady14=true;
-            var back=Direction(chaseYaw14);
-            float range=6.5f+rideCar14.speed*.045f;
-            var at=player-back*range;
-            for(float i=1.2f;i<range;i+=.4f)if(town.InBuilding(player-back*i)){at=player-back*Mathf.Max(1.4f,i-.5f);break;}
-            Vector3 centre=pose.GetColumn(3);
-            eye14=centre+new Vector3(at.x-player.x,2.45f+pitch,player.y-at.y);
-            eye14.y=Mathf.Max(eye14.y,data.Height(at)+1.2f);
-            eye14.y=data.shelter.CameraHeight(at,eye14.y);
-            aim14=centre+new Vector3(back.x*5,1.05f+Mathf.Max(0,-pitch-.9f)*1.6f,-back.y*5);
-            fov14=55+rideCar14.speed*.25f;
-        }
-        float chaseYaw14;bool chaseReady14;
 
         // ------------------------------------------------------------ asleep until the end
         IEnumerator Skip14(){

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 using N = System.Numerics.Vector3;
 using Level = Amherst.BoltwoodSupport.Level;
 using SitePose = Amherst.BoltwoodSupport.Pose;
@@ -188,10 +189,8 @@ namespace Amherst {
             }
             if(output.Count==0)return null;
             var paint=new Neighborhood.PaintData(output.Count){count=output.Count};
-            var origin=WorldData.Origin(Cell);
             for(int j=0;j<output.Count;j++){
                 var e=output[j];paint.p[j]=e.p;paint.uv[j]=e.uv;paint.normals[j]=e.normal;
-                paint.grit[j]=(new Vector2(e.p.x,-e.p.z)-origin)/WorldData.Size;
             }
             return paint;
         }
@@ -279,10 +278,12 @@ namespace Amherst {
             float lip=garage.contact.Toe;
             Box(garage.contact.Left,lip,garage.contact.Right,lip+.3f,roof,Data.Height(new Vector2(-309.4f,lip))+.9f);
             if(Valley.Headless)return mesh;
+            InteriorVolume.Parking(root,garage);
             var shell=block.boltwoodShell=new Mesh{name="Boltwood concrete",vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
             shell.SetVertices(vertices);shell.SetUVs(0,uv);shell.SetTriangles(faces,0);
             shell.RecalculateNormals();shell.RecalculateTangents();
-            Make(root,"Boltwood garage",shell,groundLooks[2]);
+            shell.SetMipMetrics();
+            Make(root,"Boltwood garage",shell,groundLooks[2]).GetComponent<MeshRenderer>().AisleLight(true);
             // Reuse the road paint for the two sides of each marked bay.
             vertices.Clear();uv.Clear();faces.Clear();
             foreach(var bay in garage.stalls){
@@ -302,7 +303,9 @@ namespace Amherst {
             for(int i=0;i<uv.Count;i++)uv[i]=PaintUV(0);
             paint.SetVertices(vertices);paint.SetUVs(0,uv);paint.SetTriangles(faces,0);
             paint.RecalculateNormals();
-            Make(root,"Boltwood stalls",paint,stripeFinish).GetComponent<MeshRenderer>().shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+            var stalls=Make(root,"Boltwood stalls",paint,stripeFinish).GetComponent<MeshRenderer>();
+            stalls.AisleLight(true);
+            stalls.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
             foreach(float s in new[]{1503.144f,1521.432f})
                 for(int i=0;i<6;i++){
                     var lamp=new GameObject("Boltwood aisle light").AddComponent<Light>();
@@ -311,12 +314,51 @@ namespace Amherst {
                     lamp.type=LightType.Spot;lamp.transform.localRotation=Quaternion.Euler(90,0,0);
                     lamp.spotAngle=153;lamp.innerSpotAngle=125;lamp.range=10;lamp.intensity=4;
                     lamp.shadows=LightShadows.None;
+                    lamp.GetUniversalAdditionalLightData().renderingLayers=LitMesh.Aisle;
                 }
             return mesh;
         }
     }
 
     public sealed partial class Homecoming {
+        // The player's car and walker can be on opposite levels. Track the active
+        // renderers while below so dismounts and pooled parts lose just the aisle bit.
+        readonly List<Renderer> boltwoodParts=new();
+        HashSet<Renderer> boltwoodLit=new(),boltwoodNext=new();
+        void BoltwoodReceivers(){
+            void Include(Transform root){
+                if(!root||!root.gameObject.activeInHierarchy)return;
+                root.GetComponentsInChildren(false,boltwoodParts);
+                foreach(var part in boltwoodParts){
+                    boltwoodNext.Add(part);
+                    part.AisleLight(true);
+                }
+                boltwoodParts.Clear();
+            }
+            if(BoltwoodCarBelow&&CarInterior==BoltwoodLayer)Include(car);
+            if(walking&&boltwoodPose.Surface is Level.Ramp or Level.Lower)Include(walker);
+            foreach(var guest in coop16Guests){
+                if(guest==null)continue;
+                if(guest.shell&&BoltwoodAisle(guest.shell.position))Include(guest.shell);
+                if(guest.rig!=null&&BoltwoodAisle(guest.at))Include(guest.rig.body);
+            }
+            foreach(var part in boltwoodLit)if(part&&!boltwoodNext.Contains(part))part.AisleLight(false);
+            boltwoodLit.Clear();
+            (boltwoodLit,boltwoodNext)=(boltwoodNext,boltwoodLit);
+        }
+
+        // Fleet and peer draws carry a world pose rather than a support level.
+        internal static bool BoltwoodAisle(Vector3 at){
+            var world=Game?.data;
+            var garage=world?.boltwood;
+            if(garage==null||at.y>=garage.ceiling)return false;
+            var p=new Vector2(at.x,-at.z);
+            if(!garage.Sample(p,true,out var pose))return false;
+            // The cut ramp has no upper surface. Else use the nearer of the two decks.
+            return pose.Surface==Level.Ramp||pose.Surface==Level.Lower&&
+                Mathf.Abs(at.y-pose.Height)<Mathf.Abs(at.y-world.Height(p));
+        }
+
         const int BoltwoodLayer=-2;
         SitePose boltwoodPose,boltwoodSafe;
         float boltwoodBearing;
@@ -434,31 +476,6 @@ namespace Amherst {
             Vector3 Axis(Vector2 v)=>BoltwoodPosition(p+v,null,0)-BoltwoodPosition(p-v,null,0);
             var forward=Axis(f);
             return Quaternion.LookRotation(forward,Vector3.Cross(forward,Axis(r)));
-        }
-        // The chase lens can be over the ramp while the car is under the
-        // plaza. Keep it in the same corridor and below the soffit.
-        void BoltwoodCamera(ref Vector3 eye,ref Vector3 aim){
-            if(!BoltwoodAt(player,out var here))return;
-            if(data.tunnels?.For(here.Surface) is ServiceTunnels.Bore bore){
-                TunnelCamera(bore,ref eye,ref aim);
-                return;
-            }
-            var g=data.boltwood;
-            var delta=new Vector2(eye.x,-eye.z)-player;
-            float length=delta.magnitude;
-            if(length>.01f){
-                var dir=delta/length;
-                for(float d=.2f;d<=length;d+=.2f){
-                    var q=player+dir*d;
-                    if(!g.Blocked(q,.24f,true))continue;
-                    q=player+dir*(d-.2f);eye.x=q.x;eye.z=-q.y;break;
-                }
-            }
-            var at=new Vector2(eye.x,-eye.z);
-            float baseY=g.Sample(at,true,out var view)?view.Height:data.Height(at);
-            eye.y=Mathf.Clamp(eye.y,baseY+.55f,baseY+1.86f);
-            var target=new Vector2(aim.x,-aim.z);
-            aim.y=(g.Sample(target,true,out var look)?look.Height:here.Height)+(walking?1.35f:.95f);
         }
         // Use the surveyed lift lobby's south landing. Keep the car on
         // its own level when the player returns to the plaza on foot.

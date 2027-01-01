@@ -24,12 +24,12 @@ namespace Amherst
             var v=new List<Vector3>();var t=new List<int>();
             Knife20Box(v,t,new Vector3(-.5f,-.5f,-.5f),new Vector3(.5f,.5f,.5f));
             guns27Cube=new Mesh{name="Guns27 mark",vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
-            guns27Cube.SetVertices(v);guns27Cube.SetTriangles(t,0);guns27Cube.RecalculateNormals();guns27Cube.RecalculateBounds();
+            guns27Cube.SetVertices(v);guns27Cube.SetTriangles(t,0);guns27Cube.RecalculateNormals();
             guns27Steel=Street13Paint(new Color(.045f,.047f,.052f),.62f);
             if(guns27Steel!=null)guns27Steel.SetFloat("_Metallic",.75f);
             guns27Grip=Street13Paint(new Color(.018f,.018f,.019f),.22f);
             var lamp=new GameObject("Guns27 flash");
-            guns27Light=lamp.AddComponent<Light>();
+            guns27Light=lamp.AddComponent<Light>().TownLight();
             CasesStart70();
             guns27Light.type=LightType.Point;guns27Light.color=new Color(1,.72f,.38f);
             guns27Light.range=7;guns27Light.intensity=900;guns27Light.shadows=LightShadows.None;guns27Light.enabled=false;
@@ -67,8 +67,8 @@ namespace Amherst
             void Flat(List<int> from,List<int> into){foreach(int i in from){into.Add(split.Count);split.Add(v[i]);}}
             Flat(steel,a);Flat(grip,b);
             var m=new Mesh{name="Guns27 pistol",vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
-            m.SetVertices(split);m.subMeshCount=2;m.SetTriangles(a,0);m.SetTriangles(b,1);
-            m.RecalculateNormals();m.RecalculateBounds();
+            m.SetVertices(split);m.subMeshCount=2;m.SetTriangles(a,0,false);m.SetTriangles(b,1);
+            m.RecalculateNormals();
             return m;
         }
         static void Report76(int row,Vector3 at,bool burst81=false){
