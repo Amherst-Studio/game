@@ -29,6 +29,14 @@ class DrivingRules(unittest.TestCase):
             ("var curve = w.forwardFriction; curve.stiffness = 0.0f;", "wheelDisabled"),
             ("WheelFrictionCurve curve; curve.stiffness *= boost;", "wheelDisabled"),
             ("Drive10Step(gas);", "tyreSolver"),
+            ('Valley.Off("nodrive10")', "tyreSolver"),
+            ('args.Contains("-NoDrive10")', "tyreSolver"),
+            ("void Drive10Assist(float angle) {}", "tyreSolver"),
+            ("bool vehicleNative = false;", "tyreSolver"),
+            ("var rb = this.chassis; rb.AddTorque(yaw);", "handlingAssist"),
+            ("Burnout20Body(turn, u);", "handlingAssist"),
+            ("if(held) HeldDrive21(ref drive,ref brake);", "handlingAssist"),
+            ("rearGrip *= 1 - vehicleSlide;", "handlingAssist"),
             ("var solver = new Drive10Pacejka();", "tyreSolver"),
         ]:
             with self.subTest(example=example):
@@ -42,7 +50,7 @@ class DrivingRules(unittest.TestCase):
             if (chassis.linearVelocity == Vector3.zero) wheel.brakeTorque = hold;
             wheel.motorTorque = torque; wheel.steerAngle = rack;
             f.stiffness = 0.75f * grip; rb.AddForce(wind);
-            // chassis.AddTorque(yaw);
+            // chassis.AddTorque(yaw); Valley.Off("nodrive10")
             Debug.Log("Drive10Step()"); /* f.stiffness=0; */
         """))
 
@@ -60,12 +68,19 @@ class DrivingRules(unittest.TestCase):
             ("Handling", "bool opposite = gas * u < -.12f;"),
             ("Vehicles13/Vehicle", "bool opposite = u * gas < 0;"),
             ("VehicleWheelDrive", "wheel.brakeTorque += hillHold;"),
-            ("ClubWheelDrive", "vehicleNative = false;"),
+            ("VehicleWheelDrive", "var rear = 1 - Mathf.Abs(steering);"),
+            ("VehicleWheelDrive", "chassis.AddForceAtPosition(assist, point);"),
+            ("Handling", "chassis.AddForce(forward * desiredSpeed);"),
+            ("VehicleHandlingDrive", "public int stability;"),
+            ("Burnout20", "chassis.linearVelocity = creep;"),
+            ("Burnout20", "var yaw = chassis.angularVelocity.y;"),
+            ("VehicleWheelDrive", "var rb = chassis; rb.angularDamping += 1;"),
+            ("VehicleWheelDrive", "chassis.constraints |= RigidbodyConstraints.FreezeRotationY;"),
             ("Drive10", "pedals.Sample(gas,u,0,dt);"),
         ]:
             path = "Assets/Amherst/" + name + ".cs"
             with self.subTest(name=name):
-                self.assertTrue(list(lint["driving_errors"]({**files, path: files[path] + code})))
+                self.assertTrue(list(lint["driving_errors"]({**files, path: files[path] + lint["driving_code"](code)})))
 
     def test_contract(self):
         self.assertEqual([], list(lint["driving_errors"](files)))
@@ -73,14 +88,20 @@ class DrivingRules(unittest.TestCase):
             ("VehicleWheelDrive", "NativeTyreSurface.Apply"),
             ("VehicleWheelDrive", "GetGroundHit"),
             ("VehicleWheelDrive", "motorTorque"),
-            ("VehicleWheelDrive", "vehicleNative=registered"),
+            ("VehicleWheelDrive", "VehicleHandling.TryGet"),
+            ("VehicleWheelDrive", "ServiceTorque"),
+            ("VehicleWheelDrive", "GridHold21"),
+            ("VehicleWheelDrive", "Burnout20Brake"),
             ("NativeTyreSurface", "sidewaysFriction"),
-            ("Handling", "if(vehicleNative)VehicleWheels"),
+            ("Handling", "VehicleWheels"),
             ("VehicleHandlingDrive", "Profile.Simulation"),
             ("ClubWheelDrive", "VehicleHandling.Register"),
             ("Handling", "pedals.Sample"),
-            ("Handling", "settingsForVehicle.stability"),
-            ("Handling", "braking=true"),
+            ("Handling", "steerDegrees=limit*steering"),
+            ("Handling", "Mathf.Abs(hit.forwardSlip)"),
+            ("Handling", "braking=pedals.Brake"),
+            ("Rally21Drive", "gridConstraints21.Value"),
+            ("Crash8", "grounded<2"),
             ("Handling", "if(pedals.Coasting)torque=0;"),
             ("Vehicles13/Vehicle", "pedals.Demand"),
             ("Drivetrain", "pedals.Coasting"),
