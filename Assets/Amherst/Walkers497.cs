@@ -42,6 +42,15 @@ namespace Amherst
             f.state=FolkState.Crossing;f.from=f.map;f.clock=0;folkCrossings++;
         }
 
+        const float WalkersSeconds497=3;
+        static float WalkersReach497(float pace)=>Mathf.Max(30,2+WalkersSeconds497*Mathf.Abs(pace));
+
+        // Allow for both crossing ends and the car's corners before checking its heading.
+        static bool WalkersInRange497(Vector2 offset,float span,float pace,float half,float width){
+            float radius=WalkersReach497(pace)+span+half+width+.45f;
+            return offset.sqrMagnitude<=radius*radius;
+        }
+
         // Project the whole crossing onto the car's path. A stopped car behind
         // the stripe can yield even if its center is close to the walk.
         static bool WalkersThreat497(Vector2 from,Vector2 to,Vector2 at,Vector2 dir,float pace,float half,float width,ref bool quiet){
@@ -52,18 +61,22 @@ namespace Amherst
             if(Mathf.Min(left,right)>width+.45f||Mathf.Max(left,right)<-width-.45f)return false;
             float start=Vector2.Dot(a,dir),end=Vector2.Dot(b,dir);
             float near=Mathf.Min(start,end)-half,far=Mathf.Max(start,end)+half;
-            if(far<-.45f||near>30)return false;
-            if(pace>.4f)quiet=false;
-            return near<.45f||pace>.4f&&near<2+pace*3;
+            if(far<-.45f||near>WalkersReach497(pace))return false;
+            float travel=pace*WalkersSeconds497;
+            bool arrives=pace>0&&near<=travel;
+            if(pace>.4f||arrives)quiet=false;
+            return near<.45f||arrives||pace>.4f&&near<2+travel;
         }
 
         bool WalkersClear497(Vector2 from,Vector2 to,int? risk){
             bool quiet=true;
             Vector2 mid=(from+to)*.5f;
+            float span=(to-from).magnitude*.5f;
             for(int i=0;i<Valley.CarCount;i++){
                 ref readonly var car=ref Valley.Cars[i];
-                if(car.upper||(mid-car.map).sqrMagnitude>40*40)continue;
-                if(WalkersThreat497(from,to,car.map,Direction(car.heading),car.speed,car.length*.5f,car.width*.5f,ref quiet))return false;
+                float half=car.length*.5f,width=car.width*.5f;
+                if(car.upper||!WalkersInRange497(mid-car.map,span,car.speed,half,width))continue;
+                if(WalkersThreat497(from,to,car.map,Direction(car.heading),car.speed,half,width,ref quiet))return false;
             }
             if(!coop16ServerOn&&!walking&&!aboard14&&!Coop16Riding&&floor==null&&
                WalkersThreat497(from,to,player,Direction(heading),speed,shellLength*.5f,shellWidth*.5f,ref quiet))return false;
@@ -124,6 +137,17 @@ namespace Amherst
             if(!ready||!Living||!folkReady||!mannersLive22||coop16On){
                 Debug.LogError("PROBE FAIL walkers497 needs solo -detail traffic and people");yield break;
             }
+            static bool Gap(float bumper,float pace,bool expected){
+                var at=Vector2.down*(bumper+2);
+                bool calm=true;
+                bool threat=WalkersInRange497(-at,5,pace,2,1)&&
+                    WalkersThreat497(Vector2.left*5,Vector2.right*5,at,Vector2.up,pace,2,1,ref calm);
+                if(threat==expected&&calm!=expected)return true;
+                Debug.LogError($"PROBE FAIL walkers497 bumper={bumper} pace={pace} threat={threat} quiet={calm}");
+                return false;
+            }
+            if(!Gap(29,18,true)||!Gap(32,18,true)||!Gap(54,18,true)||
+               !Gap(29,-18,false)||!Gap(32,-18,false)||!Gap(32,2,false)||!Gap(1,.4f,true))yield break;
             int risk=0,quiet=0,ordinary=0,jay=0;
             for(int i=1;i<=10000;i++){
                 if(WalkersRisk497(i,false)){risk++;jay=i;}
