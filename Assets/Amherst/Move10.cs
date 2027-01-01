@@ -24,12 +24,12 @@ namespace Amherst
 
         bool move10Known,move10On,move10Live,move10Scripted;
         M10 m10State;
-        float m10Y,m10ViewY,m10CamY,m10CamSpeed,m10Vy,m10Peak,m10Time,m10Length,m10Buffer,m10Coyote,m10RunHeld;
+        float m10Y,m10ViewY,m10CamY,m10Vy,m10Peak,m10Time,m10Length,m10Buffer,m10Coyote,m10RunHeld;
         float m10Impact,m10Fall,m10Stuck,m10SafeWait,m10SafeY,m10Speed;
         Vector2 m10Vel,m10Last,m10Safe,m10From,m10To,m10Dir;
         float m10FromY,m10ToY,m10TopY,m10Depth;
         Vector3 m10Edge,m10LandPoint;
-        bool m10HasSafe,m10Over,m10Refused;
+        bool m10HasSafe,m10Over;
         int m10Resets,m10Jumps,m10Vaults,m10Mantles,m10Refusals,m10Ragdolls;
         float m10LastLandFall;M10 m10LastLandKind;
         // What the keys (or the probe) ask for this frame.
@@ -55,7 +55,7 @@ namespace Amherst
             float g=data.Height(c);s.y0=g-.2f;s.y1=g+1.5f;
             return s;
         }
-        Solid8Shape m10Block;bool m10HasBlock;float m10CamSlow;
+        Solid8Shape m10Block;bool m10HasBlock;
         void Move10ParkedCar(Vector2 p,float reach){
             if(Summon124Moving)return;
             if((parked-p).sqrMagnitude>=(reach+4)*(reach+4))return;
@@ -343,7 +343,7 @@ namespace Amherst
             if(Rag10On&&activePerson!=null)Rag10DollFor(activePerson);
             Move10Gather(player,6);
             m10Y=Move10Top(player,Move10Base(player),Move10Base(player)+.3f,.05f);
-            m10ViewY=m10CamY=m10Y;m10CamSpeed=0;m10Vy=0;m10Vel=default;m10Speed=0;
+            m10ViewY=m10CamY=m10Y;m10Vy=0;m10Vel=default;m10Speed=0;
             Weight134Escape=0;m10SafeWait=0;
             Weight134ClearOrder();
             m10Last=player;m10Safe=player;m10SafeY=m10Y;m10HasSafe=true;
@@ -532,11 +532,10 @@ namespace Amherst
                 folk9Metres+=metres;
             }
             m10Last=player;
-            m10CamSlow=Move10Busy?.7f:Mathf.Max(0,m10CamSlow-dt);
-            // Smooth steps for the body, and a slower follow for the lens.
+            // Smooth steps for the body. The camera damps its own tracking target.
             bool onFoot=m10State==M10.Ground||m10State==M10.Land||m10State==M10.Stagger||m10State==M10.Roll;
             m10ViewY=onFoot?Mathf.MoveTowards(m10ViewY,m10Y,dt*Mathf.Max(2.5f,Mathf.Abs(m10Y-m10ViewY)*16)):m10Y;
-            m10CamY=Mathf.SmoothDamp(m10CamY,m10State==M10.Swim?swim21Surf-1.1f:m10ViewY,ref m10CamSpeed,m10State==M10.Air?.14f:.11f,30,dt);
+            m10CamY=m10State==M10.Swim?swim21Surf-1.1f:m10ViewY;
         }
         float Move10Grounded(float dt){
             var input=m10InDir;
@@ -744,7 +743,7 @@ namespace Amherst
         }
         float Move10Reach(Vector2 q,float y)=>Move10Top(q,y,y+3.2f,.04f);
         bool Move10Refuse(string why,bool ask){
-            if(ask){m10Refusals++;m10Refused=true;m10Why=why;}
+            if(ask){m10Refusals++;m10Why=why;}
             return false;
         }
         string m10Why="";
@@ -767,7 +766,6 @@ namespace Amherst
             return found;
         }
         bool Move10Plan1(Vector2 f,bool asked){
-            m10Refused=false;
             if(floor!=null)return false;
             f.Normalize();
             float y=m10Y,near=-1,last=0;

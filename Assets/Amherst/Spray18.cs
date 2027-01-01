@@ -9,7 +9,6 @@ namespace Amherst
 {
     // Rain, splashes, sparks, glass bits, smoke, dust and steam with Unity's Particle System and URP's own particle
     // shaders (workspace issue 119). All systems are made once behind the opening card and used again and again.
-    // Every module is set here, on or off: nothing depends on Unity's default values.
     internal sealed partial class Spray18
     {
         const float RainLife=.6f,RainWide=28,RainHigh=11,RainMost=2460;     // as many drops to the cubic metre as before
@@ -80,7 +79,7 @@ namespace Amherst
             return new ParticleSystem.MinMaxCurve(most,new AnimationCurve(keys));
         }
         // How clear a particle is over its life. A gradient holds eight keys.
-        static ParticleSystem.MinMaxGradient Fade(params float[] timeAndAlpha){
+        internal static ParticleSystem.MinMaxGradient Fade(params float[] timeAndAlpha){
             var alpha=new GradientAlphaKey[timeAndAlpha.Length/2];
             for(int i=0;i<alpha.Length;i++)alpha[i]=new GradientAlphaKey(timeAndAlpha[i*2+1],timeAndAlpha[i*2]);
             var g=new Gradient{mode=GradientMode.Blend};
@@ -90,49 +89,42 @@ namespace Amherst
         static ParticleSystem.MinMaxGradient TyreFade()=>Fade(0,0, .07f,.45f, .143f,.82f, .3f,.64f, .5f,.43f, .7f,.24f, .85f,.11f, 1,0);
         static ParticleSystem.MinMaxGradient CrashFade()=>Fade(0,0, .06f,.9f, .2f,1, .5f,.75f, .8f,.35f, 1,0);
 
-        ParticleSystem New(string name,string material,int room,out ParticleSystemRenderer look,out Material ink){
+        // Start inactive so the caller can set the seed and duration before simulation.
+        // Fresh systems only need Emission and Shape switched off for manual bursts.
+        internal static ParticleSystem Emitter(string name,Transform parent,int room,out ParticleSystemRenderer look){
             var go=new GameObject(name);
-            go.SetActive(false);                    // a system must stand still while its seed and length are set
-            go.transform.SetParent(root.transform,false);
+            go.SetActive(false);
+            go.transform.SetParent(parent,false);
             var ps=go.AddComponent<ParticleSystem>();
-            ps.useAutoRandomSeed=false;ps.randomSeed=(uint)(1819+root.transform.childCount*97);   // test pictures repeat
             var main=ps.main;
-            main.duration=5;main.loop=true;main.prewarm=false;main.playOnAwake=false;
-            main.startDelay=0;main.startLifetime=1;main.startSpeed=0;
+            main.loop=true;main.playOnAwake=false;main.startSpeed=0;
+            main.simulationSpace=ParticleSystemSimulationSpace.World;
+            main.scalingMode=ParticleSystemScalingMode.Local;
+            main.maxParticles=room;main.cullingMode=ParticleSystemCullingMode.AlwaysSimulate;
+            var emission=ps.emission;emission.enabled=false;
+            var shape=ps.shape;shape.enabled=false;
+            look=go.GetComponent<ParticleSystemRenderer>();
+            look.shadowCastingMode=ShadowCastingMode.Off;look.receiveShadows=false;
+            return ps;
+        }
+        ParticleSystem New(string name,string material,int room,out ParticleSystemRenderer look,out Material ink){
+            var ps=Emitter(name,root.transform,room,out look);
+            ps.randomSeed=(uint)(1819+root.transform.childCount*97);   // test pictures repeat
+            var main=ps.main;
+            main.duration=5;main.prewarm=false;
+            main.startDelay=0;main.startLifetime=1;
             main.startSize3D=false;main.startSize=.1f;
             main.startRotation3D=false;main.startRotation=0;main.flipRotation=0;
             main.startColor=Color.white;
             main.gravitySource=ParticleSystemGravitySource.Physics3D;main.gravityModifier=0;
-            main.simulationSpace=ParticleSystemSimulationSpace.World;main.simulationSpeed=1;main.useUnscaledTime=false;
-            main.scalingMode=ParticleSystemScalingMode.Local;main.emitterVelocityMode=ParticleSystemEmitterVelocityMode.Transform;
-            main.maxParticles=room;main.ringBufferMode=ParticleSystemRingBufferMode.Disabled;
-            main.stopAction=ParticleSystemStopAction.None;main.cullingMode=ParticleSystemCullingMode.AlwaysSimulate;
-            var emission=ps.emission;emission.enabled=false;emission.rateOverTime=0;emission.rateOverDistance=0;emission.burstCount=0;
-            var shape=ps.shape;shape.enabled=false;
-            var velocity=ps.velocityOverLifetime;velocity.enabled=false;
-            var limit=ps.limitVelocityOverLifetime;limit.enabled=false;
-            var inherit=ps.inheritVelocity;inherit.enabled=false;
-            var byEmitter=ps.lifetimeByEmitterSpeed;byEmitter.enabled=false;
-            var force=ps.forceOverLifetime;force.enabled=false;
-            var colour=ps.colorOverLifetime;colour.enabled=false;
-            var colourSpeed=ps.colorBySpeed;colourSpeed.enabled=false;
-            var size=ps.sizeOverLifetime;size.enabled=false;
-            var sizeSpeed=ps.sizeBySpeed;sizeSpeed.enabled=false;
-            var turn=ps.rotationOverLifetime;turn.enabled=false;
-            var turnSpeed=ps.rotationBySpeed;turnSpeed.enabled=false;
-            var wind=ps.externalForces;wind.enabled=false;
-            var noise=ps.noise;noise.enabled=false;
-            var hit=ps.collision;hit.enabled=false;
-            var trigger=ps.trigger;trigger.enabled=false;
-            var children=ps.subEmitters;children.enabled=false;
-            var sheet=ps.textureSheetAnimation;sheet.enabled=false;
-            var lights=ps.lights;lights.enabled=false;
-            var trails=ps.trails;trails.enabled=false;
-            var custom=ps.customData;custom.enabled=false;
+            main.simulationSpeed=1;main.useUnscaledTime=false;
+            main.emitterVelocityMode=ParticleSystemEmitterVelocityMode.Transform;
+            main.ringBufferMode=ParticleSystemRingBufferMode.Disabled;
+            main.stopAction=ParticleSystemStopAction.None;
+            var emission=ps.emission;emission.rateOverTime=0;emission.rateOverDistance=0;emission.burstCount=0;
 
             ink=new Material(Resources.Load<Material>("Spray18/"+material)){name="Spray18 "+name};
             inks.Add(ink);
-            look=go.GetComponent<ParticleSystemRenderer>();
             look.sharedMaterial=ink;look.trailMaterial=null;
             look.renderMode=ParticleSystemRenderMode.Billboard;look.alignment=ParticleSystemRenderSpace.View;
             look.sortMode=ParticleSystemSortMode.None;look.sortingFudge=0;look.sortingLayerID=0;look.sortingOrder=0;
@@ -140,10 +132,10 @@ namespace Amherst
             look.lengthScale=1;look.velocityScale=0;look.cameraVelocityScale=0;look.freeformStretching=false;look.rotateWithStretchDirection=true;
             look.pivot=Vector3.zero;look.flip=Vector3.zero;look.allowRoll=true;look.maskInteraction=SpriteMaskInteraction.None;
             look.enableGPUInstancing=false;look.applyActiveColorSpace=true;
-            look.shadowCastingMode=ShadowCastingMode.Off;look.receiveShadows=false;look.shadowBias=0;
+            look.shadowBias=0;
             look.motionVectorGenerationMode=MotionVectorGenerationMode.Camera;look.allowOcclusionWhenDynamic=false;
             look.lightProbeUsage=LightProbeUsage.BlendProbes;look.reflectionProbeUsage=ReflectionProbeUsage.BlendProbes;
-            look.renderingLayerMask=LitMesh.Receives;      // moving things only receive bounced light
+            look.Unbounced();      // moving things only receive bounced light
             look.SetActiveVertexStreams(new List<ParticleSystemVertexStream>{ParticleSystemVertexStream.Position,ParticleSystemVertexStream.Normal,
                 ParticleSystemVertexStream.Color,ParticleSystemVertexStream.UV});
             return ps;

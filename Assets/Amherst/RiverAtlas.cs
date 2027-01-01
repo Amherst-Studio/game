@@ -81,9 +81,7 @@ namespace Amherst
                 var cell=new Vector2Int(input.ReadInt16(),input.ReadInt16());
                 int kind=input.ReadByte(),size=3*input.ReadUInt16();
                 if(kind>4 || size==0 || size>63000)throw new InvalidDataException("River atlas batch");
-                var batch=new RiverBatch{kind=kind,velocity=RiverPair(input),points=new Vector3[size]};
-                for(int j=0;j<size;j++)
-                    batch.points[j]=new Vector3(input.ReadSingle(),input.ReadSingle(),input.ReadSingle());
+                var batch=new RiverBatch{kind=kind,velocity=RiverPair(input),points=input.ReadMeshData<Vector3>(size)};
                 if(!riverTiles.TryGetValue(cell,out var list))riverTiles[cell]=list=new List<RiverBatch>();
                 list.Add(batch);
                 if(kind<2)RiverIndex(batch.points);
@@ -241,7 +239,8 @@ namespace Amherst
                 }
                 mesh.SetUVs(0,flight275UV,0,count);mesh.RecalculateTangents();
             }
-            mesh.UploadMeshData(kind>=2);
+            if(kind>=2)mesh.UploadTextured();
+            else mesh.UploadMeshData(false);
             (block.bridgeMeshes??=new List<Mesh>()).Add(mesh);
             var go=Make(block.root.transform,mesh.name,mesh,riverFinish[kind]);
             if(kind>=2)return;

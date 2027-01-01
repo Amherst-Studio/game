@@ -378,7 +378,24 @@ static class Heist29Tests {
         Console.WriteLine("10,000 rock steps and retries: 0 bytes");
     }
 
+    // Frozen from bb5520c for the pre-heist engine only. Reading drives Heard and later events.
+    internal static float ReadingBB5520C(string t){
+        int words=0,pauses=0;
+        bool space=true;
+        foreach(char c in t){
+            bool gap=char.IsWhiteSpace(c);
+            if(space&&!gap)words++;
+            space=gap;
+            if(c is ',' or '.' or '?' or '!' or ';' or ':')pauses++;
+        }
+        return MathF.Min(11.5f,MathF.Max(1.65f,.85f+MathF.Max(words*.31f,t.Length/16f)+MathF.Min(5,pauses)*.12f));
+    }
+
     static void Legacy(){
+        Near(Engine.Reading("Hi."),1.65f,"short reply");
+        Near(Engine.Reading("Go on, then. Before I am sensible."),3.38f,"words and pauses");
+        Near(Engine.Reading("Yellow coat, that's me. Nobody has ever failed to see me. That was the job."),6.0175f,"overdue board");
+        Near(Engine.Reading(new string('x',200)),11.5f,"long line");
         var oldFiles=files.Where(f=>!Path.GetFileName(f).StartsWith("change_")).ToArray();
         var oldData=oldFiles.Select(File.ReadAllText).ToArray();
         var old=Before.Activities.Book.Load(places,ways,cast,oldData,oldFiles);

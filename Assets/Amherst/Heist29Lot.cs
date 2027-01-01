@@ -107,7 +107,8 @@ namespace Amherst
                 }
             }
             var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name=board?"Blaine":"Bays"};
-            mesh.SetVertices(v);mesh.SetUVs(0,uv);mesh.SetTriangles(t,0);mesh.RecalculateNormals();mesh.RecalculateBounds();
+            mesh.SetVertices(v);mesh.SetUVs(0,uv);mesh.SetTriangles(t,0);mesh.RecalculateNormals();
+            mesh.SetMipMetrics();
             return mesh;
         }
         GameObject Heist29Cabinet(Transform parent){
@@ -238,7 +239,7 @@ namespace Amherst
             if(!a.here)return;
             if(!heist29Glow){
                 var lamp=new GameObject("Change payout light");lamp.transform.SetParent(missions13Root,false);
-                heist29Glow=lamp.AddComponent<Light>();heist29Glow.type=LightType.Point;heist29Glow.shadows=LightShadows.None;
+                heist29Glow=lamp.AddComponent<Light>().TownLight();heist29Glow.type=LightType.Point;heist29Glow.shadows=LightShadows.None;
                 heist29Glow.range=11;heist29Glow.color=new Color(1,.86f,.6f);heist29Glow.intensity=LampLight(8000);
             }
             var front=new Vector2(Mathf.Sin(a.facing),Mathf.Cos(a.facing));

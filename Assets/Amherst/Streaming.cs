@@ -198,11 +198,10 @@ namespace Amherst {
             }
             StreamEvents|=1;
         }
-        static float Gap2(Vector2Int key,Vector2 p){
-            Vector2 d=p-WorldData.Origin(key);
-            float x=Mathf.Max(0,Mathf.Abs(d.x-72)-72),z=Mathf.Max(0,Mathf.Abs(d.y-72)-72);
-            return x*x+z*z;
-        }
+        // Map coordinates use XY. Keep the query local so the tile edges stay at ±72.
+        static readonly Bounds cellFootprint=new Bounds(Vector3.zero,Vector2.one*WorldData.Size);
+        internal static float Gap2(Vector2Int key,Vector2 p)=>
+            cellFootprint.SqrDistance(p-WorldData.Origin(key)-Vector2.one*(WorldData.Size*.5f));
         // A fast body looks for contacts a whole step ahead (speculative collision). Over a slight crest it then "meets"
         // the edge between two ground triangles head-on, a hand's breadth under its floor, and stops dead from 80 km/h.
         // Such a contact is level and not yet touching: it goes. Real banks are met when they are touched.

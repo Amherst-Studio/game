@@ -9,7 +9,9 @@ export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
 before=011252ed7df1ff5deb48626a7d875703a467c061
 for name in Book Engine Json Save; do
     cp "Assets/Amherst/Activities/$name.cs" "$out/"
-    git show "$before:Assets/Amherst/Activities/$name.cs" | sed 's/namespace Amherst/namespace Before/g' > "$out/Before$name.cs"
+    git show "$before:Assets/Amherst/Activities/$name.cs" |
+        sed -e 's/namespace Amherst/namespace Before/g' \
+            -e '/public static float Reading(string t)/s/=>.*/=>global::Heist29Tests.ReadingBB5520C(t);/' > "$out/Before$name.cs"
 done
 cp Assets/Amherst/{Net16Wire,Coop16Engine}.cs scripts/Heist29Tests.cs "$out/"
 # Compile the very same driver against both engines, with separate types and save readers.

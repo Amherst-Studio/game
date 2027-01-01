@@ -97,9 +97,8 @@ namespace Amherst
         // ---------------------------------------------------------------
         // Camera. Called right after Pose(dt) each playing frame with the pose the game chose.
         // view: 0 chase, 1 bonnet, 2 on foot third person, 3 on foot first person, 4 inspect orbit.
-        // Change eye/aim/fov and set handled=true to apply them. Order: carfeel, play, errands.
+        // Change eye/aim/fov and set handled=true to apply them. Order: play, errands.
         // ---------------------------------------------------------------
-        partial void CarFeelCamera(float dt,int view,ref Vector3 eye,ref Vector3 aim,ref float fov,ref bool handled);
         partial void PlayCamera(float dt,int view,ref Vector3 eye,ref Vector3 aim,ref float fov,ref bool handled);
         partial void ErrandsCamera(float dt,int view,ref Vector3 eye,ref Vector3 aim,ref float fov,ref bool handled);
 
@@ -211,23 +210,19 @@ namespace Amherst
             lane=data.LanePoint(road.id,road.point,dir);bearing=Heading(dir);
             return true;
         }
-        // A point on the paved sidewalk beside the nearest road, on the side of 'map'. Walks outward from the kerb in
-        // half-metre steps through the walk field (up to 7 m). False where the street has no mapped sidewalk.
+        // Project beside the kerb on the requested side, never onto the
+        // opposite walk, a campus verge, a shop floor or plain asphalt.
         internal bool SidewalkNear(Vector2 map,out Vector2 walk){
             walk=map;
-            if(!RoadNear(map,out var road))return false;
-            var across=map-road.point;
+            if(folkWalks==null||!RoadNear(map,out var road))return false;
             var axis=Direction(road.heading);
             var normal=new Vector2(-axis.y,axis.x);
-            if(Vector2.Dot(normal,across)<0)normal=-normal;
-            for(float d=road.width+.5f;d<road.width+7;d+=.5f){
-                var p=road.point+normal*d;
-                if(town.Paving(p)!=2)continue;
-                walk=p+normal*.5f;
-                if(town.Paving(walk)!=2)walk=p;
-                return true;
-            }
-            return false;
+            if(Vector2.Dot(normal,map-road.point)<0)normal=-normal;
+            if(!folkWalks.Near(road.point+normal*(road.width+1),6,out var p))return false;
+            float distance=Vector2.Dot(p-road.point,normal)-road.width;
+            if(distance<.5f||distance>7||town.Paving(p)!=2||folkWalks.Kind(p)!=FolkWalks.Walk)return false;
+            walk=p;
+            return true;
         }
         // A drivable route between two map points along lane centres (A*, allocates a list, up to a millisecond or more).
         // Call it on demand, never per frame.
@@ -708,13 +703,22 @@ namespace Amherst
             float fov=lens.fieldOfView;
             bool handled=false;
             int mode=inspecting?4:walking?(walker!=null&&walker.gameObject.activeSelf?2:3):hood?1:0;
-            if(On(Valley.Sys.CarFeel))try{CarFeelCamera(dt,mode,ref eye,ref aim,ref fov,ref handled);}catch(Exception e){Fault(Valley.Sys.CarFeel,e);}
+#if AMHERST_TESTS
+            if(On(Valley.Sys.CarFeel)){
+                Load13.Hitch131Step(Load13.Hitch131Car,Load13.Hitch131After);
+                Load13.Hitch131Step(Load13.Hitch131Walker,Load13.Hitch131After);
+                Load13.Hitch131Step(Load13.Hitch131Soles,Load13.Hitch131After);
+                Load13.Hitch131Step(Load13.Hitch131View,Load13.Hitch131After);
+            }
+#endif
             if(On(Valley.Sys.Play))try{PlayCamera(dt,mode,ref eye,ref aim,ref fov,ref handled);}catch(Exception e){Fault(Valley.Sys.Play,e);}
             if(On(Valley.Sys.Errands))try{ErrandsCamera(dt,mode,ref eye,ref aim,ref fov,ref handled);}catch(Exception e){Fault(Valley.Sys.Errands,e);}
             if(!handled)return;
             var gaze3=aim-eye;
             if(gaze3.sqrMagnitude<1e-6f||float.IsNaN(gaze3.x+gaze3.y+gaze3.z+eye.x+eye.y+eye.z))return;
-            view.SetPositionAndRotation(eye,Quaternion.LookRotation(gaze3));
+            // A graphics FOV adjustment leaves the Brain's orientation alone.
+            if(eye!=view.position||aim!=eye+view.forward*10)
+                view.SetPositionAndRotation(eye,Quaternion.LookRotation(gaze3));
             if(fov>1&&fov<170)lens.fieldOfView=fov;
         }
 

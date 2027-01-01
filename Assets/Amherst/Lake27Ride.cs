@@ -117,7 +117,7 @@ namespace Amherst
 
         const float Lake27Grasp=1.35f;            // how far from the gunwale one can still climb in
         bool lake27Riding,lake27Claim,lake27Tap,lake27ViewWas,lake27KnownWas,lake27MoverWas,lake27Held;
-        float lake27Yaw,lake27Steer,lake27Hint;
+        float lake27Steer,lake27Hint;
         Vector2 lake27Seat;
         int lake27Pace=-1;string lake27PaceText;
         // Read and written by the probe.
@@ -212,7 +212,7 @@ namespace Amherst
         internal void Lake27In(Lake27Boat boat){
             Lake27Hold(true);
             lake27Riding=true;lake27Steer=0;lake27ViewWas=onFootView;onFootView=false;
-            boat.Board();Lake27Sit(boat);lastPose=player;lake27Yaw=heading;
+            boat.Board();Lake27Sit(boat);lastPose=player;
             cruise=false;gaze=pitch=0;floor=null;
             Tell(Pad16Hints.Either("{Forward} Throttle  /  {ReverseDrop} Astern  /  {Left} {Right} Steer  /  {Camera} View  /  {EnterExit} Get out","{Gas} Throttle  /  {Brake} Astern  /  {Move} Steer  /  {View} View  /  {Board} Get out"),6);
         }
@@ -308,13 +308,11 @@ namespace Amherst
                 HoldCamera(eye,eye+Quaternion.Euler(5,heading*Mathf.Rad2Deg,0)*Vector3.forward*10,72);
                 return;
             }
-            lake27Yaw=Mathf.LerpAngle(lake27Yaw*Mathf.Rad2Deg,heading*Mathf.Rad2Deg,1-Mathf.Exp(-Time.unscaledDeltaTime*3.2f))*Mathf.Deg2Rad;
-            var back=Direction(lake27Yaw);var at=TriumphMap(t.position);
-            float range=6.4f+Mathf.Min(1.6f,speed*.2f),base_=boat.Afloat?boat.Level:t.position.y;
-            for(float d=1.6f;d<range;d+=.4f)if(town.InBuilding(at-back*d)){range=d-.4f;break;}
-            var from=at-back*range;
-            float high=Mathf.Max(base_+2.35f,data.Height(from)+town.WalkLift(from)+.9f);
-            HoldCamera(new Vector3(from.x,high,-from.y),new Vector3(at.x+back.x*1.8f,base_+.75f,-(at.y+back.y*1.8f)),58+Mathf.Min(8,speed*.9f));
+            var centre=t.position;
+            if(boat.Afloat)centre.y=boat.Level;
+            float range=6.4f+Mathf.Min(1.6f,speed*.2f);
+            HoldRide67(centre,heading,new Vector3(0,2.35f,-range),new Vector3(0,.75f,1.8f),
+                58+Mathf.Min(8,speed*.9f));
         }
         internal void Lake27Foam(Vector3 at,float level,int count,float size,float reach){
             if(OnSpray18)kitSpray18.Swim21Splash(new Vector3(at.x,level,at.z),count,size,reach);

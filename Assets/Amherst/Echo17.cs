@@ -885,7 +885,7 @@ namespace Amherst
         Light Lamp(string name,Color colour,float range){
             var go=new GameObject(name);
             go.transform.SetParent(figureRoot,false);
-            var light=go.AddComponent<Light>();
+            var light=go.AddComponent<Light>().TownLight();
             light.type=LightType.Point;light.shadows=LightShadows.None;light.color=colour;light.range=range;
             light.intensity=0;light.enabled=false;
             return light;
@@ -1501,20 +1501,12 @@ namespace Amherst
         UIT.UIDocument overlay;
         UIT.VisualElement sign,caption,card,question;
         UIT.Label speaker,words,tip,first,second,padHelp,yes,no;
-        static void Show(UIT.VisualElement item,bool show){
-            item.style.display=show?UIT.DisplayStyle.Flex:UIT.DisplayStyle.None;
-        }
         void BuildOverlay(){
             var panel=Resources.Load<UIT.PanelSettings>("AmherstPanel");
             var layout=Resources.Load<UIT.VisualTreeAsset>("Echo17Overlay");
             if(!panel||!panel.themeStyleSheet||!layout||!normal||!bold)throw new InvalidOperationException("Missing Echo overlay, panel or fonts");
-            var go=new GameObject("Echo overlay");
-            go.SetActive(false);
-            go.transform.SetParent(transform,false);
-            overlay=go.AddComponent<UIT.UIDocument>();
-            overlay.panelSettings=panel;
-            overlay.visualTreeAsset=layout;
-            go.SetActive(true);
+            ScreenLayer.CreateDocument(out overlay,transform,"Echo overlay",panel,layout);
+            overlay.gameObject.SetActive(true);
             var view=overlay.rootVisualElement;
             view.pickingMode=UIT.PickingMode.Ignore;
             sign=view.Q("echo-sign");
@@ -1550,7 +1542,7 @@ namespace Amherst
         void HideOverlay(){
             press=0;askFrame=-10;
             if(question==null)return;
-            Show(sign,false);Show(caption,false);Show(card,false);Show(question,false);
+            ScreenLayer.Show(sign,false);ScreenLayer.Show(caption,false);ScreenLayer.Show(card,false);ScreenLayer.Show(question,false);
         }
         bool OverlayReady=>overlay&&overlay.isActiveAndEnabled&&overlay.rootVisualElement?.panel!=null
             &&sign?.panel!=null&&overlay.rootVisualElement.resolvedStyle.width>0&&overlay.rootVisualElement.resolvedStyle.height>0;
@@ -1562,7 +1554,7 @@ namespace Amherst
             if(!OverlayReady){Release();HideOverlay();return;}
             var bounds=overlay.rootVisualElement.resolvedStyle;
             float W=bounds.width,H=bounds.height,x=W*.5f-290,scale=Screen.width/W;
-            Show(sign,listening);
+            ScreenLayer.Show(sign,listening);
             if(listening){
                 // The centered notice extends up to 323 units on either side.
                 sign.style.left=W*.5f+335;
@@ -1570,22 +1562,22 @@ namespace Amherst
                     signFrame=Time.frameCount;
             }
             bool said=lineLeft>0,hint=stage==Echo17Stage.Facing;
-            Show(caption,said||hint);
+            ScreenLayer.Show(caption,said||hint);
             if(said||hint){
                 float high=!said?30:hint?100:72;
                 caption.style.left=x;caption.style.top=Caption(x,high,H,scale);
                 caption.style.height=high;
-                Show(speaker,said);Show(words,said);Show(tip,hint);
+                ScreenLayer.Show(speaker,said);ScreenLayer.Show(words,said);ScreenLayer.Show(tip,hint);
                 if(said){speaker.text=who;words.text=line;}
                 if(hint){tip.style.top=said?70:2;tip.text=HintText();}
             }
-            Show(card,cardLeft>0);
+            ScreenLayer.Show(card,cardLeft>0);
             if(cardLeft>0){card.style.left=W*.5f-230;first.text=card1;second.text=card2;}
             bool show=asking&&!game.Echo17Covered&&!game.Echo17OtherQuestion;
-            Show(question,show);
+            ScreenLayer.Show(question,show);
             if(!show){press=0;askFrame=-10;return;}
             question.style.left=x;
-            Show(padHelp,Pad16.UsingPad);
+            ScreenLayer.Show(padHelp,Pad16.UsingPad);
             if(Pad16.UsingPad)padHelp.text=Pad16.Text("{Wheel} + {Look}: Answer 1 or 2");
             yes.text=Pad16.Text(Pad16Hints.Either("{Answer1}   Yes","1. Yes"));
             no.text=Pad16.Text(Pad16Hints.Either("{Answer2}   Not now","2. Not now"));

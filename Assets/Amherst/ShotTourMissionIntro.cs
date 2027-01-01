@@ -222,12 +222,12 @@ namespace Amherst
             if(!key36){
                 var host=new GameObject("Conversation key");
                 host.transform.SetParent(transform,false);
-                key36=host.AddComponent<Light>();
+                key36=host.AddComponent<Light>().TownLight();
                 key36.type=LightType.Spot;
                 key36.shadows=LightShadows.None;
                 key36.color=new Color(1,.83f,.68f);
                 key36.useColorTemperature=false;
-                // All four town pipelines have light layers off. End the beam above the pavement.
+                // End the beam above the pavement.
                 key36.range=1.55f;
                 key36.spotAngle=48;
                 key36.innerSpotAngle=19;

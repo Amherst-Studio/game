@@ -234,10 +234,10 @@ namespace Amherst
             float forward=fetch?.095f:lie?.72f:limb.sign<0?.46f:.61f;
             float width=fetch?.21f:lie?.14f:.235f;
             var step=basePoint+face*new Vector3(width*limb.sign,0,forward)*size;
-            float sole=limb.heelHeight*size;
-            step.y=Park100Floor(step,bake)+sole;
-            var foot=Quaternion.Slerp(limb.ankle.rotation,face*Quaternion.Euler(0,limb.sign*18,0)*limb.restFoot,settle);
-            Reach(limb.thigh,limb.knee,limb.ankle,Vector3.Lerp(limb.ankle.position,step,settle),
+            step.y=Park100Floor(step,bake)+limb.heelHeight*size;
+            limb.ankle.GetPositionAndRotation(out var ankle,out var turn);
+            var foot=Quaternion.Slerp(turn,face*Quaternion.Euler(0,limb.sign*18,0)*limb.restFoot,settle);
+            Reach(limb.thigh,limb.knee,limb.ankle,Vector3.Lerp(ankle,step,settle),
                 face*new Vector3(limb.sign*(lie?.16f:.49f),fetch?.35f:1,fetch?1:.15f));
             limb.ankle.rotation=foot;
             return Mathf.Abs(limb.ankle.position.y-step.y);
@@ -259,7 +259,7 @@ namespace Amherst
                 var target=lie?u*.16f-f:u+f*(.14f+.04f*drift);
                 var tilt=Quaternion.Slerp(Quaternion.identity,Quaternion.FromToRotation(trunk,target),mix);
                 rig.pelvis.rotation=tilt*rig.pelvis.rotation;
-                rig.head.rotation=Quaternion.AngleAxis((lie?28:k<=6?16:4+drift*4)*mix,r)*rig.head.rotation;
+                rig.head.Rotate(r,(lie?28:k<=6?16:4+drift*4)*mix,Space.World);
                 error=Mathf.Abs(rig.pelvis.position.y-o.y-hip);
                 error=Mathf.Max(error,Park100Leg(rig.left,o,q,size,mix,lie,false,bake));
                 error=Mathf.Max(error,Park100Leg(rig.right,o,q,size,mix,lie,false,bake));
@@ -292,13 +292,14 @@ namespace Amherst
                         var dir=elbow-upper;
                         float dy=h-upper.y;
                         var aim=Vector3.ProjectOnPlane(dir,u).normalized*Mathf.Sqrt(Mathf.Max(0,dir.sqrMagnitude-dy*dy))+u*dy;
-                        var wrist=hand.wrist.position;var rotation=hand.wrist.rotation;
+                        hand.wrist.GetPositionAndRotation(out var wrist,out var rotation);
                         hand.upper.rotation=Quaternion.Slerp(Quaternion.identity,Quaternion.FromToRotation(dir,aim),mix)*hand.upper.rotation;
-                        hand.lower.rotation=Quaternion.FromToRotation(hand.wrist.position-hand.lower.position,wrist-hand.lower.position)*hand.lower.rotation;
+                        hand.lower.GetPositionAndRotation(out elbow,out var forearm);
+                        hand.lower.rotation=Quaternion.FromToRotation(hand.wrist.position-elbow,wrist-elbow)*forearm;
                         hand.wrist.rotation=rotation;
-                        error=Mathf.Max(error,Mathf.Abs(hand.lower.position.y-Park100Floor(hand.lower.position,bake)-.046f*size));
+                        error=Mathf.Max(error,Mathf.Abs(elbow.y-Park100Floor(elbow,bake)-.046f*size));
                     }
-                    p=Vector3.Lerp(p,(Center77(rig.right,.011f)+Center77(rig.left,.011f))*.5f,mix);
+                    if(!bake)p=Vector3.Lerp(p,(Center77(rig.right,.011f)+Center77(rig.left,.011f))*.5f,mix);
                 }
             }else if(k==5){
                 p=o+(u*.385f+f*.356f)*size;
@@ -345,14 +346,15 @@ namespace Amherst
         void Park100Crouch(CastRig rig,Vector3 o,Quaternion q,float size,float depth){
             if(depth<=0)return;
             rig.pelvis.position=Vector3.Lerp(rig.pelvis.position,o+q*new Vector3(0,.476f,-.13f)*size,depth);
-            rig.pelvis.rotation=Quaternion.AngleAxis(depth*67,q*Vector3.right)*rig.pelvis.rotation;
-            rig.head.rotation=Quaternion.AngleAxis(-depth*28,q*Vector3.right)*rig.head.rotation;
+            var right=q*Vector3.right;
+            rig.pelvis.Rotate(right,depth*67,Space.World);
+            rig.head.Rotate(right,-depth*28,Space.World);
             Park100Leg(rig.left,o,q,size,depth,false,true,false);
             Park100Leg(rig.right,o,q,size,depth,false,true,false);
         }
 
         void Park100Pose(Folk f,CastRig rig,Park100Seat s){
-            if(!park100Root)return;
+            if(!park100Root||rig==null&&s.role<2)return;
             if(rig==null&&s.role==2&&Valley.CamDistance2(data.World(f.map))>32*32&&
                park100Items[s.site,2].gameObject.activeSelf&&(Valley.Frame&1)!=0)return;
             if(s.role>=3){
@@ -372,10 +374,9 @@ namespace Amherst
                 return;
             }
             var r=q*Vector3.right;var ahead=q*Vector3.forward;
-            if(rig==null)return;
             s.hand=Park100Hold(f,s);
             Park100Crouch(rig,o,q,f.scale,s.bend);
-            rig.spine.rotation=Quaternion.AngleAxis((1-s.swing)*-15,Vector3.up)*rig.spine.rotation;
+            rig.spine.Rotate(Vector3.up,(1-s.swing)*-15,Space.World);
             // Hold the near rim. Report its measured center, including any reach limit.
             var rim=ahead*.109f;
             Grip77(rig.right,s.hand-rim,r-Vector3.up,ahead,r,.014f);

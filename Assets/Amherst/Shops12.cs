@@ -13,7 +13,6 @@ namespace Amherst {
         const float Shops12Reach=95;
         const int Shops12Glows=256;
         readonly Material[] shops12Signs=new Material[4];
-        Material shops12Glass;
         Texture2D shops12Palette;
         readonly float[] shops12Level={-1,-1,-1,-1};
         readonly Dictionary<Vector2Int,Shops12Mark[]> shops12Marks=new Dictionary<Vector2Int,Shops12Mark[]>(64);
@@ -28,14 +27,16 @@ namespace Amherst {
             try{
                 if(!Shops12Book.Load(Path.Combine(Application.streamingAssetsPath,"Amherst","shops12.bin"))){Debug.LogError("AMHERST shops12 absent: no shops12.bin");return;}
                 // Lit names glow in their own colour: a second palette with every colour brought up to a lamp's strength.
-                var pixels=new Color32[256*128];
-                for(int i=0;i<fabric.palette.Length&&i<pixels.Length;i++)pixels[i]=Shops12Glow(fabric.palette[i]);
                 shops12Palette=new Texture2D(256,128,TextureFormat.RGBA32,false,false){filterMode=FilterMode.Point,wrapMode=TextureWrapMode.Clamp};
-                shops12Palette.SetPixels32(pixels);shops12Palette.Apply(false,true);
-                int first=fabric.slots.Length,plain=Array.IndexOf(fabric.slots,"glass");
+                var pixels=shops12Palette.GetPixelData<Color32>(0).AsSpan();
+                pixels.Clear();
+                for(int i=0;i<fabric.palette.Length&&i<pixels.Length;i++)pixels[i]=Shops12Glow(fabric.palette[i]);
+                shops12Palette.Apply(false,true);
+                int first=fabric.slots.Length;
                 var slots=new string[first+Shops12Book.Slots];var periods=new float[first+Shops12Book.Slots];
                 var mats=new Material[first+Shops12Book.Slots];
                 Array.Copy(fabric.slots,slots,first);Array.Copy(fabric.periods,periods,first);Array.Copy(fabricMats,mats,first);
+                Array.Copy(Shops12Book.SlotNames,0,slots,first,Shops12Book.Slots);
                 for(int k=0;k<4;k++){
                     var m=Valley.NewMaterial("FabricGlow");
                     m.name="Fabric "+Shops12Book.SlotNames[k];m.enableInstancing=true;
@@ -43,16 +44,9 @@ namespace Amherst {
                     m.SetTexture("_EmissionMap",k==Shops12Book.Lamp?fabricPalette:shops12Palette);
                     LitGlow.Shown(m,Color.black);
                     m.SetFloat("_Smoothness",.42f);m.SetFloat("_Metallic",0);
-                    shops12Signs[k]=m;slots[first+k]=Shops12Book.SlotNames[k];mats[first+k]=m;
+                    shops12Signs[k]=m;mats[first+k]=m;
                 }
-                shops12Glass=Valley.NewMaterial("Shops12GlassLook");
-                bool glass=shops12Glass!=null&&shops12Glass.shader.isSupported&&shops12Glass.shader.name=="Amherst/Fx/Shops12Glass";
-                Shops12Book.rooms=glass;
-                if(!glass){Debug.LogError("AMHERST shops12: no shop glass shader in this build");if(shops12Glass)Destroy(shops12Glass);shops12Glass=null;}
-                else Glass18.Add(shops12Glass,Glass18.Shop);
-                slots[first+Shops12Book.Glass]="shopfront";mats[first+Shops12Book.Glass]=glass?shops12Glass:mats[plain];
-                slots[first+Shops12Book.Fronts128Glass]=Shops12Book.Fronts128Slot;
-                slots[first+Shops12Book.Fronts129Paint]=Shops12Book.SlotNames[Shops12Book.Fronts129Paint];
+                mats[first+Shops12Book.Glass]=Glass18.Create(Glass18.Shop);
                 bool day=fabricShown==fabricMats;
                 fabric.slots=slots;fabric.periods=periods;
                 var other=new Material[mats.Length];
@@ -60,8 +54,9 @@ namespace Amherst {
                 fabricDayMats=other;
                 fabricMats=mats;
                 if(day)fabricShown=fabricMats;
+                Shops12Book.rooms=true;
                 Shops12Book.First=first;
-                Debug.Log($"AMHERST shops12 ready: {Shops12Book.buildings.Count} buildings listed, {Shops12Book.signsListed} names, {Shops12Book.shopsListed} with shop glass, rooms {(glass?"on":"off")}");
+                Debug.Log($"AMHERST shops12 ready: {Shops12Book.buildings.Count} buildings listed, {Shops12Book.signsListed} names, {Shops12Book.shopsListed} with shop glass, rooms on");
             }catch(Exception e){
                 Debug.LogException(e);Shops12Book.First=-1;
             }
@@ -185,6 +180,12 @@ namespace Amherst {
             if(fabricPending>0){shops12Still=Math.Min(shops12Still,60);return;}
             if(++shops12Still!=200||shops12Probed)return;
             shops12Probed=true;
+            int slot=Shops12Book.First+Shops12Book.Glass;
+            bool glass=Shops12Book.rooms&&fabricMats[slot]==fabricDayMats[slot]&&Glass18.Matches(fabricMats[slot],Glass18.Shop)&&
+                Glass18.Matches(fronts[5],Glass18.Town)&&Glass18.Matches(fronts[9],Glass18.Market)&&
+                Glass18.Matches(fronts[10],Glass18.Classroom)&&Glass18.Matches(fronts[14],Glass18.House)&&
+                Glass18.Matches(hearthGlass,Glass18.Cherry);
+            if(!glass)Debug.LogError("AMHERST shops12 probe FAIL: Glass18 materials or passes");
             float found=0,listed=0,panes=0,rooms=0;int gone=0,marks=0,lit=0,packs=0;
             foreach(var pair in shops12Stats){
                 if(!fabricLive.TryGetValue(pair.Key,out var live)||!live.nearShown)continue;

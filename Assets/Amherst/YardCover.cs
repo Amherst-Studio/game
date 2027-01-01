@@ -15,33 +15,26 @@ namespace Amherst {
             internal Vector2Int key,cell;
             internal WorldData.Tile tile;
             internal Cover[] litter;
-            internal Vector3 centre;
-            internal int beds;
-        }
-        sealed class CellCover {
-            internal MaterialPropertyBlock props;
-            internal readonly List<Matrix4x4>[] lists=new List<Matrix4x4>[CoverMeshes];
-            internal bool used;
         }
         struct Trunk { internal Vector2 p; internal float crown,girth; internal int variety; }
         sealed class TrunkGrid { internal WorldData.Tile tile; internal int count; internal readonly List<Trunk>[] bins=new List<Trunk>[144]; }
         struct Planting { internal Vector2 p; internal Matrix4x4 bed,shrub; internal int mesh; }
-        sealed class CellBeds { internal Mesh source; internal List<Planting> items; }
 
-        Mesh[] coverMeshes;
-        FolkWalks pondPaving;
-        Material coverMaterial;
+        // A patch or bed list is immutable. Its slot number identifies a placement even at coincident roots.
+        Dictionary<(object owner,int slot),(FarPiece18 piece,float scale)> yardLast=new(),yardNow=new();
+        FarStore18 yardStore;
+        Material yardLitter;
+        FarLot18[] yardLots,yardStems,yardLeaves;
         bool yardReady,yardFailed;
         readonly Dictionary<Vector2Int,YardPatch> yardPatches=new Dictionary<Vector2Int,YardPatch>(256);
-        readonly Dictionary<Vector2Int,CellCover> cellCover=new Dictionary<Vector2Int,CellCover>();
         readonly Dictionary<Vector2Int,TrunkGrid> trunkGrids=new Dictionary<Vector2Int,TrunkGrid>();
-        readonly Dictionary<Vector2Int,CellBeds> cellBeds=new Dictionary<Vector2Int,CellBeds>();
+        readonly Dictionary<Vector2Int,BedsJob21> cellBeds=new Dictionary<Vector2Int,BedsJob21>();
         readonly List<Vector2Int> yardGone=new List<Vector2Int>(128);
         readonly List<Cover> litterMade=new List<Cover>(128);
         // nearHouses, nearFloors, nearWalks, nearTrunks and nearBeds: one set for each thread, in Patches21.cs.
         readonly System.Diagnostics.Stopwatch yardClock=new System.Diagnostics.Stopwatch();
         Vector2 yardEye=new Vector2(1e9f,0);
-        int yardHurry,yardFrames,yardBuilt,yardDrawn,yardDrawCalls;
+        int yardHurry,yardFrames,yardBuilt,yardDrawn;
         double yardMs,yardBuildMs;
 
         // Draw and startup share these resources. Keep the same failure boundary as DrawHooks:
@@ -76,23 +69,29 @@ namespace Amherst {
         }
         void YardInit(){
             yardReady=true;
-            // The campus pond paving is a landmark model, in neither the ground page nor the walk field.
-            pondPaving=new FolkWalks(null);
             var template=Resources.Load<Material>("Yard/YardCover");
             if(template==null||!template.shader||!template.shader.isSupported){yardFailed=true;Debug.LogError("AMHERST yardcover disabled: no shader");return;}
-            coverMaterial=new Material(template){enableInstancing=true};
-            coverMeshes=new Mesh[CoverMeshes];
-            for(int f=0;f<6;f++){coverMeshes[DenseId+f]=LeafClump(f,44,.5f);coverMeshes[SparseId+f]=LeafClump(f,6,.6f);coverMeshes[DriftId+f]=LeafDriftMesh(f);}
-            coverMeshes[PileId]=LeafPile();
-            coverMeshes[NeedleId]=Needles(0);coverMeshes[NeedleId+1]=Needles(1);
-            coverMeshes[MulchId]=Blot(4,.82f,.035f,17);
+            yardStore=new FarStore18(transform,"Yard cover",96); // 32 new or 96 reused clumps per ordinary frame
+            yardLitter=new Material(template){enableInstancing=true};
+            if(plants13){
+                yardStems=Array.ConvertAll(kinds18,k=>new FarLot18{mesh=k.wood,coat=new[]{k.trunk}});
+                yardLeaves=Array.ConvertAll(kinds18,k=>new FarLot18{mesh=k.leaves,coat=new[]{k.leaf}});
+            }
+            yardLots=new FarLot18[CoverMeshes];
+            var coat=new[]{yardLitter};
+            void Litter(int id,Mesh mesh)=>yardLots[id]=new FarLot18{mesh=mesh,coat=coat};
+            for(int f=0;f<6;f++){Litter(DenseId+f,LeafClump(f,44,.5f));Litter(SparseId+f,LeafClump(f,6,.6f));Litter(DriftId+f,LeafDriftMesh(f));}
+            Litter(PileId,LeafPile());
+            Litter(NeedleId,Needles(0));Litter(NeedleId+1,Needles(1));
+            yardLots[MulchId]=new FarLot18{mesh=Blot(4,.82f,.035f,17),coat=new[]{template}};
             Debug.Log("AMHERST yardcover ready");
         }
         void YardRelease(){
-            if(coverMeshes!=null)foreach(var m in coverMeshes)if(m)Destroy(m);
-            if(coverMaterial)Destroy(coverMaterial);
-            Grass18Release();
-            Under18Release();
+            if(yardLots!=null)foreach(var lot in yardLots)if(lot.mesh)Destroy(lot.mesh);
+            if(yardStore?.Root)Destroy(yardStore.Root.gameObject);
+            if(yardLitter)Destroy(yardLitter);
+            grass18?.Release();grass18=null;
+            under18?.Release();under18=null;
         }
 
         // ------------------------------------------------------------ meshes
@@ -106,21 +105,20 @@ namespace Amherst {
             }
             // A leaf's own slope, so that neighbours catch the light differently.
             internal void Slope(int first){
-                var sum=new Vector3[v.Count-first];
+                for(int i=first;i<v.Count;i++)n[i]=Vector3.zero;
                 for(int i=tri.Count-3;i>=0&&tri[i]>=first;i-=3){
                     int a=tri[i],b=tri[i+1],c=tri[i+2];
                     var face=Vector3.Cross(v[b]-v[a],v[c]-v[a]);
                     if(face.y<0)face=-face;
-                    sum[a-first]+=face;sum[b-first]+=face;sum[c-first]+=face;
+                    n[a]+=face;n[b]+=face;n[c]+=face;
                 }
-                for(int i=first;i<v.Count;i++)n[i]=Vector3.Lerp(Vector3.up,sum[i-first].normalized,.8f).normalized;
+                for(int i=first;i<v.Count;i++)n[i]=Vector3.Lerp(Vector3.up,n[i].normalized,.8f).normalized;
             }
             internal void Tri(int a,int b,int c){tri.Add(a);tri.Add(b);tri.Add(c);}
             internal Mesh Make(string name){
-                var m=new Mesh{name=name};
-                if(v.Count>65000)m.indexFormat=IndexFormat.UInt32;
+                var m=new Mesh{name=name,vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
                 m.SetVertices(v);m.SetNormals(n);m.SetUVs(0,uv);m.SetTangents(t);m.SetTriangles(tri,0);
-                m.RecalculateBounds();m.UploadMeshData(true);
+                m.UploadTextured();
                 return m;
             }
         }
@@ -398,7 +396,7 @@ namespace Amherst {
                     }
                     var walks=block.walks;
                     if(walks!=null)for(int k=0;k+2<walks.Count;k+=3)Gather(nearWalks,walks[k],walks[k+1],walks[k+2],lo-wide,hi+wide);
-                    var pond=pondPaving.PondWalks(key);
+                    var pond=PondWalks(key);
                     if(pond!=null)for(int k=0;k+2<pond.Count;k+=3)Gather(nearWalks,pond[k],pond[k+1],pond[k+2],lo-wide,hi+wide);
                 }
                 if(fabricLive.TryGetValue(key,out var live)&&live.floors!=null){
@@ -581,8 +579,7 @@ namespace Amherst {
                 }
             }
             yardBuilt++;
-            return new YardPatch{key=key,cell=cell,tile=tile,litter=litterMade.ToArray(),
-                centre=YardPoint(centre,out _),beds=nearBeds.Count};
+            return new YardPatch{key=key,cell=cell,tile=tile,litter=litterMade.ToArray()};
         }
 
         // ------------------------------------------------------------ drawing
@@ -591,6 +588,10 @@ namespace Amherst {
         double patchEast18,patchNorth18,patchSeconds18;
 
         partial void NatureDraw(Camera cam){
+            try{UpdateYardCover(cam);}
+            catch{yardStore?.Show(false);throw;}
+        }
+        void UpdateYardCover(Camera cam){
             if(!yardReady)YardInit();
             Shader.SetGlobalVector("_PlantWind",new Vector4(Valley.Wind.x,Valley.Wind.z,Valley.Gust,0));
             // Advance the ripple with the current wind. Reapplying a new gust to
@@ -610,10 +611,12 @@ namespace Amherst {
             Load13.End(Load13.Flight301Take,take301);
 #endif
             Load13.Hitch130Begin(Load13.Hitch130Grass);
+            Grass9Globals();
             Grass18Draw(cam);
             Load13.Hitch130End(Load13.Hitch130Grass);
             Load13.Hitch130Begin(Load13.Hitch130Under);
-            Under18Draw(cam);
+            if(!under18Ready)Under18Init();
+            under18?.Draw(cam);
             Load13.Hitch130End(Load13.Hitch130Under);
             if(yardFailed)return;
             long began=System.Diagnostics.Stopwatch.GetTimestamp();
@@ -628,6 +631,13 @@ namespace Amherst {
             // High above the ground there is nothing to see of a few centimetres.
             float height=eye.y-Data.Height(eyeMap);
             bool flight=host!=null&&host.Flight301Solo;
+            yardStore.Begin(yardHurry>0&&!flight);
+            yardGone.Clear();
+            foreach(var pair in cellBeds)
+                if(!active.TryGetValue(pair.Key,out var block)||block!=pair.Value.block||
+                    !fabricLive.TryGetValue(pair.Key,out var live)||!live.nearMesh||live.nearMesh!=pair.Value.source)
+                    yardGone.Add(pair.Key);
+            foreach(var key in yardGone)cellBeds.Remove(key);
             // Start the same beds during descent, before litter enters view.
             if(height<=18||flight&&height<45){
                 yardClock.Restart();
@@ -639,11 +649,13 @@ namespace Amherst {
                 Load13.End(Load13.Flight301Beds,beds301);
 #endif
             }
-            if(height>18){YardBedsDraw(eye,cam);return;}
+            if(height>18){FinishYard(eye);return;}
+            var focus=eyeMap+(flat.sqrMagnitude>.01f?flat.normalized*3:Vector2.zero);
+            // YardSurface samples the cell page only for grass (kind 0). Litter shares the wet tint.
+            yardLitter.SetColor("_YardWet",groundWet);
 #if AMHERST_TESTS
             long litter301=Load13.Begin();
 #endif
-            var focus=eyeMap+(flat.sqrMagnitude>.01f?flat.normalized*3:Vector2.zero);
             // Make the missing patches, nearest first, within a time budget.
             if(!flight)yardClock.Restart();
             // The descent gives nearby patches several frames to fill in, nearest first.
@@ -652,7 +664,6 @@ namespace Amherst {
             if(yardHurry>0)yardHurry--;
             int rings=Mathf.CeilToInt(litterFar/4);
             var home=Vector2Int.FloorToInt(focus/4);
-            foreach(var entry in cellCover.Values){entry.used=false;foreach(var list in entry.lists)list?.Clear();}
             for(int ring=0;ring<=rings;ring++)
             for(int j=-ring;j<=ring;j++)for(int i=-ring;i<=ring;i+=Math.Abs(j)==ring?1:Math.Max(1,2*ring)){
                 var key=home+new Vector2Int(i,j);
@@ -667,30 +678,22 @@ namespace Amherst {
                     if(yardClock.Elapsed.TotalMilliseconds>budget||!YardCellReady(cell,eye))continue;
                     patch=yardPatches[key]=MakePatch(key,cell);
                 }
-                if(!Valley.Visible(patch.centre,4.6f))continue;
-                if(!cellCover.TryGetValue(cell,out var cover))cellCover[cell]=cover=new CellCover{props=new MaterialPropertyBlock()};
-                cover.used=true;
+                if(!active[cell].tint)continue;
                 for(int n=0;n<patch.litter.Length;n++){
                     ref var item=ref patch.litter[n];
                     float dx=item.m.m03-focus.x,dz=-item.m.m23-focus.y,d=Mathf.Sqrt(dx*dx+dz*dz);
-                    if(d>litterFar)continue;
-                    // Fewer pieces with distance, each shrinking as it goes.
+                    // The seeded thinning is horizontal, measured three metres ahead of the eye.
                     float limit=Mathf.Clamp01((litterFar-d)/(litterFar*.55f))*(quality*.4f+.6f);
-                    float keep=item.mesh==PileId?limit*3:(limit-item.pick)*4;
-                    if(keep<=0)continue;
-                    var m=item.m;
-                    if(keep<1){
-                        m.m00*=keep;m.m10*=keep;m.m20*=keep;m.m01*=keep;m.m11*=keep;m.m21*=keep;m.m02*=keep;m.m12*=keep;m.m22*=keep;
-                    }
-                    Queue(cover,item.mesh,m);
+                    float scale=Mathf.Clamp01(item.mesh==PileId?limit*3:(limit-item.pick)*4);
+                    if(scale>0)YardPiece(patch,n,yardLots[item.mesh],item.m,scale);
                 }
             }
             yardBuildMs+=yardClock.Elapsed.TotalMilliseconds;
 #if AMHERST_TESTS
             Load13.Next(Load13.Flight301Litter,ref litter301);
 #endif
-            FlushCover();
-            YardBedsDraw(eye,cam);
+            FinishYard(eye);
+            yardDrawn+=yardLast.Count;
 #if AMHERST_TESTS
             Load13.End(Load13.Flight301Cover,litter301);
 #endif
@@ -700,41 +703,22 @@ namespace Amherst {
                 foreach(var key in yardGone)yardPatches.Remove(key);
                 yardGone.Clear();
                 foreach(var c in trunkGrids.Keys)if(!active.ContainsKey(c))yardGone.Add(c);
-                foreach(var c in yardGone){trunkGrids.Remove(c);cellCover.Remove(c);}
+                foreach(var c in yardGone)trunkGrids.Remove(c);
             }
             yardMs+=(System.Diagnostics.Stopwatch.GetTimestamp()-began)*1000.0/System.Diagnostics.Stopwatch.Frequency;
             if(Valley.Testing&&++yardFrames==240){
-                if(!Load13.Hitch130Active)Debug.Log(FormattableString.Invariant($"AMHERST yardcover cpu {yardMs/yardFrames:F3} ms (build {yardBuildMs/yardFrames:F3}) patches {yardPatches.Count} made {yardBuilt} instances {yardDrawn/yardFrames} calls {yardDrawCalls/yardFrames}"));
-                yardFrames=yardBuilt=yardDrawn=yardDrawCalls=0;yardMs=yardBuildMs=0;
+                if(!Load13.Hitch130Active)Debug.Log(FormattableString.Invariant($"AMHERST yardcover cpu {yardMs/yardFrames:F3} ms (build {yardBuildMs/yardFrames:F3}) patches {yardPatches.Count} made {yardBuilt} renderers {yardDrawn/yardFrames}"));
+                yardFrames=yardBuilt=yardDrawn=0;yardMs=yardBuildMs=0;
             }
         }
-        static void Queue(CellCover cover,int mesh,in Matrix4x4 m){
-            (cover.lists[mesh]??=new List<Matrix4x4>(64)).Add(m);
-        }
-        void FlushCover(){
-            foreach(var entry in cellCover){
-                var cover=entry.Value;
-                if(!cover.used||!active.TryGetValue(entry.Key,out var block)||block.tint==null)continue;
-                var origin=WorldData.Origin(entry.Key);
-                cover.props.SetTexture("_YardPage",block.tint);
-                cover.props.SetVector("_YardCell",new Vector4(origin.x,origin.y,0,0));
-                cover.props.SetColor("_YardWet",groundWet);
-                var bounds=new Bounds(block.bounds.center,new Vector3(160,230,160));
-                for(int id=0;id<CoverMeshes;id++){
-                    var list=cover.lists[id];
-                    if(list==null||list.Count==0)continue;
-                    var args=new RenderParams(coverMaterial){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=true,worldBounds=bounds};
-                    args.matProps=cover.props;
-                    var mesh=coverMeshes[id];
-                    for(int start=0;start<list.Count;start+=buffer.Length){
-                        int count=Mathf.Min(buffer.Length,list.Count-start);
-                        list.CopyTo(start,buffer,0,count);
-                        Graphics.RenderMeshInstanced(args,mesh,0,buffer,count);
-                        yardDrawCalls++;
-                    }
-                    yardDrawn+=list.Count;
-                }
+        void YardPiece(object owner,int slot,in FarLot18 lot,in Matrix4x4 pose,float scale=1){
+            var key=(owner,slot);
+            if(!yardLast.Remove(key,out var held)){
+                if(owner is YardPatch&&yardStore.effort<=0)return;
+                held=(yardStore.Take(lot,pose,ShadowCastingMode.Off,true,true),1);
             }
+            if(scale!=held.scale)held.piece.view.transform.localScale=pose.lossyScale*scale;
+            yardNow.Add(key,(held.piece,scale));
         }
 
         // ------------------------------------------------------------ foundation planting
@@ -744,11 +728,10 @@ namespace Amherst {
             var home=WorldData.Cell(eye);
             for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
                 var key=home+new Vector2Int(i,j);
-                if(!active.ContainsKey(key)||!fabricLive.TryGetValue(key,out var live)||!live.nearMesh||live.groups==null)continue;
-                if(cellBeds.TryGetValue(key,out var made)&&made.source==live.nearMesh)continue;
+                if(cellBeds.ContainsKey(key)||!active.TryGetValue(key,out var block)||!fabricLive.TryGetValue(key,out var live)||!live.nearMesh||live.groups==null)continue;
                 var bed=bedsJob21;
-                if(bed==null||bed.key!=key||bed.block!=active[key]||bed.source!=live.nearMesh){
-                    bed=bedsJob21=new BedsJob21{key=key,block=active[key],source=live.nearMesh};
+                if(bed==null||bed.key!=key||bed.block!=block||bed.source!=live.nearMesh){
+                    bed=bedsJob21=new BedsJob21{key=key,block=block,source=live.nearMesh};
                     for(int k=0;k<3;k++)brushBounds21[k]=models[brushStart+k].bounds;
                     bed.steps=PlantHouses(key,bed.block,live.groups,bed.items);
                 }
@@ -758,7 +741,8 @@ namespace Amherst {
                         if(flight&&yardClock.Elapsed.TotalMilliseconds>=.75)return;
                 }
                 bedsJob21=null;
-                cellBeds[key]=new CellBeds{source=live.nearMesh,items=bed.items};
+                bed.steps=null;
+                cellBeds[key]=bed;
                 yardGone.Clear();
                 foreach(var p in yardPatches)if(p.Value.cell==key)yardGone.Add(p.Key);
                 foreach(var k in yardGone)yardPatches.Remove(k);
@@ -905,26 +889,20 @@ namespace Amherst {
             }
             return true;
         }
-        void YardBedsDraw(Vector3 eye,Camera cam){
-            if(coverMeshes==null)return;
-            int beds=0;
-            if(plants13)foreach(var entry in cellBeds){
-                if(!active.TryGetValue(entry.Key,out var block)||!GeometryUtility.TestPlanesAABB(planes,block.bounds))continue;
-                foreach(var item in entry.Value.items){
-                    if(item.mesh<0)continue;
+        void FinishYard(Vector3 eye){
+            foreach(var beds in cellBeds.Values){
+                for(int i=0;i<beds.items.Count;i++){
+                    var item=beds.items[i];
+                    if((item.p-yardEye).sqrMagnitude<90*90)YardPiece(beds,3*i,yardLots[MulchId],item.bed);
+                    if(!plants13||item.mesh<0)continue;
                     float dx=item.shrub.m03-eye.x,dy=item.shrub.m13-eye.y,dz=item.shrub.m23-eye.z;
-                    if(dx*dx+dz*dz<110*110&&Valley.Visible(new Vector3(item.shrub.m03,item.shrub.m13,item.shrub.m23),1))Flora13Bed(item.mesh,item.p,item.shrub,dx*dx+dy*dy+dz*dz);
+                    if(dx*dx+dz*dz<110*110)Flora13Bed(beds,i,item,dx*dx+dy*dy+dz*dz);
                 }
             }
-            foreach(var entry in cellBeds){
-                if(!active.TryGetValue(entry.Key,out var block)||!GeometryUtility.TestPlanesAABB(planes,block.bounds))continue;
-                if(beds>=buffer.Length)break;
-                foreach(var item in entry.Value.items){
-                    float dx=item.bed.m03-eye.x,dz=item.bed.m23-eye.z;
-                    if(beds<buffer.Length&&dx*dx+dz*dz<90*90&&Valley.Visible(new Vector3(item.bed.m03,item.bed.m13,item.bed.m23),1))buffer[beds++]=item.bed;
-                }
-            }
-            if(beds>0)Graphics.RenderMeshInstanced(new RenderParams(coverMaterial){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=true},coverMeshes[MulchId],0,buffer,beds);
+            // Only newly resident pieces register. Anything left has streamed out, including replaced tiles.
+            foreach(var held in yardLast.Values)yardStore.Give(held.piece);
+            yardLast.Clear();
+            (yardNow,yardLast)=(yardLast,yardNow);
         }
     }
 }

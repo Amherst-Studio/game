@@ -700,6 +700,7 @@ namespace Amherst
             g.coat=new Material(mine);
             ColorUtility.TryParseHtmlString("#"+finishes[g.finish],out var colour);g.coat.SetColor("_BaseColor",colour);Flaked18(g.coat,g.finish);
             foreach(var r in model.GetComponentsInChildren<Renderer>(true)){
+                r.AisleLight(false); // A clone must not inherit the local driver's level.
                 r.forceRenderingOff=false;
                 var set=r.sharedMaterials;bool changed=false;
                 for(int i=0;i<set.Length;i++)if(set[i]==mine){set[i]=g.coat;changed=true;}

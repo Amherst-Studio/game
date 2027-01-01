@@ -53,9 +53,7 @@ namespace Amherst {
                 int start=removed[j]+3,dest=start-3*(j+1);
                 int n=(j+1==count?b.vertexCount:removed[j+1])-start;
                 if(n==0)continue;
-                Array.Copy(b.vertices,start,b.vertices,dest,n);
-                Array.Copy(b.normals,start,b.normals,dest,n);
-                Array.Copy(b.uv,start,b.uv,dest,n);
+                CopyBendLeafRange(b,start,b,dest,n);
             }
             b.vertexCount-=3*count;
         }
@@ -124,25 +122,11 @@ namespace Amherst {
             var data=System.Runtime.InteropServices.MemoryMarshal.Cast<byte,float>(HearthSection(r).AsSpan());
             int n=data.Length/6;
             if(n==0||data.Length%18!=0||n>=65536)throw new InvalidDataException("Stroll surface");
-            var b=new SurfaceBuffers{vertexCount=n,vertices=new Vector3[n],uv=new Vector2[n],
-                normals=new Vector3[n],order=new int[n]};
+            for(int k=n*3;k<data.Length;k+=3)
+                if(tag==0?data[k]<0||data[k]>1:data[k]!=tag)throw new InvalidDataException("Stroll material");
+            var b=SurfaceCorners(data,tag!=0);
+            b.normals=new Vector3[n];
             for(int i=0;i<n;i+=3){
-                var swatch=Vector2.zero;
-                if(tag==0){
-                    // Identical RGB atlas lookup to DecodeSurface.
-                    int a=(n+i)*3;
-                    int color=Component((data[a]+data[a+3]+data[a+6])/3)
-                        +32*Component((data[a+1]+data[a+4]+data[a+7])/3)
-                        +1024*Component((data[a+2]+data[a+5]+data[a+8])/3);
-                    swatch=new Vector2(((color&255)+.5f)/256,((color>>8)+.5f)/128);
-                }
-                for(int j=i;j<i+3;j++){
-                    int p=3*j,k=p+3*n;
-                    if(tag==0?data[k]<0||data[k]>1:data[k]!=tag)throw new InvalidDataException("Stroll material");
-                    b.vertices[j]=new Vector3(data[p],data[p+1],-data[p+2]);
-                    b.uv[j]=tag==0?swatch:new Vector2(data[k+1],data[k+2]);
-                    b.order[j]=FlipIndex(i,j);
-                }
                 var normal=Vector3.Cross(b.vertices[i+2]-b.vertices[i],b.vertices[i+1]-b.vertices[i]);
                 float size=normal.magnitude;
                 if(!(size>0))throw new InvalidDataException("Stroll winding");
@@ -151,6 +135,12 @@ namespace Amherst {
             var mesh=UploadSurface(b,-3);
             strollMeshes.Add(mesh);
             return mesh;
+        }
+        StrollPart ReadStrollRow(BinaryReader r,int tag,int hx,int hz,int layer,Mesh near,string name){
+            var row=new StrollPart{cell=new Vector2Int(hx>>1,hz>>1),layer=layer,x=hx*72+36,z=hz*72+36};
+            if(near!=null)row.close=Make(transform,name,near,fronts[layer]);
+            for(int g=0;g<row.far.Length;g++)row.far[g]=StrollMesh(r,tag);
+            return row;
         }
         void LoadStroll(bool stone){
             string name=stone?"StrollStone":"StrollWalk";
@@ -170,9 +160,7 @@ namespace Amherst {
                     if(cz!=-8||hz< -16||hz> -15||hx<7||hx>10||cx<3||cx>5||
                        (stone&&crossing)||!seen.Add((cx,hx,hz)))
                         throw new InvalidDataException("Unexpected "+name+" location");
-                    var row=new StrollPart{cell=cell,layer=layer,x=72*hx+36,z=72*hz+36};
-                    if(stone)row.close=Make(transform,"Cherry stone",StrollMesh(r,tag),fronts[layer]);
-                    for(int g=0;g<9;g++)row.far[g]=StrollMesh(r,tag);
+                    var row=ReadStrollRow(r,tag,hx,hz,layer,stone?StrollMesh(r,tag):null,"Cherry stone");
                     if(crossing){
                         var near=StrollMesh(r,tag);
                         transferred+=near.vertexCount/3;
@@ -204,13 +192,10 @@ namespace Amherst {
                     if(slot==0||(seen&slot)!=0||cx!=(hx>>1)||cz!=-8)
                         throw new InvalidDataException("Stroll extras owner");
                     seen|=slot;
-                    var row=new StrollPart{cell=new Vector2Int(cx,cz),layer=tag==0?0:8,x=hx*72+36,z=hz*72+36};
                     var near=StrollMesh(r,tag);
                     if(tag==0)inlets+=near.vertexCount/3;
                     else drive+=near.vertexCount/3;
-                    row.close=Make(transform,tag==0?"Cherry inlet":"Drive 1083",near,fronts[row.layer]);
-                    for(int g=0;g<9;g++)row.far[g]=StrollMesh(r,tag);
-                    stroll.Add(row);
+                    stroll.Add(ReadStrollRow(r,tag,hx,hz,tag==0?0:8,near,tag==0?"Cherry inlet":"Drive 1083"));
                 }
                 driveEnds[0]=StrollMesh(r,-2);
                 driveEnds[1]=StrollMesh(r,-2);

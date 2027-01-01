@@ -1,38 +1,12 @@
 using System;
-using System.Collections.Generic;
+using Unity.Cinemachine;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 namespace Amherst {
-    // Carfeel: the living chase camera, look back, the driver's seat view and the gear readout.
+    // Carfeel: look back, the driver's seat view and the gear readout.
     public sealed partial class Homecoming {
 #if ENABLE_MONO
-        delegate void Hitch131Slide(float dt,float range,bool onFoot,ref Vector2 pivot,ref Vector2 offset,out float tight);
         delegate void Hitch226Foot(BodySide side,FootTarget target,Quaternion facing,ref Folk9Foot foot,float rise,float dt);
-        delegate void Hitch226Aim(Vector3 feet,float range,ref Vector3 eye,ref Vector3 aim);
-        delegate void Hitch226Shoulder(float dt,float range,float tight,ref Vector3 eye);
-        delegate void Hitch226Porch(Vector2 at,float deck,float range,ref Vector3 eye,ref Vector3 aim);
-
-        // Prepare the lens queries without seeding the slide or moving the camera.
-        void Hitch226View(){
-            Move10Compile56((Action<Vector2,float,List<WorldData.Footprint>,List<Vector3>>)town.NearObstacles);
-            Move10Compile56((Func<WorldData.Footprint,Vector2,Vector2,float,bool,float>)town.CameraHit);
-            Move10Compile56((Func<Vector2,Vector2,float,float>)Room);
-            Move10Compile56((Func<Vector2,Vector2,float,bool>)Screened);
-            Move10Compile56((Func<float,Vector2,Vector2,float,float,float>)ShoulderWish32);
-            Move10Compile56((Func<Vector2,Vector2,float,float,bool>)ShoulderOpen32);
-            Move10Compile56((Func<Vector2,bool>)ShoulderFree);
-            Move10Compile56((Hitch226Shoulder)OverShoulder);
-            Move10Compile56((Func<float,Vector3,Vector3>)Shelter28Eye);
-            Move10Compile56((Func<Vector2,Vector2,float,float,float>)GalleryRange);
-            Move10Compile56((Func<Vector2,Vector2,float,float,float>)Neighborhood.RidgeRange);
-            Move10Compile56((Func<Vector2,Vector2,float,float,float>)Neighborhood.EastRange);
-            Move10Compile56((Func<Vector2,Vector2,float,float>)Store30.CameraRange);
-            Move10Compile56((Hitch226Aim)GalleryAim);
-            Move10Compile56((Hitch226Aim)Neighborhood.RidgeAim);
-            Move10Compile56((Hitch226Aim)Neighborhood.EastAim);
-            Move10Compile56((Hitch226Porch)HawthornAim);
-        }
 #endif
         // Prepare both sides of the door without changing vehicles or generating input.
         internal System.Collections.IEnumerator Hitch131Door(){
@@ -77,12 +51,9 @@ namespace Amherst {
             yield return null;
             motion52.Hitch226Door();
             yield return null;
-            Hitch226View();
-            yield return null;
-            Move10Compile56((Hitch131Slide)SlideCamera);
-            Move10Compile56((System.Func<Vector2,Vector2,float,bool,float>)town.CameraRange);
-            Move10Compile56((System.Action<float>)FinishWalkCamera);
-            Move10Compile56((System.Action<float,bool>)Guns27Camera);
+            Move10Compile56((Func<float,bool,bool>)BeginWalkCamera67);
+            Move10Compile56((Action)FinishWalkCamera);
+            Move10Compile56((Action<float>)EndWalkCamera67);
             yield return null;
 #endif
             // Spread shell reads across loading frames. Move10Warm reuses these same profiles.
@@ -115,46 +86,23 @@ namespace Amherst {
             }
             yield return null;
         }
-        bool nearDeckDoor;
-        bool EastRearEyes(Vector2 p){
-#if AMHERST_TESTS
-            Load13.Hitch131Step(Load13.Hitch131Car,Load13.Hitch131Walker);
-#endif
-            if(p.x<704||p.x>717||p.y< -1014||p.y> -1005)return nearDeckDoor=false;
-            var q=Neighborhood.EastLot(p);
-            return nearDeckDoor=q.x> -6.67f&&q.x< -1.81f&&q.y< -5.35f&&q.y>(nearDeckDoor?-9.02f:-6.71f);
-        }
-        static void EastRearAim(Vector2 p,float feet,float range,float pitch,ref Vector3 eye,ref Vector3 aim){
-#if AMHERST_TESTS
-            Load13.Hitch131Step(Load13.Hitch131Walker,Load13.Hitch131View);
-            Load13.Hitch131Step(Load13.Hitch131Soles,Load13.Hitch131View);
-#endif
-            if(p.x<704||p.x>717||p.y< -1014||p.y> -1005)return;
-            var q=Neighborhood.EastLot(p);
-            float w=Mathf.SmoothStep(0,1,(q.y+11.21f)/1.1f)*Mathf.SmoothStep(0,1,(-q.y-5.35f)/.91f)*
-                Mathf.SmoothStep(0,1,q.x+7.64f)*Mathf.SmoothStep(0,1,-.82f-q.x);
-            if(w==0)return;
-            float h=Mathf.Max(eye.y,feet+1.97f+pitch);
-            eye.y=Mathf.Lerp(eye.y,h,w);
-            float center=feet+1.01f;
-            aim.y=Mathf.Lerp(aim.y,center+2.34f*(center-h)/Mathf.Max(1.22f,range),w);
-        }
-
         bool cockpit,lookingBack;
         float look32;
         bool ChaseLook32=>!walking&&!inspecting&&!aboard14&&!Coop16Riding&&View33<=ViewFar;
-        float surge,surgeRate,lag,lagRate,camLean,seatFov,seatTurn,camHeading;
-        bool camFresh=true,seatFresh=true;
+        float camLean,seatTurn,camHeading;
+        bool seatFresh=true;
+        // Convert seat response rates to Cinemachine's time to 1% residual.
+        static readonly float seatDecay67=-Mathf.Log(Damper.kNegligibleResidual);
         Vector3 headSeat,headScale;
         Transform hiddenHead;
         static readonly string[] gearNames={"R","N","1","2","3","4","5","6","7"};
 
         void ResetSeat(){
             look32=0;
-            surge=surgeRate=lag=lagRate=camLean=seatTurn=0;
-            camFresh=seatFresh=true;lookingBack=false;
+            camLean=seatTurn=0;
+            seatFresh=true;lookingBack=false;
         }
-        void CutCamera(){CutHistory();}
+        void CutCamera(){SuspendCamera67();CutHistory();}
         bool SeatView=>cockpit&&!walking&&!hood&&!inspecting;
         void ShowHead(){
             if(hiddenHead){hiddenHead.localScale=headScale;hiddenHead=null;}
@@ -163,92 +111,59 @@ namespace Amherst {
             if(!SeatView)ShowHead();
             else Valley.FirstPerson=true;
         }
-        static Vector3 Turned(Vector3 v,float radians){
-            float c=Mathf.Cos(radians),s=Mathf.Sin(radians);
-            return new Vector3(v.x*c+v.z*s,v.y,v.z*c-v.x*s);
-        }
-        partial void CarFeelCamera(float dt,int view,ref Vector3 eye,ref Vector3 aim,ref float fov,ref bool handled){
-#if AMHERST_TESTS
-            Load13.Hitch131Step(Load13.Hitch131Car,Load13.Hitch131After);
-            Load13.Hitch131Step(Load13.Hitch131Walker,Load13.Hitch131After);
-            Load13.Hitch131Step(Load13.Hitch131Soles,Load13.Hitch131After);
-            Load13.Hitch131Step(Load13.Hitch131View,Load13.Hitch131After);
-#endif
-            if(!feelReady||walking||view>1||!car||activePerson==null)return;
-            long began=System.Diagnostics.Stopwatch.GetTimestamp();
-            bool back=Held(Key.Q);
+        void DriveCamera67(float dt){
+            if(shotCamera||Time.inFixedTimeStep){SuspendCamera67();return;}
+            bool feel=valleyOn&&On(Valley.Sys.CarFeel)&&feelReady&&activePerson!=null;
+            bool back=feel&&I1Held(Cmd.LookBack);
             if(back!=lookingBack){lookingBack=back;CutCamera();}
-            float v=Mathf.Abs(speed);
-            float turning=0;
-            if(camFresh){camHeading=heading;camFresh=false;}
-            else if(dt>0)turning=Mathf.Clamp(Angle(camHeading,heading)/dt,-1.6f,1.6f);
-            camHeading=heading;
-            for(float left=dt;left>0;left-=.01f){
-                float s=Mathf.Min(.01f,left);
-                surgeRate+=(30*(Mathf.Clamp(swayAccel*.05f,-.24f,.24f)-surge)-9.5f*surgeRate)*s;
-                surge+=surgeRate*s;
-                lagRate+=(42*(Mathf.Clamp(turning*.11f,-.1f,.1f)-lag)-11*lagRate)*s;
-                lag+=lagRate*s;
-            }
-            float ease=1-Mathf.Exp(-dt*5);
-            camLean=Mathf.Lerp(camLean,Mathf.Clamp(swaySide,-8,8),ease);
-            // The closed GT has no view aft from the seat: it looks back from behind its canopy.
-            bool rearCamera=lookingBack&&cockpit&&!touring;
-            if(view==0&&cockpit&&!rearCamera){
-                SeatCamera(dt,v,turning,ref eye,ref aim,ref fov);
-                handled=true;
-            }else if(lookingBack){
-                LookBehind(rearCamera?1:view,ref eye,ref aim);
-                handled=true;
-            }else if(view==0&&chase33==ViewCinema&&Cinema33(dt,ref eye,ref aim,ref fov)){
-                handled=true;
-            }else if(view==0){
-                Vector3 pivot=car.position,forward=car.forward;forward.y=0;forward.Normalize();
-                Vector3 side=new Vector3(forward.z,0,-forward.x);
-                Vector3 moved=pivot+Turned(eye-pivot,-lag)-forward*surge-side*(camLean*.018f);
-                Vector3 target=pivot+Turned(aim-pivot,-lag*.4f);
-                if(!town.InBuilding(new Vector2(moved.x,-moved.z))){eye=moved;aim=target;}
-                fov+=4.5f*Mathf.SmoothStep(0,1,(v-9)/32)+Mathf.Clamp(swayAccel,0,8)*.16f-Mathf.Clamp(-swayAccel,0,11)*.22f;
-                handled=true;
-            }
-            feelTicks+=System.Diagnostics.Stopwatch.GetTimestamp()-began;
-        }
-        void LookBehind(int view,ref Vector3 eye,ref Vector3 aim){
-            Vector3 pivot=car.position,forward=car.forward;forward.y=0;forward.Normalize();
-            if(view==1){
-                eye=car.TransformPoint(new Vector3(0,1.36f,-1.55f));
-                aim=eye-forward*20+Vector3.down*1.2f;
+            if(!hood&&(!cockpit||!feel)){
+                if(feel&&!back&&chase33==ViewCinema&&Cinema33(dt))return;
+                ChaseCamera67(dt,back,feel);
                 return;
             }
-            Vector3 from=Turned(eye-pivot,Mathf.PI),at=Turned(aim-pivot,Mathf.PI);
-            // Stay this side of any wall that is in front of the car.
-            float reach=1;
-            while(reach>.45f&&town.InBuilding(new Vector2(pivot.x+from.x*reach,-(pivot.z+from.z*reach))))reach-=.1f;
-            eye=pivot+new Vector3(from.x*reach,from.y,from.z*reach);
-            eye.y=Mathf.Max(eye.y,data.Height(new Vector2(eye.x,-eye.z))+ChaseFloor33);
-            aim=pivot+at;
+            SuspendCamera67();
+            Vector3 eye,aim;
+            float fov=63;
+            if(back&&(hood||!touring)){
+                // The closed GT's canopy blocks the view aft.
+                eye=car.TransformPoint(new Vector3(0,1.36f,-1.55f));
+                aim=eye-Vector3.ProjectOnPlane(car.forward,Vector3.up).normalized*20+Vector3.down*1.2f;
+            }else if(hood){
+                var forward=Quaternion.Euler(0,yaw*Mathf.Rad2Deg,0)*Vector3.forward;
+                eye=car.position+forward*1.25f+Vector3.up*(1.32f+pitch);
+                aim=car.position+forward*20+Vector3.up*.95f;
+            }else{
+                float turning=seatFresh||dt<=0?0:Angle(camHeading,heading)/dt;
+                camHeading=heading;
+                camLean+=Damper.Damp(Mathf.Clamp(swaySide,-8,8)-camLean,seatDecay67/5,dt);
+                eye=aim=default;
+                SeatCamera(dt,Mathf.Abs(speed),turning,ref eye,ref aim,ref fov);
+            }
+            lens.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(aim-eye));
+            lens.fieldOfView=fov;
+            if(hood&&!back)Cabin21(dt);
         }
         void SeatCamera(float dt,float v,float turning,ref Vector3 eye,ref Vector3 aim,ref float fov){
             var head=activePerson.head;
             if(hiddenHead!=head){ShowHead();hiddenHead=head;headScale=head.localScale;}
             Vector3 local=car.InverseTransformPoint(head.position);
             if(seatFresh){headSeat=local;seatTurn=0;seatFresh=false;}
-            else headSeat=Vector3.Lerp(headSeat,local,1-Mathf.Exp(-dt*3));
+            else headSeat+=Damper.Damp(local-headSeat,seatDecay67/3,dt);
             head.localScale=headScale*.001f;
             // Eyes sit a little above and ahead of the head joint, under the roof lining.
             // The GT's cowl is high and its canopy long, so its driver is seated taller.
             Vector3 eyes=headSeat+PlayerSize*(touring||Taken18?new Vector3(0,.085f,.075f):new Vector3(0,.19f,-.01f));
             if(Taken18)eyes.y+=seatDrop18;      // the view stays as high as it was
             eyes.y=Mathf.Min(eyes.y,Taken18?Eye18:touring?1.085f:1.065f);
-            seatTurn=Mathf.Lerp(seatTurn,Mathf.Clamp(turning*.24f,-.16f,.16f),1-Mathf.Exp(-dt*4));
+            seatTurn+=Damper.Damp(Mathf.Clamp(turning*.24f,-.16f,.16f)-seatTurn,seatDecay67/4,dt);
             eyes.x+=Mathf.Clamp(camLean*.004f,-.03f,.03f);
             float yawLook=gaze+seatTurn;
             // Looking back, the driver rises and leans inboard to see past the headrest.
             if(lookingBack){yawLook=Mathf.PI;eyes.x=touring?.02f:.22f;eyes.y+=touring?.12f:.07f;eyes.z-=.12f;}
             var lean=SwayRotation;
             eye=car.TransformPoint(Swayed(eyes,lean));
-            float down=Mathf.Clamp((lookingBack?8f:touring?5.5f:9f)-pitch*9,-24,30)*Mathf.Deg2Rad;
-            var ahead=new Vector3(Mathf.Sin(yawLook)*Mathf.Cos(down),-Mathf.Sin(down),Mathf.Cos(yawLook)*Mathf.Cos(down));
+            float down=Mathf.Clamp((lookingBack?8f:touring?5.5f:9f)-pitch*9,-24,30);
+            var ahead=Quaternion.Euler(down,yawLook*Mathf.Rad2Deg,0)*Vector3.forward;
             // Follow the body a little; the camera itself never rolls, so the horizon stays level.
             aim=eye+(car.rotation*Quaternion.Slerp(Quaternion.identity,lean,.6f))*ahead*12;
             fov=(touring?62:66)-5+Mathf.Min(v,42)*.14f;

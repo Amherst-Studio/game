@@ -831,25 +831,35 @@ namespace Amherst
             return Talk16Category.Calm;
         }
 
+        void Talk16BeginBubble(int slot, int id, string raw, Talk16Category cat = Talk16Category.Calm, bool urgent = false)
+        {
+            talk16Active = true;
+            talk16SpeakerSlot = slot;
+            talk16SpeakerId = id;
+            talk16ActiveCat = cat;
+            talk16ActiveUrgent = urgent;
+            talk16ActiveRaw = raw;
+        }
+
+        void Talk16PublishBubble(Vector3 head)
+        {
+            talk16HeadWorld = head;
+            talk16BubbleSerial++;
+            talk16TotalSpoken++;
+        }
+
         internal bool Life21Speak(int slot, int id, string line,float seconds76=0)
         {
             var game = talk16Game;
             if (game == null || talk16Active || string.IsNullOrEmpty(line) || Talk16TooFast(game)
                 || Talk16Suppressed(game) || !game.Talk16ReadHead(slot, id, out var head, out var map)
                 || (map - game.Talk16Player).sqrMagnitude > 16 * 16) return false;
-            talk16Active = true;
-            talk16SpeakerSlot = slot;
-            talk16SpeakerId = id;
-            talk16ActiveCat = Talk16Category.Calm;
-            talk16ActiveUrgent = false;
-            talk16ActiveRaw = line;
+            Talk16BeginBubble(slot, id, line);
             talk16ActiveWrapped = Talk16Wrap(line, Talk16MaxLineChars);
             talk16Elapsed = talk16Alpha = 0f;
             talk16Duration = seconds76>0?seconds76:Talk16DurationFor(line.Length);
             game.Face127Say(~id,null,head,line,null,duration:talk16Duration);
-            talk16HeadWorld = head;
-            talk16BubbleSerial++;
-            talk16TotalSpoken++;
+            Talk16PublishBubble(head);
             return true;
         }
 
@@ -857,21 +867,14 @@ namespace Amherst
         {
             Talk16Line line = Talk16PickLine((int)cat);
             if (line == null) return;
-            talk16Active = true;
-            talk16SpeakerSlot = info.slot;
-            talk16SpeakerId = info.id;
-            talk16ActiveCat = cat;
-            talk16ActiveUrgent = urgent;
-            talk16ActiveRaw = line.raw;
+            Talk16BeginBubble(info.slot, info.id, line.raw, cat, urgent);
             talk16ActiveWrapped = line.wrapped;
             talk16Elapsed = 0f;
             talk16Duration = line.duration;
             talk16Game.Face127Say(~info.id,null,info.head,line.raw,
                 cat==Talk16Category.Bumped?"annoyed":urgent?"afraid":null,duration:line.duration);
             talk16Alpha = 0f;
-            talk16HeadWorld = info.head;
-            talk16BubbleSerial++;
-            talk16TotalSpoken++;
+            Talk16PublishBubble(info.head);
             Talk16RememberPerson(info.id, now);
         }
 
@@ -879,17 +882,11 @@ namespace Amherst
         internal bool Talk23(Vector3 head, string text,int voice76)
         {
             if (talk16Failed || !talk16Ready || talk16Game == null || Talk16TooFast(talk16Game) || Talk16Suppressed(talk16Game)) return false;
-            talk16Active = true;
-            talk16SpeakerSlot = talk16SpeakerId = -1;
-            talk16ActiveCat = Talk16Category.Calm;
-            talk16ActiveUrgent = false;
-            talk16ActiveRaw = text;
+            Talk16BeginBubble(-1, -1, text);
             talk16ActiveWrapped = Talk16Wrap(text, Talk16MaxLineChars);
             talk16Elapsed = talk16Alpha = 0f;
             talk16Duration = Homecoming.Named76(voice76,text,4.5f,head);
-            talk16HeadWorld = head;
-            talk16BubbleSerial++;
-            talk16TotalSpoken++;
+            Talk16PublishBubble(head);
             return true;
         }
 

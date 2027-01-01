@@ -106,19 +106,6 @@ sealed class Props32RacesAssets : AssetPostprocessor
     public override uint GetVersion()=>1; // Raise it when these settings change, so cached models import again.
     bool Ours => assetPath.StartsWith(Props32Races.Home, System.StringComparison.Ordinal);
 
-    void OnPreprocessTexture()
-    {
-        if (!Ours) return;
-        var t = (TextureImporter)assetImporter;
-        bool normal = assetPath.Contains("_Normal"), mask = assetPath.Contains("_Mask");
-        t.textureType = normal ? TextureImporterType.NormalMap : TextureImporterType.Default;
-        t.sRGBTexture = !normal && !mask;
-        t.mipmapEnabled = true;
-        t.filterMode = FilterMode.Trilinear;
-        t.anisoLevel = 4;
-        t.maxTextureSize = 2048;
-        t.textureCompression = normal ? TextureImporterCompression.CompressedHQ : TextureImporterCompression.Compressed;
-    }
 
     void OnPreprocessModel()
     {

@@ -23,16 +23,7 @@ namespace Amherst
         bool Factions28HudOpen(){
             if(factions28Screen)return true;
             if(factions28HudMissing)return false;
-            var panel=Resources.Load<PanelSettings>("AmherstPanel");
-            var layout=Resources.Load<VisualTreeAsset>("Factions28Hud");
-            if(!panel||!layout){factions28HudMissing=true;Debug.LogError("AMHERST factions28: UI/Resources/Factions28Hud.uxml or the panel is missing");return false;}
-            var host=new GameObject("Factions28 HUD");
-            host.SetActive(false);
-            host.transform.SetParent(transform,false);
-            factions28Screen=host.AddComponent<UIDocument>();
-            factions28Screen.panelSettings=panel;factions28Screen.visualTreeAsset=layout;factions28Screen.sortingOrder=-1;
-            host.SetActive(true);
-            factions28Screen.rootVisualElement.StretchToParentSize();
+            if(!ScreenLayer.OpenHud(ref factions28Screen,ref factions28HudMissing,this,"Factions28 HUD","Factions28Hud","factions28"))return false;
             factions28Screen.rootVisualElement.pickingMode=PickingMode.Ignore;
             factions28Root=factions28Screen.rootVisualElement.Q("factions28");
             factions28Warning=factions28Root.Q("warning");factions28Arrow=factions28Root.Q("arrow");
@@ -52,10 +43,6 @@ namespace Amherst
             p.LineTo(new Vector2(15,42));p.LineTo(new Vector2(15,24));p.LineTo(new Vector2(4,24));
             p.ClosePath();p.Fill();
         }
-        static void Factions28Show(VisualElement part,bool on){
-            var want=on?DisplayStyle.Flex:DisplayStyle.None;
-            if(part.style.display!=want)part.style.display=want;
-        }
         void Factions28HudReset(){                                             // any teleport
             factions28Said=null;factions28SaidBy=-1;factions28DownFrom=-1;
             Factions28HudHide();
@@ -65,7 +52,7 @@ namespace Amherst
         void Factions28HudHide(){
             factions28Offering=false;
             if(!factions28Screen)return;
-            Factions28Show(factions28Warning,false);Factions28Show(factions28AskLine,false);
+            ScreenLayer.Show(factions28Warning,false);ScreenLayer.Show(factions28AskLine,false);
         }
         void Factions28HudDispose(){
             Factions28HudReset();
@@ -95,9 +82,9 @@ namespace Amherst
             factions28Offering=speaker>=0;
             if(!warned&&!factions28Offering){Factions28HudHide();return;}
             if(!Factions28HudOpen())return;
-            Factions28Show(factions28Warning,warned);
+            ScreenLayer.Show(factions28Warning,warned);
             if(warned)Factions28Warn(mood);
-            Factions28Show(factions28AskLine,factions28Offering);
+            ScreenLayer.Show(factions28AskLine,factions28Offering);
             if(factions28Offering)Factions28Prompt(yard,mood,dt);
             else factions28DownFrom=-1;
         }

@@ -22,21 +22,14 @@
   "Assets/Amherst/Street13Fight.cs": 1
  },
  "drawing": {
-  "Assets/Amherst/Fleet.cs": 2,
+  "Assets/Amherst/Fleet.cs": 1,
   "Assets/Amherst/Grass18.cs": 1,
-  "Assets/Amherst/Neighborhood.cs": 1,
-  "Assets/Amherst/Radar15.cs": 2,
   "Assets/Amherst/RidgeForest.cs": 1,
-  "Assets/Amherst/Roadside.cs": 1,
   "Assets/Amherst/SmallEffects.cs": 1,
-  "Assets/Amherst/Townsfolk.cs": 1,
-  "Assets/Amherst/Trees18.cs": 1,
-  "Assets/Amherst/YardCover.cs": 2
+  "Assets/Amherst/Trees18.cs": 1
  },
  "handlingAssist": {},
- "imgui": {
-  "Assets/Amherst/Radar15.cs": 5
- },
+ "imgui": {},
  "physics": {
   "Assets/Amherst/Handling.cs": 1
  },

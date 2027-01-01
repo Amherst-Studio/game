@@ -245,7 +245,7 @@ namespace Amherst
                 if(walking&&!Coop16Riding&&!aboard14&&!Move10Limp&&Move10Knock(Wreck31Push(player-center),default,default,"blast"))
                     PlayerHit80(Damage31.Pressure((player-center).magnitude)*36,Wreck31Push(player-center));
             }
-            int count=Physics.OverlapSphereNonAlloc(at,12,wreck31Hits,~0,QueryTriggerInteraction.Ignore),used=0;
+            int count=Physics.OverlapSphereNonAlloc(at,12,wreck31Hits,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore),used=0;
             for(int i=0;i<count;i++){
                 var body=wreck31Hits[i].attachedRigidbody;
                 if(!body||body.isKinematic||coop16Client&&body!=chassis)continue;

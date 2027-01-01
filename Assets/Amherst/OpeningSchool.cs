@@ -191,9 +191,9 @@ namespace Amherst
 
         // back: the saved game that the player returns to, or null for a new game.
         IEnumerator SchoolOpening(Progress back=null){
-            bool film=false,check=false,fast=false;
+            bool check=false,fast=false;
 #if AMHERST_TESTS
-            film=Valley.Has("-schoolFilm");check=Valley.Has("-schoolCheck")||film;
+            bool film=Valley.Has("-schoolFilm");check=Valley.Has("-schoolCheck")||film;
             fast=Valley.Has("-schoolSkip")||Valley.Has("-first31Probe");
             if(openingProbe)fast=false;
             else if(testing){
