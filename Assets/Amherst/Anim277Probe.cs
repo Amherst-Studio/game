@@ -91,7 +91,7 @@ namespace Amherst
 
 
         // Sample each input alone at its two actual play times on an identical avatar.
-        sealed class Film308 {
+        sealed partial class Film308 {
             readonly Transform[] joints,reference;
             readonly Quaternion[] previous,from,turned;    // turned: what each joint turned in the frame before
             readonly Quaternion[] before;
@@ -183,12 +183,13 @@ namespace Amherst
                 return new Hand374{w=0,raw=angle,bend=angle};
             }
             static string HandText374(in Hand374 h)=>Move10F($"w={h.w:F2} raw={h.raw:F1} bend={h.bend:F1}");
-            internal void Read(Homecoming game){
+            internal void Read(Homecoming game,CastRig peer489=null){
                 bool change=frames>0&&(key!=oldKey||lead!=last);
                 // A joint is held against its own source, never against a faster one elsewhere in the body.
                 float peak=0,over=float.MinValue,moved=0,own=0;Transform joint=null;
                 for(int i=0;i<joints.Length;i++){
-                    var q=joints[i].localRotation;
+                    // A ragdoll can change its root facing without moving its hips.
+                    var q=peer489!=null&&joints[i]==peer489.pelvis?joints[i].rotation:joints[i].localRotation;
                     if(frames>0){
                         float step=Quaternion.Angle(previous[i],q);
                         peak=Mathf.Max(peak,step);
@@ -197,7 +198,7 @@ namespace Amherst
                         var turn=q*Quaternion.Inverse(previous[i]);
                         float hit=frames>1?Quaternion.Angle(turned[i],turn):0;
                         turned[i]=turn;
-                        if(hit>6&&hit-naturalSnap[i]>4&&!joints[i].name.EndsWith("_Eye",System.StringComparison.Ordinal)){
+                        if(peer489==null&&hit>6&&hit-naturalSnap[i]>4&&!joints[i].name.EndsWith("_Eye",System.StringComparison.Ordinal)){
                             snaps++;
                             Debug.Log(Move10F($"play308 snap frame={frames} {joints[i].name} game={hit:F1} source={naturalSnap[i]:F1} speed={Quaternion.Angle(Quaternion.identity,turn):F1} clip={lead?.name} L {Snap433(soles348.left)}>{Snap433(game.anim124Floor.left)} R {Snap433(soles348.right)}>{Snap433(game.anim124Floor.right)} sink={soles348.sink347:F3}>{game.anim124Floor.sink347:F3}"));
                             if(hit>snap){snap=hit;snapJoint=joints[i];snapFrame=frames;}
@@ -214,10 +215,18 @@ namespace Amherst
                         shown[i]=game.shown308[i]=true;
                         break;
                     }
-                    Debug.Log(Move10F($"play308 frame={frames} state={game.m10State}/{game.step20} {last?.name}->{lead.name} phase={leadPhase:F3} key={oldKey}->{key} joint step={peak:F2} deg slide={100*Slide:F3}cm"));
+                    if(peer489==null)Debug.Log(Move10F($"play308 frame={frames} state={game.m10State}/{game.step20} {last?.name}->{lead.name} phase={leadPhase:F3} key={oldKey}->{key} joint step={peak:F2} deg slide={100*Slide:F3}cm"));
+                    else Note489(lead);
                 }
                 if(change)changes++;
                 jump=Mathf.Max(jump,peak);
+                if(joint&&over>added){
+                    added=over;worst=joint;worstFrame=frames;gameStep=moved;sourceStep=own;
+                }
+                if(peer489!=null){
+                    Feet489(peer489);
+                    return;
+                }
                 // Name what each leg did in the frame before a jerk and in the frame itself.
                 float hips=game.activePerson.pelvis.position.y-game.m10Y;
                 var body=game.activePerson.body;
@@ -233,13 +242,13 @@ namespace Amherst
                     Debug.Log(Move10F($"play308 jerk frame={frames} {joint.name} game={moved:F1} source={own:F1} clip={lead.name} hips={hips-hips348:F3} sink={soles348.sink347:F3}->{soles.sink347:F3} y={bodyY364:F3}/{walkerY364:F3}->{body.position.y:F3}/{game.walker.position.y:F3} body=({bodyFwd354:F1},{bodySide354:F1})->({bodyFwd:F1},{bodySide:F1})cm yaw={bodyYaw354:F1}->{bodyYaw:F1} L {Leg348(soles348.left)} -> {Leg348(soles.left)} R {Leg348(soles348.right)} -> {Leg348(soles.right)} LH {HandText374(leftHand374)} -> {HandText374(leftHand)} RH {HandText374(rightHand374)} -> {HandText374(rightHand)}"));
                 }
                 hips348=hips;soles348=soles;leftHand374=leftHand;rightHand374=rightHand;bodyY364=body.position.y;walkerY364=game.walker.position.y;bodyFwd354=bodyFwd;bodySide354=bodySide;bodyYaw354=bodyYaw;
-                if(joint&&over>added){
-                    added=over;worst=joint;worstFrame=frames;gameStep=moved;sourceStep=own;
-                }
                 // Takeoff marks precede lift in the source. The motor has already left the ground.
                 if(game.m10State==M10.Air)support=0;
-                left.Read(game.activePerson.left,(support&1)!=0,frames,lead);
-                right.Read(game.activePerson.right,(support&2)!=0,frames,lead);
+                Feet489(game.activePerson);
+            }
+            void Feet489(CastRig rig){
+                left.Read(rig.left,(support&1)!=0,frames,lead);
+                right.Read(rig.right,(support&2)!=0,frames,lead);
                 last=lead;oldKey=key;frames++;
             }
         }
@@ -399,19 +408,7 @@ namespace Amherst
                 float launchSpeed=0;
                 bool continuous=true;
                 for(int n=0;n<frames;n++){
-                    bool going=n>=12&&!(jump||drop||climb||turn||still)&&(!stop||n<144)&&
-                        (scene!="walk-stop"||n<96)&&(scene!="crouch"||n>=55);
-                    if(strafe)street13SinceSwing=0;
-                    if(scene=="crouch"&&n==12)Move277Crouched=true;
-                    if(turn&&n>=24){
-                        Move277TurnGoal=heading=bearing-(scene=="turn90"?Mathf.PI*.5f:Mathf.PI);
-                        Move277Look=true;
-                    }
-                    m10InDir=going?(reverse&&n>=126?-way:way):default;
-                    m10InRun=going&&(stop||reverse||leap||vault||sprint&&n>=108);
-                    m10InJog=going&&sprint&&n>=66&&n<108;
-                    if(n==24&&(jump||climb)||n==78&&leap)m10InJump=true;
-                    if(drop&&n==24){m10State=M10.Air;m10Time=m10Vy=0;m10Peak=m10Y+=2.1f;}
+                    Input489(scene,way,bearing,n);
                     if(leap&&n==78)launchSpeed=m10Vel.magnitude;
                     if(take!=null)lens.transform.SetPositionAndRotation(walker.position+Vector3.up*PlayerSize+offset,angle);
                     yield return end;

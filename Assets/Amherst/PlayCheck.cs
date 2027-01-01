@@ -193,6 +193,7 @@ namespace Amherst
             "-season127Probe",
             "-valley127Probe",
             "-verse127Probe",
+            "-peer489Pair",
             "-play308Probe","-playGifs308",
             "-wild127Probe",
             "-campus124Probe",
@@ -519,6 +520,10 @@ namespace Amherst
             if(Valley.Has("-shade145Probe")){yield return ShotGuard(Shade145Probe());Application.Quit();yield break;}
             if(Valley.Has("-day155Probe")){yield return ShotGuard(Day155Probe());Application.Quit(day155Passed?0:3);yield break;}
             if(Valley.Has("-night148Probe")){yield return ShotGuard(Night148Probe());Application.Quit();yield break;}
+            if(Valley.Has("-peer489Pair")){
+                yield return ShotGuard(PeerPair489());
+                Application.Quit(peerDone489&&coop16Fails==0?0:3);yield break;
+            }
             if(Valley.Has("-play308Probe")||Valley.Has("-playGifs308")){
                 yield return ShotGuard(Move10Probe());
                 Application.Quit(play308Finished&&move10Fails==0?0:3);yield break;

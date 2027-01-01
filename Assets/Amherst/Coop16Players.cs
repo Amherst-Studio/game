@@ -112,11 +112,7 @@ namespace Amherst
                 Shown=when[newer];p=at[newer];yaw=turn[newer];return true;
             }
         }
-        // Marks a vault whose ledge travels along in the unused car channels.
-        const int Vault144Aim=144;
         sealed class Coop16Guest {
-            internal Vector3 Vault144Edge,Vault144Forward;
-            internal float Vault144Ground;
             internal readonly Move277Peer Move277Track=new();
             internal Coop29Rate server130Build,server130Sound,server130Mission;
             internal double server130DownUntil;
@@ -321,16 +317,9 @@ namespace Amherst
             if((flags&F16Other)!=0)p.stride=InLoan21?rallyLoanId31:0;
             if(foot&&!riding&&!phone)Move277Send(ref p);
             if(phone)p.pose.phase=driverId14>=0?driverId14:(traveler+1)%CandidoRoster;
-            if(foot&&!riding&&p.pose.pose==10&&Vault144Plant){
-                // On foot these three car channels are free. Send the ledge relative to this packet.
-                p.pose.aim=Vault144Aim;
-                p.pitch=Vector3.Dot(m10Edge-at,Hit132World(m10Dir))+Mathf.Min(.051f,m10Depth*.38f);
-                p.roll=m10TopY-at.y;
-                p.steer=m10TopY-Mathf.Lerp(m10FromY,m10ToY,p.pose.phase/255f);
-            }
             // Seat bits and steering are unused on foot. Keep the empty car separate from the walker.
             if(foot&&!riding){
-                if(Move10Limp&&m10LastKnock=="jump out"){
+                if(Move10Limp&&m10LastKnock=="jump out"&&m10Doll?.rising!=true){
                     p.speed=bailLaunch70.magnitude;
                     p.yaw=Coop16Wrap(Mathf.Atan2(bailLaunch70.x,bailLaunch70.z));
                 }
@@ -474,22 +463,11 @@ namespace Amherst
             g.heard=true;g.flags=flags;g.person=person;g.shape78=shape78;g.faded124=faded;g.finish=finishNow;g.type=type;g.paint=paint;g.loan=loan;g.seat=seat;
             g.bus30Ride=(flags&F16Riding)!=0&&p.pose.pose==Bus30PassengerPose?(p.stride<<8)|p.pose.phase:-1;
             guestY73[id]=at.y;
-            if(p.pose.pose==10&&p.pose.aim!=Vault144Aim)g.Vault144Forward=default;
-            if(p.pose.pose==10&&p.pose.aim==Vault144Aim&&(flags&(F16Walking|F16Riding|F16Down))==F16Walking){
-                // Latch once so packet rounding and the delayed root cannot drag the hand.
-                if(g.pose.pose!=10||g.pose.aim!=Vault144Aim||p.pose.phase<g.pose.phase){
-                    g.Vault144Forward=Hit132World(Direction(yaw));
-                    g.Vault144Edge=at+g.Vault144Forward*Mathf.Clamp(p.pitch,-4,1.2f)+Vector3.up*Mathf.Clamp(p.roll,-.2f,3.3f);
-                }
-                g.Vault144Ground=g.Vault144Edge.y-Mathf.Clamp(p.steer,0,3.3f);
-                pitchNow=rollNow=steer=0;
-            }
             g.map=map;g.heading=yaw;g.pitch=pitchNow;g.roll=rollNow;g.speed=speedNow;g.steer=steer;
             g.pace=paceNow;g.run=runNow;g.stride=strideNow;g.parkedMap=parkAt;g.parkedHeading=parkYaw;g.lean=lean;g.race=race;g.gate=gate;
             g.last=Coop16Now;g.track.Add(stamp,Coop16Now,at,yaw,id,weapon,(p.ride&64)!=0?-1:0);
             Hear85(g,in p);
-            g.Move277Track.Read(stamp,person,speedNow,p.stride,p.pose,
-                (flags&(F16Walking|F16Down|F16Riding|F16Triumph|F16Other|F16Indoors))==F16Walking,g,at);
+            g.Move277Track.Read(in p,g,at);
             g.pose=p.pose;g.ride=p.ride;Coop29Protection(id,(flags&F16Down)!=0);Coop29HearPose(id,p.pose);
             // The host passes it on to the other guests as it came, under the right number.
             if(!coop16Client&&Coop16MayPassOn(id,Coop29Channel.Movement)){
@@ -719,17 +697,25 @@ namespace Amherst
         }
         void Coop16Body(Coop16Guest g,bool foot,bool triumph,bool riding,Quaternion turn,bool near,float dt){
             if(g.rig==null||g.rigPerson!=g.person){
+                Coop29DropDoll(g);
                 if(g.rig!=null&&g.rig.body)Destroy(g.rig.body.gameObject);
                 g.rig=new CastRig(g.person,coop16Root);g.coop29Style=false;g.rigPerson=g.person;
             }
             var rig=g.rig;
             if(g.coop29Phone)g.coop29Phone.gameObject.SetActive(false);
-            if((g.flags&F16Down)==0||!near){Rag10End(g.coop29Fall);g.coop29Fall=null;}
-            if(!near||!foot||riding||triumph||(g.flags&F16Down)!=0||g.coop29Fall!=null){
+            var sample=g.Move277Track.Sample(g.track.Shown);
+            bool down=g.Move277Track.Down489(g,sample);
+            if(g.coop29Fall!=null&&(!down||!near||!g.coop29Fall.used)){
+                var fall=g.coop29Fall;
+                if(near&&foot&&!riding&&!triumph&&fall.used&&fall.rising)
+                    (rig.steps48.move221Rise??=new Move277Transfer(rig)).Move221Rise(fall.skeleton);
+                Rag10End(fall);g.coop29Fall=null;
+            }
+            if(!near||!foot||riding||triumph||down){
                 if(g.elapsed52<0)rig.steps48.Clear48();
                 if(g.swim30!=null){g.swim30.seen=g.swim30.swimming=false;g.swim30.pose.leaving=0;}
             }
-            if(g.coop29Fall!=null){P1DrawDoll(g.coop29Fall);return;}
+            if(g.coop29Fall!=null){DrawFall489(g,sample);return;}
             bool boat=g.pose.pose==Lake27BoatPose;
             bool bus=g.bus30Ride>=0;
             int rideShape124=-1;
@@ -792,12 +778,13 @@ namespace Amherst
                 return;
             }
             rig.body.SetPositionAndRotation(at,facing);
-            if((g.flags&F16Down)!=0){
+            if(down){
                 Shelter28Guest(g,null);
                 g.coop29Fall=Rag10Start(rig,rig.person.female?1:0,turn*Vector3.forward*g.speed,default,default);
                 int code80=Mathf.RoundToInt(g.pace*255);
                 if(code80<96)Hit80(g.coop29Fall,g.person,code80,false);
                 if(g.coop29Fall==null){rig.body.rotation=facing*Quaternion.Euler(-88,0,0);rig.body.position+=Vector3.up*.15f;}
+                else DrawFall489(g,sample);
                 return;
             }
             CoopSteps48(g,rig,dt);
@@ -805,6 +792,7 @@ namespace Amherst
             Shelter28Guest(g,rig,dt);
             Coop29Dress(g,rig,dt);
             PoseFriend52(g,turn,dt);
+            rig.steps48.move221Rise?.Move221Stand(dt);
         }
         void PoseFriend52(Coop16Guest g,Quaternion turn,float dt){
             var m=g.boarding52;
