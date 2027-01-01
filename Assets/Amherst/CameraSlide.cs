@@ -376,7 +376,10 @@ namespace Amherst {
         void FinishWalkCamera(){
             var delta=lens.transform.position-walker.position;
             footDistance=new Vector2(delta.x,delta.z).magnitude;
-            hideNear67=(delta-Vector3.up*(1.62f*PlayerSize)).magnitude<(hideNear67?1.35f:1.2f);
+            // Indoor wall avoidance can bring a fully framed character within a metre.
+            // Allow the head and near plane to clear each other before showing it again.
+            float clearance=rooms19Room!=null?lens.nearClipPlane+.24f*PlayerSize:1.2f;
+            hideNear67=(delta-Vector3.up*(1.62f*PlayerSize)).magnitude<clearance+(hideNear67?.15f:0);
             if(hideNear67)walker.gameObject.SetActive(false);
             if(walker.gameObject.activeSelf){
                 var chest=walker.position+Vector3.up*1.15f;
