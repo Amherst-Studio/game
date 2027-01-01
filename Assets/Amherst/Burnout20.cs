@@ -51,7 +51,7 @@ namespace Amherst
             }
             burnout20Both+=Step;
             // Both held never reverses.
-            if(burnout20Both<Burnout20Wait)return v<.5f&&gas<0?0:gas;
+            if(burnout20Mode==0&&v>=DrivePedals.Stopped&&burnout20Both<Burnout20Wait)return gas;
             if(burnout20Mode==0&&v>Burnout20Fast)burnout20BrakeWins=true;
             if(burnout20BrakeWins||v>Burnout20Fast+2){
                 if(burnout20Mode!=0)Burnout20Ended();
@@ -85,10 +85,17 @@ namespace Amherst
             burnout20Weak=row.Layout!=AxleDrive.AWD&&power<50;
             burnout20Dead=row.Layout==AxleDrive.AWD&&power<75;
         }
-        bool Burnout20Driven(int wheel)=>tune18.Drive[wheel>>1]>0;
+        // Open the front clutch during a standing AWD burnout so the front brakes can hold.
+        float AxleShare571(int axle){
+            var drive=tune18.Drive;
+            if(burnout20Mode==Burnout20Stand&&tune18.Layout==AxleDrive.AWD)
+                return axle==0?0:drive[0]+drive[1];
+            return drive[axle];
+        }
+        bool Burnout20Driven(int wheel)=>AxleShare571(wheel>>1)>0;
         float Burnout20Brake(int i,float demand){
-            // All-wheel drive has no free axle. Keep normal brake bias on all four.
-            if(tune18.Layout!=AxleDrive.AWD&&Burnout20Driven(i))return braking||Wreck31Current?.Dead==true?demand:0;
+            if(braking||Wreck31Current?.Dead==true)return demand;
+            if(Burnout20Driven(i)&&(burnout20Mode==Burnout20Stand||tune18.Layout!=AxleDrive.AWD))return 0;
             return Mathf.Max(demand,tune18.Brake*tune18.BrakeShare[i>>1]*Mathf.Clamp01(burnout20Stop));
         }
         // The clutch can transmit full engine torque until the wheels catch the flywheel.
@@ -108,11 +115,6 @@ namespace Amherst
                 :set.redline-120-320*Mathf.Abs(Mathf.Sin(Valley.Time*34));
             rpm=Mathf.Lerp(rpm,target,1-Mathf.Exp(-step*9));
             return true;
-        }
-        // Seen from behind, the plume stands between the driver and their own car: thinner there.
-        float Burnout20See(in Vector3 forward){
-            var from=lens.transform.position-chassis.position;from.y=0;
-            return Mathf.Lerp(1,.28f,Mathf.Clamp01((-Vector3.Dot(from.normalized,forward)-.4f)*2));
         }
         // Once a frame: thick smoke (spray in the wet, dirt off the road) from each spinning wheel.
         void Burnout20Smoke(float dt){
@@ -140,7 +142,7 @@ namespace Amherst
                     float dry=1-.75f*drive10Wetness;
                     // The brake lamps are on: after dark they colour what rises behind the car.
                     if(i>=2)Spray18.Burnout20Tint=Color.Lerp(Color.white,new Color(1,.42f,.36f),Valley.Night);
-                    Drive10Emit(0,i,(12+22*heat)*grown*dry,dt,at+outward*.25f-Vector3.up*.1f,drift,.12f+.08f*grown,1+.6f*grown,(.07f+.09f*grown)*dry*(1-.55f*Valley.Night)*Burnout20See(w.forward));
+                    Drive10Emit(0,i,(12+22*heat)*grown*dry,dt,at+outward*.25f-Vector3.up*.1f,drift,.12f+.08f*grown,1+.6f*grown,(.07f+.09f*grown)*dry*(1-.55f*Valley.Night));
                     Spray18.Burnout20Tint=Color.white;
                     if(drive10Wetness>.3f)Drive10Emit(2,i,26*heat,dt,at-w.forward*.2f,-w.forward*3*heat+Vector3.up*1.6f,.24f,.6f,.3f*drive10Wetness);
                 }

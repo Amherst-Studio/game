@@ -56,10 +56,15 @@ namespace Amherst
                     HandlingProfile==VehicleHandling.Profile.Street?.8f:1f;
                 driveUse=use*use*share*Mathf.Lerp(1,.4f,drive10Wetness);
             }
-            // A locked tire on the lighter rear axle needs less side bite to break away.
-            float lockedGrip=row.Layout==AxleDrive.FWD?.43f:row.Layout==AxleDrive.AWD?.47f:.49f;
-            if(HandlingProfile==VehicleHandling.Profile.Simulation)lockedGrip+=.11f;
-            else if(HandlingProfile==VehicleHandling.Profile.Street)lockedGrip+=.06f;
+            float lockedGrip=0;
+            if(hand){
+                // Rear load times wheelbase is weight times the distance to the front axle.
+                // Keep more bite on cars that rotate easily under that load.
+                float arm=(row.Sockets[0].Z+row.Sockets[1].Z)*.5f-row.Com.Z;
+                lockedGrip=Mathf.Clamp(.78f*row.Mass*arm/row.Inertia.Y-.09f,.26f,.63f);
+                if(HandlingProfile==VehicleHandling.Profile.Simulation)lockedGrip+=.11f;
+                else if(HandlingProfile==VehicleHandling.Profile.Street)lockedGrip+=.06f;
+            }
             for(int i=0;i<4;i++){
                 var wheel=tires[i];
                 int axle=i>>1;
@@ -79,10 +84,11 @@ namespace Amherst
                 if(damage!=null)tyreGrip*=damage.wheel[i]>=1?.36f:1-.2f*damage.wheel[i];
                 // A handbrake pull only spends side grip once this tire starts to skid.
                 float lockup=hand&&axle==1&&touching?Mathf.InverseLerp(.24f,.76f,Mathf.Abs(hit.forwardSlip)):0;
-                // Leave the holding axle at full grip. The driven tires use base traction
-                // without the profile bonus, and lose side bite only as they spin.
                 bool overlap=burnout20Mode!=0&&!braking&&!held&&Burnout20Driven(i);
                 float longitudinal=overlap?.9f:.9f+settings.grip*.0075f;
+                // A lightly loaded holding axle must be able to anchor the car.
+                if(overlap&&burnout20Mode==Burnout20Stand)
+                    longitudinal*=Mathf.Clamp(row.LoadRef[1-axle]/row.LoadRef[axle],.6f,1);
                 float side=overlap&&touching?Mathf.Lerp(lateral,.3f,Mathf.InverseLerp(.24f,.76f,-hit.forwardSlip)):lateral;
                 float grip=NativeTyreSurface.Apply(wheel,surface,drive10Wetness,tyreGrip,
                     longitudinal,side,row,axle,driveUse,lockup,lockedGrip,out float sidePeak);

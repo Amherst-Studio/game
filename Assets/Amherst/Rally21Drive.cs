@@ -61,7 +61,7 @@ namespace Amherst
         float DrivenDrive21(float v){
             if(!motoring||(!RallyDrive21&&burnout20Mode==0))return v;
             var row=tune18;float sum=0,share=0;
-            for(int i=0;i<4;i++){float d=row.Drive[i>>1];sum+=Mathf.Abs(drive10Wheels[i].omega)*row.Radius[i>>1]*d;share+=d;}
+            for(int i=0;i<4;i++){float d=AxleShare571(i>>1);sum+=Mathf.Abs(drive10Wheels[i].omega)*row.Radius[i>>1]*d;share+=d;}
             return share>0?sum/share:v;
         }
         // Some wheelspin raises the revs, no more: a box that took spinning wheels for road speed went up into fourth at
@@ -113,7 +113,7 @@ namespace Amherst
         // How far the car is in a slide, for the centre differential that opens to the rear.
         float SlidingDrive21=>tune18.SlideFront>0?Mathf.Clamp01((Mathf.Abs(Drive10Slide())-4)/8):0;
         float ShareDrive21(int axle){
-            var row=tune18;float share=row.Drive[axle];
+            var row=tune18;float share=AxleShare571(axle);
             if(!RallyDrive21||row.SlideFront<=0)return share;
             return Mathf.Lerp(share,axle==0?row.SlideFront:row.Drive[0]+row.Drive[1]-row.SlideFront,SlidingDrive21);
         }
@@ -131,7 +131,7 @@ namespace Amherst
                 float diff,inertia=.5f*row.WheelMass[a]*row.Radius[a]*row.Radius[a]+row.AxleInertia[a];
                 if(d<2)diff=drive10Wheels[2*d].omega-drive10Wheels[2*d+1].omega;
                 else diff=.5f*(drive10Wheels[0].omega+drive10Wheels[1].omega-(drive10Wheels[2].omega+drive10Wheels[3].omega)*row.Radius[1]/radius);
-                float through=d<2?Mathf.Abs(torque)*row.Drive[d]*2:Mathf.Abs(torque)*4;
+                float through=d<2?Mathf.Abs(torque)*AxleShare571(d)*2:Mathf.Abs(torque)*4;
                 float cap=row.LockPre[d]+(throttle>.05f?row.LockPull[d]:row.LockCoast[d])*through;
                 if(d==2)cap=Mathf.Lerp(cap,20,SlidingDrive21);
                 float m=Mathf.Clamp(diff*.4f*inertia/Step,-cap*.5f,cap*.5f);

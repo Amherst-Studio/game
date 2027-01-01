@@ -8,7 +8,7 @@ namespace Amherst
     // -amherstTest -detail -drive491Probe. Every run uses the same pad and fixed step.
     public sealed partial class Homecoming
     {
-        enum Turn491 { Power, Coast, Lift, Full, Tap, Counter, Wet, Gravel, Brake, Small, Lock, Hold, Balance }
+        enum Turn491 { Power, Coast, Lift, Full, Tap, Counter, Wet, Gravel, Brake, Small, Lock, Hold, Balance, Ease }
         bool passed491;
         int failures491,upright491;
         void Check491(bool ok,string text){
@@ -54,6 +54,7 @@ namespace Amherst
                     yield return Corner491(label,50,Turn491.Coast);
                     yield return Corner491(label,60,Turn491.Power);
                     if(tune18.Layout==AxleDrive.RWD)yield return Corner491(label,60,Turn491.Balance);
+                    if(key==VehicleHandling.Coupe)yield return Corner491(label,60,Turn491.Ease);
                     bool extended=key<0||key==Cars18.Hatchback||key==Cars18.Muscle||key==Cars18.Wagon||
                         key==Cars18.Sedan||key==Cars18.Pickup;
                     if(extended)yield return Circle491(label);
@@ -253,11 +254,13 @@ namespace Amherst
             };
         }
 
-        const int PowerRelease491=155,HandStart491=10,HandRelease491=HandStart491+100;
+        const int PowerRelease491=155,EaseRelease571=125,HandStart491=10,HandRelease491=HandStart491+100;
 
         // Use the same fixed-step inputs for the measurements and the camera.
         static (float gas,float steer,bool hand) Inputs491(Turn491 test,int i,int release){
             if(i>=release){
+                // Keep steering fixed through the 450 ms reading to isolate the lift.
+                if(test==Turn491.Ease)return (Mathf.Clamp01((release+19-i)*.05f),i<release+45?1:0,false);
                 bool correct=test==Turn491.Counter||test==Turn491.Power||test==Turn491.Gravel;
                 float opposite=test==Turn491.Counter?-.5f:-1;
                 return (0,correct&&i<release+25?opposite:0,false);
@@ -278,10 +281,11 @@ namespace Amherst
             drive10Forced=(int)(test==Turn491.Gravel?Drive10Surface.Gravel:Drive10Surface.Asphalt);
             rain=Valley.Wet=wet;
             yield return Start491(kmh);
-            int release=balance?PowerRelease491+25:full?HandRelease491:tap?HandStart491+25:limit?300:coast?120:test==Turn491.Hold?400:
+            int release=test==Turn491.Ease?EaseRelease571:balance?PowerRelease491+25:full?HandRelease491:tap?HandStart491+25:limit?300:coast?120:test==Turn491.Hold?400:
                 test==Turn491.Small?7:test==Turn491.Brake?65:PowerRelease491;
             int airborne=0,corrections=0,locked=0,powered=0,pulls=0,firstLock=-1;
-            float tail=0,lockedGrip=0;
+            float tail=0,lockedGrip=0,lockedLoad=0;
+            float atLift=0,gripAtLift=0,gripAfterLift=0;
             float last=Drive10Yaw,headingChange=0,peak=0,rear=0,front=0,rate=0,roll=0,held=0;
             float afterLift=0,beforeLift=0,afterRelease=0,bodyHeld=0;
             int poweredOpposite=0;
@@ -303,6 +307,7 @@ namespace Amherst
                        Mathf.Abs(tires[2].rpm)<20&&Mathf.Abs(tires[3].rpm)<20){
                         if(firstLock<0)firstLock=i-HandStart491+1;
                         locked++;
+                        lockedLoad+=drive10Wheels[2].load+drive10Wheels[3].load;
                         lockedGrip+=(tires[2].sidewaysFriction.extremumValue+tires[3].sidewaysFriction.extremumValue)*.5f;
                     }
                 }
@@ -317,7 +322,14 @@ namespace Amherst
                 float signed=Drive10Beta,beta=Mathf.Abs(signed);
                 if(i<release&&Drive10Flat>3)tail=Mathf.Max(tail,-signed);
                 rate=Mathf.Max(rate,Mathf.Abs(chassis.angularVelocity.y)*Mathf.Rad2Deg);
-                if(i==release+44)afterRelease=beta;
+                if(i==release-1){
+                    atLift=-signed;
+                    gripAtLift=tires[2].sidewaysFriction.extremumValue;
+                }
+                if(i==release+44){
+                    afterRelease=beta;
+                    gripAfterLift=tires[2].sidewaysFriction.extremumValue;
+                }
                 if(i<release||coast)peak=Mathf.Max(peak,beta);
                 if(i<release){
                     var local=Quaternion.Inverse(rot)*chassis.GetPointVelocity(chassis.position+rot*hub);
@@ -354,7 +366,8 @@ namespace Amherst
                 ok&=firstLock>0&&firstLock<=15&&locked>=(full?75:10);
                 if(full)ok&=sim?tail>=7.5f&&peak<=15:tail>=15&&peak<=30;
                 string when=firstLock<0?"none":$"{firstLock*10}ms";
-                pullLog=$"netTarget={window.min}-{window.max}deg firstLock={when} lockedPeak={lockedGrip/Mathf.Max(1,locked):F2} ";
+                pullLog=$"netTarget={window.min}-{window.max}deg firstLock={when} lockedPeak={lockedGrip/Mathf.Max(1,locked):F2} "+
+                    $"rearLoad={lockedLoad/Mathf.Max(1,locked):F0}N ";
             }
             else if(balance)ok&=corrections==25&&poweredOpposite>=10&&bodyHeld>=15&&bodyHeld<=25&&settled;
             else if(test==Turn491.Power){
@@ -365,6 +378,11 @@ namespace Amherst
                     ok&=rear>=4&&rear<15;
                     if(!sim)ok&=tail>=6&&peak<=12&&front>=6;
                 }
+            }else if(test==Turn491.Ease){
+                // Stopping or backing into line doesn't count as recovery.
+                ok&=atLift>=15&&corrections==0&&afterRelease<atLift&&gripAfterLift>gripAtLift&&
+                    Mathf.Approximately(gripAfterLift,tune18.GripY[1])&&settled&&speed>5;
+                pullLog=$"atLift={atLift:F1} rearPeak={gripAtLift:F2}/{gripAfterLift:F2} exit={speed:F1}m/s ";
             }else if(test==Turn491.Lift){
                 ok&=settled&&(tune18.Layout!=AxleDrive.FWD||afterLift>beforeLift&&afterLift<12);
             }else if(test==Turn491.Brake)ok&=Drive10Flat<kmh/3.6f&&settled;
@@ -409,15 +427,19 @@ namespace Amherst
                     Cars20Take(power?-2:key,stock);
                     upgrades20Fitted=stock;
                     ApplyHandling(arcade);
-                    Crash8Start(power?-31:burn?-23:-24,1,0,burn?0:17.5f);
+                    // Start the coupe's arc beyond the near signal mast.
+                    float start=power?-27:burn?-23:-24;
+                    Crash8Start(start,1,0,burn?0:17.5f);
                     SelectGear491();
                     Require(UsingNativeWheels&&tune18Key==key,"drive491Film wrong car "+name);
                     ResetTraffic();SolidClear();
                     if(folkReady){FolkClear();folkCentre=FolkEye;folkPrefill=folkTarget=0;folkCheck=anchorClock=1e6f;}
-                    Camera491(burn);
                     yield return Settle(12);
+                    var eye=Tripod571(start,burn);
+                    Camera491(eye);
+                    yield return null;
                     yield return end;
-                    int puffs=burnout20Puffs,spinning=0;
+                    int puffs=burnout20Puffs,spinning=0,blocked=0;
                     float tail=0;
                     bool clean=Valley.Night<.1f&&traffic.Count==0;
                     for(int frame=0;frame<frames.Length;frame++){
@@ -433,14 +455,14 @@ namespace Amherst
                             }else if(tick<60)Motor(Step,0,0,false);
                             else{
                                 int i=tick-60;
-                                var (gas,turn,hand)=Inputs491(power?Turn491.Power:Turn491.Full,i,power?PowerRelease491:HandRelease491);
+                                var (gas,turn,hand)=Inputs491(power?Turn491.Ease:Turn491.Full,i,power?EaseRelease571:HandRelease491);
                                 if(!power&&i>=HandRelease491+45)gas=.35f;
                                 Motor(Step,gas,turn,hand);
                                 if((hand||power&&gas>0)&&Drive10Flat>3)tail=Mathf.Max(tail,-Drive10Beta);
                             }
                             clean&=motoring&&Drive10Sane&&crash8Impacts==0&&crash8RuleHits==0;
                         }
-                        Camera491(burn);
+                        if(!Camera491(eye))blocked++;
                         yield return null;
                         yield return end;
                         ReadPicture(target,frames[frame]);
@@ -457,8 +479,8 @@ namespace Amherst
                         File.WriteAllBytes(Path.Combine(folder,$"drive491-{name}-{i+1:0000}.png"),frames[i].EncodeToPNG());
                         if(i%8==7)yield return null;
                     }
-                    Check491(clean&&(burn?spinning>100&&burnout20Puffs>puffs:tail>=15),
-                        $"film {name} frames={frames.Length} clean={clean} tail={tail:F1} spin={spinning*Step:F2}s");
+                    Check491(clean&&blocked==0&&(burn?spinning>100&&burnout20Puffs>puffs:tail>=15),
+                        $"film {name} frames={frames.Length} clean={clean} tail={tail:F1} spin={spinning*Step:F2}s blocked={blocked} eye={eye}");
                 }
                 passed491=failures491==0;
                 Debug.Log($"AMHERST drive491 film done failures={failures491} folder={folder}");
@@ -472,15 +494,51 @@ namespace Amherst
             }
         }
 
-        void Camera491(bool burn){
-            // Follow the path so the car can rotate in the frame.
-            var dir=Vector3.ProjectOnPlane(chassis.rotation*Vector3.forward,Vector3.up).normalized;
-            var travel=Vector3.ProjectOnPlane(chassis.linearVelocity,Vector3.up);
-            if(!burn)dir=Vector3.Lerp(dir,travel.normalized,Mathf.InverseLerp(3,8,travel.magnitude)).normalized;
-            var right=Vector3.Cross(Vector3.up,dir);
-            var p=chassis.position;
-            var eye=p+right*(burn?5.4f:4.5f)-dir*(burn?3.9f:6.7f)+Vector3.up*(burn?1.35f:2.55f);
-            HoldCamera(eye,p+Vector3.up*.78f+dir*(burn?-.45f:.8f),36);
+        Vector3 Tripod571(float start,bool burn){
+            // Check the approach and exit before planting the tripod.
+            var mark=Crash8At(burn?start:-5,1);
+            town.NearObstacles(mark,48,slideWalls,slidePosts);
+            Solid8Ensure(mark,48);
+            int count=solid8.Query(mark,48,solid8Found);
+            for(int i=0;i<count;i++){
+                var s=solid8Found[i];
+                if(!s.dead&&(s.source is Solid8Source.Pole or Solid8Source.Post or Solid8Source.Transit))
+                    slidePosts.Add(new Vector3(s.c.x,s.c.y,s.Reach));
+            }
+            int best=int.MaxValue;
+            Vector3 eye=default;
+            for(int i=0;i<15&&best>0;i++)
+            for(int bank=-1;bank<=1&&best>0;bank+=2){
+                // Work out from the broadside view on both sides of the road.
+                float along=((i+1)/2)*(i%2==0?1.5f:-1.5f);
+                float side=bank*Mathf.Sqrt(14*14-along*along);
+                var at=mark+crash8Side*side+crash8Along*along;
+                var candidate=data.World(at,1.6f);
+                int score=0;
+                for(int j=0;j<=20;j++){
+                    float t=j*.05f;
+                    var aim=burn?Crash8World(start+2*t,1,.8f):
+                        Crash8World(start*(1-t)*(1-t),1+32*t*t,.8f);
+                    if(!ClearTripod571(candidate,aim,2.5f))score++;
+                }
+                if(score<best){best=score;eye=candidate;}
+            }
+            return eye;
+        }
+
+        bool ClearTripod571(Vector3 eye,Vector3 aim,float width){
+            var ray=Move10Map(eye-aim);
+            float distance=ray.magnitude;
+            if(distance<8||Room(Move10Map(aim),ray/distance,distance)<distance)return false;
+            var view=new ViewTalk32(eye,Quaternion.LookRotation(aim-eye),20);
+            var edge=view.turn*Vector3.right*width;
+            return Posts36(view,aim-edge,aim+edge,foreground:true)==0;
+        }
+
+        bool Camera491(Vector3 eye){
+            var aim=chassis.position+Vector3.up*.78f;
+            HoldCamera(eye,aim,20);
+            return ClearTripod571(eye,aim,2.2f);
         }
     }
 }

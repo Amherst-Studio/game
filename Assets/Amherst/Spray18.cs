@@ -55,6 +55,8 @@ namespace Amherst
             crash[2]=Glass();
             crash[3]=Puffs("Radiator steam","Steam",48,1.65f,.7f,.6f,3.2f,.25f,CrashFade);
             tyre[0]=Puffs("Tyre smoke","TyreSmoke",520,1.6f,2.2f,1.8f,4.2f,.25f,TyreFade);
+            // Let URP fade each puff for the camera drawing it, including mirrors.
+            tyre[0].GetComponent<ParticleSystemRenderer>().sharedMaterial.SetVector(NearFade,new Vector4(2.5f,1/3.5f,0,0));
             tyre[1]=Puffs("Tyre dust","TyreDust",160,1.2f,2.2f,.5f,4.2f,.15f,TyreFade);
             tyre[2]=Puffs("Tyre spray","TyreSpray",96,.55f,1.2f,-5,2.6f,0,TyreFade);
         }

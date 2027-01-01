@@ -66,7 +66,9 @@ namespace Amherst
                 if(live&&dt>0)Drive10Sources(dt);
                 if(coop16On&&dt>0)foreach(var g in coop16Guests){
                     if(!g.heard||(g.flags&(F16Smoke1|F16Smoke2))==0||(g.map-player).sqrMagnitude>100*100)continue;
-                    g.coop29Smoke+=dt*22;
+                    // The host sends the smoking axles, brake lamps and road speed.
+                    bool standing=(g.flags&F16Braking)!=0&&Mathf.Abs(g.speed)<Burnout20Slow;
+                    g.coop29Smoke+=dt*(standing?32:12);
                     if(g.coop29Smoke<1)continue;
                     g.coop29Smoke%=1;
                     var turn=Quaternion.Euler(g.pitch,g.yaw*Mathf.Rad2Deg,g.roll);
@@ -74,7 +76,8 @@ namespace Amherst
                     for(int k=0;k<4;k++){
                         if((g.flags&(k<2?F16Smoke2:F16Smoke1))==0)continue;
                         var at=g.at+turn*new Vector3(k%2==0?-.79f:.79f,.18f-lift,k<2?1.35f:-1.25f);
-                        kitSpray18.Tyre(0,at,turn*Vector3.forward*(g.speed*.12f)+Vector3.up*.5f,.4f,1.6f,.26f);
+                        kitSpray18.Tyre(0,at,turn*Vector3.forward*(g.speed*.12f)+Vector3.up*.5f,
+                            standing?.2f:.16f,standing?1.6f:.85f,standing?.16f:.08f);
                     }
                 }
                 TyreFrameSpray18(dt);
@@ -96,7 +99,8 @@ namespace Amherst
                 bool served=burnout20Mode!=0&&w.slideSpeed>=2.5f;
                 if(w.surface==Drive10Surface.Asphalt){
                     float heat=served?0:Mathf.Clamp01((w.power-9000)/30000)*(1-drive10Wetness);
-                    if(heat>0)Drive10Emit(0,i,12+30*heat,dt,at,thrown,.3f+.2f*heat,1.1f+heat,.16f+.2f*heat);
+                    // A skid leaves a short wisp. Only sustained wheelspin builds a cloud.
+                    if(heat>0)Drive10Emit(0,i,4+10*heat,dt,at,thrown,.12f+.06f*heat,.55f+.4f*heat,.04f+.05f*heat);
                     if(drive10Wetness>.3f&&v>7&&i>=2)
                         Drive10Emit(2,i,Mathf.Min(34,v*1.4f),dt,at-w.forward*.35f,carried*.45f+Vector3.up*(.6f+v*.04f),.22f,.55f,.2f*drive10Wetness);
                 }else if(!served&&w.surface!=Drive10Surface.Mud){          // mud raises no dust (Rally21Drive throws clods)
