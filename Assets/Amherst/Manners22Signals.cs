@@ -132,7 +132,7 @@ namespace Amherst
                 if(c.duty22!=Duty22.None && c.duty22!=Duty22.Mail || !m.Special && !m.Priority && m.blink==0 && m.flash<=0 && m.arm<=0)continue;
                 Vector3 world=c.pose22.GetColumn(3);
                 float d=(world-Valley.CamPos).sqrMagnitude;
-                if(m.Priority&&c.crash8==0&&d<62500&&service83<14)
+                if(m.Siren505&&c.crash8==0&&d<62500&&service83<14)
                     townAudio?.Director23?.SignalAt83(service83++,world.x,-world.z,(int)m.job,c.curving||c.planned&&ToNode(c)<16,1);
                 if(d>=225*225 || !Valley.Visible(world+Vector3.up,4.5f))continue;
                 // The through-stream can spawn at 230 m in open sight.

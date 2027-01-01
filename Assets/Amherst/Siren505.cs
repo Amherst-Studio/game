@@ -1,0 +1,335 @@
+using UnityEngine;
+using static Amherst.WorldData;
+
+namespace Amherst
+{
+    public sealed partial class Homecoming
+    {
+        static bool Behind505(Vector2 lane,Vector2 f,Vector2 source,Vector2 direction){
+            var delta=lane-source;
+            float along=Vector2.Dot(delta,f);
+            return along>4&&along<68&&Vector2.Dot(direction,f)>.85f&&
+                Mathf.Abs(Vector2.Dot(delta,Right22(f)))<4.4f;
+        }
+
+        // Positive IDs are traffic. Negative IDs are the six pursuit slots.
+        bool SirenSource505(int id,out Vector2 p,out Vector2 f){
+            p=f=default;
+            if(id<0){
+                int i=-1-id;
+                if((uint)i>=street13Cops.Length)return false;
+                var cop=street13Cops[i];
+                if(cop==null||!cop.on||cop.sent||cop.speed<0||Collide16Wrecked(i)||
+                    Wreck31Dead(Wreck31Police(i))||!coop16On&&street13Stars==0)return false;
+                p=cop.map;f=cop.forward;return true;
+            }
+            var c=ById22(id);
+            if(c==null||c.gone||c.crash8!=0||!c.manners22.Siren505||Wreck31Dead(Wreck31Traffic(c)))return false;
+            p=c.lane;f=c.forward;return true;
+        }
+
+        int Hear505(Neighbor c){
+            for(int i=0;i<requestCount22;i++){
+                var other=requests22[i];
+                if(other!=c&&other.deck==c.deck&&other.manners22.Siren505&&
+                    Behind505(c.lane,c.forward,other.lane,other.forward)&&!Wreck31Dead(Wreck31Traffic(other)))return other.uid;
+            }
+            for(int i=0;i<street13Cops.Length;i++)
+                if(SirenSource505(-1-i,out var p,out var f)&&Behind505(c.lane,c.forward,p,f))return -1-i;
+            return 0;
+        }
+
+        static float Notice505(int uid)=>Valley.Hash01(uid,505)<.15f?1.65f:.28f;
+        void Listen505(Neighbor c,int at,float junction,float dt,bool sample){
+            ref var m=ref c.manners22;
+            if(m.Priority||m.relief>0||m.retry>0||c.bus30Leg>=0)return;
+            m.notice505-=dt;
+            if(!sample)return;
+            int id=Hear505(c);
+            if(id!=m.heard505){m.heard505=id;m.notice505=Notice505(c.uid);return;}
+            if(id==0||m.notice505>0)return;
+            if(c.shift71>.5f){
+                if(ClearLane71(c,0,false))c.target71=0;
+                return;
+            }
+            if(surveys22>=2)return;
+            bool near=junction<26||c.driver.held440;
+            if(near&&!c.driver.held440&&junction<15)return;
+            if(!near&&!Straight22(c,at,pathPoint,pathDir,7))return;
+            surveys22++;
+            var bay=c.lane+c.forward*(near?Mathf.Clamp(c.driver.gap440-.4f,0,4):12);
+            if(!RoadNear(bay,out var road)||road.id!=c.road.id)return;
+            var r=Right22(c.forward);
+            float right=Mathf.Min(1.26f,CurbRoom22(road,bay,r,BodyWidth(c)*.5f));
+            // A front bumper may use only the pavement on this side of the stripe.
+            for(int k=0;k<2;k++,right*=.6f){
+                if(right<.22f)break;
+                if(near){
+                    var p=bay+r*right;
+                    if(!Surface22(c,p,c.forward,false)||Obstacle22(c,p,c.forward))continue;
+                }else if(!Pocket22(c,bay,right,false))continue;
+                m.move=Move22.GiveWay;m.target=right;m.passing=id;m.delay=.32f;m.dwell=0;
+                return;
+            }
+        }
+
+        // Stay out until the next yielding bumper clears, if the opposite lane is still free.
+        bool SirenContinue505(Neighbor c,float junction){
+            ref var m=ref c.manners22;
+            if(!m.Siren505||m.shift>-.8f||surveys22>=2)return false;
+            Neighbor next=null;
+            float best=15;
+            foreach(var o in traffic){
+                if(o==c||o.deck!=c.deck||o.manners22.move!=Move22.GiveWay||o.manners22.passing!=c.uid)continue;
+                var d=o.lane-c.lane;
+                float along=Vector2.Dot(d,c.forward);
+                if(along<0||along>=best||Vector2.Dot(c.forward,o.forward)<.94f||
+                    Vector2.Dot(d,Right22(c.forward))<(BodyWidth(c)+BodyWidth(o))*.5f+.25f)continue;
+                next=o;best=along;
+            }
+            if(next==null||junction<best+20)return false;
+            surveys22++;
+            if(!FreeLeft22(c,next.uid,m.target-m.shift,best+9))return false;
+            m.passing=next.uid;m.obstacle=next.lane;m.dwell=0;
+            return true;
+        }
+
+        bool MergeFirst505(Neighbor car){
+            foreach(var other in traffic){
+                if(other==car||other.deck!=car.deck||Vector2.Dot(other.forward,car.forward)<.85f)continue;
+                ref var b=ref other.manners22;
+                if(b.move!=Move22.GiveWay&&b.move!=Move22.Return&&b.move!=Move22.Merge)continue;
+                var gap=other.lane-car.lane;
+                float along=Vector2.Dot(gap,car.forward);
+                if(along>0&&along<30&&Mathf.Abs(Vector2.Dot(gap,Right22(car.forward)))<2.7f)return false;
+            }
+            return true;
+        }
+
+        void Yield505(Neighbor c,float dt){
+            ref var m=ref c.manners22;
+            m.dwell+=dt;
+            bool waiting=SirenSource505(m.passing,out var p,out var f)&&
+                Vector2.Dot(p-c.lane,c.forward)<8&&Vector2.Dot(f,c.forward)>.55f&&(p-c.lane).sqrMagnitude<78*78;
+            if(!waiting){
+                int next=Hear505(c);
+                if(next!=0){m.passing=next;m.dwell=0;waiting=true;}
+            }
+            // A blocked siren needs the queue to start moving again on green.
+            bool release=!waiting||m.dwell>12;
+            if(release&&MergeFirst505(c)){
+                m.move=Move22.Merge;m.delay=.45f;m.relief=6;m.heard505=m.passing=0;
+            }
+            float creep=c.driver.held440?1.4f:4.7f;
+            m.cap=Mathf.Min(m.cap,!release&&m.target-m.shift>.08f?creep:0);
+        }
+
+        enum Service505 : byte { Responding, Scene, Quiet }
+        static bool RescueRole505(Job22 job)=>job==Job22.Ambulance||job==Job22.Fire;
+        sealed class Call505 {
+            internal Vector2 scene;
+            internal float expires,retry;
+            internal int attempt,uid,count;
+            internal readonly RoadLink[] route=new RoadLink[48];
+            internal readonly int[] step=new int[48];
+        }
+        readonly Call505[] sirenCalls505={new(),new()};
+
+        void SirenCall505(Vector2 scene,bool fire){
+            if(coop16Client||!trafficLive||trafficNone||!mannersLive22||Coop16Nearest2(scene)>160*160)return;
+            var call=sirenCalls505[fire?1:0];
+            if(call.uid!=0||call.expires>Valley.Time)return;
+            call.scene=scene;call.expires=Valley.Time+24;call.attempt=0;call.retry=0;
+        }
+
+        void SirenDispatch505(float dt){
+            if(dt<=0||!mannersLive22)return;
+            for(int i=0;i<sirenCalls505.Length;i++){
+                var call=sirenCalls505[i];
+                if(call.uid!=0){
+                    var c=ById22(call.uid);
+                    if(c==null||c.gone||c.crash8!=0||c.life21!=0||Wreck31Dead(Wreck31Traffic(c))||
+                        c.manners22.service505==Service505.Scene&&c.manners22.move!=Move22.Dwell||
+                        Valley.Time>call.expires&&c.manners22.service505!=Service505.Scene)
+                        SirenEnd505(call,c);
+                    continue;
+                }
+                if(call.expires<=Valley.Time||call.retry>Valley.Time||traffic.Count>=PoolCars-1)continue;
+                call.retry=Valley.Time+.65f;
+                if(Coop16Nearest2(call.scene)>210*210||!RoadNear(call.scene,out var hit)||hit.distance>24)continue;
+                var road=data.roads[hit.id];
+                if(road.type<1)continue;
+                int at=0;
+                for(int k=1;k<road.points.Length;k++){
+                    var a=road.points[k-1];var d=road.points[k]-a;
+                    var p=a+d*Mathf.Clamp01(Vector2.Dot(hit.point-a,d)/Mathf.Max(.001f,d.sqrMagnitude));
+                    if((hit.point-p).sqrMagnitude<.04f){at=k;break;}
+                }
+                if(at==0)continue;
+                int attempt=call.attempt++;
+                int step=data.controls.direction[road.id];
+                if(step==0)step=((attempt+i)&1)==0?1:-1;
+                SirenStart505(call,i==0?Job22.Ambulance:Job22.Fire,road,step,step>0?at:at-1,
+                    hit.point,85+attempt*17%165);
+            }
+        }
+
+        // Trace legal inbound links backward so the ordinary traffic planner can drive the trip.
+        bool SirenStart505(Call505 call,Job22 job,Road road,int step,int to,Vector2 p,float distance){
+            call.count=0;
+            while(call.count<call.route.Length){
+                int from=to-step;
+                var back=road.points[from]-p;
+                float length=back.magnitude;
+                if(length>=distance){
+                    p+=back*(distance/length);
+                    if(Coop16Nearest2(p)<65*65||GuestSees90(p,230)||data.spans.At(p)!=null)return false;
+                    var c=SpawnAt(road,step,to,p,false,false,scheduled:true);
+                    if(c==null)return false;
+                    c.type=job==Job22.Fire?Cars18.BoxTruck:Cars18.Ambulance;
+                    c.manners22=new Intent22{job=job,driver=Driver22.Hurried,call505=call,
+                        cap=float.PositiveInfinity,contour=float.PositiveInfinity,headway71=1.2f,throttle71=3,brake71=7};
+                    c.factor=1.14f;
+                    call.uid=c.uid;call.expires=Valley.Time+65;
+                    return true;
+                }
+                distance-=length;p=road.points[from];
+                int id=NodeAt(p);
+                if(id<0)return false;
+                var n=roadNodes[id];
+                call.route[call.count]=new RoadLink{road=road.id,index=from};
+                call.step[call.count++]=step;
+                var onward=(road.points[to]-p).normalized;
+                float best=-.54f;
+                int next=0;
+                RoadLink entry=default;
+                for(int j=n.first;j<n.first+n.count;j++){
+                    var link=roadLinks[j];var line=data.roads[link.road].points;
+                    for(int s=-1;s<=1;s+=2){
+                        int prev=link.index-s;
+                        if((uint)prev>=line.Length||data.controls.direction[link.road]==-s)continue;
+                        var dir=(p-line[prev]).normalized;
+                        if(dir==default)continue;
+                        float score=Vector2.Dot(dir,onward);
+                        if(score<=best)continue;
+                        best=score;next=s;entry=link;
+                    }
+                }
+                if(next==0)return false;
+                road=data.roads[entry.road];step=next;to=entry.index;
+            }
+            return false;
+        }
+
+        bool SirenExit505(Neighbor c,int node,int at){
+            var call=c.manners22.call505;
+            if(call==null)return false;
+            for(int i=call.count-1;i>=0;i--){
+                var link=call.route[i];var road=data.roads[link.road];
+                if(road.points[link.index]!=roadNodes[node].point)continue;
+                var p=c.road.points[at];
+                var incoming=(p-c.road.points[at-c.step]).normalized;
+                var dir=(road.points[link.index+call.step[i]]-p).normalized;
+                c.exit=road;c.exitTo=link.index;c.exitStep=call.step[i];
+                c.turnKind=Vector2.Dot(incoming,dir)>.79f?0:Vector2.Dot(Right22(incoming),dir)>0?2:1;
+                return true;
+            }
+            return false;
+        }
+
+        bool OnCrossing505(Vector2 bay,Vector2 f){
+            var bar=data.controls.Ahead440(bay-f*12,f,0,1);
+            if(bar==null)return false;
+            float ahead=Vector2.Dot(bar.point-bay,f);
+            return ahead<5&&ahead> -11||bar.Occupied(bay);
+        }
+
+        void SirenStop505(Neighbor c,int at,float junction,bool sample){
+            ref var m=ref c.manners22;
+            var delta=m.call505.scene-c.lane;
+            if(delta.sqrMagnitude>45*45)return;
+            float along=Vector2.Dot(delta,c.forward);
+            if(along< -4||Mathf.Abs(Vector2.Dot(delta,Right22(c.forward)))>24)return;
+            m.cap=Mathf.Min(m.cap,Mathf.Sqrt(9+5*Mathf.Max(0,along-12)));
+            if(!sample||surveys22>=2||junction<16||along>34)return;
+            float stand=m.job==Job22.Fire?15:9;
+            float left=Mathf.Clamp(along-stand,0,Mathf.Min(22,junction-15));
+            if(left<c.speed*c.speed/11||along-left>19||!Straight22(c,at,pathPoint,pathDir,Mathf.CeilToInt(left/PathStep)))return;
+            var bay=c.lane+c.forward*left;
+            if(!RoadNear(bay,out var hit)||hit.id!=c.road.id||OnCrossing505(bay,c.forward))return;
+            surveys22++;
+            float shift=Mathf.Min(1.15f,CurbRoom22(hit,bay,Right22(c.forward),BodyWidth(c)*.5f));
+            if(!Pocket22(c,bay,shift,false)){
+                shift=0;
+                if(!Pocket22(c,bay,0,false))return;
+            }
+            m.move=Move22.Approach;m.stop=bay;m.left=left;m.target=shift;m.delay=.35f;m.dwell=0;
+        }
+
+        static void SirenEnd505(Call505 call,Neighbor c){
+            if(c!=null&&c.manners22.call505==call){
+                c.manners22.call505=null;c.manners22.service505=Service505.Quiet;
+                if(c.life21==0)c.away23=0;
+            }
+            call.uid=0;call.expires=0;
+        }
+
+        static void SirenRelease505(Folk f){
+            f.life21Pose=Life21Pose.None;f.wear&=~Worker22;
+        }
+
+        // Use the shuttle's door, aisle checks and crowd slots for the round trip.
+        bool SirenCrew505(Neighbor c){
+            ref var m=ref c.manners22;
+            m.service505=Service505.Scene;
+            bool fire=m.job==Job22.Fire;
+            ref var v=ref mannersVisits22[mannersVisits22.Length-(fire?1:2)];
+            if(v.uid!=c.uid){
+                if(m.dwell<.5f)return false;
+                if(m.dwell<7&&folkReady&&StreetLife&&On(Valley.Sys.Folk)&&m.retry<=0){
+                    m.retry=.5f;
+                    var f=c.Facing;var r=Right22(f);
+                    var door=c.lane+f*1.15f+r*(BodyWidth(c)*.5f);
+                    var visit=new BusVisit22{uid=c.uid,rescue505=true,scene505=m.call505.scene,door=door,
+                        right=r,inside=door-r*.52f,step=door+r*.46f,slot=-1};
+                    for(int k=0;k<3;k++){
+                        visit.walk=visit.step+f*(4.4f-k*1.5f)+r*.3f;
+                        if(!MannersAisle22(in visit,visit.walk,-1))continue;
+                        int slot=StreetNewAt(visit.inside,Heading(r));
+                        if(slot<0)break;
+                        var worker=folks[slot];
+                        worker.wear=Worker22|(fire?0:Bag22);worker.grow22=1;
+                        worker.lift=.26f;
+                        MannersStartStep22(ref visit,slot);
+                        v=visit;c.away23=c.uid;
+                        break;
+                    }
+                }
+                if(v.uid!=c.uid&&m.dwell<10)return false;
+            }
+            if(v.uid==c.uid){
+                v.heard=Valley.Time;v.elapsed=m.dwell;
+                var worker=folkReady&&(uint)v.slot<folks.Length?folks[v.slot]:null;
+                if(worker!=null&&worker.alive&&worker.id==v.person){
+                    if(v.insideCabin)FolkRemove(v.slot);
+                    else if(m.dwell>26||Interrupted22(worker)||worker.act!=Doing.Bus){
+                        SirenRelease505(worker);
+                        if(worker.act==Doing.Bus)worker.act=Doing.None;
+                    }else{
+                        if(fire&&v.tending505&&v.tended505>1){
+                            foreach(var wreck in wreck31Live){
+                                var d=wreck.damage;
+                                if(!d.exploded||d.ash<=9||(wreck.car.Map-v.scene505).sqrMagnitude>100)continue;
+                                d.ash=9;Wreck31Send(wreck);
+                            }
+                        }
+                        return false;
+                    }
+                }
+                v=default;
+            }
+            SirenEnd505(m.call505,c);
+            return true;
+        }
+    }
+}

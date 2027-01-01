@@ -14,7 +14,7 @@ namespace Amherst
         const float Coop16CarReach=350,Coop16FolkReach=120,Coop16Shared=150;
         const int Coop16CarsMost=52,Coop16FolkMost=44;
 
-        struct Coop16Car { public int uid,type,color,road,flags,duty;public Vector3 at;public float yaw,speed;public Quaternion turn; }
+        struct Coop16Car { public int uid,type,color,road,flags,duty;internal Service505 service505;public Vector3 at;public float yaw,speed;public Quaternion turn; }
         readonly Coop16Car[] coop16Cars=new Coop16Car[Coop16CarsMost];
         int coop16CarCount,coop16CarStamp;bool coop16CarsHeard;
         readonly Dictionary<int,Coop16Track> coop16CarTracks=new Dictionary<int,Coop16Track>(128);

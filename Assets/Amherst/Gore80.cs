@@ -59,6 +59,7 @@ namespace Amherst
             var forward=Direction(f.heading);
             f.impact80=Guns27Kept(f)?0:Code80(speed,velocity,new Vector3(-forward.y,0,-forward.x));
             if(f.impact80==0)return;
+            if(car)SirenCall505(f.map,false);
             if(high)f.impact80|=128;
             if(!root80||gore80==2)return;
             Hit80(f.rag,f.id,f.impact80,car);

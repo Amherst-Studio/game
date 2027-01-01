@@ -648,7 +648,7 @@ namespace Amherst
             }
         }
         void Choose(Neighbor car,int node,int at){
-            if(Bus30Choose(car,at))return;
+            if(Bus30Choose(car,at)||SirenExit505(car,node,at))return;
             car.exit=null;
             var line=car.road.points;
             int back=at-car.step;
@@ -1065,6 +1065,7 @@ namespace Amherst
             if(RoutineOn22)try{RoutineTraffic22(dt);}catch(System.Exception e){RoutineFault22(e);}
             Mark(1);
             Bus30Dispatch(dt);
+            SirenDispatch505(dt);
             StreamStep(dt);
             if((spawnClock-=dt)<=0){
                 spawnClock=.3f;
