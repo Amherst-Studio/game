@@ -17,6 +17,9 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 
 | Task | Assigned Agent | Locked Files | Status |
 | --- | --- | --- | --- |
+| #376 performance | Codex | `Assets/Amherst/Voice76.cs` | In progress |
+| #377 performance | Codex | `Assets/Amherst/TrafficLife.cs` | In progress |
+| #378 performance | Codex | `Assets/Amherst/Woodland.cs` | In progress |
 | #371 profiler | Codex | `Assets/Amherst/Load13.cs`, `Assets/Amherst/Streaming.cs` | In progress |
 | #367 furniture | Codex | `Assets/Amherst/KerbsideKit.cs`, `Assets/Amherst/KerbsideProps.cs`, `Assets/Amherst/Front22Art.cs` | In progress |
 | #364 runtime audit | Codex | `Assets/Amherst/Rally21Event.cs`, `Assets/Amherst/Rally21Ghost.cs` | In progress |
