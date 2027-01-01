@@ -6,26 +6,24 @@ import unittest
 from pathlib import Path
 
 proof = runpy.run_path(str(Path(__file__).with_name("driving-evidence.py")))
-tree = sys.argv.pop(1) if len(sys.argv) > 1 else "HEAD"
-git = proof["git"]
-paths = proof["manifest"](tree)
-version = git("show", tree + ":ProjectSettings/ProjectVersion.txt").split()[1]
-lines = git("show", f"{tree}:scripts/driving-evidence.txt").splitlines()
+tree = sys.argv.pop(1) if __name__ == "__main__" and len(sys.argv) > 1 and not sys.argv[1].startswith("-") else "HEAD"
 
 
 class DrivingEvidence(unittest.TestCase):
-    def test_real_results(self):
-        proof["validate"](lines, paths, version)
+    paths, version = proof["sources"](tree)
+    lines = proof["report_lines"](tree)
 
     def test_source_change(self):
         for name in ("Handling", "Vehicles13/DrivePedals", "VehicleWheelDrive", "Vehicles13/VehicleTables",
                      "NativeTyreSurface", "VehicleHandlingDrive", "DrivingSafetyCheck", "Burnout20", "Rally21Drive", "Crash8"):
             path = f"Assets/Amherst/{name}.cs"
-            self.assertIn(path, paths)
+            self.assertIn(path, self.paths)
             with self.assertRaises(ValueError):
-                proof["validate"](lines, {**paths, path: "modified"}, version)
+                proof["validate"](self.lines, {**self.paths, path: "modified"}, self.version)
 
     def test_bad_results(self):
+        lines = self.lines
+        tested_rows = set()
         for tag, field, value in [
             ("DRIVING PAVED ", 4, "0"), ("DRIVING PAVED ", 6, "1"),
             ("DRIVING HILL ", 5, "1"), ("DRIVING PAD ClubHatch,Arcade,2", 15, "0"),
@@ -37,9 +35,18 @@ class DrivingEvidence(unittest.TestCase):
             index = next(i for i, line in enumerate(lines) if line.startswith(tag))
             row = lines[index].split(",")
             row[field] = value
-            for replacement in ([], [",".join(row)], [lines[index], lines[index]]):
+            replacements = [[",".join(row)]]
+            if index not in tested_rows:
+                tested_rows.add(index)
+                replacements.extend(([], [lines[index], lines[index]]))
+            for replacement in replacements:
                 with self.subTest(tag=tag, field=field, replacement=replacement), self.assertRaises(ValueError):
-                    proof["validate"](lines[:index] + replacement + lines[index+1:], paths, version)
+                    proof["validate"](lines[:index] + replacement + lines[index+1:], self.paths, self.version)
+
+
+# Validate once before unittest selects the report corruption examples.
+proof["validate"](DrivingEvidence.lines, DrivingEvidence.paths, DrivingEvidence.version)
+proof["summary"](DrivingEvidence.lines)
 
 
 if __name__ == "__main__":

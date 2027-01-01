@@ -9,6 +9,7 @@ The rules are in AGENTS.md under "Unity first". scripts/rules.json holds what is
 Those numbers may only go down. Reads Git only, so it needs neither Unity nor the downloaded assets.
 Exit code: 0 fine, 1 a rule is broken.
 """
+from functools import cache
 import json
 import re
 import subprocess
@@ -122,9 +123,20 @@ def wheel_errors(path, source):
             yield f"{path}: extra {field} writer. Send driver intent to the shared fixed step."
 
 
+# Mutations change one source at a time. Reuse immutable results for identical inputs.
+@cache
+def wheel_findings(path, source):
+    return tuple(wheel_errors(path, source))
+
+
+@cache
+def compact_source(source):
+    return re.sub(r"\s+", "", source)
+
+
 def pedal_errors(files):
     def compact(name):
-        return re.sub(r"\s+", "", files.get("Assets/Amherst/" + name + ".cs", ""))
+        return compact_source(files.get("Assets/Amherst/" + name + ".cs", ""))
 
     for name, sample, brake in (
         ("Handling", "pedals.Sample(gas,u,p1MenuBrake,Step)", "braking=pedals.Brake>0||handbrake&&!tune18.Rally"),
@@ -159,10 +171,10 @@ def raised_limits(previous, current):
 def driving_errors(files):
     yield from pedal_errors(files)
     for path, body in files.items():
-        yield from wheel_errors(path, body)
+        yield from wheel_findings(path, body)
 
     def code(name):
-        return re.sub(r"\s+", "", files.get("Assets/Amherst/" + name + ".cs", ""))
+        return compact_source(files.get("Assets/Amherst/" + name + ".cs", ""))
 
     drive = code("VehicleWheelDrive")
     handling = code("Handling")
@@ -215,7 +227,7 @@ def driving_errors(files):
     fleet = re.search(r"fleetRaceCars=\{([^}]+)\}", code("FleetRaceCheck"))
     expected = set(fleet.group(1).split(",")) - {"FleetRaceBuild", ""} if fleet else set()
     registered = re.findall(r"VehicleHandling\.Register\(([\w.]+)[,)]",
-                            "".join(re.sub(r"\s+", "", v) for v in files.values() if "Register" in v))
+                            "".join(compact_source(v) for v in files.values() if "Register" in v))
     if not expected or set(registered) != expected or len(registered) != len(expected):
         yield ("Register every stock car once and cover it in FleetRaceCheck. "
                f"Missing registrations {sorted(expected-set(registered))}, untested {sorted(set(registered)-expected)}.")
@@ -249,22 +261,17 @@ def count(commit, files):
     return found
 
 
-def main():
-    args = sys.argv[1:]
-    lower = "--lower" in args
-    commit = next((a for a in args if not a.startswith("-")), "HEAD")
-    files = {}
-    now = count(commit, files)
+def check(commit, now, files, *, pull_request=False, lower=False, first=False):
     violations = list(driving_errors(files))
-    if "--pull-request" in args:
+    if not first or pull_request:
+        left = json.loads(git("show", f"{commit}:{STORE}"))
+    if pull_request:
         previous = json.loads(git("show", f"{commit}^1:{STORE}"))
-        violations.extend(raised_limits(previous, json.loads(git("show", f"{commit}:{STORE}"))))
+        violations.extend(raised_limits(previous, left))
     for message in violations:
         print(message)
-    if "--first" in args:
+    if first:
         left = now
-    else:
-        left = json.loads(git("show", f"{commit}:{STORE}"))
     broken = [(name, path, n, left.get(name, {}).get(path, 0)) for name, files in now.items()
               for path, n in files.items() if n > left.get(name, {}).get(path, 0)]
     if broken or violations:
@@ -272,13 +279,22 @@ def main():
             print(f"{path}: {n} x {name}, allowed {allowed}. {RULES[name][1]}")
         print("\nThese are ways we removed on purpose. If Unity really has no answer, say so in the pull request and ask the owner first.")
         return 1
-    if lower or "--first" in args:
+    if lower or first:
         with open(STORE, "w", encoding="utf-8", newline="\n") as f:
             json.dump(now, f, indent=1, sort_keys=True)
             f.write("\n")
         print(f"wrote {STORE}")
     print("OK: " + ", ".join(f"{name} {sum(now[name].values())} left" for name in RULES))
     return 0
+
+
+def main():
+    args = sys.argv[1:]
+    commit = next((a for a in args if not a.startswith("-")), "HEAD")
+    files = {}
+    now = count(commit, files)
+    return check(commit, now, files, pull_request="--pull-request" in args,
+                 lower="--lower" in args, first="--first" in args)
 
 
 if __name__ == "__main__":
