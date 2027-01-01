@@ -13,11 +13,13 @@ namespace Amherst
         static readonly AnimationCurve move277Brake=new(
             new Keyframe(0,1,-.62f,-.62f),new Keyframe(.54f,.39f,-1.4f,-1.4f),new Keyframe(1,0,0,0));
         static float BrakeTime308(float speed)=>Mathf.Lerp(.25f,.5f,Mathf.InverseLerp(M10WalkSpeed,M10SprintSpeed,speed));
+        // Contact and travel keys are end samples at 60 Hz.
+        const float HalfSample536=1f/120;
         // Integrate the motor curve once per stop so short taps use a shorter step.
         static float BrakeDistance308(float speed){
             float sum=0;
             for(int i=0;i<16;i++)sum+=move277Brake.Evaluate((i+.5f)/16);
-            return Mathf.Max(.01f,speed*BrakeTime308(speed)*sum/16);
+            return Mathf.Max(.01f,speed*(BrakeTime308(speed)*sum/16-HalfSample536));
         }
         struct Speed277 {
             float target,from,elapsed,duration;
@@ -92,6 +94,7 @@ namespace Amherst
 
         // Contacts and equipment set the demand before this step.
         Vector2 Advance536(float dt,Vector2 input,bool pushing,float demand,bool strafe,bool recoil,bool look,float lookGoal){
+            if(dt<=0)return default;
             float goal=pushing?Heading(input):lookGoal;
             float cut=Move277Turn(goal,dt,!strafe&&(pushing||look));
             float speed=m10Vel.magnitude;
@@ -101,8 +104,10 @@ namespace Amherst
             Vector2 dir=pushing?(direct?input.normalized:Direction(bodyAngle)):m10Vel.normalized;
             Vector2 target=dir*next;
             if(strafe||recoil)target=Vector2.MoveTowards(m10Vel,target,dt*(strafe?18:12));
-            // Integrate over the frame so long frames do not get a head start on a reversal.
-            var move=(m10Vel+target)*(.5f*dt);
+            // Keep the clip's half-sample lead independent of render rate.
+            var move=target*dt+(m10Vel-target)*(.5f*dt-HalfSample536);
+            // A sub-sample release can reach zero before the end of the frame.
+            if(dt<2*HalfSample536&&(target==default||Vector2.Dot(move,target)<0))move=default;
             m10Vel=target;
             return move;
         }

@@ -35,7 +35,7 @@ namespace Amherst {
 
     public sealed partial class Homecoming {
         [System.Flags] internal enum Wait72 {
-            None=0,CellsAndGround=1,HouseShells=2,HouseDetails=4,Plants=8,Shaders=16,
+            None=0,CellsAndGround=1,HouseShells=2,HouseDetails=4,Plants=8,Shaders=16,Mips536=32,
             People=64,Cars=128,Sound=256,Poses=512,Lighting=1024,Join=2048,Defeat=4096,Route=8192
         }
         int carsFrame72=-1,folkFrame72=-1;
@@ -44,6 +44,7 @@ namespace Amherst {
         VisualElement curtain72,waitRing72;
         float black72,poseTime72,plantTime72,fade72,zoom72;
         int renders72;
+        float mipWait536;
         double deadline72;
         Wait72 missing72;
         Vector3 high72,shoulder72;
@@ -88,7 +89,7 @@ namespace Amherst {
             active72=true;bus72=bus;joining72=joining;
             overhead72=skipZoom72=passed72=timedOut72=false;
             poseTime72=fade72=zoom72=0;
-            renders72=0;
+            renders72=0;mipWait536=0;
             deadline72=Time.realtimeSinceStartupAsDouble+25;plantTime72=0;
             if(bus)return;
             if(!intro30Blocked){Actions.Intro30Gameplay(false);intro30Blocked=true;}
@@ -144,7 +145,14 @@ namespace Amherst {
             if(poseTime72<1)wait|=Wait72.Poses;
             // A patch the ground refuses is never made. From 180 m up nobody misses it, so plants alone hold the start 2 s at most.
             if(wait==Wait72.Plants&&(plantTime72+=dt)>2)wait=0;
-            if(wait!=0)renders72=0;
+            if(wait!=0){renders72=0;mipWait536=0;}
+            // Give Unity a full streaming pass at both ends of the zoom.
+            if(QualitySettings.streamingMipmapsActive){
+                ulong batch=(ulong)Mathf.Max(1,QualitySettings.streamingMipmapsRenderersPerFrame);
+                // Moving traffic can keep the global request queue busy.
+                if((ulong)renders72*batch<Texture.streamingRendererCount||
+                    Texture.streamingTexturePendingLoadCount!=0&&(mipWait536+=dt)<.5f)wait|=Wait72.Mips536;
+            }
             if(renders72<8)wait|=Wait72.Lighting;
             return wait;
         }
@@ -163,7 +171,7 @@ namespace Amherst {
                 if(!bus72&&!overhead72){
                     if(missing72==0||expired){
                         overhead72=true;
-                        renders72=0;
+                        renders72=0;mipWait536=0;
                     }
                     missing72|=Wait72.Route;
                 }

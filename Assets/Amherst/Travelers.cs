@@ -289,7 +289,10 @@ namespace Amherst {
             var from=foot.Ankle364;
             var target=root.position+forward*(2*step.run*(1-phase));
             target+=root.right*Vector3.Dot(leg.thigh.position-root.position,root.right);
-            if(!town.Move277Tread(ref target,forward)){
+            // On descent the predicted root marks midfoot. A heel there picks the next tread too soon.
+            var heel=step.rise<0?target-forward*Neighborhood.HalfSole536:target;
+            if(town.Move277Tread(ref heel,forward))target=heel;
+            else{
                 // The landing beyond the last nose is pavement, outside the tread array.
                 if(step.rise>=0)return;
                 target.y=guest?GuestFloor48(target,root.position.y):FootSurface(target);

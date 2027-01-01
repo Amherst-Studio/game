@@ -113,7 +113,8 @@ namespace Amherst
                     bool other=gait.contact==2||gait.contact!=1&&Mathf.Repeat(gait.phase+.25f,1)>=.5f;
                     edge489=(previousSpeed>2.4f?5:4)|(other?32:0);
                     edge=Edge489(set,edge489&15,other);
-                    stopDistance=BrakeDistance308(previousSpeed);
+                    // The stop clip includes the half sample already taken by the motor.
+                    stopDistance=BrakeDistance308(previousSpeed)+previousSpeed*HalfSample536;
                     step=Step20.Stop;distance=phase=settle450=remaining450=advance450=0;
                 }
                 if(edge==null)return;
@@ -202,7 +203,8 @@ namespace Amherst
                 float cycle=direction!=null&&direction.cycle>0?direction.cycle:Folk9Gait.Cycle(set,gait.speed)*Mathf.Max(.25f,gait.move);
                 if(runLength>.12f&&direction!=null&&tread!=0)cycle=2*runLength/size;
                 // Enter backward walk from rest at mid-stance so the standing foot matches idle under the hip.
-                if(direction!=null&&mode!=direction&&step is Step20.Rest or Step20.Stop&&direction==set.clips["own_back"])
+                if(direction!=null&&mode!=direction&&direction==set.clips["own_back"]&&
+                    (step is Step20.Rest or Step20.Stop||step==Step20.Start&&distance<.01f))
                     gait.phase=.22f;
                 gait.phase=Mathf.Repeat(gait.phase+metres/Mathf.Max(.3f,cycle*size),60);
                 if(peer!=null&&peer.motion489>=0){

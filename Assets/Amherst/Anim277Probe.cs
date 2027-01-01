@@ -356,6 +356,7 @@ namespace Amherst
         struct View536 {
             float distance,horizontal,height,maxRange,maxHeight;
             int cut,frame,samples,walls,cuts;
+            Vector3 lastEye536;
             bool gap;
             internal void Read(Homecoming game){
                 var lens=game.lens;
@@ -369,9 +370,11 @@ namespace Amherst
                     else{
                         maxRange=Mathf.Max(maxRange,Mathf.Max(Mathf.Abs(range-distance),Mathf.Abs(radius-horizontal)));
                         maxHeight=Mathf.Max(maxHeight,Mathf.Abs(eye.y-height));
+                        // A thin wall can fall entirely between two clear samples.
+                        if(Physics.Linecast(lastEye536,eye,Outside67,QueryTriggerInteraction.Ignore))walls++;
                     }
                 }
-                frame=Time.frameCount;cut=game.cut536;
+                lastEye536=eye;frame=Time.frameCount;cut=game.cut536;
                 distance=range;horizontal=radius;height=eye.y;samples++;
                 // Include the room's camera-only shapes and check the near plane even on cuts.
                 float near=lens.nearClipPlane;
@@ -408,14 +411,19 @@ namespace Amherst
                 }
                 view.Report(this,"switch players",other&&traveler==0);
                 var host=Rooms19Host.Live;
-                int diner=-1;
-                if(host!=null)for(int i=0;i<host.Count;i++)if(host.Room(i).name=="diner"){diner=i;break;}
-                if(diner<0){Move10Line(false,"play308 missing diner");yield break;}
-                var door=host.Doors(diner)[0];
-                var inside=Direction(host.DoorHeading(diner,0)*Mathf.Deg2Rad);
+                // The diner cuts to its interior. CVS has a continuous, all-day entrance.
+                int entrance=-1,diner=-1;
+                if(host!=null)for(int i=0;i<host.Count;i++){
+                    if(host.Room(i).name=="cvs")entrance=i;
+                    if(host.Room(i).name=="diner")diner=i;
+                }
+                if(entrance<0||diner<0){Move10Line(false,"play308 missing CVS or diner");yield break;}
+                var door=host.Doors(entrance)[0];
+                var inside=Direction(host.DoorHeading(entrance,0)*Mathf.Deg2Rad);
                 yield return Move10Visit(door-inside*3);
-                host.Load(diner);
-                for(int i=0;i<360&&host.Loaded(diner) is {ready:false,failed:false};i++)yield return null;
+                host.Load(entrance);
+                for(int i=0;i<360&&host.Loaded(entrance) is {failed:false} site&&
+                    (site.aperture==null||!site.aperture.Ready);i++)yield return null;
                 for(int pass=0;pass<2;pass++){
                     SetView33(pass==0?ViewNormal:3);
                     Move10Put(door-inside*.42f,Heading(inside));
@@ -428,13 +436,16 @@ namespace Amherst
                         yield return end;
                         view.Read(this);
                         low=Mathf.Min(low,lens.transform.position.y);
-                        doorway|=Move277Lower>.99f&&weight67>.9f&&host.AtDoor(player,out _,out _)==diner;
+                        doorway|=Move277Lower>.99f&&weight67>.9f&&host.AtDoor(player,out _,out _)==entrance;
                     }
                     float drop=standing-low;
                     view.Report(this,pass==0?"door crouch":"door crouch eyes",doorway&&
                         Mathf.Abs(drop-.46f*PlayerSize)<.03f&&Mathf.Abs(standing-lens.transform.position.y)<.03f);
                 }
                 SetView33(ViewNormal);
+                door=host.Doors(diner)[0];
+                inside=Direction(host.DoorHeading(diner,0)*Mathf.Deg2Rad);
+                yield return Move10Visit(door-inside*3);
                 if(!WallSpot536(door,inside,out var wall)){Move10Line(false,"play308 missing wall");yield break;}
                 Move10Put(wall-inside*.85f,Heading(-inside));
                 yield return Move10Frames(35);
