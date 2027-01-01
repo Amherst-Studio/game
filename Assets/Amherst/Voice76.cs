@@ -42,14 +42,14 @@ namespace Amherst
             return count;
         }
 
-        const int Mouths=24,Loads=6;
+        const int Mouths=24,Loads=12;
         static Voice76 live76;
         static readonly Dictionary<string,List<Line76>> groups76=new Dictionary<string,List<Line76>>();
         static readonly Dictionary<string,Line76> texts76=new Dictionary<string,Line76>();
         static uint draw76=77;
         readonly Mouth76[] mouths76=new Mouth76[Mouths];
         readonly Queue<Line76> waiting76=new Queue<Line76>();
-        readonly List<(Line76 line,UnityWebRequest request)> loading76=new List<(Line76,UnityWebRequest)>();
+        readonly List<(Line76 line,UnityWebRequest request)> loading76=new List<(Line76,UnityWebRequest)>(Loads);
 
         internal static int Lines76 {get;private set;}
         internal static int Loaded76 {get;private set;}
