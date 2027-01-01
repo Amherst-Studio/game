@@ -15,6 +15,32 @@ namespace Amherst
             internal float worst;
         }
 
+        // Only two car samples per sign and one fresh red per signal can run.
+        const int MaxBreakers440=6*2+6;
+        static bool Verdict440(in Counts440 c,bool scenes)=>
+            scenes&&c.red==36&&c.sign==36&&c.bad==0&&c.crashes==0&&c.box==0&&c.late==0&&
+            c.wrongRed==0&&c.breakers>=1&&c.breakers<=MaxBreakers440;
+
+        static bool CheckVerdict440(){
+            bool ok=true;
+            void Test(string name,bool expected,int crashes=0,int box=0,int late=0,int wrongRed=0,int breakers=1,int red=36){
+                var c=new Counts440{red=red,sign=36,breakers=breakers,crashes=crashes,box=box,late=late,wrongRed=wrongRed};
+                bool pass=Verdict440(c,true)==expected;
+                Debug.Log($"AMHERST rules440 verdict {name} {(pass?"PASS":"FAIL")}");
+                ok&=pass;
+            }
+            Test("clean",true);
+            Test("crash",false,crashes:1);
+            Test("blocked",false,box:1);
+            Test("late",false,late:1);
+            Test("blocked plus late",false,box:1,late:1);
+            Test("wrong red",false,wrongRed:1);
+            Test("missing breakers",false,breakers:0);
+            Test("excess breakers",false,breakers:MaxBreakers440+1);
+            Test("too few samples",false,red:35);
+            return ok;
+        }
+
         // The last inbound segment identifies the stripe independently of the driver.
         Streets.Approach Stripe440(int id,int to,int step){
             var road=data.roads[id];var node=road.points[to];
@@ -82,7 +108,7 @@ namespace Amherst
             if(sample==3){c.type=Cars18.BoxTruck;c.duty22=Duty22.Bus;}
             if(sample==4)c.manners22.job=Job22.Tractor;
             if(sample==5)c.type=Cars18.Police;
-            bool chosen=Break440(c,bar);
+            bool chosen=Break440(c,bar),run=false;
             bool stopped=false,crossed=false,wrong=false,standing=false,hit=false;
             float past=0,inside=0;
             const float dt=.05f;
@@ -95,15 +121,15 @@ namespace Amherst
                 if(!crossed&&gap<0){
                     crossed=true;
                     bool right=red&&stopped&&c.turnKind==2&&bar.Aspect(town.RoadTime)==0;
-                    bool run=chosen&&!stopped&&(!red||bar.Aspect(town.RoadTime)==0&&bar.RedAge440(town.RoadTime)<1.65f);
+                    run=chosen&&c.violation440==bar&&!stopped&&(!red||bar.Aspect(town.RoadTime)==0&&bar.RedAge440(town.RoadTime)<1.65f);
                     if(right)counts.rights++;
                     else if(run)counts.breakers++;
                     else if(red&&bar.Aspect(town.RoadTime)==0&&!(c.driver.yellow71>0&&bar.RedAge440(town.RoadTime)<.95f)){counts.wrongRed++;wrong=true;}
                     else if(!red&&!stopped)wrong=true;
                 }
                 if(crossed&&c.speed<.05f&&gap<0){
-                    if(wrong||!stopped&&!chosen)past=Mathf.Max(past,-gap);
-                    if(red&&bar.Aspect(town.RoadTime)==0&&(c.lane-data.roads[bar.road].points[to]).sqrMagnitude<36)
+                    if(wrong||!stopped)past=Mathf.Max(past,-gap);
+                    if((c.lane-data.roads[bar.road].points[to]).sqrMagnitude<36)
                         inside+=dt;
                     standing|=inside>.75f;
                 }
@@ -117,7 +143,7 @@ namespace Amherst
             if(hit)counts.crashes++;
             if(standing)counts.box++;
             if(past>0){counts.late++;counts.worst=Mathf.Max(counts.worst,past);}
-            if(!crossed||wrong||standing||past>0||!stopped&&!chosen||!Free440()){
+            if(hit||!crossed||wrong||standing||past>0||!stopped&&!run||!Free440()){
                 counts.bad++;
                 Debug.Log($"AMHERST rules440 missed road={bar.road} sample={sample} crossed={crossed} stop={stopped} late={past:F2} reason={c.waitReason62}");
             }
@@ -258,6 +284,8 @@ namespace Amherst
         }
 
         IEnumerator Rules440Probe(){
+            passed440=false;
+            if(!CheckVerdict440()){Debug.LogError("AMHERST rules440 FAIL verdict self-test");yield break;}
             double deadline=Time.realtimeSinceStartupAsDouble+225;
             while(!ready&&Time.realtimeSinceStartupAsDouble<deadline)yield return null;
             if(!ready||!Living||!Valley.Has("-detail")||coop16On){
@@ -295,9 +323,8 @@ namespace Amherst
                 walking=false;
                 hits=Hits440();pair=Pair440();
                 int total=counts.red+counts.sign;
-                passed440=counts.red==36&&counts.sign==36&&counts.bad*100<=total*3&&counts.breakers>0&&
-                    counts.wrongRed==0&&hits&&pair&&queue&&order&&gap&&Free440()&&Time.realtimeSinceStartupAsDouble<deadline;
-                Debug.Log($"AMHERST rules440 {(passed440?"PASS":"FAIL")} red={counts.red} stoppedRed={counts.stoppedRed} signs={counts.sign} stoppedSigns={counts.stoppedSign} rights={counts.rights} breakers={counts.breakers} wrongRed={counts.wrongRed} late={counts.late} worstMeters={counts.worst:F2} box={counts.box} crashes={counts.crashes} correct={total-counts.bad}/{total} queue={queue} order={order} redGap={gap} hits={hits} pair={pair} released={Free440()}");
+                passed440=Verdict440(counts,hits&&pair&&queue&&order&&gap&&Free440()&&Time.realtimeSinceStartupAsDouble<deadline);
+                Debug.Log($"AMHERST rules440 {(passed440?"PASS":"FAIL")} red={counts.red} stoppedRed={counts.stoppedRed} signs={counts.sign} stoppedSigns={counts.stoppedSign} rights={counts.rights} breakers={counts.breakers} expected=1..{MaxBreakers440} wrongRed={counts.wrongRed} late={counts.late} worstMeters={counts.worst:F2} box={counts.box} crashes={counts.crashes} correct={total-counts.bad}/{total} queue={queue} order={order} redGap={gap} hits={hits} pair={pair} released={Free440()}");
             }finally{
                 boost440=false;force440=null;crash8Scripted=false;Rage27Reset();
             }

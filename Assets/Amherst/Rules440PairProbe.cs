@@ -1,5 +1,6 @@
 #if AMHERST_TESTS
 using System.Collections;
+using Amherst.Net16;
 using UnityEngine;
 using static Amherst.WorldData;
 
@@ -8,6 +9,57 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         // pair.sh <build> rules440 240 -rules440Pair
+        // One datagram each way is enough for a hello and its refusal.
+        sealed class HelloLink440:INet16Link {
+            internal HelloLink440 other;
+            internal readonly Net16Address address;
+            readonly byte[] packet=new byte[Net16Session.MaxDatagram];
+            int length=-1;
+            internal HelloLink440(uint ip){address=new Net16Address(ip,Net16Session.DefaultPort);}
+            public bool Open(int port,out string error){error=null;return true;}
+            public void Close(){length=-1;}
+            public void Send(Net16Address to,byte[] data,int count){
+                if(!to.Equals(other.address))return;
+                System.Array.Copy(data,other.packet,count);
+                other.length=count;
+            }
+            public int Receive(byte[] into,out Net16Address from){
+                from=other.address;
+                int n=length;length=-1;
+                if(n>0)System.Array.Copy(packet,into,n);
+                return n;
+            }
+            internal bool PreviousHello(){
+                if(length<5||packet[3]!=12||packet[4]!=3)return false;
+                packet[3]=11;
+                return true;
+            }
+            internal bool PreviousReject=>length==10&&packet[3]==11&&packet[4]==5;
+        }
+
+        void CheckHello440(){
+            var a=new HelloLink440(1);
+            var b=new HelloLink440(2){other=a};a.other=b;
+            var host=new Net16Session(a);
+            var guest=new Net16Session(b);
+            bool ok=host.Host(a.address.Port,"Host",440,"ABC234",out _)&&guest.Join(a.address,"ABC234","Guest",440,out _);
+            guest.Update(1);
+            ok&=a.PreviousHello();
+            host.Update(1);
+            ok&=b.PreviousReject;
+            guest.Update(1.1);
+            string message=Coop16ReasonText(guest.Reason);
+            Coop16Check(ok&&host.Count==1&&guest.State==Net16State.Failed&&guest.Reason==Net16Reason.Version&&
+                message=="The other game speaks a different version","rules440Pair reject v11 hello",message);
+            guest.Close();host.Close();
+        }
+
+        void CheckTarget440(string kind,int driver,int target){
+            if(!coop16Client)return;
+            Coop16Check(pursuer440==driver&&quarry440==target,"rules440Pair guest target "+kind,
+                $"driver={pursuer440} target={quarry440} expected={driver},{target}");
+        }
+
         int firstUid440,secondUid440;
         Neighbor LocalCar440(int id){
             foreach(var c in traffic)if((c.uid&65535)==id)return c;
@@ -323,6 +375,7 @@ namespace Amherst
             yield return Coop16Until(()=>Chasing440(firstUid440,-2)&&LocalCar440(firstUid440) is Neighbor c&&
                 c.crash8==0&&c.speed>1,12);
             bool active=coop16Waited;
+            CheckTarget440("player",firstUid440,-1-Coop16Me);
             var from=LocalCar440(firstUid440)?.lane??origin;
             yield return Coop16Until(()=>Chasing440(firstUid440,-2)&&LocalCar440(firstUid440) is Neighbor c&&
                 Vector2.Distance(c.lane,away)<Vector2.Distance(from,away)-3&&
@@ -376,11 +429,13 @@ namespace Amherst
                 }
                 yield return null;
             }
+            CheckTarget440("other driver",firstUid440,secondUid440);
             Coop16Check(chase&&horn&&moved,"rules440Pair NPC pursuit",$"driver={firstUid440} target={secondUid440}");
             boost440=false;
             yield return Coop16Stage(53,12);
             ProbeMove(bar.point+bar.forward*200,0);Pose(1);
             yield return Coop16Until(Released440,6);
+            CheckTarget440("none",-1,0);
             Coop16Check(coop16Waited,"rules440Pair NPCs released");
             yield return Coop16Stage(54,9);
         }
@@ -395,6 +450,9 @@ namespace Amherst
             yield return Coop16Until(Coop29Connected,30);
             Coop16Check(coop16Waited,"rules440Pair connected","seat="+Coop16Me);
             if(!coop16Waited)yield break;
+            Debug.Log("AMHERST rules440Pair C16Cars v12 header: stamp i32, target u8 (0 none, seat+1 player, 255 driver), pursuer u16 if chasing, target uid u16 if driver, count u8");
+            Debug.Log("AMHERST rules440Pair C16Cars records: uid u16, look u8, flags u8, road u24, lane x/z i32 + yaw i16 + speed u8 or thrown xyz i32 + quaternion i16, then one duty/flash/horn/empty/door byte per car");
+            CheckHello440();
             crash8Scripted=trafficNone=true;
             StreetSetStars(0);street13Health=Street13MaxHealth;
             yield return Lines440(1,true);
