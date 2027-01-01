@@ -79,6 +79,14 @@ namespace Amherst {
             m.SetTexture("_BaseMap",map);m.SetColor("_BaseColor",Color.white);
             return m;
         }
+        // Keep the imported Lit finish on both sides of the shop sign. Only
+        // these owned copies receive emission and are destroyed by Release.
+        static Material GlowingFinish(Material source,Texture glow,float nits){
+            var m=new Material(source){enableInstancing=true};
+            m.SetTexture("_EmissionMap",glow);
+            LitGlow.Set(m,Color.white*nits);
+            return m;
+        }
         bool importedHose;
         internal void Build(KerbsideProps kerb=null){
             paints=new Texture2D(colours.Length,1,TextureFormat.RGBA32,false){filterMode=FilterMode.Point};
@@ -91,7 +99,7 @@ namespace Amherst {
             if(borrowed)furniture=kerb.field.material;
             else{street=KerbsideKit.Atlas();furniture=MakeInk("Lit",street);furniture.SetFloat("_Smoothness",.32f);}
             fadePaint=MakeInk("LitTransparent",paints);fadePaint.SetFloat("_Smoothness",.23f);
-            void Street(Part id,KerbsideKit.Kind kind){
+            void Street(Part id,KerbsideKit.Kind kind,byte medianAlpha){
                 if(!borrowed&&kind==KerbsideKit.Kind.HoseReel){
                     if(Valley.Headless)return;
                     const string path="Props29/HoseReel/HoseReel";
@@ -105,11 +113,19 @@ namespace Amherst {
                 if(!source){Debug.LogError("Missing furniture material "+kind);return;}
                 ink[(int)id]=source;
                 var faded=MakeInk("LitTransparent",source.GetTexture("_BaseMap"));
-                faded.SetFloat("_Smoothness",source.GetFloat("_Smoothness"));
+                // LitTransparent has no packed mask. Its scalar must represent
+                // the finish itself, not the opaque material's mask multiplier.
+                float smooth=source.GetFloat("_Smoothness");
+                if(source.IsKeywordEnabled("_METALLICSPECGLOSSMAP")&&source.GetTexture("_MetallicGlossMap"))
+                    smooth*=medianAlpha/255f;
+                faded.SetFloat("_Smoothness",smooth);
                 if(source.HasProperty("_Cull"))faded.SetFloat("_Cull",source.GetFloat("_Cull"));
                 fadeStreet[(int)id-(int)Part.Hose]=faded;
             }
-            Street(Part.Hose,KerbsideKit.Kind.HoseReel);Street(Part.Board,KerbsideKit.Kind.AFrame);Street(Part.Table,KerbsideKit.Kind.CafeSet);
+            // Alpha medians of the imported masks. See scripts/check-shop-materials.py.
+            Street(Part.Hose,KerbsideKit.Kind.HoseReel,121);
+            Street(Part.Board,KerbsideKit.Kind.AFrame,108);
+            Street(Part.Table,KerbsideKit.Kind.CafeSet,120);
             Cloth();Garage();Garden();Signs();
             soft=new Texture2D(64,64,TextureFormat.RGBA32,true){wrapMode=TextureWrapMode.Clamp};
             for(int y=0;y<64;y++)for(int x=0;x<64;x++){
@@ -176,14 +192,7 @@ namespace Amherst {
             }
             if(!mesh[k]||!simple[k]||!surface||!glow){Debug.LogError("Missing garage art");return;}
             var map=surface.GetTexture("_BaseMap");
-            garage=ink[k]=MakeInk("LitEmissive",map);
-            garage.SetTexture("_EmissionMap",glow);
-            garage.SetTexture("_BumpMap",surface.GetTexture("_BumpMap"));
-            garage.EnableKeyword("_NORMALMAP");
-            garage.SetTexture("_MetallicGlossMap",surface.GetTexture("_MetallicGlossMap"));
-            garage.EnableKeyword("_METALLICSPECGLOSSMAP");garage.SetFloat("_Smoothness",1);
-            garage.enableInstancing=true;
-            LitGlow.Set(garage,Color.white*4300);
+            garage=ink[k]=GlowingFinish(surface,glow,4300);
             fadeGarage=MakeInk("LitTransparent",map);
         }
         void Garden(){
@@ -272,11 +281,7 @@ namespace Amherst {
             if(!model||!enamel||!glow){Debug.LogError("Missing shop sign art");return;}
             Schedules();
             var map=enamel.GetTexture("_BaseMap");
-            letter=MakeInk("LitEmissive",map);
-            letter.SetTexture("_EmissionMap",glow);
-            letter.SetFloat("_Smoothness",.63f);
-            letter.enableInstancing=true;
-            LitGlow.Set(letter,Color.white*4050);
+            letter=GlowingFinish(enamel,glow,4050);
             fadeLetter=MakeInk("UnlitTransparent",map);
             fadeEnamel=MakeInk("LitTransparent",map);
             var parts=model.GetComponentsInChildren<MeshFilter>(true);

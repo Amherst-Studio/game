@@ -652,12 +652,10 @@ namespace Amherst
             var rig=o.rig;
             if(o.guns27Dead||o.coop29Down>0){rig.steps48.Clear48();return;}
             if(dt<=0)dt=Time.deltaTime;
-            bool free=!o.guns27Drawn&&o.draw77<=0&&o.rest!=null;
-            if(rig.person.patrol)rig.person.patrol.eligible=free;
+            if(rig.person.patrol)rig.person.patrol.eligible=!o.guns27Drawn&&o.draw77<=0;
             FolkSteps48(rig,o.clock,dt,dt>0?moved/dt:0,brake:brake);
             if(rig.person.patrol)rig.person.patrol.eligible=false;
             o.phase=rig.steps48.gait.phase;
-            if(free)o.rest.Apply(rig,dt);
         }
         bool Quiet65=>PoliceFoot86&&!Swim21Refuge&&street13Outcome==0&&
             (Coop29Guest!=null?Mathf.Abs(Pace13):m10Speed)<.1f&&Valley.Time-guns27FiredAt>1.5f;

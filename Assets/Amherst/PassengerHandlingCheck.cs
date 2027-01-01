@@ -32,10 +32,9 @@ namespace Amherst
             var mounts=stock.Select(row=>(Vec[])row.Sockets.Clone()).ToArray();
             var oldRow=tune18;
             int oldKey=tune18Key,oldVehicleKey=vehicleKey;
-            bool oldNative=vehicleNative,oldReady=drive10Ready;
+            bool oldReady=drive10Ready;
             var oldProfile=HandlingProfile;
             var oldSettings=settingsForVehicle;
-            float oldSlide=vehicleSlide;
             var oldPrevious=vehiclePreviousCollision;
             var oldCollision=chassis.collisionDetectionMode;
             try {
@@ -81,8 +80,8 @@ namespace Amherst
                 }
             } finally {
                 tune18=oldRow;tune18Key=oldKey;vehicleKey=oldVehicleKey;
-                vehicleNative=oldNative;drive10Ready=oldReady;
-                HandlingProfile=oldProfile;settingsForVehicle=oldSettings;vehicleSlide=oldSlide;
+                drive10Ready=oldReady;
+                HandlingProfile=oldProfile;settingsForVehicle=oldSettings;
                 chassis.collisionDetectionMode=oldCollision;vehiclePreviousCollision=oldPrevious;
             }
             for(int i=0;i<stock.Length;i++)

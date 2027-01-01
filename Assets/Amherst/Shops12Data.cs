@@ -116,9 +116,13 @@ namespace Amherst {
                 var found=new bool[b.signs.Length];
                 Shops12Signs(built,pair.Key,b,shift,ground,centre,tag,found,marks);
                 if(b.shop&&Shops12Book.rooms)Shops12Shops(built,pair.Key,b,shift,tag,extra,extraPaint,fronts128Glass);
-                foreach(var box in b.boxes){
+                bool downtown=b.key.x> -620&&b.key.x< -120&&b.key.y>1280&&b.key.y<1830;
+                for(int i=0;i<b.boxes.Length;i++){
+                    var box=b.boxes[i];
                     if(!built.near||box.gate<found.Length&&!found[box.gate])continue;
                     var at=box.at-shift;
+                    if(downtown&&i>0&&box.gate<found.Length&&
+                       Shops12Canopy(extra,extraMetal,built.vertexCount,at,b.boxes[i-1],box))continue;
                     if(box.slot==2){
                         var ahead=new Vector3(box.along.y,0,-box.along.x);
                         marks.Add(new Shops12Mark{at=at+centre,along=new Vector3(box.along.x,0,box.along.y),ahead=ahead,width=box.half.x*2,height=1,cls=Shops12Book.WallPack,colour=box.colour});

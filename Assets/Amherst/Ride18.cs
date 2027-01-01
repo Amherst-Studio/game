@@ -93,7 +93,7 @@ namespace Amherst
                 At(t.InverseTransformPoint(hub));
                 At(street13Other?new Vector3(0,street13Lift[i],0):car.InverseTransformPoint((touring?coupeWheels[i]:rims[i]).position));
                 ref var w=ref drive10Wheels[i];
-                Put(w.load);Put(w.slip.x);Put(w.slip.y);Put(w.omega);Put(w.fx);Put(w.fy);Put(w.grounded?1:0);
+                Put(w.load);Put(w.slip.x);Put(w.slip.y);Put(w.omega);Put(0);Put(0); /* reserved legacy force columns */Put(w.grounded?1:0);
             }
             // The three nearest cars of the traffic.
             for(int n=0;n<DriveNear;n++){
