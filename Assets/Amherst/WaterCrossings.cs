@@ -58,7 +58,7 @@ namespace Amherst
             new("FarmEast",-2184.27f,-2850.82f,.9618f,.2738f,9,4,-47.55f,4,SpanKind.Drain),
             new("Meadow",-1332.6f,-2979.75f,.98f,-.2f,9,4,-45.07f,4,SpanKind.Drain),
             new("SouthDrive",-801.75f,7911.32f,-.259f,-.966f,8,4.4f,-29.3f,4,SpanKind.Drain,-.045f),
-            new("NorthDrive",474.57f,-4575.75f,.996f,.087f,8,5,14.19f,4,SpanKind.Drain,.056f),
+            new("NorthDrive",474.57f,-4575.75f,.996f,.087f,8,5,14.43f,4,SpanKind.Drain,.034f),
             new("Track",1946.01f,6124.62f,1,-.028f,8,4.5f,-44.02f,4,SpanKind.Drain),
         };
 
@@ -95,10 +95,15 @@ namespace Amherst
             foreach(var b in waterSpans){
                 if(b.kind!=SpanKind.Drain)continue;
                 var m=Vector2Int.RoundToInt(b.centre/3);
-                for(int i=m.x-4;i<=m.x+4;i++)for(int j=m.y-4;j<=m.y+4;j++){
+                // The west approach at NorthDrive bends across the bank. Carry
+                // the grade through the bend to avoid a 45 cm drop between tyres.
+                bool bend=b.name=="NorthDrive";
+                int extent=bend?6:4;
+                for(int i=m.x-extent;i<=m.x+extent;i++)for(int j=m.y-extent;j<=m.y+extent;j++){
                     Vector2 p=new Vector2(i*3,j*3),d=p-b.centre;
                     float t=Vector2.Dot(d,b.axis),w=Mathf.Abs(Vector2.Dot(d,b.side));
-                    float f=Mathf.Clamp01((b.join-Mathf.Abs(t))/3)*Mathf.Clamp01((b.half+2.3f-w)/2);
+                    float along=bend?(15-Mathf.Abs(t))/5:(b.join-Mathf.Abs(t))/3;
+                    float f=Mathf.Clamp01(along)*Mathf.Clamp01((b.half+(bend?4.25f:2.3f)-w)/2);
                     if(f<=0)continue;
                     float y=Data.Height(p),target=b.level+t*b.slope;
                     if(y<target)Data.FortGradeNode(i,j,Mathf.Lerp(y,target,f));
