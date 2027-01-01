@@ -18,7 +18,7 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 | Task | Assigned Agent | Locked Files | Status |
 | --- | --- | --- | --- |
 | #357 cleanup | Codex | `Assets/Amherst/Side15Races.cs` | In progress |
-| #358 cleanup | Codex | `Assets/Amherst/Autumn21Mesh.cs`, `Assets/Amherst/Solid18.cs`, `Assets/Amherst/Burst21Trees.cs`, `Assets/Amherst/Patches21.cs` | In progress |
+| #358 cleanup | Codex | `Assets/Amherst/Autumn21Mesh.cs`, `Assets/Amherst/Solid18.cs`, `Assets/Amherst/Burst21Trees.cs`, `Assets/Amherst/Patches21.cs`, `Assets/Amherst/KerbsideProps.cs` | In progress |
 | #359 cleanup | Codex | `Assets/Amherst/Streaming.cs`, `Assets/Amherst/MeshStaging.cs`, `Assets/Amherst/RoadFurniture.cs` | In progress |
 | #126 asphalt126 | Codex | `Assets/Amherst/GroundPaving.cs` | In progress |
 | #128 arcade128 | Codex | `Assets/Amherst/Fabric.cs` | In progress |
