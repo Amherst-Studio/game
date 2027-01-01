@@ -947,8 +947,8 @@ namespace Amherst
             return Mathf.Abs(later)>.5f?later<0:TrafficFirst(false,a.forward,slot,false,b.forward,otherSlot);
         }
         // Sweep the outgoing lane before either driver can claim the crossing.
-        int ExitBlocker99(Neighbor c){
-            if(!c.planned||c.curving||c.planNode<0||ToNode(c)>30)return 0;
+        int ExitBlocker99(Neighbor c,float look440=0){
+            if(!c.planned||c.curving||c.planNode<0||look440==0&&ToNode(c)>30)return 0;
             if(c.ride14){
                 int at=traffic.IndexOf(c)*PathSteps;
                 for(int k=Mathf.CeilToInt(c.planDistance/PathStep);k<PathSteps&&k*PathStep<c.planDistance+14;k++){
@@ -960,7 +960,7 @@ namespace Amherst
             if(c.exit==null)return 0;
             var road=c.exit;int step=c.exitStep,to=c.exitTo+step;
             var p=road.points[c.exitTo];
-            float left=8+2*Nose440(c),width=BodyWidth(c);
+            float left=Mathf.Max(look440,8+2*Nose440(c)),width=BodyWidth(c);
             while(left>0&&(uint)to<road.points.Length){
                 var delta=road.points[to]-p;
                 float length=Mathf.Min(2,Mathf.Min(left,delta.magnitude));

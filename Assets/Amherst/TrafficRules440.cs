@@ -99,6 +99,10 @@ namespace Amherst
             float half=Nose440(c),width=BodyWidth(c)*.5f;
             var bar=data.controls.Ahead440(c.lane,c.Facing,half,width,c.road.id,pathPoint,slot*PathSteps,PathSteps,d.waiting);
             bool risk=bar!=null&&Break440(c,bar);
+            // Check the exit once before committing to a roll or skip. A distant queue
+            // rules out the shortcut but doesn't block a normal turn after stopping.
+            if(risk&&bar.kind==1)
+                risk=d.waiting==bar?d.run440||d.rolls71:ExitBlocker99(c,52)==0;
             d.rolls71=risk&&bar.kind==1&&Roll440(c,bar);
             if(risk&&bar.kind==3&&bar.Aspect(town.RoadTime)==0)
                 risk=c.speed>1&&bar.RedAge440(town.RoadTime)<1.65f&&RedClear440(c);

@@ -401,7 +401,10 @@ namespace Amherst
                     }
                 }
                 held440=true;
-                return Mathf.Sqrt(7.4f*Mathf.Max(0,gap440-.55f));
+                float room=Mathf.Max(0,gap440-.55f);
+                // At a known stop, allow 2.7 m/s^2 and the speed lost during pedal response.
+                if(bar.kind==1)return Mathf.Max(0,Mathf.Sqrt(5.4f*room)-.25f);
+                return Mathf.Sqrt(7.4f*room);
             }
         }
     }
