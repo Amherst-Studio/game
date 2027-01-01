@@ -10,14 +10,13 @@ namespace Amherst
     {
         // ---- tune by hand ----
         // The numbers of the car itself are in its row (Tune18.cs, Vehicles13/VehicleTables.cs).
-        const float Drive10WetGrip=.66f;
         // Speed-sensitive steering lock. Actual lateral grip comes from each contact.
         const float drive10Fast=1.4f;
 
         struct Drive10Wheel {
             public Vector2 slip;
             public float omega,load,slideSpeed,power,demand,drive,vx,vy;
-            internal float peak83;
+            internal float peak83,heat491,rubber491;
             public bool grounded;
             public Vector3 point,normal,forward,right;
             public Drive10Surface surface;
@@ -31,7 +30,7 @@ namespace Amherst
         float Drive10Lock(float v){
             var row=tune18;float bend;
             if(row.Rally)bend=wheelbase*row.SteerGain/(v*v+row.SteerSoft);
-            else bend=wheelbase*9.81f*row.GripY[0]*Upgrades20Grip(drive10Wheels[0].surface)*Drive10Pressed(v)*Mathf.Lerp(1,Drive10WetGrip,drive10Wetness)/Mathf.Max(1,v*v);
+            else bend=wheelbase*9.81f*row.GripY[0]*Upgrades20Grip(drive10Wheels[0].surface)*Drive10Pressed(v)*Mathf.Lerp(1,NativeTyreSurface.WetGrip,drive10Wetness)/Mathf.Max(1,v*v);
             float extra=Mathf.Lerp(1.2f,1.4f+.078f*settingsForVehicle.highSpeed,Mathf.InverseLerp(7,23,v));
             return Mathf.Clamp(Mathf.Atan(bend)*Mathf.Rad2Deg+extra,row.SteerMin,row.SteerMax);
         }
@@ -45,18 +44,14 @@ namespace Amherst
         void Drive10Rest(){
             VehicleFit();
             drive10Ready=false;
-            for(int i=0;i<4;i++)drive10Wheels[i]=default;
-        }
-        void Drive10Grip(Drive10Surface surface,float wet,out float grip,out float peak,out float shape,out float rolling){
-            peak=1;shape=tune18.Shape;
-            switch(surface){
-                case Drive10Surface.Gravel:grip=Mathf.Lerp(.66f,.6f,wet);peak=2.2f;shape=1.22f;rolling=.035f;break;
-                case Drive10Surface.Grass:grip=Mathf.Lerp(.56f,.42f,wet);peak=1.9f;shape=1.26f;rolling=.06f;break;
-                case Drive10Surface.Sand:grip=.55f;peak=2.4f;shape=1.15f;rolling=.11f;break;
-                case Drive10Surface.Mud:grip=Mathf.Lerp(.52f,.4f,wet);peak=3;shape=1.6f;rolling=.07f;break;
-                default:grip=Mathf.Lerp(1,Drive10WetGrip,wet);rolling=.013f;break;
+            for(int i=0;i<4;i++){
+                drive10Wheels[i]=default;
+                drive10Owed[i]=0;
+                Marks18.Lift(i);
             }
         }
+        void Drive10Grip(Drive10Surface surface,float wet,out float grip,out float peak,out float shape,out float rolling)=>
+            NativeTyreSurface.Road(surface,wet,tune18.Shape,out grip,out peak,out shape,out rolling);
         Drive10Surface Drive10Under(Vector3 at,bool own79=true){
 #if UNITY_EDITOR
             if(safetySplitX.HasValue)return at.x<safetySplitX.Value?Drive10Surface.Gravel:Drive10Surface.Asphalt;

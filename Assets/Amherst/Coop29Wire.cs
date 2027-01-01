@@ -75,9 +75,13 @@ namespace Amherst
             public int seat,stamp,flags,person,finish,type,paint,loan,ride,pace,run,stride,lean,race,gate;
             public float x,y,z,mapX,mapY,yaw,pitch,roll,speed,steer,parkX,parkY,parkYaw;
             public Coop29Pose pose;
-            internal int cars128Id;
+            internal int cars128Id,rubber491;
             public void Write(Net16Writer w){
-                w.Byte(seat);w.I32(stamp);w.U16(flags);w.Byte(person);w.Byte(finish);w.Byte(type);w.Byte(paint);
+                w.Byte(seat);w.I32(stamp);w.U16(flags);
+                // Front then rear. Each nibble is 0-14 for a slide or 15 for a burnout.
+                if((flags&F16Smoke2)!=0)w.Byte(rubber491&255);
+                if((flags&F16Smoke1)!=0)w.Byte(rubber491>>8);
+                w.Byte(person);w.Byte(finish);w.Byte(type);w.Byte(paint);
                 w.Byte(loan);w.Byte(ride);
                 w.Fixed32(x,200);w.Fixed32(y,200);w.Fixed32(z,200);w.Fixed32(mapX,200);w.Fixed32(mapY,200);
                 w.Fixed16(Coop29Yaw(yaw),10000);w.Fixed16(pitch,100);w.Fixed16(roll,100);w.Fixed16(speed,200);w.Fixed16(steer,100);
@@ -95,7 +99,11 @@ namespace Amherst
                 for(int i=0;i<count85;i++)Route85(i).Write85(w);
             }
             public bool Read(Net16Reader r){
-                seat=r.Byte();stamp=r.I32();flags=r.U16();person=r.Byte();finish=r.Byte();type=r.Byte();paint=r.Byte();
+                seat=r.Byte();stamp=r.I32();flags=r.U16();
+                rubber491=(flags&F16Smoke2)!=0?r.Byte():0;
+                if((flags&F16Smoke1)!=0)rubber491|=r.Byte()<<8;
+                if(rubber491!=0&&(flags&(F16Walking|F16Riding|F16Triumph))!=0)return r.Ok=false;
+                person=r.Byte();finish=r.Byte();type=r.Byte();paint=r.Byte();
                 loan=r.Byte();ride=r.Byte();
                 x=r.Fixed32(200,Coop16Edge);y=r.Fixed32(200,Coop16Edge);z=r.Fixed32(200,Coop16Edge);
                 mapX=r.Fixed32(200,Coop16Edge);mapY=r.Fixed32(200,Coop16Edge);

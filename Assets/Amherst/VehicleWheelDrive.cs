@@ -42,7 +42,9 @@ namespace Amherst
                 chassis.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;
             drive10Ready=true;
             var settings=settingsForVehicle;
-            float lateral=.74f+settings.grip*.009f;
+            // At the Arcade default the forward peak is the tire's rated dry grip.
+            float lateral=.80f+settings.grip*.002f;
+            float forwardScale=.80f+settings.grip*.0025f;
             // Use the previous complete contact set for differential speed differences.
             DiffsDrive21(torque,hand);
             bool held=motoring&&Rally21.Held;
@@ -75,6 +77,7 @@ namespace Amherst
                 // Use the measured WheelCollider contact for sound, skid
                 // marks, spray, wheel animation and the gearbox.
                 ref var w=ref drive10Wheels[i];
+                float heat=w.heat491;
                 w=default;
                 w.surface=surface;
                 w.omega=wheel.rpm*(2*Mathf.PI/60);
@@ -85,26 +88,27 @@ namespace Amherst
                 // A handbrake pull only spends side grip once this tire starts to skid.
                 float lockup=hand&&axle==1&&touching?Mathf.InverseLerp(.24f,.76f,Mathf.Abs(hit.forwardSlip)):0;
                 bool overlap=burnout20Mode!=0&&!braking&&!held&&Burnout20Driven(i);
-                float longitudinal=overlap?.9f:.9f+settings.grip*.0075f;
+                float longitudinal=forwardScale*(overlap?.6f:1);
                 // A lightly loaded holding axle must be able to anchor the car.
                 if(overlap&&burnout20Mode==Burnout20Stand)
                     longitudinal*=Mathf.Clamp(row.LoadRef[1-axle]/row.LoadRef[axle],.6f,1);
                 float side=overlap&&touching?Mathf.Lerp(lateral,.3f,Mathf.InverseLerp(.24f,.76f,-hit.forwardSlip)):lateral;
                 float grip=NativeTyreSurface.Apply(wheel,surface,drive10Wetness,tyreGrip,
-                    longitudinal,side,row,axle,driveUse,lockup,lockedGrip,out float sidePeak);
+                    longitudinal,side,row,axle,driveUse,lockup,lockedGrip,out float forwardPeak,out float sidePeak);
                 var forward=wheel.forwardFriction;
                 if(touching){
                     w.point=hit.point;w.normal=hit.normal;
                     w.forward=hit.forwardDir;w.right=hit.sidewaysDir;
                     w.load=hit.force;
-                    w.peak83=forward.extremumSlip/.24f;
+                    w.peak83=forward.extremumSlip/forwardPeak;
                     var velocity=chassis.GetPointVelocity(hit.point);
                     w.vx=Vector3.Dot(velocity,w.forward);
                     w.vy=Vector3.Dot(velocity,w.right);
-                    w.slip.x=-hit.forwardSlip*row.PeakX/.24f;
+                    w.slip.x=-hit.forwardSlip*row.PeakX/forwardPeak;
                     w.slip.y=hit.sidewaysSlip*row.PeakY/.18f;
                     w.slideSpeed=new Vector2(w.vx-w.omega*wheel.radius,w.vy).magnitude;
                     w.power=w.slideSpeed*w.load*Mathf.Clamp01(Mathf.Abs(hit.forwardSlip)+Mathf.Abs(hit.sidewaysSlip));
+                    if(surface==Drive10Surface.Asphalt)Rubber491(ref w,heat,drive10Wetness);
                 }
                 // Stage classification above populates underDrive21. Consume it once,
                 // including the worn line, using the same soil data as the rally events.
@@ -114,7 +118,7 @@ namespace Amherst
                         out float plough,out _,out float tail);
                     // Absolute Unity curves: no stiffness accumulation or second tyre solver.
                     var fx=wheel.forwardFriction;var fy=wheel.sidewaysFriction;
-                    fx.extremumSlip=.24f*peak;fx.asymptoteSlip=.76f*peak;
+                    fx.extremumSlip=forwardPeak*peak;fx.asymptoteSlip=.76f*peak;
                     fy.extremumSlip=sidePeak*peak;fy.asymptoteSlip=.60f*peak;
                     fx.stiffness=soilGrip*tyreGrip*longitudinal;
                     fy.stiffness=soilGrip*tyreGrip*side;

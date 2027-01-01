@@ -122,7 +122,7 @@ namespace Amherst
             if(drive10LateCount>0){
                 double ms=1000.0/System.Diagnostics.Stopwatch.Frequency;
                 Drive10Check("frame cost",drive10LateTicks*ms/drive10LateCount<.15,
-                    $"marks and smoke per frame average {D((float)(drive10LateTicks*ms/drive10LateCount))} ms, worst {D((float)(drive10LateWorst*ms))} ms, quads laid {drive10Laid}");
+                    $"marks and smoke per frame average {D((float)(drive10LateTicks*ms/drive10LateCount))} ms, worst {D((float)(drive10LateWorst*ms))} ms, asphalt decals laid {decals491}");
             }
             Debug.Log($"DRIVEPROBE done: {drive10Pass} pass, {drive10Fail} fail");
         }

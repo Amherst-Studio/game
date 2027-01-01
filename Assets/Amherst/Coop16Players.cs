@@ -175,7 +175,8 @@ namespace Amherst
             internal int footFrame76=-2,footMask76,movePose76,movePhase76,movePerson76;
             internal float peak76,lastHeight76,runSeconds76;
             public int bus30Ride=-1;
-            public float coop29Smoke;
+            internal int rubber491;
+            internal bool drawing491;
             public Rag10Body coop29Fall;
             public CastRig coop29Driver;public int coop29DriverId=-1;
             public Transform coop29Phone;
@@ -224,6 +225,7 @@ namespace Amherst
             Talk132Forget(id);
             Summon124Forget(id);
             var g=coop16Guests[id];if(g==null)return;
+            LiftGuest491(g);
             if(g.dealer126Loan!=0)Wreck31Forget(g.dealer126Loan);
             if(coop16On)Coop29SceneLeft(id);
             if(coop16Seat==id)Coop16GetOut(false);
@@ -296,13 +298,18 @@ namespace Amherst
             // Personal cars use finish for color. FleetPaint78 never emits 11.
             if(loaned78&&!street13Other&&!missions13Lent)paint=11;
             if(Coop29Safe(Coop16Me))flags|=F16Safe;
-            if(motoring&&!walking){
+            // Four bits per tire. Only send an axle when it leaves rubber.
+            int rubber=0;
+            if(motoring&&!walking&&!triumph&&!riding&&!aboard14&&!lake27Riding){
                 for(int i=0;i<4;i++){
                     ref var wheel=ref drive10Wheels[i];
-                    if(wheel.grounded&&wheel.surface==Drive10Surface.Asphalt&&
-                       (burnout20Mode!=0&&wheel.slideSpeed>=2.5f||drive10Wetness<.5f&&wheel.power>9000))
-                        flags|=i<2?F16Smoke2:F16Smoke1;
+                    if(!wheel.grounded||wheel.load<=0||wheel.surface!=Drive10Surface.Asphalt)continue;
+                    int level=burnout20Mode!=0&&wheel.slideSpeed>=2.5f?15:
+                        Mathf.RoundToInt(wheel.rubber491*14);
+                    rubber|=level<<(4*i);
                 }
+                if((rubber&255)!=0)flags|=F16Smoke2;
+                if((rubber>>8)!=0)flags|=F16Smoke1;
             }
             // At rest the sprung offset is visual only. Send the same body origin as at speed.
             if(!motoring&&!walking&&!triumph&&!riding&&!phone&&!lake27Riding)at+=car.up*Upgrades20Lift;
@@ -314,7 +321,7 @@ namespace Amherst
                 lastPoseStamp34=stamp;
             }
             var p=new Coop29Player{
-                seat=Coop16Me,stamp=stamp,flags=flags,person=traveler,finish=enamel+(OwnModel78>=100?18+OwnShape78*12+(Wear124>0?6:0):FleetOwn78?OwnModel78==2?12:6:0),type=type,paint=paint,
+                seat=Coop16Me,stamp=stamp,flags=flags,rubber491=rubber,person=traveler,finish=enamel+(OwnModel78>=100?18+OwnShape78*12+(Wear124>0?6:0):FleetOwn78?OwnModel78==2?12:6:0),type=type,paint=paint,
                 loan=(Bike29Riding?Bike29Loan:missions13LoanActor)+1,ride=(coop16Seat+1)|(phone?64:0)|(riding?Coop29SeatNumber(coop16Seat)<<4:0)|(candidoLocked?0:128),x=at.x,y=at.y,z=at.z,mapX=map.x,mapY=map.y,
                 yaw=Coop16Wrap(yaw),pitch=pitchNow,roll=rollNow,speed=phone?rideCar14.speed:lake27Riding?Lake27Speed:Bike29Riding?Bike29Core.U:foot?Swim21Swimming?m10Vel.magnitude:pace*FootSpeed(runWeight>.5f):triumph?TriumphSpeed:speed,
                 steer=Bike29Riding?Bike29Core.Steer*Mathf.Rad2Deg:lake27Riding?lake27Steer:steering,
@@ -478,6 +485,7 @@ namespace Amherst
                 }
                 g.cars128Id=p.cars128Id;
             }
+            g.rubber491=p.rubber491;
             g.heard=true;g.flags=flags;g.person=person;g.shape78=shape78;g.faded124=faded;g.finish=finishNow;g.type=type;g.paint=paint;g.loan=loan;g.seat=seat;
             g.bus30Ride=(flags&F16Riding)!=0&&p.pose.pose==Bus30PassengerPose?(p.stride<<8)|p.pose.phase:-1;
             guestY73[id]=at.y;

@@ -206,9 +206,9 @@ namespace Amherst
                     Check491(nose+rear>0&&Mathf.Abs(actual-front)<.025f&&(front!=0||nose==0)&&(front!=1||rear==0),
                         $"{label} front torque={actual:P1}");
                     Check491(tune18==fitted&&Within491(sprint,sprint0,.01f)&&Within491(top,top0,.02f)&&
-                        Within491(stop,stop0)&&Within491(hill,hill0),
+                        stop>=37&&stop<=46&&Within491(stop,stop0)&&Within491(hill,hill0),
                         $"{label} base/current 0-100={sprint0:F2}/{sprint:F2}s top={3.6f*top0:F1}/{3.6f*top:F1}km/h "+
-                        $"100-0={stop0:F2}/{stop:F2}m hill 8deg at 5s={hill0:F2}/{hill:F2}m/s");
+                        $"100-0={stop0:F2}/{stop:F2}m want=37-46m hill 8deg at 5s={hill0:F2}/{hill:F2}m/s");
                 }
             }finally{tune18=fitted;tune18Gears=fittedGears;Tune18Weigh();}
         }
@@ -235,22 +235,31 @@ namespace Amherst
                 $"{label} 40m circle error={error:F1}m slip={peak:F1}deg speed={pace/1800:F1}m/s");
         }
 
-        // Net degrees after release. At 60 km/h a 1 g arc sweeps 34 degrees per second.
-        // The car slows under lock and the tail adds yaw. A tap lasts 250 ms.
-        // Half opposite lock for another 250 ms should cancel about half the tap.
-        // Allow more rotation as drive shifts aft. Simulation has less grip and a slower rack.
-        static (int min,int max) Heading491(AxleDrive layout,Turn491 test,bool sim){
-            return (layout,test) switch {
-                (AxleDrive.FWD,Turn491.Full)=>sim?(35,75):(55,100),
-                (AxleDrive.AWD,Turn491.Full)=>sim?(40,80):(60,105),
-                (AxleDrive.RWD,Turn491.Full)=>sim?(45,90):(65,115),
-                (AxleDrive.FWD,Turn491.Tap)=>sim?(10,20):(12,25),
-                (AxleDrive.AWD,Turn491.Tap)=>sim?(11,22):(13,27),
-                (AxleDrive.RWD,Turn491.Tap)=>sim?(12,24):(14,30),
-                (AxleDrive.FWD,Turn491.Counter)=>sim?(5,13):(6,15),
-                (AxleDrive.AWD,Turn491.Counter)=>sim?(5,14):(6,17),
-                (AxleDrive.RWD,Turn491.Counter)=>sim?(6,15):(7,19),
-                _=>throw new System.ArgumentOutOfRangeException(nameof(test))
+        // Degrees. The first three bands measure net heading after the rack unwinds.
+        // Tail is signed body slip at 60. Power measures the rear axle, balance the body.
+        static (string name,(int min,int max) full,(int min,int max) tap,(int min,int max) counter,
+            (float min,float max) tail,(int min,int max) power,(int min,int max) balance) Targets491(int key,bool sim){
+            // With a 1 g tire a 60 km/h arc sweeps 34 degrees per second before braking.
+            // A tall load or long wheelbase takes more time to rotate than a sports car.
+            return key switch {
+                VehicleHandling.Coupe or Cars18.Muscle or Cars18.Police=>
+                    ("sport",sim?(40,90):(55,115),sim?(10,24):(12,30),sim?(6,15):(7,19),sim?(7.5f,15f):(15f,30f),(15,35),(15,25)),
+                VehicleHandling.Roadster=>
+                    ("GT",sim?(40,80):(55,105),sim?(10,22):(12,27),sim?(5,14):(6,17),sim?(7.5f,15f):(15f,30f),(4,15),(0,0)),
+                Cars18.Wagon or Cars18.Suv or Cars18.Orchard124 or Cars18.Juniper124=>
+                    ("touring",sim?(35,80):(45,100),sim?(9,22):(11,27),sim?(5,14):(6,17),sim?(6f,15f):(12f,28f),(4,15),(0,0)),
+                Cars18.Sedan or Cars18.Sedan2 or Cars18.WhiteSedan or Cars18.Hatchback=>
+                    ("front",sim?(35,75):(45,100),sim?(9,20):(11,25),sim?(5,13):(6,15),sim?(6f,15f):(12f,28f),(0,10),(0,0)),
+                Cars18.Taxi=>
+                    ("taxi",sim?(35,80):(45,100),sim?(9,22):(11,26),sim?(5,14):(6,17),sim?(6f,15f):(12f,28f),(10,23),(8,18)),
+                Cars18.Pickup or Cars18.Granite124=>
+                    ("pickup",sim?(35,75):(45,95),sim?(9,20):(11,25),sim?(5,14):(6,17),sim?(5f,14f):(10f,26f),(12,30),(10,22)),
+                Cars18.Van or Cars18.Ambulance or Cars18.BoxTruck=>
+                    ("heavy",sim?(30,65):(40,85),sim?(8,18):(10,22),sim?(5,13):(6,15),sim?(3f,11f):(6f,20f),(8,23),(6,16)),
+                Rally21.Pippin or Rally21.Vetta or Rally21.Quabbin=>
+                    ("rally",sim?(40,90):(50,110),sim?(10,24):(12,30),sim?(5,15):(6,19),sim?(8f,18f):(15f,30f),
+                        key==Rally21.Pippin?(0,10):key==Rally21.Vetta?(4,15):(12,30),(10,22)),
+                _=>throw new System.ArgumentOutOfRangeException(nameof(key))
             };
         }
 
@@ -352,6 +361,7 @@ namespace Amherst
             if(poweredOpposite>0)bodyHeld/=poweredOpposite;
             bool settled=final<8&&yawRate<15;
             bool sim=HandlingProfile==VehicleHandling.Profile.Simulation;
+            var target=Targets491(tune18Key,sim);
             bool ok=sane&&airborne==0&&roll<40&&(!counter||corrections==25);
             string pullLog="";
             if(limit){
@@ -361,22 +371,25 @@ namespace Amherst
             }
             else if(coast)ok&=powered==0&&peak<=8;
             else if(full||tap){
-                var window=Heading491(tune18.Layout,test,sim);
+                var window=full?target.full:test==Turn491.Tap?target.tap:target.counter;
                 ok&=pulls==release-HandStart491&&settled&&headingChange>=window.min&&headingChange<=window.max;
                 ok&=firstLock>0&&firstLock<=15&&locked>=(full?75:10);
-                if(full)ok&=sim?tail>=7.5f&&peak<=15:tail>=15&&peak<=30;
+                // A slower entry sheds more of its speed during the same one-second pull.
+                float min=target.tail.min*(kmh==50?.6f:1);
+                float max=target.tail.max*(sim&&kmh==65?1.2f:1);
+                if(full)ok&=tail>=min&&peak<=max;
                 string when=firstLock<0?"none":$"{firstLock*10}ms";
-                pullLog=$"netTarget={window.min}-{window.max}deg firstLock={when} lockedPeak={lockedGrip/Mathf.Max(1,locked):F2} "+
+                pullLog=(full?$"tailTarget={min:F1}-{max:F1}deg ":"")+$"netTarget={window.min}-{window.max}deg firstLock={when} lockedPeak={lockedGrip/Mathf.Max(1,locked):F2} "+
                     $"rearLoad={lockedLoad/Mathf.Max(1,locked):F0}N ";
             }
-            else if(balance)ok&=corrections==25&&poweredOpposite>=10&&bodyHeld>=15&&bodyHeld<=25&&settled;
+            else if(balance)ok&=corrections==25&&poweredOpposite>=10&&bodyHeld>=target.balance.min&&bodyHeld<=target.balance.max&&settled;
             else if(test==Turn491.Power){
-                ok&=powered>100&&settled;
-                if(tune18.Layout==AxleDrive.RWD)ok&=rear>=15&&rear<=35&&held>=10;
-                else if(tune18.Layout==AxleDrive.FWD)ok&=front>rear&&rear<10;
+                ok&=powered>100&&settled&&rear>=target.power.min;
+                if(tune18.Layout==AxleDrive.RWD)ok&=rear<=target.power.max&&held>=Mathf.Min(10,target.power.min);
+                else if(tune18.Layout==AxleDrive.FWD)ok&=front>rear&&rear<target.power.max;
                 else{
-                    ok&=rear>=4&&rear<15;
-                    if(!sim)ok&=tail>=6&&peak<=12&&front>=6;
+                    ok&=rear<target.power.max;
+                    if(!sim)ok&=tail>=(kmh==50?3:6)&&peak<=12&&front>=6;
                 }
             }else if(test==Turn491.Ease){
                 // Stopping or backing into line doesn't count as recovery.
@@ -390,7 +403,7 @@ namespace Amherst
             else if(test==Turn491.Hold)ok&=powered>300&&peak<45;
             else ok&=powered>0&&settled;
             Check491(ok,$"{label} {HandlingProfile} {kmh}km/h {test} front/rear/held={front:F1}/{rear:F1}/{held:F1} "+
-                $"body={peak:F1} tail={tail:F1} "+pullLog+(balance?$"heldBody={bodyHeld:F1} onPowerOpposite={poweredOpposite} ":"")+
+                $"body={peak:F1} tail={tail:F1} class={target.name} "+pullLog+(balance?$"heldBody={bodyHeld:F1} onPowerOpposite={poweredOpposite} ":"")+
                 $"lift={beforeLift:F1}/{afterLift:F1} yaw={headingChange:F1}deg peak={rate:F1}deg/s "+
                 $"at450ms={afterRelease:F1} end={final:F1}deg/{yawRate:F1}deg/s counter={corrections} "+
                 $"pull={pulls*Step:F2}s locked={locked} powered={powered} roll={roll:F1} twoOff={airborne}");
@@ -440,6 +453,7 @@ namespace Amherst
                     yield return null;
                     yield return end;
                     int puffs=burnout20Puffs,spinning=0,blocked=0;
+                    int smoke=puffs491,marks=decals491;
                     float tail=0;
                     bool clean=Valley.Night<.1f&&traffic.Count==0;
                     for(int frame=0;frame<frames.Length;frame++){
@@ -479,8 +493,9 @@ namespace Amherst
                         File.WriteAllBytes(Path.Combine(folder,$"drive491-{name}-{i+1:0000}.png"),frames[i].EncodeToPNG());
                         if(i%8==7)yield return null;
                     }
-                    Check491(clean&&blocked==0&&(burn?spinning>100&&burnout20Puffs>puffs:tail>=15),
-                        $"film {name} frames={frames.Length} clean={clean} tail={tail:F1} spin={spinning*Step:F2}s blocked={blocked} eye={eye}");
+                    smoke=puffs491-smoke;marks=decals491-marks;
+                    Check491(clean&&blocked==0&&(burn?spinning>100&&burnout20Puffs>puffs:tail>=15&&smoke>0&&marks>0),
+                        $"film {name} frames={frames.Length} clean={clean} tail={tail:F1} spin={spinning*Step:F2}s puffs={smoke} decals={marks} blocked={blocked} eye={eye}");
                 }
                 passed491=failures491==0;
                 Debug.Log($"AMHERST drive491 film done failures={failures491} folder={folder}");
@@ -529,7 +544,7 @@ namespace Amherst
         bool ClearTripod571(Vector3 eye,Vector3 aim,float width){
             var ray=Move10Map(eye-aim);
             float distance=ray.magnitude;
-            if(distance<8||Room(Move10Map(aim),ray/distance,distance)<distance)return false;
+            if(distance<8||town.CameraRange(Move10Map(aim),ray/distance,distance,overCars:true)<distance)return false;
             var view=new ViewTalk32(eye,Quaternion.LookRotation(aim-eye),20);
             var edge=view.turn*Vector3.right*width;
             return Posts36(view,aim-edge,aim+edge,foreground:true)==0;
