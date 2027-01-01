@@ -256,7 +256,7 @@ namespace Amherst
             }
             Resources.UnloadAsset(file);
         }
-        Material enamel,siding,sashGlass;
+        Material enamel,extraEnamel,siding,sashGlass;
         readonly Dictionary<string,Mesh> labels=new Dictionary<string,Mesh>();
         Dictionary<string,int> signIndex;
         Texture2D swatches;
@@ -354,6 +354,7 @@ namespace Amherst
             ReservoirSurfaces();Lake27Surfaces();yield return null;
             signIndex=Newtonsoft.Json.JsonConvert.DeserializeObject<Dictionary<string,int>>(Resources.Load<TextAsset>("streetSignsIndex").text);
             enamel=Lit(Resources.Load<Texture2D>("streetSigns"),.27f);
+            extraEnamel=Lit(Resources.Load<Texture2D>("StreetExtra"),.27f);
             var palette=new Color32[256*128];
             for(int i=0;i<palette.Length;i++)palette[i]=new Color32((byte)((i&31)*255/31),(byte)((i>>5&31)*255/31),(byte)((i>>10&31)*255/31),255);
             swatches=new Texture2D(256,128,TextureFormat.RGBA32,false,false){filterMode=FilterMode.Point};
@@ -613,10 +614,12 @@ namespace Amherst
             return go;
         }
         Transform Label(string title,Transform parent,float width,float height){
+            int index=signIndex[title];
+            bool extra=index>=1024;
             if(!labels.TryGetValue(title,out var mesh)){
-                int index=signIndex[title];
-                float x=(index%16)/16f,y=1-(index/16+1)/64f;
-                float l=x+.00055f,r=x+1/16f-.00055f,b=y+.00055f,t=y+1/64f-.00055f;
+                float x=(index%16)/16f,y=extra?0:1-(index/16+1)/64f;
+                float heightUV=extra?1:1/64f, inset=extra?.00055f*64:.00055f;
+                float l=x+.00055f,r=x+1/16f-.00055f,b=y+inset,t=y+heightUV-inset;
                 mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,
                     vertices=new[]{new Vector3(-.5f,-.5f,0),new Vector3(-.5f,.5f,0),new Vector3(.5f,.5f,0),new Vector3(.5f,-.5f,0)},
                     uv=new[]{new Vector2(l,b),new Vector2(l,t),new Vector2(r,t),new Vector2(r,b)},
@@ -625,7 +628,7 @@ namespace Amherst
                 mesh.RecalculateNormals();mesh.RecalculateTangents();mesh.RecalculateBounds();
                 labels[title]=mesh;
             }
-            var sign=Make(parent,title,mesh,enamel);
+            var sign=Make(parent,title,mesh,extra?extraEnamel:enamel);
             sign.GetComponent<MeshRenderer>().shadowCastingMode=ShadowCastingMode.Off;
             sign.transform.localScale=new Vector3(width,height,1);
             return sign.transform;
@@ -739,6 +742,7 @@ namespace Amherst
             // Lit samples its normal through the base map transform. Scroll even in dry weather. Water18.cs moves by itself.
             float time=Time.time;
             if(!Water18Frame(wet))lake.SetTextureOffset("_BaseMap",new Vector2(.009f,.027f)*time);
+            if(conteWood!=null&&Mathf.Abs(conteSky-(1-Valley.Night))>.015f)ConteDaylight();
             MoveCascade(time);
             if(wet==damp)return;
             lake.SetFloat("_BumpScale",Mathf.Lerp(.15f,.38f,wet));
@@ -1380,7 +1384,7 @@ namespace Amherst
             foreach(var mesh in strollMeshes)Destroy(mesh);
             foreach(var mesh in eastPaving)if(mesh)Destroy(mesh);
             Destroy(hearthGlass);ReleaseSiding();
-            Destroy(enamel);Destroy(swatches);Destroy(walls);fleet?.Release();
+            Destroy(enamel);Destroy(extraEnamel);Destroy(swatches);Destroy(walls);fleet?.Release();
         }
     }
 }

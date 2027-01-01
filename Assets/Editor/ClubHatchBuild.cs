@@ -247,10 +247,6 @@ namespace AmherstEditor
             Slider("response","Steering response","How quickly the front wheels turn and return to center.");
             Slider("highSpeed","High-speed steering","More steering angle above 16 mph. Full effect from 51 mph.");
             Slider("grip","Cornering grip","Tire friction on all four wheels. Raise this if the car runs wide.");
-            Slider("yaw","Yaw assist","Helps the nose turn into the corner while the tires are grounded.");
-            Slider("stability","Stability assist","Catches excessive sideways sliding and settles the car on release.");
-            Slider("drift","Drift tendency","Loosens the rear tires under hard steering and handbraking.");
-            Slider("recovery","Drift recovery","How quickly rear grip returns as you release the slide.");
             live.style.marginTop=6;
             live.style.marginBottom=6;
             live.style.whiteSpace=WhiteSpace.Normal;

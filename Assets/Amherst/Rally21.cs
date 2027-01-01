@@ -9,7 +9,7 @@ using UnityEngine;
 // WHO OWNS WHAT. This file is the contract: all four build against it, only the architect changes it.
 //   cars   Rally21Cars.cs, StreamingAssets/Rally21/rally.bytes, Cars18, Fleet, Lots10, Radar15FleetNames, Course18:
 //          bodies 13 to 15, their parked places, Lend21Cars, GiveBack21Cars, CarsReady.
-//   drive  Rally21Drive.cs, Rally21Rows.cs, Drive10, Drive10Tyre, Drive10Fx, Handling, Drivetrain, Tune18, Vehicles13:
+//   drive  Rally21Drive.cs, Rally21Rows.cs, Drive10, Drive10Fx, Handling, Drivetrain, Tune18, Vehicles13:
 //          tyres on gravel and mud, PutBack21Drive, Wheels, Held.
 //   track  Rally21Track.cs, Rally21Dress.cs, Groundwork, GroundKind in Hooks, GroundPaving, WorldData height, tree
 //          removal, arches and what else stands beside the track. Rally21Drawn: At(), less what stays asphalt.

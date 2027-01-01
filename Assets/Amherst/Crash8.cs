@@ -90,15 +90,9 @@ namespace Amherst
             var up=chassis.rotation*Vector3.up;
             int grounded=0;
             for(int i=0;i<4;i++)if(tires[i].isGrounded)grounded++;
-            var f=chassis.rotation*Vector3.forward;
-            float along=Vector3.Dot(crash8PreVelocity,f),flat=new Vector2(crash8PreVelocity.x,crash8PreVelocity.z).magnitude;
-            bool sliding=flat>7&&Mathf.Abs(along)<flat*.78f;
-            bool loose=crash8Hot>0||grounded<2||up.y<.6f||sliding;
+            // A turn or slide on the road keeps the car's normal Unity damping.
+            bool loose=crash8Hot>0||grounded<2||up.y<.6f;
             chassis.angularDamping=Mathf.MoveTowards(chassis.angularDamping,loose?Crash8LooseDamping:Crash8Damping,Step*(loose?30:3));
-            // Tyres let go for a moment after a hard hit so the car can spin.
-            if(crash8Hot>1.7f&&crash8LastDv>3)for(int i=0;i<4;i++){
-                var side=tires[i].sidewaysFriction;side.stiffness*=.55f;tires[i].sidewaysFriction=side;
-            }
             Crash8CarsStep(true);
             Rag10PreStep();
         }

@@ -104,7 +104,7 @@ namespace Amherst
             drive10Base=Crash8At(20,0);
             drive10Top=new Vector3(drive10Base.x,data.Height(drive10Base)+120,-drive10Base.y);
             town.Stream(drive10Base,true);
-            Debug.Log($"DRIVEPROBE tyres {(Drive10On?"drive10":"stock WheelCollider")}, pad at {drive10Top}");
+            Debug.Log($"DRIVEPROBE tyres {(UsingNativeWheels?"WheelCollider":"unregistered")}, pad at {drive10Top}");
             if(Drive10Part("line"))yield return Drive10Line();
             if(Drive10Part("turn"))yield return Drive10Turns();
             if(Drive10Part("still"))yield return Drive10Still();
@@ -119,11 +119,6 @@ namespace Amherst
             int busy18=Array.IndexOf((Crash8Argument("-drivePart")??"").Split(','),"busy")>=0?3:Drive10Part("route")?1:0;
             for(int lap=0;lap<busy18;lap++){ResetTraffic();yield return Drive10Route("route in traffic",true);}
             if(Drive10Part("shots"))yield return Drive10Shots();
-            if(drive10Count>0){
-                double ms=1000.0/System.Diagnostics.Stopwatch.Frequency;
-                Drive10Check("step cost",drive10Ticks*ms/drive10Count<.15,
-                    $"physics step average {D((float)(drive10Ticks*ms/drive10Count))} ms, worst {D((float)(drive10Worst*ms))} ms over {drive10Count}");
-            }
             if(drive10LateCount>0){
                 double ms=1000.0/System.Diagnostics.Stopwatch.Frequency;
                 Drive10Check("frame cost",drive10LateTicks*ms/drive10LateCount<.15,

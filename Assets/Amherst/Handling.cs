@@ -37,18 +37,14 @@ namespace Amherst
                 w.suspensionDistance=.31f;
                 w.suspensionSpring=new JointSpring{spring=41800,damper=5350,targetPosition=.78f};
                 w.forceAppPointDistance=.21f;
-                w.forwardFriction=Grip(.33f,1.19f,.85f,.81f);
-                w.sidewaysFriction=Grip(.26f,i<2?1.08f:1.14f,.68f,.86f);
             }
             tires[0].ConfigureVehicleSubsteps(6,3,1);
             go.SetActive(false);
         }
-        static WheelFrictionCurve Grip(float peak,float grip,float falloff,float slide){
-            return new WheelFrictionCurve{extremumSlip=peak,extremumValue=grip,asymptoteSlip=falloff,asymptoteValue=slide,stiffness=1};
-        }
         void ParkPhysics(){
             bailRoll70=bailOpen70=false;bailSwing70=0;
             if(motoring){
+                GridHold21(false);
                 VehicleRestoreCollision();
                 SetServiceSteps(false);
                 chassis.linearVelocity=chassis.angularVelocity=Vector3.zero;
@@ -98,11 +94,10 @@ namespace Amherst
             rackDirection=command;
             var rack=tune18.Rack;
             float rate=turn*steering<0?rack[0]:turn==0?Mathf.Lerp(rack[1],rack[2],rackAge*10):Mathf.Lerp(rack[3],rack[4],rackAge*10);
-            if(vehicleNative)rate*=Mathf.Lerp(.64f,2.4f,settingsForVehicle.response*.01f);
+            rate*=Mathf.Lerp(.64f,2.4f,settingsForVehicle.response*.01f);
             steering=Mathf.MoveTowards(steering,turn,Step*rate);
             float limit=Drive10Lock(v);
-            steerDegrees=Drive10Follow(limit*steering);
-            Drive10Assist(limit);
+            steerDegrees=limit*steering;
 
             // Ackermann geometry. Both projected front axles intersect the
             // rear axle at the same point. Positive steering turns right.
@@ -111,7 +106,7 @@ namespace Amherst
             tires[0].steerAngle=Mathf.Atan(tangent/(1-split))*Mathf.Rad2Deg;
             tires[1].steerAngle=Mathf.Atan(tangent/(1+split))*Mathf.Rad2Deg;
             tires[2].steerAngle=tires[3].steerAngle=0;
-            if(vehicleNative&&Wreck31Current is { } damage)
+            if(Wreck31Current is { } damage)
                 for(int i=0;i<4;i++)tires[i].steerAngle+=(i%2==0?1:-1)*damage.wheel[i]*1.2f;
         }
         void SetServiceSteps(bool active){
@@ -121,13 +116,9 @@ namespace Amherst
             tires[0].ConfigureVehicleSubsteps(6,active?6:3,active?3:1);
             serviceSteps=active;
         }
-        float ServiceTorque(WheelCollider tire,WheelFrictionCurve grip,float demand){
-            if(!tire.GetGroundHit(out var hit))return 0;
-            // Use the velocity under this wheel, including yaw in a bend.
-            // Reverse has the opposite tread and contact velocity signs.
-            float road=Vector3.Dot(chassis.GetPointVelocity(hit.point),hit.forwardDir);
-            float tread=tire.rpm*(2*Mathf.PI/60)*tire.radius*Mathf.Sign(road);
-            float slip=1-tread/Mathf.Max(.65f,Mathf.Abs(road));
+        static float ServiceTorque(WheelCollider tire,in WheelHit hit,WheelFrictionCurve grip,float demand){
+            // Reuse this wheel's contact. The slip sign reverses when braking in reverse.
+            float slip=Mathf.Abs(hit.forwardSlip);
 
             // Brake bias follows the actual suspension load. The wheel's own
             // inertia (solid cylinder) also needs torque as it spins down.
@@ -299,7 +290,7 @@ namespace Amherst
                 Vector3 velocity=chassis.linearVelocity;
                 float u=Vector3.Dot(velocity,rot*Vector3.forward),v=Mathf.Abs(u);
                 p1Along=u;
-                if(vehicleNative)drive10Wetness=Mathf.Clamp01(Mathf.Max(rain,Valley.Wet));
+                drive10Wetness=Mathf.Clamp01(Mathf.Max(rain,Valley.Wet));
                 SteerRack(turn,v);
                 gas=Burnout20Gas(gas,u,handbrake);
                 pedals.Sample(gas,u,p1MenuBrake,Step);
@@ -323,42 +314,18 @@ namespace Amherst
                 }
                 BrakeDrive21(opposite&&u>0,turn,ref brake);
                 if(torque>0&&row.Governor>0)torque*=Mathf.Clamp01((row.Governor-v)/.6f);
-                // Preserve the per-car threshold. Zero stability must also disable the engine cut.
-                if(!handbrake&&(!vehicleNative||settingsForVehicle.stability>0)){
-                    float calm=row.Stability>0?row.Stability:row.Rally?0:
-                        Mathf.Lerp(40,4,drive10Wheels[2].surface==Drive10Surface.Asphalt?(v-11)/6:1);
-                    if(calm>0)torque*=Mathf.Clamp01(1-(Mathf.Abs(Drive10Slide())-calm)/6);
-                }
-                if(burnout20Mode==Burnout20Stand||burnout20Mode==Burnout20Slide){throttle=burnout20Go;braking=true;brake=0;}
                 // Leave the handbrake and final crawl/gear-change hold direct.
                 bool service=opposite&&!handbrake&&v>.65f;
-                SetServiceSteps(service&&(vehicleNative||!Drive10On));
-                for(int i=0;i<4&&!vehicleNative&&!Drive10On;i++){
-                    var tire=tires[i];
-                    bool front=i<2;
-                    var pos=chassis.position+rot*tire.transform.localPosition;
-                    var patch=town.Tile(new Vector2(pos.x,-pos.z));
-                    Color32 c=patch?.At(new Vector2(pos.x,-pos.z))??default;
-                    bool loose=floor==null&&!BoltwoodAt(new Vector2(pos.x,-pos.z),out _)&&LooseGround(new Vector2(pos.x,-pos.z),c);
-                    var lateral=tire.sidewaysFriction;var longitudinal=tire.forwardFriction;
-                    lateral.stiffness=(1-.105f*rain)*(loose?.59f:1f)*(handbrake&&!front?.29f:1f);
-                    longitudinal.stiffness=(loose?.6f:1f)*(1-.12f*rain);
-                    tire.sidewaysFriction=lateral;tire.forwardFriction=longitudinal;
-                    float demand=brake+(handbrake&&!front?3100f:0)+(loose&&v>1?143:0);
-                    tire.brakeTorque=service?ServiceTorque(tire,longitudinal,demand):demand;
-                    tire.motorTorque=braking?0:torque*(front?.87f:1.13f);
-                }
+                SetServiceSteps(service);
                 chassis.AddForce(-velocity*(row.Drag*velocity.magnitude),ForceMode.Force);
                 pinPedal60=handbrake||p1MenuBrake>0||damage?.Dead==true?0:gas;
                 Crash8PreStep();
-                if(vehicleNative)VehicleWheels(torque,brake,handbrake,service,turn);
-                else if(Drive10On)Drive10Step(torque,brake,handbrake,opposite,gas,turn);
+                VehicleWheels(torque,brake,handbrake,service);
         }
         void P1FinishDrive(){
                 float u=p1Along;
                 Crash8PostStep();
-                if(vehicleNative)Drive10Mark();
-                else if(Drive10On)Drive10After();
+                Drive10Mark();
                 var p=chassis.position;var dir=chassis.rotation*Vector3.forward;
                 // Standing on its nose or tail the body has no bearing of its own.
                 float nose=dir.x*dir.x+dir.z*dir.z<.1f?heading:Mathf.Atan2(dir.x,dir.z);
