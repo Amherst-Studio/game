@@ -335,12 +335,18 @@ namespace Amherst
         void OnApplicationQuit(){Save();DriveSave();driveSaving.Wait(500);}
         void OnApplicationFocus(bool active){
             Intro30Focus(active);
-            if(!active&&ready&&!active72&&!openingOn&&(!testing||Valley.Probe("-display550Probe"))){
-                if(!testing)Save();
-                // Returning to the window must leave Resume up and the mouse free.
-                if(page==0&&!cleanFrame)page=3;
-            }
-            SyncCursor550(active);
+            if(!active&&ready&&!active72&&!openingOn&&!testing)Save();
+            if(active)SyncCursor550(true);
+            else PauseForFocus550();
+        }
+        void OnApplicationPause(bool paused){
+            // A suspended player may not get another frame until it returns.
+            if(paused)PauseForFocus550();
+        }
+        void PauseForFocus550(){
+            if(ready&&!coop16ServerOn&&!active72&&!openingOn&&page==0&&!cleanFrame&&
+                (!testing||Valley.Probe("-display550Probe")))page=3;
+            SyncCursor550(false);
         }
         bool preparingPlace31;
         IEnumerator PreparePlace31(Vector2 at,string stage){
