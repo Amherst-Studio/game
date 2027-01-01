@@ -51,7 +51,7 @@ namespace Amherst
             }
         }
         void Drive10Late(float dt){
-            if(!Drive10On||Valley.Headless||tires[0]==null)return;
+            if(Valley.Headless||tires[0]==null)return;
             long began=Stopwatch.GetTimestamp();
             bool live=motoring&&!walking;
             // The sound and the other systems read the real slip.
