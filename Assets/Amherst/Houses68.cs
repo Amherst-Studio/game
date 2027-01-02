@@ -102,7 +102,7 @@ namespace Amherst {
             go.AddComponent<MeshFilter>().sharedMesh=mesh;
             go.AddComponent<FabricWearOwned>().mesh=mesh;
             var view=go.AddComponent<MeshRenderer>().Unbounced();
-            view.sharedMaterial=fabricMats[0];view.shadowCastingMode=ShadowCastingMode.Off;
+            view.sharedMaterial=fabricMats[0];view.shadowCastingMode=ShadowCastingMode.On;
             return view;
         }
         // Drain the nearest page first. A teleport can leave dozens of ready pages.
@@ -119,11 +119,6 @@ namespace Amherst {
                 var near=Surface68(live.near,b.close68);
                 var far=b.low68.vertices68.Count>0?Surface68(live.near,b.low68):null;
                 Solid18.Reach(near.gameObject,b.center68,70,near,144,far);
-                var cast=new GameObject("Fitting shadows");cast.transform.SetParent(live.near.transform,false);
-                cast.AddComponent<MeshFilter>().sharedMesh=near.GetComponent<MeshFilter>().sharedMesh;
-                var shadow=cast.AddComponent<MeshRenderer>().Unbounced();
-                shadow.sharedMaterial=near.sharedMaterial;shadow.shadowCastingMode=ShadowCastingMode.ShadowsOnly;
-                Solid18.Reach(cast,b.center68,40,shadow);
                 bytes68+=size;page.bytes68+=size;
                 long elapsed=Timer68.GetTimestamp()-start;
                 uploadTicks68+=elapsed;worst68=Math.Max(worst68,elapsed);

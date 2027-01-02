@@ -109,16 +109,14 @@ namespace Amherst
                             var label="Amherst "+car.name+" / "+k;
                             // The wheels are coloured by the car's own palette, not by the town's.
                             var alloy=colors[own18[i]];
-                            var made=parts[i*Levels+k]=new Parts{shell=Keep(Cars18.Import(input,label,k==0,k==0?car:null)),alloy=alloy,
+                            parts[i*Levels+k]=new Parts{shell=Keep(Cars18.Import(input,label,k==0,k==0?car:null)),alloy=alloy,
                               windows=Keep(Cars18.Import(input,label+" glazing",k==0)),tire=Keep(Cars18.Import(input,label+" wheel",false))};
-                            parts[Shapes*Levels+i*Levels+k]=new Parts{shell=made.shell,windows=made.windows,tire=made.tire,alloy=alloy};
                         }
                     }
                     if(input.BaseStream.Position!=input.BaseStream.Length)throw new InvalidDataException("Rally fleet length");
                 }catch(Exception e){Debug.LogWarning("AMHERST rally cars left out: "+e.Message);Cars18.Drop21();}
                 if(Cars18.Rally21Head==null)for(int i=Cars18.Town;i<Cars18.Juniper124;i++){
                     sizes[i]=sizes[Cars18.Have21(i)];
-                    for(int k=0;k<Levels;k++){parts[i*Levels+k]=new Parts();parts[Shapes*Levels+i*Levels+k]=new Parts();}
                 }
             }
             // The finish of a car, for whoever draws one by itself (a ghost).

@@ -4,69 +4,25 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
 using UnityEngine;
-using UnityEngine.Rendering;
 using Debug=UnityEngine.Debug;
 
 // -amherstTest -detail -burst21Probe     the loops on the other cores (Burst21*.cs) against the old ones, thing by thing
-//   At 12 places over the town, four ways round each, and on a drive of 700 m: the trees and crowns either way would draw,
+//   At 12 places over the town, four ways round each, and on a drive of 700 m: the grove placements from both paths,
 //   in the same order. At the places also the walk raster of the cell. Once: the solid raster of the kerbside props.
 //   Then the time Neighborhood.Draw takes on the main thread with the switch on and off, in turns.
 //   Then blocks that are read while none is in view, and quick jumps.
 // The first line fails when Burst did not compile the jobs: the others would then compare ordinary code with itself.
 namespace Amherst {
     public sealed partial class Neighborhood{
-        // near: trees and shrubs by GatherGrove. far: crowns of the far forest. All looks are counted, repeats too.
-        // An edge is a thing that only one way draws and that really lies on a limit (NearLimit21, FarLimit21); any other is wrong.
+        // Count repeated views of the trees and shrubs from GatherGrove.
+        // NearLimit21 accounts for rounding at a visibility boundary.
         internal sealed class Score21{
-            internal int looks,near,far,wrongNear,wrongFar,edgesNear,edgesFar,stale;internal float worst;
-            internal bool Good=>near>0&&far>0&&wrongNear+wrongFar+stale==0&&edgesNear<=1+near/2000&&edgesFar<=1+far/2000;
-            internal string Says=>FormattableString.Invariant($"{near} near and {far} far compared in {looks} looks; wrong {wrongNear} near, {wrongFar} far; on a limit {edgesNear} near, {edgesFar} far; stale copies {stale}; largest difference {worst:E1}");
+            internal int looks,near,wrongNear,edgesNear,stale;internal float worst;
+            internal bool Good=>near>0&&wrongNear+stale==0&&edgesNear<=1+near/2000;
+            internal string Says=>FormattableString.Invariant($"{near} grove placements compared in {looks} looks, {wrongNear} mismatches, {edgesNear} at visibility limits, {stale} stale copies, largest difference {worst:E1}");
             internal readonly List<double> nearOld=new List<double>(),nearNew=new List<double>(),nearJob=new List<double>(),
-                farOld=new List<double>(),farNew=new List<double>(),farJob=new List<double>(),begin=new List<double>();
+                begin=new List<double>();
             internal static double Middle(List<double> v){if(v.Count==0)return 0;v.Sort();return v[v.Count/2];}
-        }
-        // The loop the jobs replace, kept here to compare with.
-        void DrawForest(Vector3 eye){
-            for(int i=0;i<8;i++)canopyDraw[i].Clear();
-            foreach(var pair in forest.pages){
-                var g=pair.Value;
-                if(g==null||!GeometryUtility.TestPlanesAABB(planes,g.box))continue;
-                // A 144 m square, not the expanded box used to cull branches.
-                // Both bounds are conservative even on the diagonal.
-                var delta=g.box.center-eye;
-                float x=Mathf.Abs(delta.x),z=Mathf.Abs(delta.z);
-                float tx=Mathf.Max(0,x-72),tz=Mathf.Max(0,z-72);
-                float near=tx*tx+tz*tz,far=(x+72)*(x+72)+(z+72)*(z+72);
-                if(near>=LastWood*LastWood*gfx15Far||far<FirstWood*FirstWood)continue;
-                bool full=near>=FullWood*FullWood&&far<=ThinWood*ThinWood;
-                for(int i=0;i<8;i++){
-                    var source=g.groups[i];
-                    if(source==null)continue;
-                    var output=canopyDraw[i];
-                    if(full){output.AddRange(source);continue;}
-                    for(int j=0;j<source.Length;j++){
-                        ref readonly var tree=ref source[j];
-                        float dx=tree.m03-eye.x,dz=tree.m23-eye.z,d=dx*dx+dz*dz;
-                        if(d<FirstWood*FirstWood||d>=LastWood*LastWood)continue;
-                        if(d>=FullWood*FullWood&&d<=ThinWood*ThinWood){output.Add(tree);continue;}
-                        float fade=d<FullWood*FullWood?(Mathf.Sqrt(d)-FirstWood)/(FullWood-FirstWood):
-                            (LastWood-Mathf.Sqrt(d))/(LastWood-ThinWood);
-                        float taper=Mathf.SmoothStep(0,1,fade);
-                        if(taper<.025f)continue;
-                        var m=tree;
-                        m.m00*=taper;m.m02*=taper;m.m20*=taper;m.m22*=taper;m.m11*=taper;
-                        output.Add(m);
-                    }
-                }
-            }
-            var draw=new RenderParams(ridgeLeaves){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=false};
-            for(int i=0;i<8;i++){
-                var list=canopyDraw[i];
-                for(int k=0;k<list.Count;k+=buffer.Length){
-                    int n=Mathf.Min(buffer.Length,list.Count-k);
-                    Graphics.RenderMeshInstanced(draw,profiles[i],0,list,n,k);
-                }
-            }
         }
         // Near tree submissions: the far lists of each prefab kind and the visible procedural meshes.
         List<Matrix4x4[]> Trees21Now(){
@@ -76,7 +32,7 @@ namespace Amherst {
             for(int i=0;i<models.Count;i++)all.Add(visible.TryGetValue(i,out var poses)?poses.ToArray():Array.Empty<Matrix4x4>());
             return all;
         }
-        void Same21(Matrix4x4[] a,Matrix4x4[] b,Score21 s,bool near,Vector3 eye){
+        void Same21(Matrix4x4[] a,Matrix4x4[] b,Score21 s,Vector3 eye){
             int wrong=0,edges=0;
             for(int i=0,j=0;i<a.Length||j<b.Length;){
                 if(i<a.Length&&j<b.Length&&At21(a[i],b[j])){
@@ -95,12 +51,11 @@ namespace Amherst {
                     left=inB<0||inA>=0&&inA<=inB;
                 }
                 var odd=left?a[i++]:b[j++];
-                if(near?NearLimit21(odd,eye):FarLimit21(odd,eye))edges++;else wrong++;
+                if(NearLimit21(odd,eye))edges++;else wrong++;
             }
-            if(near){s.near+=a.Length;s.wrongNear+=wrong;s.edgesNear+=edges;}
-            else{s.far+=a.Length;s.wrongFar+=wrong;s.edgesFar+=edges;}
+            s.near+=a.Length;s.wrongNear+=wrong;s.edgesNear+=edges;
         }
-        // How many places further on. A whole page of the forest, up to 144 crowns, may be on one side only.
+        // How many positions further on this matching placement appears.
         static int Ahead21(Matrix4x4[] list,int from,in Matrix4x4 m){
             for(int k=from,to=Mathf.Min(list.Length,from+300);k<to;k++)if(At21(list[k],m))return k-from;
             return -1;
@@ -112,8 +67,6 @@ namespace Amherst {
         // Does a size cross .025, below which nothing is drawn, within the limit's width?
         static bool Gone21(Func<double,double> size,double at)=>size(at-Limit21)<.025!=size(at+Limit21)<.025;
         static double NearSize21(double flat){double fade=Math.Max(0,(flat-FirstWood)/(FullWood-FirstWood));return 1-Smooth21(fade*fade);}
-        static double FarSize21(double flat)=>flat<FirstWood||flat>=LastWood?0:
-            Smooth21(flat<FullWood?(flat-FirstWood)/(FullWood-FirstWood):flat<=ThinWood?1:(LastWood-flat)/(LastWood-ThinWood));
         static bool Plane21(Vector4[] clip,double x,double y,double z){
             foreach(var p in clip)if(On21(p.x*x+p.y*y+p.z*z+p.w,0))return true;
             return false;
@@ -133,19 +86,6 @@ namespace Amherst {
                 if(Gone21(NearSize21,flat)||On21(level,Math.Sqrt(tree.close2))||On21(level,Math.Sqrt(tree.middle2)))return true;
             }
             return false;
-        }
-        // The crown's own distance, or its whole page on a plane of the camera or on the outer distance.
-        bool FarLimit21(in Matrix4x4 m,Vector3 eye){
-            double dx=(double)m.m03-eye.x,dz=(double)m.m23-eye.z;
-            if(Gone21(FarSize21,Math.Sqrt(dx*dx+dz*dz)))return true;
-            if(!forest.pages.TryGetValue(WorldData.Cell(new Vector2(m.m03,-m.m23)),out var page)||page==null)return false;
-            Vector3 c=page.box.center,e=page.box.extents;
-            foreach(var p in planes){
-                var n=p.normal;
-                if(On21((double)n.x*c.x+(double)n.y*c.y+(double)n.z*c.z+p.distance+(double)Math.Abs(n.x)*e.x+(double)Math.Abs(n.y)*e.y+(double)Math.Abs(n.z)*e.z,0))return true;
-            }
-            double tx=Math.Max(0,Math.Abs((double)c.x-eye.x)-72),tz=Math.Max(0,Math.Abs((double)c.z-eye.z)-72);
-            return On21(Math.Sqrt(tx*tx+tz*tz),LastWood*Math.Sqrt(gfx15Far));
         }
         // Do the copies the job reads still say what the groves say? The count alone decides whether they are made anew.
         int Stale21(){
@@ -182,32 +122,19 @@ namespace Amherst {
             foreach(var block in active.Values)if(GeometryUtility.TestPlanesAABB(planes,block.bounds))GatherGrove(block.grove,eye);
             s.nearOld.Add(Ms21(t));
             var trees=Trees21Now();
-            t=Stopwatch.GetTimestamp();DrawForest(eye);s.farOld.Add(Ms21(t));
 
             Burst21.On=true;Fresh21();
             t=Stopwatch.GetTimestamp();Burst21Begin(eye);s.begin.Add(Ms21(t));
-            // In the game the main thread does other work meanwhile. Here it watches when they are done.
-            double near=-1,far=-1;
-            while(near<0||far<0){
-                if(near<0&&grove21Job.IsCompleted)near=Ms21(t);
-                if(far<0&&forest21Job.IsCompleted)far=Ms21(t);
-            }
-            s.nearJob.Add(near);s.farJob.Add(far);
+            // Wait for the same job that Draw hands over while other work runs.
+            while(!grove21Job.IsCompleted){}
+            s.nearJob.Add(Ms21(t));
             t=Stopwatch.GetTimestamp();Grove21Take(eye);s.nearNew.Add(Ms21(t));
-            t=Stopwatch.GetTimestamp();Forest21Take();s.farNew.Add(Ms21(t));
             Burst21.On=was;recordGrove21=false;
 
             s.looks++;s.stale+=Stale21();
             var now=Trees21Now();
             if(now.Count!=trees.Count)s.wrongNear++;
-            for(int i=0;i<Mathf.Min(now.Count,trees.Count);i++)Same21(trees[i],now[i],s,true,eye);
-            for(int k=0;k<8;k++){
-                var old=canopyDraw[k].ToArray();
-                int from=forest21Count>0?forest21Starts[k]:0,to=forest21Count>0?forest21Starts[k+1]:0;
-                var made=new Matrix4x4[to-from];
-                if(made.Length>0)Unity.Collections.NativeArray<Matrix4x4>.Copy(forest21Poses,from,made,0,made.Length);
-                Same21(old,made,s,false,eye);
-            }
+            for(int i=0;i<Mathf.Min(now.Count,trees.Count);i++)Same21(trees[i],now[i],s,eye);
         }
     }
 
@@ -246,7 +173,7 @@ namespace Amherst {
                 ReleaseCamera();
                 Line(s.Good,$"trees {place.name}, 4 views: {s.Says}");
                 double M(List<double> v)=>Neighborhood.Score21.Middle(v);
-                Debug.Log(FormattableString.Invariant($"AMHERST burst21 time {place.name}, main thread ms: near trees {M(s.nearOld):F3} before, {M(s.nearNew):F3} now; far forest {M(s.farOld):F3} before, {M(s.farNew):F3} now; handing over {M(s.begin):F3}; jobs done after {M(s.nearJob):F3} and {M(s.farJob):F3}; {s.near/s.looks} near and {s.far/s.looks} far a view"));
+                Debug.Log(FormattableString.Invariant($"AMHERST burst21 time {place.name}, main thread ms: near trees {M(s.nearOld):F3} before, {M(s.nearNew):F3} now, scheduling {M(s.begin):F3}, gather job done after {M(s.nearJob):F3}, {s.near/s.looks} placements a view"));
                 if(folkWalks!=null){
                     int wrong=folkWalks.Compare21(WorldData.Cell(at),out int walkable,out int edges,out double before,out double after);
                     // The cells around it too, counted together.

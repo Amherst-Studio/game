@@ -8,18 +8,18 @@ namespace Amherst {
     // town's street-furniture atlas. Meshes and renderer pools are made once.
     internal sealed class FrontArt22 {
         internal enum Part { Pole, Flag, Bracket, Banner, Vent, Bay, Bench, Line, Washing, Rake, Hose, Board, Table,
-            Hours, Open, Closed, Mist, Warm, TV, Digit, Schedule=Digit+10, Count=Schedule+12 }
+            Hours, Open, Closed, Mist, Digit, Schedule=Digit+10, Count=Schedule+12 }
         readonly Mesh[] mesh=new Mesh[(int)Part.Count];
         readonly Material[] ink=new Material[(int)Part.Count];
         readonly Props22 fixtures=new Props22("Front22 fixtures",768,false);
-        readonly Props22 air=new Props22("Front22 windows and smoke",512,false);
+        readonly Props22 air=new Props22("Front22 smoke",512,false);
         readonly Props22 fabric=new Props22("Front22 cloth",64,false,joint:true);
         readonly List<FrontSite22>[] pages=new List<FrontSite22>[50];
         readonly MaterialPropertyBlock tint=new MaterialPropertyBlock();
         Material fadePaint,fadeLetter;
         readonly Material[] fadeStreet=new Material[3];
         internal float fade=1;
-        Material lit,letter,mist,tv,warm;
+        Material lit,letter,mist;
         Texture2D paints,soft;
         internal int instances;
         static Vector3 V(float x,float y,float z)=>new Vector3(x,y,z);
@@ -126,12 +126,10 @@ namespace Amherst {
                 soft.SetPixel(x,y,new Color(1,1,1,a*a*cloud));
             }
             soft.Apply(true,true);
-            mist=MakeInk("UnlitTransparent",soft);tv=MakeInk("UnlitTransparent",soft);warm=MakeInk("UnlitTransparent",soft);
+            mist=MakeInk("UnlitTransparent",soft);
             Quad(V(-.5f,-.5f,0),V(-.5f,.5f,0),V(.5f,.5f,0),V(.5f,-.5f,0),0);
             uv[0]=Vector2.zero;uv[1]=Vector2.up;uv[2]=Vector2.one;uv[3]=Vector2.right;
             Make(Part.Mist,mist);
-            mesh[(int)Part.TV]=mesh[(int)Part.Warm]=mesh[(int)Part.Mist];
-            ink[(int)Part.TV]=tv;ink[(int)Part.Warm]=warm;
         }
 
         void Cloth(){
@@ -304,14 +302,6 @@ namespace Amherst {
 #endif
         internal void Begin(){
             instances=0;fade=1;
-            // Light the lower sash evenly instead of showing the round smoke mask.
-            float night=NightRig.Night150Dark;
-            var scale=Vector2.one*Mathf.Lerp(1,.25f,night);
-            tv.SetTextureScale("_BaseMap",scale);warm.SetTextureScale("_BaseMap",scale);
-            tv.SetTextureOffset("_BaseMap",(Vector2.one-scale)*.5f);
-            warm.SetTextureOffset("_BaseMap",(Vector2.one-scale)*.5f);
-            tv.SetColor("_BaseColor",new Color(.47f,.71f,1,Mathf.Lerp(.67f,.085f,night)));
-            warm.SetColor("_BaseColor",new Color(1,.73f,.39f,Mathf.Lerp(.49f,.06f,night)));
             var c=Color.Lerp(new Color(.76f,.76f,.73f,.24f),new Color(.41f,.46f,.52f,.18f),Valley.Night);
             mist.SetColor("_BaseColor",c);
         }
@@ -377,14 +367,14 @@ namespace Amherst {
             for(int i=0;i<pages.Length;i++)Track(i,null);
             fixtures.Dispose();air.Dispose();fabric.Dispose();
             for(int i=0;i<mesh.Length;i++){
-                if(i==(int)Part.Bench||IsSign((Part)i)||i==(int)Part.TV||i==(int)Part.Warm||i>=(int)Part.Hose&&i<=(int)Part.Table)continue;
+                if(i==(int)Part.Bench||IsSign((Part)i)||i>=(int)Part.Hose&&i<=(int)Part.Table)continue;
                 if(mesh[i])Object.Destroy(mesh[i]);
             }
             Object.Destroy(scheduleAtlas);Object.Destroy(scheduleInk);Object.Destroy(scheduleFade);
             Object.Destroy(garage);Object.Destroy(fadeGarage);
             Object.Destroy(lit);Object.Destroy(letter);
             Object.Destroy(fadePaint);foreach(var faded in fadeStreet)Object.Destroy(faded);Object.Destroy(fadeLetter);Object.Destroy(fadeEnamel);
-            Object.Destroy(mist);Object.Destroy(tv);Object.Destroy(warm);
+            Object.Destroy(mist);
             Object.Destroy(paints);Object.Destroy(soft);
         }
     }

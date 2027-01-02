@@ -1,17 +1,19 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 // Homes after dark: which record-built houses and windows are lit as the evening goes on, the porch lamp beside
 // each front door, and the warm light both throw on wall, porch, steps and ground.
 namespace Amherst {
-    // One source of spilled light. Kind 0 is a ground floor window, 1 a porch lamp.
+    // A source recorded on the original window or fixture geometry.
     internal struct HomeLight {
         internal Vector3 at,ahead;
         internal float size;
-        internal byte rank,kind;
+        internal byte rank;
+        internal HomeLightKind kind;
     }
+    internal enum HomeLightKind : byte { Window, Porch, ShopWindow, Sign, WallPack }
+
     internal static class HomeHours {
         // Share of houses with somebody up, share of their windows lit, share of porch lamps on.
         static readonly float[] Hour={12,16,17,18,19,21,22,23,25,27,29,31,32,36};
@@ -37,18 +39,22 @@ namespace Amherst {
     }
 
     public sealed partial class Neighborhood {
-        const int HomeSpills=384,HomeRealLights=16;
-        const float HomeSpillRange=85;
-        const float ShopCandela=3000;                // five metres of shop window
+        const int HomeRealLights=16;
+        const float HomeFixtureReach=85;
+        static readonly int FixtureEmission=Shader.PropertyToID("_EmissionColor");
+        static readonly Color PorchColour=new Color(1,.68f,.36f);
+        static readonly Color ShopColour=new Color(1,.8f,.56f);
+        static readonly Color WallPackColour=new Color(1,.79f,.44f);
         bool homesOn;
-        EffectCards homeWashes;
-        int homeCount;
-        int homeCoronaCount;
-        readonly List<Vector4> homeOldPorches=new List<Vector4>(64);   // porch lamps of the older house kit
-        readonly List<Vector3> homeOldAhead=new List<Vector3>(64);
+        Light homeSpot;
         Light[] homeLights;
         GameObject homeRoot;
+        Props22 homeLenses;
+        Mesh homeLens;
+        Material homeLensMaterial;
+        MaterialPropertyBlock homeLensProperties;
         readonly float[] homeNearest=new float[HomeRealLights];
+        readonly float[] homeNearestLevel=new float[HomeRealLights];
         readonly HomeLight[] homeNearestAt=new HomeLight[HomeRealLights];
         int homeWindowsLit,homePorchesLit;
         bool homeAnnounced;
@@ -56,145 +62,145 @@ namespace Amherst {
 
         void HomesInit(){
             homesOn=!Valley.Failed("night");
-            if(!homesOn)return;
-            var homeSpill=Resources.Load<Material>("Fx/HomeSpill");
-            if(!homeSpill||!homeSpill.shader.isSupported){Debug.LogError("AMHERST night: HomeSpill material missing or unsupported");homesOn=false;return;}
-            homeWashes=new EffectCards(new Material(homeSpill){enableInstancing=true},EffectCards.Shape.Pool);
-            homeRoot=new GameObject("Porch lamps");
+            if(!homesOn||Valley.Headless)return;
+            var fixture=Resources.Load<GameObject>("TownLight/FixtureSpot");
+            if(!fixture||!fixture.TryGetComponent(out homeSpot)||homeSpot.type!=LightType.Spot){
+                Debug.LogError("AMHERST night: the home and shop Light prefab is missing or invalid");
+                return;
+            }
+            homeRoot=new GameObject("Home and shop fixtures");
+            homeRoot.transform.SetParent(transform,false);
             homeLights=new Light[HomeRealLights];
             for(int i=0;i<HomeRealLights;i++){
-                var go=new GameObject("Porch lamp "+i);go.transform.SetParent(homeRoot.transform,false);
-                var light=go.AddComponent<Light>().TownLight();light.type=LightType.Spot;
-                light.spotAngle=165;light.innerSpotAngle=80;light.range=6.5f;
-                light.color=new Color(1,.68f,.36f);light.useColorTemperature=false;light.shadows=LightShadows.None;
-                light.intensity=0;light.enabled=false;
+                var light=Instantiate(homeSpot,homeRoot.transform).TownLight();
+                light.name="Fixture light "+i;
                 homeLights[i]=light;
             }
+
+            var primitive=GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            primitive.SetActive(false);
+            homeLens=primitive.GetComponent<MeshFilter>().sharedMesh;
+            Destroy(primitive);
+            homeLenses=new Props22("Fixture lenses",96,false);
+            homeLensMaterial=Valley.NewMaterial("FabricGlow");
+            homeLensMaterial.SetColor("_BaseColor",new Color(.4f,.35f,.27f));
+            homeLensMaterial.SetFloat("_Smoothness",.66f);
+            LitGlow.Shown(homeLensMaterial,Color.white);
+            homeLensProperties=new MaterialPropertyBlock();
         }
         void HomesRelease(){
-            homeWashes?.Release();
+            homeLenses?.Dispose();
+            if(homeLensMaterial)Destroy(homeLensMaterial);
             if(homeRoot)Destroy(homeRoot);
         }
-        // 0 by day .. 1 in the dark, continuous with the clock.
         static float HomeDark=>NightRig.Ramp(.02f,.55f,Valley.Night);
 
-        // Before the houses are drawn: this frame's shares.
         void HomesBegin(){
             if(!homesOn)return;
             homeShare=HomeHours.At(Valley.Hour);
             NightTownShares();
         }
-        // Colour, radius and strength of one light, into the spill batch.
-        void HomeSpillAdd(Vector3 at,Vector3 ahead,Vector3 colour,float radius,float back,float gain){
-            if(homeCount>=HomeSpills||!Valley.Visible(at,radius*1.75f))return;
-            homeCount++;
-            // Approximate the two receivers separately. The wall wash is narrower
-            // than the outer pool so it stays close to the window or porch.
-            var side=Vector3.Cross(Vector3.up,ahead).normalized;
-            float fog=Mathf.Exp(-Vector3.Distance(at,Valley.CamPos)*Valley.FogDensity);
-            var tint=new Color(colour.x,colour.y,colour.z,fog*Mathf.Min(back,1)*1.6f);
-            float width=radius*.55f;
-            if(back>0)homeWashes.Quad(at,side*width,Vector3.up*width,tint);
-            var centre=at+ahead*(radius*.34f);
-            float Height(Vector3 pos)=>Data.Height(new Vector2(pos.x,-pos.z));
-            centre.y=Height(centre)+.06f;
-            float h=Mathf.Abs(at.y-centre.y);
-            if(h>=radius)return;
-            float reach=Mathf.Sqrt(radius*radius-h*h);
-            var x=side*(reach*.78f);
-            var z=ahead*(reach*.65f);
-            x.y=(Height(centre+x)-Height(centre-x))*.5f;
-            z.y=(Height(centre+z)-Height(centre-z))*.5f;
-            float fall=1-h*h/(radius*radius);
-            tint.a=fog*fall*fall*1.6f/(1+.22f*h*h);
-            // Estimate the old destination gain against a dim neutral surface.
-            tint.r+=gain*.012f;tint.g+=gain*.012f;tint.b+=gain*.012f;
-            homeWashes.Quad(centre,x,z,tint);
+
+        void HomePorch(in HomeLight source,Vector3 focus,float level){
+            HomeNearest(source,focus,level);
+            HomeLens(source.at,source.ahead,new Vector3(.095f,.14f,.024f),PorchColour,2.1f*level);
+            homePorchesLit++;
         }
-        void HomePorch(Vector3 at,Vector3 ahead,float fade,float power){
-            float wet=1+.25f*Valley.Rain;
-            // Let the spot light the siding. A wall card also paints the roof and trees.
-            float night=NightRig.Night150Dark,wall=1-night;
-            HomeSpillAdd(at,ahead,new Vector3(.17f,.08f,.024f)*(fade*power*wet),3.6f,.75f*wall,6.5f*fade*power);
-            HomeSpillAdd(at+ahead*1.3f+Vector3.down*.55f,ahead,new Vector3(.052f,.028f,.009f)*(fade*power*wet),5.4f,.6f*wall,2.8f*fade*power);
-            if(nightRig!=null&&homeCoronaCount<HomeSpills&&Valley.Visible(at,1)){
-                float facing=Vector3.Dot(ahead,(Valley.CamPos-at).normalized);
-                float g=fade*power*Mathf.Lerp(1,.42f*NightRig.Ramp(0,.3f,facing),night);
-                homeCoronaCount++;nightRig.porches.Night(at,Mathf.Lerp(.17f,.13f,night),.22f*wall,0,2.1f*g,1.3f*g,.56f*g);
-            }
+        bool HomeLens(Vector3 at,Vector3 ahead,Vector3 size,Color colour,float level){
+            if(level<=.002f||!Valley.Visible(at,.3f))return false;
+            var slot=homeLenses.Rent();
+            if(slot==null)return false;
+            homeLensProperties.SetColor(FixtureEmission,colour*level);
+            slot.Bind(homeLens,homeLensMaterial,homeLensProperties);
+            slot.Place(Matrix4x4.TRS(at,Quaternion.LookRotation(ahead),size));
+            return true;
         }
-        // After NightDraw and FabricDraw: gather and draw everything that lands.
+
         void HomesDraw(Camera cam){
-            if(!homesOn)return;
+            if(homeLights==null)return;
             float dark=HomeDark;
-            homeCount=homeCoronaCount=0;homeWindowsLit=homePorchesLit=0;
-            for(int i=0;i<HomeRealLights;i++)homeNearest[i]=float.MaxValue;
+            homeWindowsLit=homePorchesLit=0;
+            Array.Fill(homeNearest,float.MaxValue);
+            var eye=cam.transform.position;
+            var forward=cam.transform.forward;forward.y=0;
+            var focus=eye+forward.normalized*8;
             if(dark>0){
-                homeWashes.Begin(cam);nightRig?.porches.Begin(cam);
-                var eye=cam.transform.position;
-                var forward=cam.transform.forward;forward.y=0;
-                var focus=eye+forward.normalized*8;
                 foreach(var live in fabricLive.Values){
-                    if(!live.nearShown||live.lights==null||live.bounds.SqrDistance(eye)>HomeSpillRange*HomeSpillRange)continue;
-                    foreach(var light in live.lights){
-                        float x=light.at.x-eye.x,z=light.at.z-eye.z,d2=x*x+z*z;
-                        if(d2>HomeSpillRange*HomeSpillRange)continue;
-                        float fade=dark*(1-NightRig.Ramp(62,HomeSpillRange,Mathf.Sqrt(d2)));
-                        if(light.kind==0){
-                            if(!HomeHours.Lit(light.rank,homeShare))continue;
+                    if(!live.nearShown||live.lights==null||live.bounds.SqrDistance(eye)>HomeFixtureReach*HomeFixtureReach)continue;
+                    foreach(var source in live.lights){
+                        float d2=(source.at-eye).sqrMagnitude;
+                        if(d2>HomeFixtureReach*HomeFixtureReach)continue;
+                        float fade=dark*(1-NightRig.Ramp(62,HomeFixtureReach,Mathf.Sqrt(d2)));
+                        if(source.kind==HomeLightKind.Window){
+                            if(!HomeHours.Lit(source.rank,homeShare))continue;
                             homeWindowsLit++;
-                            HomeSpillAdd(light.at+light.ahead*.3f,light.ahead,new Vector3(.068f,.035f,.01f)*(fade*(1+.25f*Valley.Rain)),
-                                3.1f+light.size,.62f*(1-NightRig.Night150Dark),3.4f*fade);
-                        }else{
-                            if(light.rank/255f>=homeShare.z)continue;
-                            homePorchesLit++;
-                            HomePorch(light.at,light.ahead,fade,1);
-                            HomeNearest(light,focus);
+                            HomeNearest(source,focus,.7f*fade);
+                        }else if(source.rank/255f<homeShare.z){
+                            HomePorch(source,focus,fade);
                         }
                     }
                 }
-                for(int i=0;i<homeOldPorches.Count;i++){
-                    var at=(Vector3)homeOldPorches[i];
-                    homePorchesLit++;
-                    HomePorch(at,homeOldAhead[i],dark,homeOldPorches[i].w);
-                    HomeNearest(new HomeLight{at=at,ahead=homeOldAhead[i]},focus);
-                }
+                GatherOldPorches(eye,focus,dark);
                 HandMadeHome(eye,focus,dark);
-                ShopSpill(eye,focus);
-                FrontSpill22();
-                homeWashes.Draw(cam);
-                if(homeCoronaCount>0)nightRig.porches.Draw(cam);
+                FrontPorchLights22(focus);
             }
-            homeOldPorches.Clear();homeOldAhead.Clear();
-            // Real light for the nearest porches and shop windows. They fade out toward the last one that has a light, so a change is not seen.
+            ShopLights(eye,focus);
+            Shops12Fixtures(eye,focus);
+            homeLenses.End();
+            ApplyHomeLights();
+            if(!homeAnnounced&&dark>.5f&&Queued==0&&homePorchesLit+homeWindowsLit>0){
+                homeAnnounced=true;
+                Debug.Log(FormattableString.Invariant($"AMHERST night homes: hour {Valley.Hour:F1}, homes {homeShare.x:F2}, windows {homeShare.y:F2}, porches {homeShare.z:F2}; near the camera {homeWindowsLit} lit ground windows, {homePorchesLit} porch lamps"));
+            }
+        }
+
+        void ApplyHomeLights(){
+            // Fade the outermost fixtures before reusing the slots.
             float edge=Mathf.Min(ShopReach,Mathf.Sqrt(homeNearest[HomeRealLights-1]));
             for(int i=0;i<HomeRealLights;i++){
                 var light=homeLights[i];
-                float level=0;
-                if(homeNearest[i]<float.MaxValue){
-                    var source=homeNearestAt[i];
-                    bool shop=source.kind==2;
-                    level=(shop?ShopDark:dark)*(1-NightRig.Ramp(edge*.6f,edge,Mathf.Sqrt(homeNearest[i])));
-                    if(level>.002f){
-                        light.transform.SetPositionAndRotation(source.kind==1?source.at:source.at+source.ahead*.12f,
-                            Quaternion.LookRotation((source.ahead*.55f+Vector3.down).normalized,Vector3.up));
-                        light.range=shop?11:6.5f;light.color=shop?new Color(1,.8f,.56f):new Color(1,.68f,.36f);
-                        light.intensity=Homecoming.LampLight(shop?ShopCandela:2600)*level;
-                    }
+                float level=homeNearestLevel[i]*(1-NightRig.Ramp(edge*.6f,edge,Mathf.Sqrt(homeNearest[i])));
+                bool on=level>.002f;
+                if(light.enabled!=on)light.enabled=on;
+                if(!on)continue;
+                var source=homeNearestAt[i];
+                var ahead=source.ahead;
+                var aim=ahead*.55f+Vector3.down;
+                float offset=.06f,angle=homeSpot.spotAngle,range=homeSpot.range,intensity=homeSpot.intensity;
+                Color colour=homeSpot.color;
+                switch(source.kind){
+                    case HomeLightKind.Window:
+                        range=3.8f;intensity=Homecoming.LampLight(620);offset=.15f;angle=120;
+                        break;
+                    case HomeLightKind.ShopWindow:
+                        range=11;intensity=Homecoming.LampLight(3000);offset=.18f;colour=ShopColour;
+                        break;
+                    case HomeLightKind.Sign:
+                        range=4.5f;intensity=Homecoming.LampLight(920);angle=115;aim=Vector3.down-ahead*.4f;
+                        break;
+                    case HomeLightKind.WallPack:
+                        range=7;intensity=Homecoming.LampLight(1950);angle=130;colour=WallPackColour;
+                        break;
                 }
-                light.enabled=level>.002f;
-            }
-            if(!homeAnnounced&&dark>.5f&&Queued==0&&homePorchesLit+homeWindowsLit>0){
-                homeAnnounced=true;
-                Debug.Log(FormattableString.Invariant($"AMHERST night homes: hour {Valley.Hour:F1}, homes {homeShare.x:F2}, windows {homeShare.y:F2}, porches {homeShare.z:F2}; near the camera {homeWindowsLit} lit ground windows, {homePorchesLit} porch lamps, {homeCount} light washes"));
+                light.transform.SetPositionAndRotation(source.at+ahead*offset,Quaternion.LookRotation(aim));
+                light.range=range;light.spotAngle=angle;
+                light.innerSpotAngle=angle*(homeSpot.innerSpotAngle/homeSpot.spotAngle);
+                light.color=colour;light.intensity=intensity*level;
             }
         }
-        void HomeNearest(in HomeLight light,Vector3 focus){
-            float d=(light.at-focus).sqrMagnitude;
+
+        void HomeNearest(in HomeLight source,Vector3 focus,float level){
+            if(level<=.002f||source.ahead.sqrMagnitude<.25f)return;
+            float d=(source.at-focus).sqrMagnitude;
+            if(d>=ShopReach*ShopReach)return;
             for(int i=0;i<HomeRealLights;i++){
                 if(d>=homeNearest[i])continue;
-                for(int k=HomeRealLights-1;k>i;k--){homeNearest[k]=homeNearest[k-1];homeNearestAt[k]=homeNearestAt[k-1];}
-                homeNearest[i]=d;homeNearestAt[i]=light;
+                for(int k=HomeRealLights-1;k>i;k--){
+                    homeNearest[k]=homeNearest[k-1];
+                    homeNearestAt[k]=homeNearestAt[k-1];
+                    homeNearestLevel[k]=homeNearestLevel[k-1];
+                }
+                homeNearest[i]=d;homeNearestAt[i]=source;homeNearestLevel[i]=level;
                 return;
             }
         }
@@ -252,20 +258,20 @@ namespace Amherst {
         void Porch158Lamp(FabricBuilt built,int building,Vector3 at,Vector3 face){
             var cell=built.cell;
             byte rank=(byte)(Valley.Hash01(cell.x*31+cell.y*977,building+11)*255);
-            homeFound.Add(new HomeLight{kind=1,at=at,ahead=face,rank=rank});
+            homeFound.Add(new HomeLight{kind=HomeLightKind.Porch,at=at,ahead=face,rank=rank});
             if(FrontSite22.Reading)built.AddFront22(FrontKind22.Porch,at,face,Valley.Hash01(at.x,at.z,220),rank:rank);
         }
 
         byte HomePiece(FabricKit kit,Vector2Int cell,int building,float ground,in Matrix4x4 pose){
             string name=kit.name;
-            Vector3 right=pose.GetColumn(0),ahead=-(Vector3)pose.GetColumn(2).normalized,foot=pose.GetColumn(3);
-            float width=kit.width*right.magnitude,height=kit.height*((Vector3)pose.GetColumn(1)).magnitude;
+            Vector3 ahead=-(Vector3)pose.GetColumn(2).normalized,foot=pose.GetColumn(3);
+            float height=kit.height*((Vector3)pose.GetColumn(1)).magnitude;
             var local=foot-new Vector3(cell.x*144+72,0,-(cell.y*144+72));
             var centre=local+Vector3.up*(height*.5f);
             float above=centre.y-ground;
             byte rank=HomeHours.Rank(HomeHouse(cell,building),HomeWindow(cell,centre,above));
             if(name.StartsWith("storefront"))rank=HomeHours.Shop;
-            if(above<3)homeFound.Add(new HomeLight{kind=0,size=width,ahead=ahead,at=foot+Vector3.up*(height*.5f),rank=rank});
+            if(above<3)homeFound.Add(new HomeLight{kind=HomeLightKind.Window,ahead=ahead,at=foot+Vector3.up*(height*.5f),rank=rank});
             return rank;
         }
         static bool HomeGlazed(string name)=>name.StartsWith("win")||name.StartsWith("dorm_window")||name.StartsWith("lab_window")||

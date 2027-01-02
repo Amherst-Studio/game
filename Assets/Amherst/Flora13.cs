@@ -59,7 +59,7 @@ namespace Amherst {
             kinds18=null;
             ClearStands18();
             if(root18){root18.gameObject.SetActive(false);Destroy(root18.gameObject);}
-            root18=null;
+            root18=null;lastTrees18=null;requestedTrees18.Clear();retiredTrees18.Clear();lastTreeDraw18=0;
             foreach(var material in woods156Materials.Values)Destroy(material);
             woods156Materials.Clear();
         }

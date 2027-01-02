@@ -11,14 +11,13 @@ using Debug=UnityEngine.Debug;
 namespace Amherst {
     public sealed partial class Neighborhood {
         const float Shops12Reach=95;
-        const int Shops12Glows=256;
         readonly Material[] shops12Signs=new Material[4];
         Texture2D shops12Palette;
         readonly float[] shops12Level={-1,-1,-1,-1};
         readonly Dictionary<Vector2Int,Shops12Mark[]> shops12Marks=new Dictionary<Vector2Int,Shops12Mark[]>(64);
         readonly Stopwatch shops12Watch=new Stopwatch();
         double shops12Sum,shops12Worst;
-        int shops12Frames,shops12Washes,shops12Lamps,shops12Still;
+        int shops12Frames,shops12Lamps,shops12Still;
         bool shops12Probe,shops12Probed;
 
         void Shops12Materials(){
@@ -103,70 +102,33 @@ namespace Amherst {
                 shops12Level[k]=level;
                 LitGlow.Shown(shops12Signs[k],new Color(level,level,level));
             }
-            // The little lamps over painted names.
-            shops12Lamps=0;
-            float lamps=Shops12Lit(Shops12Book.Lamp);
-            if(lamps>0&&nightRig!=null){
-                nightRig.shops.Begin(cam);
-                var eye=cam.transform.position;
-                foreach(var pair in shops12Marks){
-                    if(!fabricLive.TryGetValue(pair.Key,out var live)||!live.nearShown)continue;
-                    var marks=pair.Value;
-                    for(int i=0;i<marks.Length;i++){
-                        var m=marks[i];
-                        if(m.cls==Shops12Book.WallPack){
-                            if(shops12Lamps<Shops12Glows&&(m.at-eye).sqrMagnitude<150*150&&Valley.Visible(m.at,.4f)){
-                                nightRig.shops.Night(m.at+m.ahead*.14f,.11f,.3f,0,2.4f*lamps,1.9f*lamps,1.05f*lamps);
-                                shops12Lamps++;
-                            }
-                            continue;
-                        }
-                        if(m.cls!=Shops12Book.Lamp||m.height<.24f||(m.at-eye).sqrMagnitude>Shops12Reach*Shops12Reach)continue;
-                        int n=Mathf.Max(2,Mathf.RoundToInt(m.width/1.5f));
-                        for(int j=0;j<n&&shops12Lamps<Shops12Glows;j++){
-                            var at=m.at+m.along*(-m.width*.5f+m.width*(j+.5f)/n)+m.ahead*.38f+Vector3.up*(m.height*1.22f+.06f);
-                            if(!Valley.Visible(at,.3f))continue;
-                            nightRig.shops.Night(at,.07f,.12f,0,2.2f*lamps,1.5f*lamps,.72f*lamps);
-                            shops12Lamps++;
-                        }
-                    }
-                }
-                nightRig.shops.Draw(cam);
-            }
             double ms=shops12Watch.Elapsed.TotalMilliseconds;
             shops12Sum+=ms;shops12Frames++;shops12Worst=Math.Max(shops12Worst,ms);
 #if AMHERST_TESTS
             if(shops12Probe)Shops12ProbeStep(cam);
 #endif
         }
-        // From ShopSpill: a soft wash on the wall below each lit name.
-        void Shops12Spill(Vector3 eye){
-            shops12Washes=0;
+        // Signs use the existing emission material. Only records with actual fixtures get a lens and spot.
+        void Shops12Fixtures(Vector3 eye,Vector3 focus){
+            shops12Lamps=0;
             if(Shops12Book.First<0)return;
             foreach(var pair in shops12Marks){
                 if(!fabricLive.TryGetValue(pair.Key,out var live)||!live.nearShown)continue;
-                var marks=pair.Value;
-                for(int i=0;i<marks.Length;i++){
-                    var m=marks[i];
+                foreach(var m in pair.Value){
+                    bool pack=m.cls==Shops12Book.WallPack;
+                    if(!pack&&(m.cls!=Shops12Book.Lamp||m.height<.24f))continue;
                     float on=Shops12Lit(m.cls);
-                    if(on<=0||m.height<.3f)continue;
-                    float x=m.at.x-eye.x,z=m.at.z-eye.z,d2=x*x+z*z;
-                    if(d2>Shops12Reach*Shops12Reach)continue;
-                    if(m.cls==Shops12Book.WallPack){
-                        float near=on*(1-NightRig.Ramp(Shops12Reach-30,Shops12Reach,Mathf.Sqrt(d2)));
-                        HomeSpillAdd(m.at+m.ahead*.25f,m.ahead,new Vector3(.13f,.095f,.05f)*near,3.6f,1.2f,4.2f*near);
-                        shops12Washes++;
-                        continue;
-                    }
-                    float fade=on*(1-NightRig.Ramp(Shops12Reach-30,Shops12Reach,Mathf.Sqrt(d2)));
-                    var tone=m.cls==Shops12Book.Lamp?new Color(1,.72f,.42f):(Color)Shops12Glow(m.colour);
-                    tone=Color.Lerp(tone.linear,Color.white,.25f);
-                    var colour=new Vector3(tone.r,tone.g,tone.b)*((m.cls==Shops12Book.Lamp?.07f:.05f)*fade);
-                    int n=Mathf.Clamp(Mathf.CeilToInt(m.width/5),1,4);
-                    for(int j=0;j<n;j++){
-                        var at=m.at+m.along*(-m.width*.5f+m.width*(j+.5f)/n)+m.ahead*.3f+Vector3.up*(m.cls==Shops12Book.Lamp?m.height*1.1f:-.15f);
-                        HomeSpillAdd(at,m.ahead,colour,Mathf.Clamp(m.width/n*.7f+.6f,1.4f,3.4f),.9f,2.2f*fade);
-                        shops12Washes++;
+                    float distance=Vector3.Distance(m.at,eye);
+                    if(on<=0||distance>Shops12Reach)continue;
+                    float level=on*(1-NightRig.Ramp(Shops12Reach-30,Shops12Reach,distance));
+                    int lamps=pack?1:Mathf.Clamp(Mathf.RoundToInt(m.width/1.5f),2,12);
+                    for(int i=0;i<lamps;i++){
+                        var at=pack?m.at+m.ahead*.14f:
+                            m.at+m.along*(-m.width*.5f+m.width*(i+.5f)/lamps)+m.ahead*.38f+Vector3.up*(m.height*1.22f+.06f);
+                        var kind=pack?HomeLightKind.WallPack:HomeLightKind.Sign;
+                        HomeNearest(new HomeLight{at=at,ahead=m.ahead,kind=kind},focus,level);
+                        if(HomeLens(at,m.ahead,pack?new Vector3(.17f,.12f,.03f):new Vector3(.09f,.065f,.04f),
+                            pack?WallPackColour:PorchColour,2.3f*level))shops12Lamps++;
                     }
                 }
             }
@@ -194,7 +156,7 @@ namespace Amherst {
             }
             bool night=NightRig.Lamps>.9f,day=NightRig.Lamps<=0;
             string F(bool ok)=>ok?"PASS":"FAIL";
-            Debug.Log(FormattableString.Invariant($"AMHERST shops12 probe at {eye.x:F0},{-eye.z:F0} hour {Valley.Hour:F1}: signs {F(listed==0||found/listed>=.9f)} found {found}/{listed}, lit {F(day?lit==0:!night||listed==0||lit>0)} {lit}/{marks}, shop panes with rooms {F(panes==0||rooms/panes>=.95f)} {rooms}/{panes}, cut-outs removed {gone}, washes {shops12Washes}, lamps drawn {shops12Lamps}, rear wall lamps loaded {packs}"));
+            Debug.Log(FormattableString.Invariant($"AMHERST shops12 probe at {eye.x:F0},{-eye.z:F0} hour {Valley.Hour:F1}: signs {F(listed==0||found/listed>=.9f)} found {found}/{listed}, lit {F(day?lit==0:!night||listed==0||lit>0)} {lit}/{marks}, shop panes with rooms {F(panes==0||rooms/panes>=.95f)} {rooms}/{panes}, cut-outs removed {gone}, fixture lenses {shops12Lamps}, rear wall lamps loaded {packs}"));
             double frame=shops12Frames>0?shops12Sum/shops12Frames:0,apply=Shops12Book.applied>0?Shops12Book.applySum/Shops12Book.applied:0;
             Debug.Log(FormattableString.Invariant($"AMHERST shops12 cost {F(frame<.2)} main thread mean {frame:F3} ms worst {shops12Worst:F2} ms; loading thread mean {apply:F2} ms worst {Shops12Book.applyWorst:F2} ms over {Shops12Book.applied} cells"));
             shops12Sum=shops12Worst=0;shops12Frames=0;

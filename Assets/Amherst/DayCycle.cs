@@ -65,7 +65,6 @@ namespace Amherst
             BoltwoodReceivers();
             if(!dayReady)return;
             DayStep(dt);
-            RainMailShade();
         }
         partial void LightDispose(){
             Valley.ClockOwned=false;dayReady=false;

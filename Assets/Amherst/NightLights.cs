@@ -43,12 +43,10 @@ namespace Amherst
         float fov,aspect;
         bool indexed;
         int cells;
-        public Material pane;
-        public EffectCards porchGlows,porchSpills,shops,porches;
         readonly Slot[] slots=new Slot[MaxLights];
         readonly Lamp[] best=new Lamp[MaxLights];
         readonly float[] bestScore=new float[MaxLights];
-        public int activeLights,drawnWindows,drawnPorches,reassigned;
+        public int activeLights,reassigned;
         public bool snap=true,muted,announced;
         public readonly Stopwatch clock=new Stopwatch();
         public double stepMs,drawMs;
@@ -60,17 +58,8 @@ namespace Amherst
         public static float Ramp(float a,float b,float x){float t=Mathf.Clamp01((x-a)/(b-a));return t*t*(3-2*t);}
 
         public bool Init(){
-            var glow=Resources.Load<Material>("Fx/NightGlow");var windows=Resources.Load<Material>("Fx/NightPane");
             var streetSpot=Resources.Load<GameObject>("TownLight/StreetSpot");
-            if(!glow||!windows||!glow.shader.isSupported||!windows.shader.isSupported||
-                windows.shader.name!="Universal Render Pipeline/Lit"||
-                !streetSpot||!streetSpot.TryGetComponent<Light>(out var template)||template.type!=LightType.Spot)return false;
-            pane=new Material(windows){enableInstancing=true};
-            EffectCards Cards(EffectCards.Shape shape)=>new EffectCards(new Material(glow){enableInstancing=true},shape);
-            porchGlows=Cards(EffectCards.Shape.Halo);
-            porchSpills=Cards(EffectCards.Shape.Pool);
-            shops=Cards(EffectCards.Shape.Halo);
-            porches=Cards(EffectCards.Shape.Halo);
+            if(!streetSpot||!streetSpot.TryGetComponent<Light>(out var template)||template.type!=LightType.Spot)return false;
             root=new GameObject("Street lights");
             for(int i=0;i<MaxLights;i++){
                 var go=UnityEngine.Object.Instantiate(streetSpot,root.transform);
@@ -86,7 +75,7 @@ namespace Amherst
         }
         public void Sleep(){
             foreach(var s in slots)if(s?.lamp!=null)s.Clear();
-            activeLights=drawnWindows=drawnPorches=0;snap=true;
+            activeLights=0;snap=true;
         }
         public void Drop(Vector2Int key){
             if(!lamps.Remove(key,out var list))return;
@@ -193,8 +182,6 @@ namespace Amherst
             RenderPipelineManager.endCameraRendering-=Rendered;
             group?.Dispose();group=null;rendered=null;
             Sleep();live.Clear();Array.Clear(best,0,best.Length);
-            porchGlows?.Release();porchSpills?.Release();shops?.Release();porches?.Release();
-            if(pane!=null)UnityEngine.Object.Destroy(pane);
             if(root!=null)UnityEngine.Object.Destroy(root);
             lamps.Clear();
         }
@@ -202,90 +189,80 @@ namespace Amherst
 
     public sealed partial class Neighborhood
     {
-        static float NightShaderHash(float x,float y){
-            float a=Mathf.Repeat(x*.1031f,1),b=Mathf.Repeat(y*.1031f,1),c=a;
-            float d=a*(b+33.33f)+b*(c+33.33f)+c*(a+33.33f);
-            a+=d;b+=d;c+=d;
-            return Mathf.Repeat((a+b)*c,1);
-        }
-
         internal NightRig nightRig;
-        const int NightKits=64;
-        sealed class NightKit{
-            public Vector3[] position;
-            public Vector2[] uv;
-            public int[] window,kind;
-            public float[] pick,alternate;
-            public Vector3 porch;      // porch lamp in model space
-            public bool hasPorch;
-        }
-        NightKit[] nightKits;
-        PaneBatch sashBatch;
-        internal int NightKitCount{get;private set;}
-        internal int NightWindowPanes{get;private set;}
+        readonly Vector3?[] nightPorches=new Vector3?[64];
         Vector3 nightLensCentre;
 
-        // Window meshes cut from the house kit: the glass triangles of each model, one random number per window.
         internal void NightInit(NightRig rig){
             nightRig=rig;
-            sashBatch=new PaneBatch(rig.pane);
             nightLensCentre=models[firstPole+7].bounds.center;
             NightReadLamps();
             NightReadPoles();
-            nightKits=new NightKit[NightKits];
-            for(int id=24;id<NightKits&&id<Data.models.Count;id++){
+            for(int id=24;id<nightPorches.Length&&id<Data.models.Count;id++){
                 if(!(id<40||SmallLanding(id)))continue;
                 var buffers=DecodeSurface(Data.models[id],SmallLanding(id)?id-26:id);
-                if(buffers.groups==null||buffers.groupCount<3)continue;
-                var kit=NightCut(id,buffers.vertices,buffers.uv,buffers.groups[2]);
-                if(kit!=null){nightKits[id]=kit;NightKitCount++;}
+                if(buffers.groupCount<3)continue;
+                var panes=SashPanes(buffers,out _);
+                float front=float.MaxValue;
+                foreach(var pane in panes)
+                    if(pane.w>0&&pane.y/pane.w<2.9f)front=Mathf.Min(front,pane.z/pane.w);
+                if(front<0)nightPorches[id]=new Vector3(.95f,2.45f,front-.12f);
             }
         }
-        NightKit NightCut(int id,Vector3[] from,Vector2[] uv,List<int> glass){
-            if(glass.Count<3)return null;
+
+        // Join duplicate corners once so all triangles of a pane share a room.
+        static Vector4[] SashPanes(SurfaceBuffers buffers,out int[] windows){
+            var positions=buffers.vertices;
+            var glass=buffers.groups[2];
             int triangles=glass.Count/3;
             var parent=new int[triangles];
             for(int i=0;i<triangles;i++)parent[i]=i;
             int Root(int i){while(parent[i]!=i)i=parent[i]=parent[parent[i]];return i;}
-            // Triangles that share a corner belong to one window.
-            var corner=new Dictionary<Vector3Int,int>();
+            var corners=new Dictionary<Vector3Int,int>();
             for(int i=0;i<glass.Count;i++){
-                var v=from[glass[i]];
-                var key=new Vector3Int(Mathf.RoundToInt(v.x*200),Mathf.RoundToInt(v.y*200),Mathf.RoundToInt(v.z*200));
-                if(corner.TryGetValue(key,out int other))parent[Root(i/3)]=Root(other);else corner[key]=i/3;
+                var p=positions[glass[i]];
+                var key=new Vector3Int(Mathf.RoundToInt(p.x*200),Mathf.RoundToInt(p.y*200),Mathf.RoundToInt(p.z*200));
+                if(corners.TryGetValue(key,out int other))parent[Root(i/3)]=Root(other);
+                else corners[key]=i/3;
             }
-            var sum=new Vector4[triangles];
-            for(int i=0;i<glass.Count;i++){var v=from[glass[i]];sum[Root(i/3)]+=new Vector4(v.x,v.y,v.z,1);}
-            var position=new Vector3[glass.Count];var pane=new Vector2[glass.Count];var window=new int[glass.Count];
-            var kit=new NightKit();
-            var picks=new List<float>();var kinds=new List<int>();
-            var number=new int[triangles];
-            for(int i=0;i<triangles;i++)number[i]=-1;
-            float front=float.MaxValue;
-            for(int i=0;i<glass.Count;i++){
-                int w=Root(i/3);
-                float height=sum[w].y/sum[w].w;
-                int kind=height<2.9f?0:1;
-                if(number[w]<0){
-                    number[w]=picks.Count;
-                    picks.Add(Valley.Hash01(id*977+picks.Count,11));
-                    kinds.Add(kind);
-                    // The front of a house faces model -z.
-                    if(kind==0)front=Mathf.Min(front,sum[w].z/sum[w].w);
+            var panes=new Vector4[triangles];
+            windows=new int[triangles];
+            for(int i=0;i<triangles;i++){
+                int window=windows[i]=Root(i);
+                for(int j=0;j<3;j++){
+                    var p=positions[glass[i*3+j]];
+                    panes[window]+=new Vector4(p.x,p.y,p.z,1);
                 }
-                position[i]=from[glass[i]];pane[i]=uv[glass[i]];window[i]=number[w];
             }
-            kit.pick=picks.ToArray();kit.kind=kinds.ToArray();
-            kit.position=position;kit.uv=pane;kit.window=window;
-            kit.alternate=new float[picks.Count];
-            for(int w=0;w<picks.Count;w++)kit.alternate[w]=Valley.Hash01(id*977+w,12)*.999f+2*kit.kind[w];
-            if(front<0){kit.porch=new Vector3(.95f,2.45f,front-.12f);kit.hasPorch=true;}
-            NightWindowPanes+=picks.Count;
-            return kit;
+            return panes;
         }
+
+        // Store the sash choice in unused UV components, keeping the day texture and geometry.
+        static Vector4[] SashUv(int id,SurfaceBuffers buffers){
+            var uv=new Vector4[buffers.vertexCount];
+            for(int i=0;i<uv.Length;i++)uv[i]=new Vector4(buffers.uv[i].x,buffers.uv[i].y,0,0);
+            var glass=buffers.groups[2];
+            var panes=SashPanes(buffers,out var windows);
+            var number=new int[panes.Length];
+            Array.Fill(number,-1);
+            int next=0;
+            for(int i=0;i<windows.Length;i++){
+                int window=windows[i];
+                if(number[window]<0)number[window]=next++;
+                int seed=id*977+number[window];
+                float pick=Valley.Hash01(seed,11);
+                float alternate=Valley.Hash01(seed,12)*.999f+(panes[window].y/panes[window].w<2.9f?0:2);
+                for(int j=0;j<3;j++){
+                    int vertex=glass[i*3+j];
+                    uv[vertex].z=pick;uv[vertex].w=alternate;
+                }
+            }
+            return uv;
+        }
+
         internal void NightRelease(){
-            sashBatch?.Release();sashBatch=null;
-            nightKits=null;nightRig=null;
+            Array.Clear(nightPorches,0,nightPorches.Length);
+            nightRig=null;
             if(nightArm!=null)Destroy(nightArm);
         }
         // Lamp heads that are part of the town geometry (post lanterns downtown, arm lamps on the wider roads).
@@ -436,19 +413,15 @@ namespace Amherst
             bool lit=head>0&&!rig.muted;
             U5ShowArms(lit?WorldData.Cell(new Vector2(eye.x,-eye.z)):null);
             rig.Step(cam,lit);
+            var share=NightShares(Valley.Hour);
+            float gain=lit?HomeDark:0;
+            Glass18.TownWindows(share.y,.3f*gain);
+            Glass18.SashWindows(share,.62f*gain);
             if(!lit)return;
             rig.clock.Restart();
-            var share=NightShares(Valley.Hour);
-            float gain=sashBatch==null?0:HomeDark;
-            Glass18.TownWindows(share.y,.3f*gain);
-            float glow=head*(1-.2f*Valley.Rain),pool=up*1.4f*(1+.15f*Valley.Rain);
-            rig.porchGlows.Begin(cam);rig.porchSpills.Begin(cam);
-            NightWindows(rig,eye,share,gain,glow,pool);
-            sashBatch?.Draw(.62f*gain);
-            rig.porchGlows.Draw(cam);rig.porchSpills.Draw(cam);
             if(!rig.announced&&Queued==0){
                 rig.announced=true;
-                Debug.Log($"AMHERST night ready: lamps {rig.Count} in {rig.lamps.Count} cells ({NightModelledCount} modelled heads town-wide), window kits {NightKitCount} with {NightWindowPanes} windows, real lights up to {NightRig.LightLimit}");
+                Debug.Log($"AMHERST night ready: lamps {rig.Count} in {rig.lamps.Count} cells ({NightModelledCount} modelled heads town-wide), real lights up to {NightRig.LightLimit}");
             }
             rig.drawMs=rig.clock.Elapsed.TotalMilliseconds;
         }
@@ -462,67 +435,26 @@ namespace Amherst
                 if(pair.Value.activeSelf!=show)pair.Value.SetActive(show);
             }
         }
-        void NightWindows(NightRig rig,Vector3 eye,Vector3 share,float gain,float glow,float pool){
-            rig.drawnWindows=rig.drawnPorches=0;
-            int porches=0;
-            float chance=homesOn?homeShare.z:.42f*Mathf.Clamp01(.3f+share.y*1.8f);
-            void House(int id,in Matrix4x4 m){
-                var kit=nightKits[id];
-                if(kit==null)return;
-                if(gain>0){rig.drawnWindows++;NightSashes(kit,m,share,eye);}
-                if(!kit.hasPorch||porches>=400)return;
-                float d2=new Vector2(m.m03-eye.x,m.m23-eye.z).sqrMagnitude;
-                if(d2>=260*260||Valley.Hash01(m.m03,m.m23,71)>=chance)return;
-                porches++;
-                var at=m.MultiplyPoint3x4(kit.porch);
-                if(homesOn){
-                    if(d2>=HomeSpillRange*HomeSpillRange)return;
-                    homeOldPorches.Add(new Vector4(at.x,at.y,at.z,1));
-                    homeOldAhead.Add(m.MultiplyVector(Vector3.back).normalized);
-                }else if(Valley.Visible(at,3)){
-                    rig.porchGlows.Night(at,.2f,.25f,0,1.9f*glow,1.2f*glow,.55f*glow);
-                    rig.porchSpills.Night(at+Vector3.down*1.95f,2.3f,0,0,.075f*pool,.047f*pool,.022f*pool,true);
-                    rig.drawnPorches++;
-                }
+        void GatherOldPorches(Vector3 eye,Vector3 focus,float dark){
+            if(nightRig==null||nightRig.muted)return;
+            void House(int id,in Matrix4x4 pose){
+                if(!nightPorches[id].HasValue||Valley.Hash01(pose.m03,pose.m23,71)>=homeShare.z)return;
+                var at=pose.MultiplyPoint3x4(nightPorches[id].Value);
+                float d2=(at-eye).sqrMagnitude;
+                if(d2>=HomeFixtureReach*HomeFixtureReach)return;
+                var ahead=pose.MultiplyVector(Vector3.back).normalized;
+                float fade=dark*(1-NightRig.Ramp(62,HomeFixtureReach,Mathf.Sqrt(d2)));
+                HomePorch(new HomeLight{at=at,ahead=ahead,kind=HomeLightKind.Porch},focus,fade);
             }
             var centre=WorldData.Cell(new Vector2(eye.x,-eye.z));
-            int reach=Valley.Quality>.7f?3:2;
-            for(int j=-reach;j<=reach;j++)for(int i=-reach;i<=reach;i++){
+            for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
                 var key=centre+new Vector2Int(i,j);
-                if(streetHomes.TryGetValue(key,out var group)&&GeometryUtility.TestPlanesAABB(planes,group.bounds))
+                if(streetHomes.TryGetValue(key,out var group)&&group.bounds.SqrDistance(eye)<HomeFixtureReach*HomeFixtureReach)
                     foreach(var site in group.sites)
-                        if(!(site.custom&&cherry.activeSelf)&&Valley.Visible(site.center,site.reach))House(HomeModel(site.slot),site.matrix);
+                        if(!(site.custom&&cherry.activeSelf))House(HomeModel(site.slot),site.matrix);
                 if(!active.TryGetValue(key,out var block))continue;
                 for(int id=38;id<40;id++)if(block.elements.TryGetValue(id,out var poses))
-                    foreach(var pose in poses)if(InView(localBoxes[id],pose))House(id,pose);
-            }
-        }
-        // Reuse the lighting choice for consecutive triangles of the same sash, including the television tick.
-        void NightSashes(NightKit kit,in Matrix4x4 m,Vector3 share,Vector3 eye){
-            float house=NightShaderHash(m.m00*613.7f+m.m11*71.3f,m.m20*419.9f);
-            if(Mathf.Repeat(house*13.7f,1)<.11f)return;
-            int last=-1,tint=0;
-            bool on=false;
-            float level=0;
-            for(int i=0;i<kit.position.Length;i++){
-                int w=kit.window[i];
-                if(w!=last){
-                    last=w;
-                    bool ground=kit.kind[w]==0;
-                    on=Mathf.Repeat(kit.pick[w]+house,1)<=(ground?share.x:share.y);
-                    if(!on)continue;
-                    float alt=Mathf.Repeat(kit.alternate[w]+house*7.31f,1);
-                    tint=alt>=.93f?2:alt>.46f?1:0;
-                    float brightness=.7f+.55f*Mathf.Repeat(alt*3.7f,1);
-                    if(ground&&Mathf.Repeat(alt*5.3f+house*3.1f,1)>=.84f){
-                        tint=3;
-                        float tick=Mathf.Floor(Valley.Time*(4+5*alt)+house*40);
-                        brightness*=.38f+.62f*NightShaderHash(tick,house*91+alt*17);
-                    }
-                    float distance=Vector3.Distance(m.MultiplyPoint3x4(kit.position[i]),eye);
-                    level=(brightness*Mathf.Exp(-distance*Valley.FogDensity*.7f)-.35f)/.9f;
-                }
-                if(on)sashBatch.Add(m.MultiplyPoint3x4(kit.position[i]),kit.uv[i],tint,level,eye);
+                    foreach(var pose in poses)House(id,pose);
             }
         }
     }
@@ -533,7 +465,7 @@ namespace Amherst
         partial void NightStart(){
             if(town==null||lens==null||data==null)return;
             var rig=new NightRig();
-            if(!rig.Init()){rig.Destroy();Debug.LogError("AMHERST night: NightGlow, NightPane or TownLight/StreetSpot missing or invalid");return;}
+            if(!rig.Init()){rig.Destroy();Debug.LogError("AMHERST night: TownLight/StreetSpot missing or invalid");return;}
             try{town.NightInit(rig);}catch{rig.Destroy();throw;}
             nightRig=rig;
         }

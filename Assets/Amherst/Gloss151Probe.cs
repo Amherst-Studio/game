@@ -62,127 +62,6 @@ namespace Amherst
         // Two RGB24 captures can differ by one sRGB code each near black.
         const float Glare254Floor=2f/(255*12.92f);
 
-        static string Glare254Verdict(float[] y,float noise){
-            float core=y[0];
-            if(!(core>8*noise))return "missing core";
-            for(int i=1;i<y.Length;i++){
-                // Pure white in the picture: what differs there is the scene behind, not the glare.
-                if(y[i]>.95f&&y[i-1]>.95f)continue;
-                if(!float.IsFinite(y[i])||y[i]>y[i-1]+noise)return "second peak "+i;
-                // Allow a smooth shoulder. A shelf losing over a quarter in one sample has a rim.
-                if(i+1<y.Length&&y[i]>.5f*(y[i-1]+y[i+1])+.125f*y[i-1]+noise)return "rim "+i;
-            }
-            // Require at least 20 dB attenuation in linear light.
-            return y[^1]>core*.01f+noise?"bright border":null;
-        }
-
-        void Glare254Profile(string name,Vector3 lamp,float radius,Texture2D lit,Texture2D dark,bool hidden){
-            var center=lens.WorldToScreenPoint(lamp);
-            float pixels=Vector3.Distance(center,lens.WorldToScreenPoint(lamp+lens.transform.right*radius));
-            Require(center.z>0&&pixels>32&&center.x>pixels*1.2f&&center.x<lit.width-pixels*1.2f&&
-                center.y>pixels*1.2f&&center.y<lit.height-pixels*1.2f,"glare254 projection "+name);
-            float Delta(float x,float y){
-                int u=(int)(center.x+x*pixels),v=(int)(center.y+y*pixels);
-                return Glare173Y(lit,u,v)-Glare173Y(dark,u,v);
-            }
-            float Ring(float r){
-                float sum=0;
-                for(int k=0;k<128;k++){
-                    float angle=(k-63.5f)*Mathf.PI/128;
-                    sum+=Delta(r*Mathf.Cos(angle),r*Mathf.Sin(angle));
-                }
-                return Mathf.Max(0,sum/128);
-            }
-            var y=new float[65];
-            string values="";
-            for(int i=0;i<=64;i++){
-                y[i]=Ring(i/64f);
-                if(i%8==0)values+=" "+y[i].ToString("F5");
-            }
-            float outside=Ring(1.125f),leak=0;
-            // Stay inside the post silhouette, away from multisampled edges.
-            for(int x=-28;x<=-3;x++)for(int j=-24;j<=24;j++)
-                leak=Mathf.Max(leak,Delta(x/32f,j/32f));
-            Debug.Log($"GLARE254 {name} linear Y core + 8 rings{values} outside={outside:F6} covered peak={leak:F6}");
-            Require(leak<=Glare254Floor,"glare254 "+name+" on post");
-            if(hidden){
-                foreach(float sample in y)Require(sample<=Glare254Floor,"glare254 "+name+" hidden lens crescent");
-                return;
-            }
-            var error=Glare254Verdict(y,Glare254Floor);
-            Require(error==null,"glare254 "+name+" "+error);
-        }
-
-        // Isolate the production porch halo to measure it through a partial and full occluder.
-        IEnumerator Glare254Fixtures(string folder,Vector3 origin){
-            var eye=origin+Vector3.up*100;
-            var at=eye+Vector3.forward*6;
-            var ink=Valley.NewMaterial("Lit");
-            ink.SetColor("_BaseColor",Color.black);
-            ink.SetFloat("_Smoothness",0);
-            Transform Box(string name){
-                var go=GameObject.CreatePrimitive(PrimitiveType.Cube);
-                go.name=name;
-                go.GetComponent<Collider>().enabled=false;
-                var view=go.GetComponent<MeshRenderer>();
-                view.sharedMaterial=ink;
-                view.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
-                return go.transform;
-            }
-            var post=Box("Glare post");
-            var back=Box("Glare backdrop");
-            back.position=at+Vector3.forward*2;
-            back.localScale=new Vector3(20,12,.1f);
-            bool processing=lensData.renderPostProcessing;
-            string faults="";
-            var end=new WaitForEndOfFrame();
-            try{
-                lensData.renderPostProcessing=false;
-                IEnumerator View(string name,float radius,Color tint,float pull){
-                    var cards=new EffectCards(Valley.NewMaterial("NightGlow"),EffectCards.Shape.Halo);
-                    float span=radius*6/(6-pull);
-                    HoldCamera(eye,at,Mathf.Atan(span*2/6)*Mathf.Rad2Deg*2);
-                    try{
-                        for(int side=0;side<2;side++){
-                            bool hidden=side==1;
-                            string shot=name+(hidden?"-hidden":"-half");
-                            // The post is .6 wide: at .32 its edge stops short of the lens, at .28 it covers it.
-                            post.localScale=new Vector3(span*.6f,span*3,.01f);
-                            post.position=eye+Vector3.forward*3+Vector3.left*(span*(hidden?.28f:.32f));
-                            Texture2D lit=null,dark=null;
-                            try{
-                                for(int pass=0;pass<2;pass++){
-                                    CutHistory();
-                                    for(int frame=0;frame<16;frame++){
-                                        yield return null;
-                                        if(pass==0){
-                                            cards.Begin(lens);
-                                            cards.Night(at,radius,pull,0,tint.r,tint.g,tint.b);
-                                            cards.Draw(lens);
-                                        }
-                                        if(Application.isBatchMode)lens.Render();
-                                        else yield return end;
-                                    }
-                                    var image=CaptureView();
-                                    if(pass==0)lit=image;else dark=image;
-                                    File.WriteAllBytes(Path.Combine(folder,shot+(pass==0?".png":"-off.png")),image.EncodeToPNG());
-                                }
-                                // Measure every lamp before failing.
-                                try{Glare254Profile(shot,at,span,lit,dark,hidden);}
-                                catch(System.InvalidOperationException e){faults+=e.Message+"; ";}
-                            }finally{Destroy(lit);Destroy(dark);}
-                        }
-                    }finally{cards.Release();ReleaseCamera();}
-                }
-                yield return View("porch",.2f,new Color(1.9f,1.2f,.55f),.25f);
-                Require(faults=="",faults);
-                Debug.Log("GLARE254 porch halo passed, half covered and hidden");
-            }finally{
-                lensData.renderPostProcessing=processing;
-                Destroy(post.gameObject);Destroy(back.gameObject);Destroy(ink);
-            }
-        }
-
         float Glare173LensDelta(Vector3 lamp,Texture2D lit,Texture2D dark){
             var center=lens.WorldToScreenPoint(lamp);
             var edge=lens.WorldToScreenPoint(lamp+lens.transform.right*(lampHeadSize.x*.65f));
@@ -396,7 +275,6 @@ namespace Amherst
                     ReleaseCamera();
                 }
                 yield return Glare173Headlights(folder,feed,street);
-                yield return Glare254Fixtures(folder,data.World(street,0));
                 yield return Glare173Window(folder);
                 gloss151Passed=true;
                 Debug.Log("GLOSS151 PASS pictures "+folder);

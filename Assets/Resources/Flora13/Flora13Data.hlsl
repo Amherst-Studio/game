@@ -1,6 +1,7 @@
 #ifndef PLANT_LIT_INCLUDED
 #define PLANT_LIT_INCLUDED
-#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+#include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Random.hlsl"
 
 float4 _PlantWind, _AmherstLeafCut;
 float _DisableNearFade, _TreeSway;
@@ -61,11 +62,7 @@ void PlantSurface_float(float3 world, float3 normalWS, float3 tangentWS, float3 
     smoothness = gloss * saturate(ceiling.z);
     n = SafeNormalize(normalWS);
     through = 0;
-    // Rough cards and bark mirror only a share of the sky (ceiling.z). URP Lit has no such factor, but the reflected sky is
-    // reflectivity (the Specular colour) at the front and smoothness + reflectivity at a slant, so the share goes into both.
-    // The same inputs also feed the direct highlight of sun and lamps, so that is cut too (the old shader kept it).
-    // Adding the sun part back changed the mean brightness by under 1 % at 10:00 and 16:00, and where it showed it paled the
-    // sunlit rim of a yellow crown. So it stays out.
+    // The material controls reflectance and roughness for the Lit graph.
     specular = .04 * saturate(ceiling.z);
     float3 p = world - GetCameraPositionWS();
     float4 screen = ComputeScreenPos(TransformWorldToHClip(world));
@@ -102,15 +99,6 @@ void PlantSurface_float(float3 world, float3 normalWS, float3 tangentWS, float3 
             if (along > 0. && along < .93) keep = min(keep,smoothstep(.6,.95,length(p-to*along)));
         }
         if (keep <= noise) alpha = 0;
-    }
-    // Light through the leaves, as Unity's SpeedTree shader has it: strongest looking towards the sun, and a share of the
-    // light from all round, so the shaded side of a crown is not black. Never bake it as emission.
-    if (transmission > 0)
-    {
-        Light sun = GetMainLight(TransformWorldToShadowCoord(world));
-        float3 inside = transmission * albedo;
-        float towards = D_GGX(saturate(dot(sun.direction,SafeNormalize(p))), .7 - gloss * .5);
-        through = inside * (sun.color * towards * sun.shadowAttenuation * sun.distanceAttenuation + .25 * SampleSH(n));
     }
 #endif
 }
