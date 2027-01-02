@@ -588,7 +588,7 @@ namespace Amherst
             go.transform.SetParent(parent,false);
             go.AddComponent<MeshFilter>().sharedMesh=mesh;
             var view=go.AddComponent<MeshRenderer>();
-            view.sharedMaterial=mat;view.Bounce(mesh);
+            view.sharedMaterial=mat;
             return go;
         }
         Transform Label(string title,Transform parent,float width,float height){
@@ -1108,7 +1108,7 @@ namespace Amherst
                     var r=Solid18.Stand(home,"Kit "+id,mesh,paint,pose,ShadowCastingMode.On);
                     // Only what is large enough to give light back, the measure of the record town's pieces.
                     var s=Vector3.Scale(mesh.bounds.size,pose.lossyScale);s=new Vector3(Mathf.Abs(s.x),Mathf.Abs(s.y),Mathf.Abs(s.z));
-                    if(Mathf.Max(s.x,Mathf.Max(s.y,s.z))>=2&&Mathf.Min(s.x,Mathf.Min(s.y,s.z))>=.5f)r.Bounce(mesh);
+                    if(Mathf.Max(s.x,Mathf.Max(s.y,s.z))>=2&&Mathf.Min(s.x,Mathf.Min(s.y,s.z))>=.5f)r.ContributeGi();
                     return r.gameObject;
                 });
             }
@@ -1176,13 +1176,10 @@ namespace Amherst
         readonly Vector4[] objectPlanes=new Vector4[6];
         Bounds[] localBoxes;
         void PrepareGrove(){
-            // The late afternoon sun can project a shadow far in front
-            // of a tree behind the player. Sweep toward the light rather
-            // than culling shadow casters against the camera alone.
+            // Keep streamed renderers available to Unity when their shadows can reach the view.
             var sun=RenderSettings.sun;
             var ray=sun==null?Vector3.down:sun.transform.forward;
             var sweep=ray*(45f/Mathf.Max(.1f,-ray.y));
-            ResetCasters(sweep);
             Flora13Clear();
             for(int i=0;i<6;i++){
                 Vector3 v=planes[i].normal;
@@ -1217,7 +1214,7 @@ namespace Amherst
                 float dx=m.m03-eye.x,dy=m.m13-eye.y,dz=m.m23-eye.z;
                 float range=dx*dx+dz*dz,d=range+dy*dy;
                 if(range>=FullWood*FullWood||tree.brushRange>0&&d>=tree.brushRange*tree.brushRange)continue;
-                // Retain nearby off-camera shadow casters.
+                // Keep nearby off-camera renderers available to Unity's shadow pass.
                 if(!Inside(d>105*105?canopyPlanes:shadePlanes,m.m03,m.m13,m.m23))continue;
                 // The valley forest reaches full size at 429 m. Match its
                 // horizontal distance and let it take over before a streamed
@@ -1229,17 +1226,17 @@ namespace Amherst
                     if(taper<.025f)continue;
                     m.m00*=taper;m.m02*=taper;m.m20*=taper;m.m22*=taper;m.m11*=taper;
                 }
-                GroveOne(tree,m,d,dx,dz,range,null,0);
+                GroveOne(tree,m,d,range,null,0);
             }
         }
         // What is drawn for a tree that is seen, from the loop above or from the job (Grove21Take).
-        void GroveOne(in Tree tree,Matrix4x4 m,float d,float dx,float dz,float range,Grove21 kept,int n){
+        void GroveOne(in Tree tree,Matrix4x4 m,float d,float range,Grove21 kept,int n){
             int id=tree.species;float level=d*gfx15Leaf;
             if(tree.model13!=0){
-                Flora13Add(tree,m,level,dx,dz,range,kept,n);
+                Flora13Add(tree,m,level,range,kept,n);
             }else if(tree.brushRange>0){
                 m.m11*=Mathf.Clamp01((tree.brushRange-Mathf.Sqrt(d))/49);
-                GroveModel(id>=18?frondStart+id-18:brushStart+id%3,id>=18?fronds:foliage,m,ShadowCastingMode.On);
+                GroveModel(id>=18?frondStart+id-18:brushStart+id%3,id>=18?fronds:foliage,m);
             }else if(tree.trim!=0){
                 int slot=trimStart+6*(tree.trim-1)+(level<tree.close2?0:level<tree.middle2?2:4);
 #if AMHERST_TESTS
@@ -1247,17 +1244,15 @@ namespace Amherst
 #endif
                 buffer[0]=m;RenderTrimmed(slot,1);
             }else{
-                if(level<tree.middle2)AddCaster(id,m,dx,dz,range);
-                if(!Inside(canopyPlanes,m.m03,m.m13,m.m23))return;
                 int wood=level<tree.close2?highResWood:level<tree.middle2?6:highResLeaves+36;
                 int leaves=level<tree.close2?highResLeaves:level<tree.middle2?highResLeaves+18:highResLeaves+54;
-                GroveModel(wood+id,bark,m,ShadowCastingMode.Off);
-                GroveModel(leaves+id,foliage,m,ShadowCastingMode.Off);
+                GroveModel(wood+id,bark,m);
+                GroveModel(leaves+id,foliage,m);
             }
         }
         // GroveOne already has the job's final pose, including the overlap with the distant forest.
         Shown18 groveShown;
-        void GroveModel(int model,Material material,in Matrix4x4 pose,ShadowCastingMode shadows){
+        void GroveModel(int model,Material material,in Matrix4x4 pose){
 #if AMHERST_TESTS
             if(recordGrove21){
                 if(!visible.TryGetValue(model,out var list))visible.Add(model,list=new());
@@ -1265,7 +1260,7 @@ namespace Amherst
             }
 #endif
             if(!groveShown)groveShown=Shown18.New("Grove",transform);
-            groveShown.Put(models[model],material,pose,0,shadows);
+            groveShown.Put(models[model],material,pose);
         }
         public Matrix4x4 Contact;
         internal bool testHideTrees,testHideDistance;
@@ -1312,12 +1307,11 @@ namespace Amherst
             FrontDraw22(cam);
             fleet.Draw(Contact);Load13.Next(Load13.DrawFleet,ref t21);
             Grove21Take(eye);              // before the hooks: garden shrubs share its budget of new objects
-            DrawTreeShadows();Load13.Next(Load13.DrawShadows,ref t21);
+            Load13.Next(Load13.DrawGrovePublish,ref t21);
             HomesBegin();
             DrawHooks(cam);
             t21=Load13.Begin();FabricDraw(cam);Load13.Next(Load13.DrawFabric,ref t21);
             HomesDraw(cam);Load13.Next(Load13.DrawHomeLight,ref t21);
-            LitMesh.Admit(cam.transform.position);Load13.Next(Load13.DrawBounce,ref t21);
             Flora13Draw();Load13.Next(Load13.DrawTrees,ref t21);
             Forest21Take();
             Load13.End(Load13.DrawBatches,t21);

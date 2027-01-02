@@ -68,13 +68,12 @@ namespace Amherst {
                 }
             }
         }
-        // Everything the near trees come to: the far lists of each kind, the batches of the old meshes, the shadow casters.
+        // Near tree submissions: the far lists of each prefab kind and the visible procedural meshes.
         List<Matrix4x4[]> Trees21Now(){
             var all=new List<Matrix4x4[]>();
             if(kinds18!=null)foreach(var k in kinds18)all.Add(k.far.ToArray());
             // Keep the same slot even if a model appeared in just one pass, exactly on a limit.
             for(int i=0;i<models.Count;i++)all.Add(visible.TryGetValue(i,out var poses)?poses.ToArray():Array.Empty<Matrix4x4>());
-            foreach(var list in casters)all.Add(list.ToArray());
             return all;
         }
         void Same21(Matrix4x4[] a,Matrix4x4[] b,Score21 s,bool near,Vector3 eye){
@@ -119,7 +118,7 @@ namespace Amherst {
             foreach(var p in clip)if(On21(p.x*x+p.y*y+p.z*z+p.w,0))return true;
             return false;
         }
-        // Every limit GatherGrove, GroveOne, Flora13Add and AddCaster know, for the record this pose was made from.
+        // The placement and visibility limits for the tree record that supplied this pose.
         bool NearLimit21(in Matrix4x4 m,Vector3 eye){
             foreach(var block in active.Values)foreach(var tree in block.grove){
                 var t=tree.pose;
@@ -132,8 +131,6 @@ namespace Amherst {
                     continue;
                 }
                 if(Gone21(NearSize21,flat)||On21(level,Math.Sqrt(tree.close2))||On21(level,Math.Sqrt(tree.middle2)))return true;
-                double f=Math.Max(0,Math.Min(1,-(dx*castSweep.x+dz*castSweep.y)*inverseSweep)),x=dx+f*castSweep.x,z=dz+f*castSweep.y;
-                if(On21(flat,128)||On21(Math.Sqrt(x*x+z*z),128)||On21(flat,50+Mathf.Repeat(t.m03*.53f+t.m23*1.3f,15)))return true;
             }
             return false;
         }
