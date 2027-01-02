@@ -574,7 +574,7 @@ namespace Amherst {
                 }
             }
             var mesh=new Mesh{name="Grass tuft "+kind+(far?" far":"")};
-            mesh.indexFormat=m.v.Count>65000?IndexFormat.UInt32:IndexFormat.UInt16;
+            mesh.indexFormat=m.v.Count>65000?UnityEngine.Rendering.IndexFormat.UInt32:UnityEngine.Rendering.IndexFormat.UInt16;
             mesh.SetVertices(m.v);mesh.SetNormals(m.n);mesh.SetUVs(0,m.uv);mesh.SetUVs(1,m.root);mesh.SetUVs(2,m.side);
             mesh.SetColors(m.data);mesh.SetTriangles(m.tri,0);
             var tangents=new Vector4[m.v.Count];
