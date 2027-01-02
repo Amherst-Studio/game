@@ -27,9 +27,7 @@
  },
  "handlingAssist": {},
  "imgui": {},
- "physics": {
-  "Assets/Amherst/Handling.cs": 1
- },
+ "physics": {},
  "saves": {
   "Assets/Amherst/Coop16Menu.cs": 2,
   "Assets/Amherst/Gfx15.cs": 1,
