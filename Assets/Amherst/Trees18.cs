@@ -409,7 +409,7 @@ namespace Amherst
                 block.SetFloat("_Tree",-1);
                 r.SetPropertyBlock(block);r.SetPropertyBlock(block,0);
                 r.enabled=false;r.forceRenderingOff=true;r.renderingLayerMask=0;
-                r.shadowCastingMode=ShadowCastingMode.ShadowsOnly;
+                r.shadowCastingMode=ShadowCastingMode.Off;
                 r.sharedMaterial=null;r.transform.localScale=Vector3.zero;
                 r.gameObject.SetActive(false);go.layer=12;
                 var group=go.GetComponent<LODGroup>();

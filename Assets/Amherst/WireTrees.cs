@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 namespace Amherst {
     public sealed partial class Neighborhood {
@@ -60,10 +59,9 @@ namespace Amherst {
         Shown18 wireShown;
         void RenderTrimmed(int mesh,int count){
             if(!wireShown)wireShown=Shown18.New("Trimmed trees",transform);
-            var cast=(mesh-trimStart)%6==4?ShadowCastingMode.Off:ShadowCastingMode.On;
             for(int i=0;i<count;i++){
-                wireShown.Put(models[mesh],bark,buffer[i],0,cast);
-                wireShown.Put(models[mesh+1],foliage,buffer[i],0,cast);
+                wireShown.Put(models[mesh],bark,buffer[i]);
+                wireShown.Put(models[mesh+1],foliage,buffer[i]);
             }
         }
         // Choose the trimmed variant only where an ordinary crown could

@@ -133,7 +133,7 @@ namespace Amherst {
                     var hit=grove21Hits[h];var tree=grove[hit.tree];
                     var m=tree.pose;float taper=hit.taper;
                     if(taper!=1){m.m00*=taper;m.m02*=taper;m.m20*=taper;m.m22*=taper;m.m11*=taper;}
-                    GroveOne(tree,m,hit.d,m.m03-eye.x,m.m23-eye.z,hit.range,kept,hit.tree);
+                    GroveOne(tree,m,hit.d,hit.range,kept,hit.tree);
                 }
             }
         }

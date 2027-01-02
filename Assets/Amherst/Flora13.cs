@@ -67,7 +67,7 @@ namespace Amherst {
             if(plants13)foreach(var k in kinds18)k.far.Clear();
         }
         // From GatherGrove, for every record that has a new model.
-        void Flora13Add(in Tree tree,Matrix4x4 m,float d,float dx,float dz,float range,Grove21 kept=null,int n=0){
+        void Flora13Add(in Tree tree,Matrix4x4 m,float d,float range,Grove21 kept=null,int n=0){
             int k=tree.model13;
             if(k<=Trees13){Tree18(tree,m,range,kept,n);return;}
             float grown=1;
