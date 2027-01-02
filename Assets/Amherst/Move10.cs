@@ -157,6 +157,10 @@ namespace Amherst
         long m10Apron58;
         Vector2 m10BlockedAt58;
         long m10Longest58;
+#if AMHERST_TESTS
+        (int footprints,int contains,long apron) m10HouseWork425;
+        (Vector2 at,long ticks,int footprints,int contains,long apron) m10WorstHouse425;
+#endif
         bool Move10Blocked(Vector2 p,float margin){
             if(Move10Active&&town.FortBelow(p,m10Y,out _))return false;
             if(Wreck31Blocked(p)||BoltwoodFootBlocked(p,margin))return true;
@@ -177,9 +181,17 @@ namespace Amherst
         }
         bool Move10House(Vector2 p,float margin){
             if(BoltwoodAt(p,out _))return false;
+#if AMHERST_TESTS
+            m10HouseWork425=default;
+#endif
             long began=Stopwatch.GetTimestamp();
             bool hit=Move10House1(p,margin);
-            m10THouse+=Stopwatch.GetTimestamp()-began;m10NHouse++;
+            long elapsed=Stopwatch.GetTimestamp()-began;
+#if AMHERST_TESTS
+            if(m10NHouse==0||elapsed>m10WorstHouse425.ticks)
+                m10WorstHouse425=(p,elapsed,m10HouseWork425.footprints,m10HouseWork425.contains,m10HouseWork425.apron);
+#endif
+            m10THouse+=elapsed;m10NHouse++;
             return hit;
         }
         bool Move10House1(Vector2 p,float margin){
@@ -188,11 +200,25 @@ namespace Amherst
                 var list=town.Houses(cell+new Vector2Int(x,y));
                 if(list==null)continue;
                 for(int i=0;i<list.Count;i++){
+#if AMHERST_TESTS
+                    m10HouseWork425.footprints++;
+#endif
                     var f=list[i];
                     // Trunk squares and parked cars share the list with the buildings.
                     if((f.poly==null||f.poly.Length==0)&&(f.half.x<.6f&&f.half.y<.6f||f.half.x<1.4f&&f.half.y>2&&f.half.y<3))continue;
                     if(Mathf.Abs(p.x-f.center.x)>40||Mathf.Abs(p.y-f.center.y)>40)continue;
-                    if(f.Contains(p,margin,true))return !Rooms19Apron(p);
+#if AMHERST_TESTS
+                    m10HouseWork425.contains++;
+#endif
+                    if(!f.Contains(p,margin,true))continue;
+#if AMHERST_TESTS
+                    long door=Stopwatch.GetTimestamp();
+#endif
+                    bool blocked=!Rooms19Apron(p);
+#if AMHERST_TESTS
+                    m10HouseWork425.apron=Stopwatch.GetTimestamp()-door;
+#endif
+                    return blocked;
                 }
             }
             return false;
@@ -221,7 +247,12 @@ namespace Amherst
         }
         // Where a move from 'at' by 'move' ends: turned along whatever stands in the way.
         Vector2 Move10Slide(Vector2 at,Vector2 move,float y,float step,out bool hit){
-            var p=Move10Push(at,move,y,step,out hit);
+            return Move10Slide425(at,move,y,step,out hit,out _);
+        }
+        Vector2 Move10Slide425(Vector2 at,Vector2 move,float y,float step,out bool hit,out bool rock){
+            var p=Move10Push425(at,move,y,step,out hit,out rock);
+            // A filled rock already has a continuous face. Extra turns can alternate at a corner.
+            if(rock)return p;
             // Caught or turned: take the face of all that is touched as one (Walk12Slide.cs).
             if(hit&&Walk12Along(m10Near,m10Count,at,move,true,y,step,out var along)){
                 var q=Move10Push(at,along,y,step,out _);
@@ -230,7 +261,10 @@ namespace Amherst
             return p;
         }
         Vector2 Move10Push(Vector2 at,Vector2 move,float y,float step,out bool hit){
-            hit=false;
+            return Move10Push425(at,move,y,step,out hit,out _);
+        }
+        Vector2 Move10Push425(Vector2 at,Vector2 move,float y,float step,out bool hit,out bool rock){
+            hit=rock=false;
             var next=at+move;
             for(int pass=0;pass<3;pass++){
                 bool turned=false;
@@ -243,7 +277,7 @@ namespace Amherst
                     float now=s.Distance(at,out var normal),keep=Solid8Keep(s,now);
                     if(then>=keep-.0005f)continue;
                     float into=Vector2.Dot(next-at,normal),room=now-keep;
-                    if(into< -room){next+=normal*(-room-into);turned=true;hit=true;}
+                    if(into< -room){next+=normal*(-room-into);turned=true;hit=true;rock|=s.boulder444;}
                 }
                 if(!turned)break;
             }
@@ -252,7 +286,7 @@ namespace Amherst
                 if(!Move10Near56(s,next,s.walk))continue;
                 float then=s.Distance(next,out _);
                 if(then>=s.walk||!Move10Blocks(s,next,y,step))continue;
-                if(then<Solid8Keep(s,s.Distance(at,out _))-.004f){hit=true;return at;}
+                if(then<Solid8Keep(s,s.Distance(at,out _))-.004f){hit=true;rock|=s.boulder444;return at;}
             }
             return next;
         }
@@ -286,15 +320,18 @@ namespace Amherst
                 var from=player;
                 float side=0;
                 Vector2 ahead=default;
-                bool caught=false;
+                bool caught=false,rock=false;
                 // Walk12Slide.cs: caught among small things, follow round them on one side.
                 if(!air){
-                    ahead=Move10Slide(player,part,m10Y,step,out caught);
+                    ahead=Move10Slide425(player,part,m10Y,step,out caught,out rock);
                     // A clear detour still means the forward step hit a wall.
                     hit|=caught;
-                    if(caught&&Walk12Stalled(player,part,ahead))side=Walk12Way(m10Near,m10Count,player,part);
+                    // Momentum along a face can carry us past the requested bearing and back.
+                    if(rock&&m10State==M10.Ground&&!Weight134Motion.Recovering&&
+                        Vector2.Dot(ahead-player,m10InDir)<0)break;
+                    if(caught&&!rock&&Walk12Stalled(player,part,ahead))side=Walk12Way(m10Near,m10Count,player,part);
                 }
-                int rounds=air?1:m10Rounds.Length,follows=side!=0?walk12Turns.Length:0;
+                int rounds=air||rock?1:m10Rounds.Length,follows=side!=0?walk12Turns.Length:0;
                 for(int a=0;a<follows+rounds;a++){
                     int r=a-follows;
                     var way=a<follows?Move10Turn(part,side*walk12Turns[a]):r==0?part:Move10Turn(part,m10Rounds[r])*Mathf.Cos(m10Rounds[r]);
@@ -401,7 +438,14 @@ namespace Amherst
 #if AMHERST_TESTS
                 Weight134Spike();
 #endif
-                Debug.Log(FormattableString.Invariant($"AMHERST move10 slow step {ms:F2} ms, step {m10CostCount}, state {entered}>{m10State}, gather {Move10Ms(m10TGather):F2} cars {Move10Ms(m10TCars):F2} plan {Move10Ms(m10TPlan):F2} travel {Move10Ms(m10TTravel):F2} collections {did} near {m10Count} | walk surface {Move10Ms(m10TBase):F2}/{m10NBase} blocked {Move10Ms(m10TBlocked):F2}/{m10NBlocked} at {m10BlockedAt58} incl apron {Move10Ms(m10Apron58):F2} house {Move10Ms(m10THouse):F2}/{m10NHouse}"));
+                string line=FormattableString.Invariant($"AMHERST move10 slow step {ms:F2} ms, step {m10CostCount}, state {entered}>{m10State}, gather {Move10Ms(m10TGather):F2} cars {Move10Ms(m10TCars):F2} plan {Move10Ms(m10TPlan):F2} travel {Move10Ms(m10TTravel):F2} collections {did} near {m10Count} | walk surface {Move10Ms(m10TBase):F2}/{m10NBase} blocked {Move10Ms(m10TBlocked):F2}/{m10NBlocked} at {m10BlockedAt58} incl apron {Move10Ms(m10Apron58):F2} house {Move10Ms(m10THouse):F2}/{m10NHouse}");
+#if AMHERST_TESTS
+                if(m10NHouse>0){
+                    var worst=m10WorstHouse425;
+                    line+=FormattableString.Invariant($" worst house {Move10Ms(worst.ticks):F4} ms at {worst.at} footprints {worst.footprints} Contains {worst.contains} apron {Move10Ms(worst.apron):F4} ms");
+                }
+#endif
+                Debug.Log(line);
             }
         }
         float sprintSeconds76;
@@ -560,24 +604,36 @@ namespace Amherst
             Weight134Fall();
             if(m10State!=M10.Ground||Weight134Motion.Falling)return covered;
             Weight134ObstacleHit(move,player-from,dt,hit,m10Y-wasY);
+            Move10Stuck425(dt,pushing,covered);
+            Weight134Safe(dt);
+            return covered;
+        }
+        void Move10Stuck425(float dt,bool pushing,float covered){
             // Boxed in with nowhere to go at all: back to the last good spot.
             if(pushing&&covered<.002f){
                 m10Stuck+=dt;
                 if(m10Stuck>1.2f){m10Stuck=0;if(!Move10Open(player,m10Y,.25f))Move10Restore("no way out");}
             }else m10Stuck=0;
-            Weight134Safe(dt);
-            return covered;
         }
         // Is there a direction in which a person here can move 'distance'?
         bool Move10Open(Vector2 p,float y,float distance){
-            for(int k=0;k<8;k++){
-                var dir=Direction(k*Mathf.PI/4);
+            bool Clear(Vector2 dir){
                 var at=p;bool ok=true;
                 for(int i=1;i<=4&&ok;i++){
                     var next=Move10Slide(at,dir*(distance/4),y,M10Step,out bool hit);
                     ok=!hit&&Move10Legal(next,Move10Top(next,y,y+M10Step,.05f));at=next;
                 }
-                if(ok)return true;
+                return ok;
+            }
+            for(int k=0;k<8;k++)if(Clear(Direction(k*Mathf.PI/4)))return true;
+            // A narrow gap can run between all eight rays. Test the actual face tangents.
+            for(int i=0;i<m10Count;i++){
+                var s=m10Near[i];
+                float reach=s.walk+distance;
+                if(!Move10Near56(s,p,reach)||!Move10Blocks(s,p,y,M10Step)||
+                    s.Distance(p,out var normal)>reach)continue;
+                var along=new Vector2(-normal.y,normal.x);
+                if(Clear(along)||Clear(-along))return true;
             }
             return false;
         }
@@ -763,6 +819,9 @@ namespace Amherst
             }
             for(int i=0;i<m10Count;i++)if(m10Near[i].source==Solid8Source.Car&&m10Near[i].Distance(player+f*(near+.05f),out _)<.1f)car=1;
             float rise=peak-y;
+#if AMHERST_TESTS
+            if(asked){planRise425=rise;planGround425=peak-data.Height(player);}
+#endif
             if(rise>2.45f||peak-data.Height(player)>2.7f)return Move10Refuse("too high",asked);
             // Where the top ends: a third of a metre of lower ground.
             float far=-1,low=-1;
@@ -811,7 +870,13 @@ namespace Amherst
             }
             return true;
         }
+        bool m10RockClimb425;
         void Move10Start(M10 state,Vector2 f,Vector2 edge,float top,Vector2 to,float toY,float length,float depth){
+            m10RockClimb425=false;
+            for(int i=0;i<m10Count;i++){
+                var s=m10Near[i];
+                if(s.boulder444&&s.y1>m10Y+M10Step&&s.Distance(edge,out _)<=.05f){m10RockClimb425=true;break;}
+            }
             m10State=state;m10Time=0;m10Length=length;m10Depth=depth;
             m10Dir=f;m10From=player;m10FromY=m10Y;m10To=to;m10ToY=toY;m10TopY=top;
             m10Edge=new Vector3(edge.x,top,-edge.y);
@@ -832,7 +897,9 @@ namespace Amherst
                 float total=Mathf.Max(.1f,(m10To-m10From).magnitude),at=Vector2.Dot(edge-m10From,m10Dir)/total;
                 // Up to clear the top, along it, and down the far side.
                 float up=Move10Ease(0,Mathf.Max(.15f,at),u),down=Move10Ease(Mathf.Min(.85f,at+m10Depth/total+.05f),1,u);
-                m10Y=Mathf.Lerp(Mathf.Lerp(m10FromY,m10TopY-(m10Over?.15f:.28f),up),m10ToY,down);
+                // A filled rock supports the feet across its whole width.
+                float crest=m10RockClimb425?m10TopY:m10TopY-(m10Over?.15f:.28f);
+                m10Y=Mathf.Lerp(Mathf.Lerp(m10FromY,crest,up),m10ToY,down);
             }else if(m10State==M10.Mantle){
                 var hold=edge-m10Dir*.3f;
                 player=t<.25f?Vector2.Lerp(m10From,hold,Move10Ease(0,.25f,t)):Vector2.Lerp(hold,m10To,Move10Ease(.55f,.95f,t));
@@ -842,6 +909,8 @@ namespace Amherst
                 player=Vector2.Lerp(m10From,m10To,Move10Ease(0,.7f,t));
                 m10Y=Mathf.Lerp(m10FromY,m10ToY,Move10Ease(.3f,1,t));
             }
+            // The approach and landing can cross a slope above the scripted arc.
+            if(m10RockClimb425)m10Y=Mathf.Max(m10Y,data.Height(player));
             m10ViewY=m10Y;
             if(t<1)return;
             m10Time=0;
@@ -867,6 +936,7 @@ namespace Amherst
             float ground=Move10Top(to,y,y-.6f,.05f);
             if(y-ground<1.55f||!Move10Legal(to,ground)||Move10House(to,.2f)||Move10Wall(to,ground))return false;
             var face=-f;
+            m10RockClimb425=false;
             m10LipStand56=from;
             m10State=M10.Lower;m10Time=0;m10Length=.7f;
             m10Dir=face;m10From=player;m10FromY=y;m10To=to;m10ToY=Mathf.Max(ground,y-1.95f);m10TopY=y;

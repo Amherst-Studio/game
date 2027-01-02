@@ -367,7 +367,10 @@ namespace Amherst
             for(int id=low;id<lots.records.Count;id+=65536){
                 var r=lots.records[id];
                 if(r.kind!=Lots10.Kind.Car||Street13Key(r.p)!=Street13Key(at))continue;
-                if(gone)lots.gone.Add(id);else lots.gone.Remove(id);
+                if(gone)lots.gone.Add(id);
+                // Taking a car removes its box immediately. A returned car needs a fresh box.
+                else if(lots.gone.Remove(id)&&host!=null&&host.solid8!=null&&
+                    host.solid8.cells.TryGetValue(WorldData.Cell(r.p),out var cell))cell.lotShare425=-1;
                 if(lots.built.TryGetValue(Lots10.At(r.p),out var tile))
                     foreach(var car in tile.cars)if(car.id==id)car.gone=gone;
                 lots10Stale=true;lots10Wait=0;break;
@@ -672,7 +675,7 @@ namespace Amherst
             bool jumped=(at-lots10Seen).sqrMagnitude>60*60;
             lots10Seen=at;
             float hour=Valley.Hour,share=Lots10Share(hour);
-            if(jumped||Mathf.Abs(Mathf.DeltaAngle(hour*15,lots10Hour*15))>15){lots10Share=share;lots10Hour=hour;lots10Stale=true;host.Lots10Resolid();}
+            if(jumped||Mathf.Abs(Mathf.DeltaAngle(hour*15,lots10Hour*15))>15){lots10Share=share;lots10Hour=hour;lots10Stale=true;}
             lots10Paint.SetFloat("_Smoothness",stripeFinish.GetFloat("_Smoothness"));
             var centre=Lots10.At(at);
 #if AMHERST_TESTS
@@ -723,12 +726,15 @@ namespace Amherst
             if(!jumped)lots10Worst=Math.Max(lots10Worst,ms);
         }
 
+        // Keep the walls live across camera jumps. Only a change in occupancy needs new parking boxes.
+        internal float Lots10Occupancy425=>lots10Share<0?Lots10ShareNow:lots10Share;
+
         // Kerbs, poles, cart returns and cars stop the car and the walker like other street things.
         internal void Lots10Solid(Solid8World w,Vector2Int key,Solid8World.CellShapes into){
             var lots=Lots10Data();
             if(lots==null||!lots.cells.TryGetValue(key,out var list))return;
             long began=Stopwatch.GetTimestamp();
-            float share=lots10Share<0?Lots10Share(Valley.Hour):lots10Share;
+            float share=Lots10Occupancy425;
             foreach(int id in list){
                 var r=lots.records[id];
                 if(r.kind!=Lots10.Kind.Pole&&r.kind!=Lots10.Kind.Corral&&r.kind!=Lots10.Kind.Car)continue;
@@ -741,6 +747,7 @@ namespace Amherst
                 }
                 else if(r.kind==Lots10.Kind.Corral)Solid8Rect(w,into,Solid8Source.Prop,r.p,u,r.c*.5f,r.b*.5f,g-.2f,g+1.1f,.22f);
                 else{
+                    into.lotShare425=share;
                     if(r.v/255f>share||lots.gone.Contains(id))continue;
                     var tileKey=Lots10.At(r.p);
                     Lots10.Car car=null;
@@ -770,15 +777,6 @@ namespace Amherst
 
     public sealed partial class Homecoming
     {
-        // Rebuild the lot cells' shapes: the cars present have changed.
-        internal void Lots10Resolid(){
-            if(solid8==null||town.lots10==null)return;
-            var mid=WorldData.Cell(player);
-            for(int x=-2;x<=2;x++)for(int y=-2;y<=2;y++){
-                var key=mid+new Vector2Int(x,y);
-                if(town.lots10.cells.ContainsKey(key))solid8.Drop(key);
-            }
-        }
         // A lot car about to be hit hard goes loose, like a kerbside one.
         bool Lots10Watch(Vector2 mine,bool pinned18=false){
             if(town.lots10==null)return false;
