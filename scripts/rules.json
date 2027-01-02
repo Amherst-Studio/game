@@ -23,10 +23,7 @@
  },
  "drawing": {
   "Assets/Amherst/Fleet.cs": 1,
-  "Assets/Amherst/Grass18.cs": 1,
-  "Assets/Amherst/RidgeForest.cs": 1,
-  "Assets/Amherst/SmallEffects.cs": 1,
-  "Assets/Amherst/Trees18.cs": 1
+  "Assets/Amherst/SmallEffects.cs": 1
  },
  "handlingAssist": {},
  "imgui": {},
