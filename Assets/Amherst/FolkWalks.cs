@@ -26,6 +26,7 @@ namespace Amherst
 
         readonly Dictionary<Vector2Int,Cell> cells=new(64);
         readonly Homecoming game;
+        readonly Transform actors;
         readonly NavMeshBuildSettings settings;
         readonly NavMeshQueryFilter filter;
         readonly List<NavMeshBuildSource> sources=new(512);
@@ -40,8 +41,9 @@ namespace Amherst
         bool changed,immediate,stale;
         bool Spent=>!immediate&&Time.realtimeSinceStartupAsDouble>=sliceEnd;
 
-        public FolkWalks(Homecoming game){
+        public FolkWalks(Homecoming game,Transform actors){
             this.game=game;
+            this.actors=actors;
             offWalk=p=>Kind(p)==None;
             Walkable=NavMesh.GetAreaFromName("Walkable");
             Excluded=NavMesh.GetAreaFromName("Not Walkable");
@@ -80,6 +82,7 @@ namespace Amherst
             // A bake also reads the meshes of unchanged cells.
             CancelBake();
             stale=true;
+            StopSteering();
             UnlinkRetired(key);
             if(c.mesh)Object.Destroy(c.mesh);
             if(cells.Count==0)DropSurface();
@@ -99,6 +102,7 @@ namespace Amherst
             pending=null;
         }
         void DropSurface(){
+            StopSteering();
             if(preparing==null)EndSurvey();
             RemoveCrossings();
             if(instance.valid)instance.Remove();
@@ -197,6 +201,7 @@ namespace Amherst
             if(surface&&!instance.valid){
                 instance=NavMesh.AddNavMeshData(surface);
                 if(!instance.valid)throw new InvalidOperationException("Could not attach pedestrian NavMesh");
+                instance.owner=game;
             }
             if(pending!=null){
                 var cell=pending;
@@ -250,10 +255,134 @@ namespace Amherst
             return RoutesReady&&Sample(from,out var a,out _)&&Sample(to,out var b,out _)&&
                 NavMesh.CalculatePath(a.position,b.position,filter,path)&&path.status==NavMeshPathStatus.PathComplete;
         }
-        internal bool WalkLine(Vector2 from,Vector2 to)=>
+        internal bool WalkLine(Vector2 from,Vector2 to,bool sidewalk=false)=>
             (!stale||WorldData.Cell(from)==WorldData.Cell(to))&&
-            Sample(from,out var a,out _)&&Sample(to,out var b,out _)&&
-            !NavMesh.Raycast(a.position,b.position,out _,filter);
+            Sample(from,out var a,out _)&&Sample(to,out var b,out float lift)&&
+            (!sidewalk||Kind(to,lift)==Walk)&&!NavMesh.Raycast(a.position,b.position,out _,filter);
+
+        // The public surface supplies route corners. These proxies add Unity's
+        // local avoidance for nearby walkers while their bodies own position.
+        const int MaxSteeringAgents=32,MaxSteeringObstacles=32;
+        const float SteeringRadius=.32f,SteeringHeight=1.7f;
+        sealed class SteeringAgent {
+            internal NavMeshAgent agent;
+            internal int walker=-1;
+            internal bool used;
+            internal Vector2 corner;
+        }
+        readonly List<SteeringAgent> steeringAgents=new(MaxSteeringAgents);
+        readonly SteeringAgent[] steeringByWalker=new SteeringAgent[Homecoming.FolkCapacity];
+        readonly List<NavMeshObstacle> steeringObstacles=new(MaxSteeringObstacles);
+        int steeringCount,obstacleCount,activeObstacleCount,createdFrame=-1,createdCount;
+        internal bool HasSteering(int walker)=>steeringByWalker[walker]!=null;
+        internal bool SteeringActive=>steeringCount>0;
+
+        bool CanCreateSteeringObject(){
+            if(createdFrame!=Time.frameCount){createdFrame=Time.frameCount;createdCount=0;}
+            if(createdCount>=6)return false;
+            createdCount++;
+            return true;
+        }
+        SteeringAgent TakeSteeringAgent(){
+            foreach(var slot in steeringAgents)if(slot.walker<0)return slot;
+            if(steeringAgents.Count>=MaxSteeringAgents||!CanCreateSteeringObject())return null;
+            var body=new GameObject("Outdoor steering");
+            body.SetActive(false);
+            body.transform.SetParent(actors,false);
+            var agent=body.AddComponent<NavMeshAgent>();
+            agent.agentTypeID=filter.agentTypeID;
+            agent.areaMask=filter.areaMask;
+            agent.radius=SteeringRadius;
+            agent.height=SteeringHeight;
+            agent.updatePosition=agent.updateRotation=agent.updateUpAxis=false;
+            agent.autoTraverseOffMeshLink=agent.autoRepath=agent.autoBraking=false;
+            var entry=new SteeringAgent{agent=agent};
+            steeringAgents.Add(entry);
+            return entry;
+        }
+        internal bool TrySteering(int walker,Vector2 from,Vector2 corner,float speed,out Vector2 velocity){
+            velocity=default;
+            var entry=steeringByWalker[walker];
+            bool bind=entry==null;
+            if(bind){
+                if(steeringCount>=MaxSteeringAgents||!Sample(from,out var here,out float lift)||Kind(from,lift)!=Walk)return false;
+                entry=TakeSteeringAgent();
+                if(entry==null)return false;
+                entry.walker=walker;
+                steeringByWalker[walker]=entry;
+                steeringCount++;
+                entry.agent.transform.position=here.position;
+                entry.agent.gameObject.SetActive(true);
+            }
+            var agent=entry.agent;
+            if(!agent.isOnNavMesh||agent.navMeshOwner!=game||agent.isOnOffMeshLink||
+                (Map(agent.nextPosition)-from).sqrMagnitude>.49f){
+                ReleaseSteering(walker);
+                return false;
+            }
+            agent.speed=speed;
+            if(bind||entry.corner!=corner||agent.isPathStale){
+                if(!Sample(corner,out var target,out float lift)||Kind(corner,lift)!=Walk||
+                    !agent.SetDestination(target.position)){
+                    ReleaseSteering(walker);
+                    return false;
+                }
+                entry.corner=corner;
+            }else if(!agent.pathPending){
+                if(agent.pathStatus!=NavMeshPathStatus.PathComplete||agent.nextOffMeshLinkData.valid){
+                    ReleaseSteering(walker);
+                    return false;
+                }
+                velocity=Map(agent.desiredVelocity);
+            }
+            entry.used=true;
+            return true;
+        }
+        internal void FinishSteering(int walker,Vector2 map,float lift){
+            var entry=steeringByWalker[walker];
+            if(entry==null)return;
+            if(!entry.used){ReleaseSteering(walker);return;}
+            entry.used=false;
+            entry.agent.nextPosition=game.TownData.World(map,lift);
+        }
+        internal void ReleaseSteering(int walker){
+            var entry=steeringByWalker[walker];
+            if(entry==null)return;
+            entry.agent.gameObject.SetActive(false);
+            entry.walker=-1;
+            entry.used=false;
+            steeringByWalker[walker]=null;
+            steeringCount--;
+        }
+        internal bool SteeringObstacle(Vector3 position,Vector2 velocity,float radius){
+            if(obstacleCount>=MaxSteeringObstacles)return false;
+            if(obstacleCount==steeringObstacles.Count){
+                if(!CanCreateSteeringObject())return false;
+                var body=new GameObject("Outdoor steering obstacle");
+                body.SetActive(false);
+                body.transform.SetParent(actors,false);
+                var obstacle=body.AddComponent<NavMeshObstacle>();
+                obstacle.shape=NavMeshObstacleShape.Capsule;
+                obstacle.center=Vector3.up*(SteeringHeight*.5f);
+                obstacle.height=SteeringHeight;
+                steeringObstacles.Add(obstacle);
+            }
+            var slot=steeringObstacles[obstacleCount++];
+            slot.transform.position=position;
+            slot.radius=radius;
+            if(obstacleCount>activeObstacleCount)slot.gameObject.SetActive(true);
+            slot.velocity=new Vector3(velocity.x,0,-velocity.y);
+            return true;
+        }
+        internal void FinishSteeringObstacles(){
+            for(int i=obstacleCount;i<activeObstacleCount;i++)steeringObstacles[i].gameObject.SetActive(false);
+            activeObstacleCount=obstacleCount;
+            obstacleCount=0;
+        }
+        internal void StopSteering(){
+            foreach(var entry in steeringAgents)if(entry.walker>=0)ReleaseSteering(entry.walker);
+            FinishSteeringObstacles();
+        }
 
         // One synchronous query scratchpad for the town. Only a map point
         // escapes the call. Each walker keeps its own next corner.

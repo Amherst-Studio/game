@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // Ferns, nettles and clover between the grass and the trees.
-// They are kept and drawn as the grass is: Plants18 in Grass18.cs. Resources/Yard/Under18.hlsl is the shader part.
+// They share the native patch renderer with the grass: Plants18 in Grass18.cs. Resources/Yard/Under18.hlsl is the shader part.
 // Never on mown lawns, roads, paths, beds, floors or water: Grass9Look and Grass9Clear decide, as for the grass.
 //
 // The models and their picture are made from "Fern 02", "Nettle Plant" and "Shrub Sorrel 01" of Poly Haven
@@ -24,7 +24,7 @@ namespace Amherst {
         void Under18Init(){
             under18Ready=true;
             var template=Resources.Load<Material>("Yard/Under18");
-            string missing=template==null||!template.shader||!template.shader.isSupported||!SystemInfo.supportsComputeShaders?" Under18.mat or shader/compute support":"";
+            string missing=template==null||!template.shader||!template.shader.isSupported?" Under18.mat or shader support":"";
             var set=PlantDetailMeshes.Load();
             if(!set)missing+=" Grass9/DetailMeshes";
             var meshes=new Mesh[Under18Kinds*2];

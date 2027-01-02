@@ -6,13 +6,15 @@ namespace Amherst
 {
     // All trees and shrubs: ready-made ones from Poly Haven (CC0) as ordinary Unity prefabs in Assets/Resources/Trees18, made by
     // Trees18Import. Near trees are GameObjects: Unity's LOD Group picks the level and fades between levels, Unity culls
-    // and casts the shadows. Trees farther away than that are the prefab's last level, drawn instanced.
+    // and casts the shadows. Farther away, a pooled pair of renderers holds the prefab's last level.
     public sealed partial class Neighborhood
     {
         const int IdlePerKind18=16; // 9 resource prefabs + 4 woodland variants, at most 208 idle
         sealed class Kind18{
             internal GameObject prefab;
             internal Mesh wood,leaves;internal Material trunk,leaf;   // the last level, for the far trees
+            internal Material[] woodCoat,leafCoat;
+            internal readonly Dictionary<Vector3,LastTree18> farther=new();
             internal float height,width;
             internal Vector2 crownSpan; // LOD0 local X and Z dimensions for individually sized plants
             internal float size,last;   // the LOD Group's size, and the share of the screen height where its last level is alone
@@ -55,7 +57,16 @@ namespace Amherst
             }
         }
         struct Stand18{public GameObject go;public Kind18 kind;public float keep,since;}
+        struct LastTree18{
+            internal FarPiece18 wood,leaf;
+            internal Matrix4x4 pose;
+            internal int seen;
+        }
         Kind18[] kinds18;
+        FarStore18 lastTrees18;
+        int lastTreeDraw18;
+        readonly List<Vector3> retiredTrees18=new();
+        readonly List<(float distance,Kind18 kind,Matrix4x4 pose)> requestedTrees18=new();
         Vector2[] oldBush18;       // height and width of the generated thickets the shrubs stand in for
         readonly Dictionary<Vector2,Stand18> stand18=new Dictionary<Vector2,Stand18>(1024);
         readonly List<Vector2> gone18=new List<Vector2>();
@@ -188,6 +199,7 @@ namespace Amherst
                     if(r.name=="Wood_LOD"+last){k.wood=mesh;k.trunk=r.sharedMaterial;}
                     if(r.name=="Crown_LOD"+last){k.leaves=mesh;k.leaf=r.sharedMaterial;}
                 }
+                k.woodCoat=new[]{k.trunk};k.leafCoat=new[]{k.leaf};
                 k.group=k.prefab.GetComponent<LODGroup>();var lods=k.group.GetLODs();k.size=k.group.size;k.last=lods[lods.Length-2].screenRelativeTransitionHeight;
                 if(!k.wood||!k.leaves||k.height<.3f)throw new System.IO.InvalidDataException("tree without far level "+names[index]);
             }
@@ -220,7 +232,7 @@ namespace Amherst
         }
         // From how far on Unity's LOD Group shows the last level alone. The object must not appear or go nearer than that:
         // it would jump between two models.
-        // A new object may fade in from nothing: the instanced tree stays that long, the same shape at the same place.
+        // A new LODGroup can fade in at its last level. Keep the matching silhouette during that handoff.
         const float Settle18=.7f;
         int lens18=-1;float lensFactor18;
         static float Widest18(in Matrix4x4 pose){var s=pose.lossyScale;return Mathf.Max(s.x,s.y,s.z);}
@@ -328,22 +340,70 @@ namespace Amherst
             }
             bool Far(Vector2 at,in Stand18 s){float x=at.x-eye.x,z=at.y-eye.z;return x*x+z*z>s.keep*s.keep;}
         }
+        static LastTree18 TakeLastTree18(FarStore18 store,Kind18 kind,in Matrix4x4 pose){
+            return new LastTree18{
+                wood=store.Take(new FarLot18{mesh=kind.wood,coat=kind.woodCoat},pose,ShadowCastingMode.Off,true,true),
+                leaf=store.Take(new FarLot18{mesh=kind.leaves,coat=kind.leafCoat},pose,ShadowCastingMode.Off,true,true),
+                pose=pose
+            };
+        }
+        static void ShowLastTree18(in LastTree18 tree,bool shown){
+            if(tree.wood.view.enabled==shown)return;
+            tree.wood.view.enabled=shown;tree.leaf.view.enabled=shown;
+        }
+        static void MoveLastTree18(in LastTree18 tree,in Matrix4x4 pose){
+            var at=(Vector3)pose.GetColumn(3);
+            var rotation=pose.rotation;
+            var scale=pose.lossyScale;
+            Move(tree.wood.view.transform);Move(tree.leaf.view.transform);
+            void Move(Transform model){
+                model.SetPositionAndRotation(at,rotation);model.localScale=scale;
+            }
+        }
         void Trees18Draw(){
-            if(kinds18==null)return;
+            if(kinds18==null||!root18)return;
             if(low73!=0||restore73!=0)BendTrees73();
-            int n=0;
-            for(int pass=0;pass<2;pass++)foreach(var k in kinds18){
-                // Only receives bounced light, as the near ones.
-                var args=new RenderParams(pass==0?k.trunk:k.leaf){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=true,renderingLayerMask=1u<<6};
-                n+=pass*k.far.Count;
-                for(int start=0;start<k.far.Count;start+=buffer.Length){
-                    int count=Mathf.Min(buffer.Length,k.far.Count-start);
-                    k.far.CopyTo(start,buffer,0,count);
-                    Graphics.RenderMeshInstanced(args,pass==0?k.wood:k.leaves,0,buffer,count);
+            lastTrees18??=new FarStore18(root18,"Distant trees and shrubs",108);
+            lastTrees18.Begin(false);
+            if(Time.timeSinceLevelLoad<20)lastTrees18.effort=384;
+            int frame=++lastTreeDraw18;
+            var cam=Camera.main;var eye=cam?cam.transform.position:Vector3.zero;
+            requestedTrees18.Clear();
+            foreach(var kind in kinds18){
+                foreach(var pose in kind.far){
+                    var at=(Vector3)pose.GetColumn(3);
+                    if(!kind.farther.TryGetValue(at,out var tree)){
+                        requestedTrees18.Add(((at-eye).sqrMagnitude,kind,pose));
+                        continue;
+                    }
+                    if(tree.pose!=pose){MoveLastTree18(tree,pose);tree.pose=pose;}
+                    ShowLastTree18(tree,true);
+                    tree.seen=frame;kind.farther[at]=tree;
                 }
+                retiredTrees18.Clear();
+                foreach(var pair in kind.farther){
+                    var tree=pair.Value;
+                    if(tree.seen==frame)continue;
+                    ShowLastTree18(tree,false);
+                    if(frame-tree.seen>12&&lastTrees18.effort>72){
+                        lastTrees18.Give(tree.wood);lastTrees18.Give(tree.leaf);
+                        retiredTrees18.Add(pair.Key);
+                    }
+                }
+                foreach(var at in retiredTrees18)kind.farther.Remove(at);
+            }
+            requestedTrees18.Sort(static (a,b)=>a.distance.CompareTo(b.distance));
+            foreach(var request in requestedTrees18){
+                if(lastTrees18.effort<=0)break;
+                var at=(Vector3)request.pose.GetColumn(3);
+                if(request.kind.farther.ContainsKey(at))continue;
+                var tree=TakeLastTree18(lastTrees18,request.kind,request.pose);
+                tree.seen=frame;request.kind.farther.Add(at,tree);
             }
             if(Valley.Testing&&++told18==300){
-                told18=0;Debug.Log($"AMHERST trees18 standing {stand18.Count} far in view {n}");
+                told18=0;int n=0;
+                foreach(var kind in kinds18)foreach(var tree in kind.farther.Values)if(tree.seen==frame)n++;
+                Debug.Log($"AMHERST trees18 standing {stand18.Count} far in view {n}");
 #if AMHERST_TESTS
                 if(report18)ReportPool18();
 #endif
@@ -409,7 +469,7 @@ namespace Amherst
                 block.SetFloat("_Tree",-1);
                 r.SetPropertyBlock(block);r.SetPropertyBlock(block,0);
                 r.enabled=false;r.forceRenderingOff=true;r.renderingLayerMask=0;
-                r.shadowCastingMode=ShadowCastingMode.ShadowsOnly;
+                r.shadowCastingMode=ShadowCastingMode.Off;
                 r.sharedMaterial=null;r.transform.localScale=Vector3.zero;
                 r.gameObject.SetActive(false);go.layer=12;
                 var group=go.GetComponent<LODGroup>();

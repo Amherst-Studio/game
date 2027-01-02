@@ -42,7 +42,7 @@ namespace Amherst
             var flag=Card("Sun flag",ShadowCastingMode.ShadowsOnly);
             flag.localScale=new Vector3(.42f,.01f,.42f);
             static float Y(Vector3 c)=>Vector3.Dot(c,new Vector3(.2126f,.7152f,.0722f));
-            void Read(Texture2D image,bool scene,string label,string site){
+            void Read(Texture2D image,bool scene,string site){
                 // Sample in PNG coordinates. Only the display copy needs sRGB decoding.
                 Vector3 Mean(int x,int y,int r){
                     Vector3 sum=default;
@@ -62,7 +62,7 @@ namespace Amherst
                     samples=$" brickSun={Mean(102,396,6):F5} brickShade={Mean(102,438,6):F5}";
                 if(site=="curb")
                     samples=$" curb={Mean(938,418,6):F5} walk={Mean(1032,418,10):F5}";
-                Debug.Log($"DAY155 {site} {label} hour={Valley.Hour:F2} weather={weather} {(scene?"scene":"screen")} linear sun={a:F5} shade={b:F5} ratio={Y(a)/Mathf.Max(1e-6f,Y(b)):F3} fog={Valley.FogDensity:F6}{samples}");
+                Debug.Log($"DAY155 {site} hour={Valley.Hour:F2} weather={weather} {(scene?"scene":"screen")} linear sun={a:F5} shade={b:F5} ratio={Y(a)/Mathf.Max(1e-6f,Y(b)):F3} fog={Valley.FogDensity:F6}{samples}");
                 if(site=="shoulder")
                     Require(Y(a)>Y(b)&&Y(b)>0,"day155 check the open road cards");
             }
@@ -81,29 +81,25 @@ namespace Amherst
                 open.position=lens.ScreenToWorldPoint(new Vector3(240,120,1.35f));
                 shade.position=lens.ScreenToWorldPoint(new Vector3(1040,120,1.35f));
                 flag.position=shade.position+Valley.SunDir*.8f;
-                for(int pass=0;pass<2;pass++){
-                    day155Reference=pass==0;
-                    string label=pass==0?"before":"after";
-                    lensData.renderPostProcessing=false;
-                    for(int i=0;i<12;i++)yield return null;
-                    yield return end;
-                    var active=RenderTexture.active;
-                    var copy=RenderTexture.GetTemporary(1280,720,0,RenderTextureFormat.ARGBHalf,RenderTextureReadWrite.Linear);
-                    try{
-                        Graphics.Blit(target,copy);
-                        RenderTexture.active=copy;
-                        raw.ReadPixels(new Rect(0,0,1280,720),0,0,false);
-                        Read(raw,true,label,site);
-                    }finally{RenderTexture.active=active;RenderTexture.ReleaseTemporary(copy);}
-                    lensData.renderPostProcessing=true;
-                    yield return null;
-                    yield return end;
-                    var image=CaptureView();
-                    try{
-                        Read(image,false,label,site);
-                        if(save&&pass==1)File.WriteAllBytes(Path.Combine(dir,"day155-"+site+".png"),image.EncodeToPNG());
-                    }finally{Destroy(image);}
-                }
+                lensData.renderPostProcessing=false;
+                for(int i=0;i<12;i++)yield return null;
+                yield return end;
+                var active=RenderTexture.active;
+                var copy=RenderTexture.GetTemporary(1280,720,0,RenderTextureFormat.ARGBHalf,RenderTextureReadWrite.Linear);
+                try{
+                    Graphics.Blit(target,copy);
+                    RenderTexture.active=copy;
+                    raw.ReadPixels(new Rect(0,0,1280,720),0,0,false);
+                    Read(raw,true,site);
+                }finally{RenderTexture.active=active;RenderTexture.ReleaseTemporary(copy);}
+                lensData.renderPostProcessing=true;
+                yield return null;
+                yield return end;
+                var image=CaptureView();
+                try{
+                    Read(image,false,site);
+                    if(save)File.WriteAllBytes(Path.Combine(dir,"day155-"+site+".png"),image.EncodeToPNG());
+                }finally{Destroy(image);}
                 ReleaseCamera();
             }
             try{
@@ -142,7 +138,6 @@ namespace Amherst
                 day155Passed=true;
                 Debug.Log("PROBE PASS day155 six views");
             }finally{
-                day155Reference=false;
                 ReleaseCamera();
                 mute=oldMute;
                 lensData.renderPostProcessing=post;

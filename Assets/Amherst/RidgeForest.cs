@@ -1,6 +1,5 @@
 using System;
 using System.Threading.Tasks;
-using Unity.Collections;
 using Unity.Mathematics;
 using System.Collections.Generic;
 using UnityEngine;
@@ -15,7 +14,7 @@ namespace Amherst {
         const float FirstWood=336,FullWood=429,LastWood=1980,ThinWood=1590;
         sealed class Stand {
             public Bounds box;
-            public int count,slot21=-1;      // slot21: its place in the arrays of the job (Burst21Trees.cs)
+            public int count;
             public Matrix4x4[][] groups;
         }
         sealed class Forest {
@@ -24,14 +23,27 @@ namespace Amherst {
         }
         byte[] woodland;
         readonly Mesh[] profiles=new Mesh[8];
-        readonly List<Matrix4x4>[] canopyDraw=new List<Matrix4x4>[8];
+        sealed class RidgeTrees {
+            internal FarPiece18 piece;
+            internal Vector3[] full, vertices, roots;
+            internal Vector3 eye;
+            internal bool whole;
+        }
+        readonly Dictionary<Stand,RidgeTrees> ridgeTrees=new();
+        readonly List<Stand> ridgeRetired=new();
+        readonly List<(float order,Stand stand,bool whole)> ridgeUpdates=new();
+        FarStore18 ridgeTreeStore;
+        Vector3 previousRidgeEye;
+        Forest renderedForest;
+        const int CrownVertices=12,RidgeUploads=18;
         Material ridgeLeaves;
+        Material[] ridgeCoat;
         Forest forest=new Forest(),preparedForest;
 
         // Two bent, intersecting views of each branching structure. Normals
         // follow a continuous crown independent of the direction of travel.
         static Mesh Profile(int family){
-            var p=new Vector3[12];var n=new Vector3[12];var tex=new Vector2[12];
+            var p=new Vector3[CrownVertices];var n=new Vector3[CrownVertices];var tex=new Vector2[CrownVertices];
             var tris=new int[24];int o=0;
             if(family==3||family==4)family-=3;      // the picture's ochre and red crowns: the trees in town are green
             for(int side=0;side<2;side++){
@@ -52,7 +64,7 @@ namespace Amherst {
                 }
             }
             var mesh=new Mesh{name="Upland crown "+family,vertices=p,normals=n,uv=tex,triangles=tris};
-            mesh.RecalculateTangents();mesh.UploadMeshData(true);
+            mesh.RecalculateTangents();
             return mesh;
         }
         void InitForest(bool render){
@@ -67,10 +79,9 @@ namespace Amherst {
             ridgeLeaves.SetTexture("_BaseMap",Resources.Load<Texture2D>("Woodline"));
             ridgeLeaves.SetFloat("_Smoothness",.072f);
             ridgeLeaves.SetVector("_Flora13Band",new Vector4(0,0,1,1));
-            for(int i=0;i<8;i++){
-                profiles[i]=Profile(i);
-                canopyDraw[i]=new List<Matrix4x4>();    // only the comparison probe populates these
-            }
+            for(int i=0;i<profiles.Length;i++)profiles[i]=Profile(i);
+            ridgeTreeStore=new FarStore18(transform,"Ridge forest",RidgeUploads);
+            ridgeCoat=new[]{ridgeLeaves};
         }
         static uint CrownHash(int id){
             uint a=(uint)id;
@@ -142,8 +153,7 @@ namespace Amherst {
                 lo=Mathf.Min(lo,p.y-8);hi=Mathf.Max(hi,p.y+height*1.2f+2);
             }
             if(count==0)return null;
-            // Cache in submission order on the worker. Only the fade bands
-            // need to touch individual matrices when the camera moves.
+            // Group the crowns by their atlas profile for the resident page mesh.
             var groups=new Matrix4x4[8][];
             for(int k=0;k<8;k++)if(sizes[k]>0)groups[k]=new Matrix4x4[sizes[k]];
             // Walk backwards so the counters return to zero for the next page.
@@ -168,18 +178,129 @@ namespace Amherst {
             }
             return next;
         }
-        // The far forest as the jobs have left it (Forest21Begin in Burst21Trees.cs).
-        void Forest21Take(){
-            if(overhead41){DrawWoods41();return;}
-            if(!forest21Out)return;
-            forest21Out=false;forest21Job.Complete();
-            var draw=new RenderParams(ridgeLeaves){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=false};
-            for(int i=0;i<8;i++)
-                for(int k=forest21Starts[i],to=forest21Starts[i+1];k<to;k+=slice41)
-                    SubmitTrees41(draw,profiles[i],forest21Poses,Mathf.Min(slice41,to-k),k);
+        // One small 144 m mesh per forest page keeps the same low-poly atlas
+        // silhouettes without a GameObject for every crown. Unity culls the
+        // finished renderers. The camera only orders new uploads and moves the
+        // crowns in the existing near handoff and distant fade bands.
+        void UpdateRidgeForest(Vector3 eye){
+            bool visible=!testHideTrees&&!testHideDistance;
+            ridgeTreeStore?.Show(visible&&!overhead41);
+            flightTreeStore?.Show(warmingFlight41||visible&&overhead41);
+            if(!visible)return;
+            bool reset=renderedForest==null||(eye-previousRidgeEye).sqrMagnitude>432*432;
+            previousRidgeEye=eye;
+            if(woods41!=null)UpdateFlightWoods(eye);
+            if(overhead41)return;
+            if(ridgeTreeStore==null)return;
+            ridgeTreeStore.Begin(false);
+            if(renderedForest!=null&&renderedForest!=forest){
+                foreach(var pair in renderedForest.pages){
+                    var stand=pair.Value;
+                    if(stand!=null&&ridgeTrees.ContainsKey(stand)&&
+                       (!forest.pages.TryGetValue(pair.Key,out var current)||current!=stand))
+                        ridgeRetired.Add(stand);
+                }
+            }
+            renderedForest=forest;
+            // Old pages stop rendering at the publication boundary, even if
+            // their meshes take another frame to return to the store.
+            foreach(var stand in ridgeRetired)ridgeTrees[stand].piece.view.enabled=false;
+            for(int i=0;i<RidgeUploads&&ridgeRetired.Count>0;i++){
+                var stand=ridgeRetired[^1];ridgeRetired.RemoveAt(ridgeRetired.Count-1);
+                GiveRidgePage(ridgeTrees[stand]);ridgeTrees.Remove(stand);
+            }
+            ridgeUpdates.Clear();
+            float reach=LastWood*LastWood*gfx15Far;
+            foreach(var stand in forest.pages.Values){
+                if(stand==null)continue;
+                var d=stand.box.center-eye;
+                float x=Mathf.Abs(d.x),z=Mathf.Abs(d.z);
+                float tx=Mathf.Max(0,x-72),tz=Mathf.Max(0,z-72);
+                float near=tx*tx+tz*tz,far=(x+72)*(x+72)+(z+72)*(z+72);
+                bool show=near<reach&&far>=FirstWood*FirstWood;
+                bool whole=near>=FullWood*FullWood&&far<=ThinWood*ThinWood;
+                if(ridgeTrees.TryGetValue(stand,out var page)){
+                    if(page.piece.view.enabled!=show)page.piece.view.enabled=show;
+                    if(!show||page.whole==whole&&(whole||RidgeShift(eye,page.eye)<9))continue;
+                }else if(!show)continue;
+                bool inView=GeometryUtility.TestPlanesAABB(planes,stand.box);
+                float priority=(inView?0:LastWood*LastWood)+near;
+                ridgeUpdates.Add((priority,stand,whole));
+            }
+            ridgeUpdates.Sort(static (a,b)=>a.order.CompareTo(b.order));
+            int uploads=reset?RidgeUploads*3:RidgeUploads;
+            foreach(var update in ridgeUpdates){
+                if(uploads--==0)break;
+                if(!ridgeTrees.TryGetValue(update.stand,out var page)){
+                    page=MakeRidgePage(update.stand,update.whole,eye);
+                    ridgeTrees.Add(update.stand,page);
+                }else UpdateRidgePage(page,update.whole,eye);
+            }
         }
-        static void SubmitTrees41(in RenderParams draw,Mesh mesh,NativeArray<Matrix4x4> poses,int count,int first){
-            Graphics.RenderMeshInstanced(draw,mesh,0,poses,count,first);
+        static float RidgeShift(Vector3 a,Vector3 b){
+            float x=a.x-b.x,z=a.z-b.z;
+            return x*x+z*z;
+        }
+        RidgeTrees MakeRidgePage(Stand stand,bool whole,Vector3 eye){
+            var center=stand.box.center;
+            var fromCenter=Matrix4x4.Translate(-center);
+            var parts=new CombineInstance[stand.count];
+            var roots=new Vector3[stand.count];
+            int n=0;
+            for(int k=0;k<profiles.Length;k++){
+                var group=stand.groups[k];
+                if(group==null)continue;
+                foreach(var pose in group){
+                    parts[n]=new CombineInstance{mesh=profiles[k],transform=fromCenter*pose};
+                    roots[n++]=(Vector3)pose.GetColumn(3)-center;
+                }
+            }
+            var mesh=new Mesh{name="Upland crowns"};
+            mesh.MarkDynamic();
+            mesh.CombineMeshes(parts,true,true);
+            mesh.bounds=new Bounds(Vector3.zero,stand.box.size);
+            var page=new RidgeTrees{
+                roots=roots,
+                full=mesh.vertices,
+                vertices=new Vector3[mesh.vertexCount],
+                whole=true,
+                piece=ridgeTreeStore.Take(new FarLot18{mesh=mesh,coat=ridgeCoat},
+                    Matrix4x4.Translate(center),ShadowCastingMode.Off,false,false)
+            };
+            UpdateRidgePage(page,whole,eye);
+            page.piece.view.enabled=true;
+            return page;
+        }
+        static float RidgeTaper(float distance){
+            if(distance>=FullWood&&distance<=ThinWood)return 1;
+            float fade=distance<FullWood?Mathf.InverseLerp(FirstWood,FullWood,distance):
+                Mathf.InverseLerp(LastWood,ThinWood,distance);
+            float scale=Mathf.SmoothStep(0,1,fade);
+            return scale<.025f?0:scale;
+        }
+        static void UpdateRidgePage(RidgeTrees page,bool whole,Vector3 eye){
+            if(!whole||!page.whole){
+                var positions=page.full;
+                if(!whole){
+                    var localEye=eye-page.piece.view.transform.position;
+                    int n=0;
+                    foreach(var root in page.roots){
+                        float dx=root.x-localEye.x,dz=root.z-localEye.z;
+                        float scale=RidgeTaper(Mathf.Sqrt(dx*dx+dz*dz));
+                        for(int k=0;k<CrownVertices;k++,n++)
+                            page.vertices[n]=root+(page.full[n]-root)*scale;
+                    }
+                    positions=page.vertices;
+                }
+                page.piece.form.sharedMesh.SetVertices(positions,0,positions.Length,
+                    MeshUpdateFlags.DontRecalculateBounds|MeshUpdateFlags.DontValidateIndices);
+            }
+            page.eye=eye;page.whole=whole;
+        }
+        void GiveRidgePage(RidgeTrees page){
+            Destroy(page.piece.form.sharedMesh);
+            page.piece.form.sharedMesh=null;
+            ridgeTreeStore.Give(page.piece);
         }
         // Each flight owns its publication queue. A canceled read can finish its
         // current tile without waiting on the render thread or feeding a later trip.
@@ -204,15 +325,22 @@ namespace Amherst {
         Material ground41;
         MaterialPropertyBlock ridgeTint41;
         bool overhead41;
-        const int slice41=511;    // nonuniform scales require both object-to-world and world-to-object
-        NativeArray<Matrix4x4> upload41;
-        int[] fill41;
+        sealed class FlightTrees41 {
+            internal readonly List<FarPiece18> pieces=new();
+            internal readonly HashSet<Vector2> excluded=new();
+            internal int touched;
+        }
+        FarStore18 flightTreeStore;
+        readonly Dictionary<Vector2Int,FlightTrees41> flightTreePages=new();
+        readonly Dictionary<Material,Material[]> flightTreeCoats=new();
+        bool warmingFlight41;
+        readonly List<Vector2Int> flightTreeRetired=new();
+        readonly List<(float distance,int index)> flightTreeUpdates=new();
         int workers41;
 
         void StartWoods41(Vector2 from,Vector2 to){
             if(!plants13)return;
             var route=woods41=new FlightForest41();
-            fill41=new int[kinds18.Length];
             System.Threading.Interlocked.Increment(ref workers41);
             Task.Run(()=>{
                 try{PlanWoods41(route,from,to);}
@@ -223,7 +351,6 @@ namespace Amherst {
             // The ridge sits above the strip outside its central opening.
             ridgeTint41=new MaterialPropertyBlock();
             ridgeTint41.SetColor("_BaseColor",groundTint41);
-            upload41=new NativeArray<Matrix4x4>(fill41.Length*slice41,Allocator.Persistent,NativeArrayOptions.UninitializedMemory);
         }
         internal void Overhead41(float height){
             if(woods41==null)return;
@@ -236,14 +363,21 @@ namespace Amherst {
             ridgeRenderer.SetPropertyBlock(above?ridgeTint41:null);
         }
         internal void StopWoods41(){
-            if(woods41==null&&!ground41)return;
+            if(woods41==null&&!ground41&&flightTreeStore==null)return;
             if(woods41!=null)woods41.stop=true;
             woods41=null;
             if(overhead41&&ridgeRenderer)ridgeRenderer.SetPropertyBlock(null);
-            overhead41=false;ridgeTint41=null;fill41=null;
+            overhead41=false;warmingFlight41=false;ridgeTint41=null;
+#if AMHERST_TESTS
+            drawFrame41=-1;submitted41=0;
+#endif
             if(switch30Floor)switch30Floor.GetComponent<MeshRenderer>().sharedMaterial=slope;
             Destroy(ground41);ground41=null;
-            Burst21.Free(ref upload41);
+            if(flightTreeStore==null)return;
+            flightTreeStore.Show(false);
+            foreach(var page in flightTreePages.Values)GiveFlightPage(page);
+            flightTreePages.Clear();flightTreeRetired.Clear();flightTreeUpdates.Clear();
+            Destroy(flightTreeStore.Root.gameObject);flightTreeStore=null;
         }
 
         void PlanWoods41(FlightForest41 route,Vector2 from,Vector2 to){
@@ -335,31 +469,124 @@ namespace Amherst {
             }
         }
 
-        void DrawWoods41(){
-            if(testHideTrees||testHideDistance)return;
+        // The flight route publishes the same placements as the streamed
+        // grove. Combine the authored last LOD per tile and material and return
+        // the whole tile to Unity as soon as the streamed grove takes over.
+        void UpdateFlightWoods(Vector3 eye){
             var route=woods41;
-            int ready=route.ready;
-            // PrepareGrove already expanded the frustum for crowns. Test roots against
-            // those planes so the flight and streamed trees agree along the edge.
-            Span<Plane> canopy=stackalloc Plane[6];
-            planes.AsSpan().CopyTo(canopy);
-            for(int i=0;i<canopy.Length;i++)canopy[i].distance=canopyPlanes[i].w;
-            Array.Clear(fill41,0,fill41.Length);
+            if(route==null)return;
+            if(flightTreeStore==null){
+                flightTreeStore=new FarStore18(transform,"Flight woodland",36);
+                flightTreeStore.Show(overhead41);
+            }
+            flightTreeStore.Begin(false);
+            int frame=Time.frameCount,ready=route.ready;
+            flightTreeUpdates.Clear();
             for(int i=0;i<ready;i++){
                 ref readonly var page=ref route.pages[i];
-                if(page.trees==null||active.ContainsKey(page.key)||!GeometryUtility.TestPlanesAABB(planes,page.bounds))continue;
-                foreach(ref readonly var tree in page.trees.AsSpan()){
-                    ref readonly var m=ref tree.pose;
-                    if(!GeometryUtility.TestPlanesAABB(canopy,new Bounds(m.GetColumn(3),Vector3.zero))||
-                       stand18.ContainsKey(new Vector2(m.m03,m.m23)))continue;
-                    int k=tree.kind;
-                    upload41[k*slice41+fill41[k]++]=m;
-                    if(fill41[k]==slice41)FlushWoods41(k);
+                if(page.trees==null)continue;
+                flightTreePages.TryGetValue(page.key,out var resident);
+                if(active.ContainsKey(page.key)){
+                    if(resident!=null)SetFlightPage(resident,false);
+                    continue;
+                }
+                float distance=page.bounds.SqrDistance(eye);
+                if(!GeometryUtility.TestPlanesAABB(planes,page.bounds)&&distance>144*144)continue;
+                if(resident!=null){
+                    resident.touched=frame;
+                    if(FlightPageMatches(page,resident)){
+                        SetFlightPage(resident,true);
+                        continue;
+                    }
+                    SetFlightPage(resident,false);
+                }
+                flightTreeUpdates.Add((distance,i));
+            }
+            flightTreeUpdates.Sort(static (a,b)=>a.distance.CompareTo(b.distance));
+            int uploads=overhead41?3:1;
+            foreach(var update in flightTreeUpdates){
+                if(uploads--==0)break;
+                ref readonly var page=ref route.pages[update.index];
+                if(!flightTreePages.TryGetValue(page.key,out var resident)){
+                    resident=new FlightTrees41();flightTreePages.Add(page.key,resident);
+                }else GiveFlightPage(resident);
+                MakeFlightPage(page,resident);
+                resident.touched=frame;
+            }
+            flightTreeRetired.Clear();
+            foreach(var entry in flightTreePages)
+                if(frame-entry.Value.touched>30)flightTreeRetired.Add(entry.Key);
+            for(int i=0;i<3&&i<flightTreeRetired.Count;i++){
+                var cell=flightTreeRetired[i];
+                GiveFlightPage(flightTreePages[cell]);flightTreePages.Remove(cell);
+            }
+#if AMHERST_TESTS
+            if(!overhead41)return;
+            drawFrame41=frame;submitted41=0;
+            for(int i=0;i<ready;i++){
+                ref readonly var page=ref route.pages[i];
+                if(page.trees==null||!flightTreePages.TryGetValue(page.key,out var resident)||
+                   resident.pieces.Count==0||!resident.pieces[0].view.enabled)continue;
+                foreach(var tree in page.trees){
+                    var m=tree.pose;
+                    if(!resident.excluded.Contains(new Vector2(m.m03,m.m23))&&
+                       GeometryUtility.TestPlanesAABB(planes,new Bounds(new Vector3(m.m03,m.m13+8,m.m23),Vector3.one)))submitted41++;
                 }
             }
-            for(int k=0;k<fill41.Length;k++)if(fill41[k]!=0)FlushWoods41(k);
+#endif
         }
-        // Use the flight's instanced layout and shadow settings behind the opening card.
+        bool FlightPageMatches(in FlightPage41 page,FlightTrees41 resident){
+            if(stand18.Count==0)return resident.excluded.Count==0;
+            foreach(var tree in page.trees){
+                var at=new Vector2(tree.pose.m03,tree.pose.m23);
+                if(stand18.ContainsKey(at)!=resident.excluded.Contains(at))return false;
+            }
+            return true;
+        }
+        static void SetFlightPage(FlightTrees41 page,bool shown){
+            foreach(var p in page.pieces)if(p.view.enabled!=shown)p.view.enabled=shown;
+        }
+        void MakeFlightPage(in FlightPage41 page,FlightTrees41 resident){
+            var center=page.bounds.center;
+            var fromCenter=Matrix4x4.Translate(-center);
+            var atCenter=Matrix4x4.Translate(center);
+            var byKind=new List<CombineInstance>[kinds18.Length];
+            foreach(var tree in page.trees){
+                var at=new Vector2(tree.pose.m03,tree.pose.m23);
+                if(stand18.ContainsKey(at)){resident.excluded.Add(at);continue;}
+                (byKind[tree.kind]??=new()).Add(new CombineInstance{transform=fromCenter*tree.pose});
+            }
+            for(int i=0;i<byKind.Length;i++){
+                if(byKind[i]==null)continue;
+                var kind=kinds18[i];
+                var parts=byKind[i].ToArray();
+                Add(kind.wood,kind.trunk);Add(kind.leaves,kind.leaf);
+                void Add(Mesh source,Material material){
+                    for(int j=0;j<parts.Length;j++)parts[j].mesh=source;
+                    var mesh=new Mesh{name="Flight crowns",indexFormat=IndexFormat.UInt32};
+                    mesh.CombineMeshes(parts,true,true);
+                    mesh.UploadMeshData(true);
+                    resident.pieces.Add(flightTreeStore.Take(new FarLot18{mesh=mesh,coat=FlightTreeCoat(material)},atCenter,
+                        ShadowCastingMode.Off,true,true));
+                }
+            }
+        }
+        Material[] FlightTreeCoat(Material material){
+            if(flightTreeCoats.TryGetValue(material,out var coat))return coat;
+            // These aerial silhouettes share a tile origin. Disable the
+            // authored model's root-relative branch sway on the combined mesh.
+            var still=new Material(material);still.SetFloat("_Tree",-1);
+            coat=new[]{still};flightTreeCoats.Add(material,coat);
+            return coat;
+        }
+        void GiveFlightPage(FlightTrees41 page){
+            foreach(var p in page.pieces){
+                Destroy(p.form.sharedMesh);p.form.sharedMesh=null;
+                flightTreeStore.Give(p);
+            }
+            page.pieces.Clear();page.excluded.Clear();
+        }
+        // Use the flight materials and shadow settings behind the opening card.
         internal void WarmFlight44(Camera lens,Vector2 map,bool woods){
             Switch30Floor(map,map,false);
             var eye=lens.transform;
@@ -371,37 +598,32 @@ namespace Amherst {
             if(!plants13||!woods)return;
             ground41=GroundMaterial44();
             switch30Floor.GetComponent<MeshRenderer>().sharedMaterial=ground41;
-            using var poses=new NativeArray<Matrix4x4>(1,Allocator.Temp);
-            var one=poses;
-            one[0]=Matrix4x4.TRS(at,Quaternion.identity,Vector3.one*.01f);
-            for(int k=0;k<Shrubs18;k++)DrawKind44(k,one,1,0);
+            flightTreeStore??=new FarStore18(transform,"Flight woodland",36);
+            warmingFlight41=true;flightTreeStore.Show(true);
+            var pose=Matrix4x4.TRS(at,Quaternion.identity,Vector3.one*.01f);
+            for(int k=0;k<Shrubs18;k++){
+                var kind=kinds18[k];
+                Warm(kind.wood,kind.trunk);Warm(kind.leaves,kind.leaf);
+            }
+            void Warm(Mesh mesh,Material material){
+                flightTreeStore.Take(new FarLot18{mesh=mesh,coat=FlightTreeCoat(material)},pose,
+                    ShadowCastingMode.Off,true,true);
+            }
         }
         Material GroundMaterial44(){
             var material=new Material(slope);
             material.SetColor("_BaseColor",groundTint41);
             return material;
         }
-        void DrawKind44(int k,NativeArray<Matrix4x4> poses,int count,int first){
-            var kind=kinds18[k];
-            var draw=new RenderParams(kind.trunk){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=true,renderingLayerMask=1u<<6};
-            SubmitTrees41(draw,kind.wood,poses,count,first);
-            draw.material=kind.leaf;
-            SubmitTrees41(draw,kind.leaves,poses,count,first);
-        }
-        void FlushWoods41(int k){
-            DrawKind44(k,upload41,fill41[k],k*slice41);
-#if AMHERST_TESTS
-            if(drawFrame41!=Time.frameCount){drawFrame41=Time.frameCount;submitted41=0;}
-            for(int i=0;i<fill41[k];i++){
-                var m=upload41[k*slice41+i];
-                if(GeometryUtility.TestPlanesAABB(planes,new Bounds(new Vector3(m.m03,m.m13+8,m.m23),Vector3.one)))submitted41++;
-            }
-#endif
-            fill41[k]=0;
-        }
-
         void ReleaseForest(){
             Switch30FloorDrop();
+            foreach(var page in ridgeTrees.Values)GiveRidgePage(page);
+            ridgeTrees.Clear();ridgeRetired.Clear();
+            if(ridgeTreeStore!=null){
+                ridgeTreeStore.Show(false);Destroy(ridgeTreeStore.Root.gameObject);ridgeTreeStore=null;
+            }
+            foreach(var coat in flightTreeCoats.Values)Destroy(coat[0]);
+            flightTreeCoats.Clear();
             Destroy(ridgeLeaves);foreach(var item in profiles)Destroy(item);
         }
     }

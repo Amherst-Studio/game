@@ -90,13 +90,17 @@ namespace Amherst
         }
         void SteerRack(float turn,float v){
             // A tap should trim the line without throwing the car sideways.
-            // Accelerate the rack over 100 ms of continuous input or release.
-            // Deliberate countersteer can unwind immediately at the old rate.
+            // Ease into a held turn at road speed. Keep the short return ramp
+            // and the existing unwind rate so lifting or correcting is immediate.
             float command=turn==0?0:Mathf.Sign(turn);
-            rackAge=command==rackDirection?Mathf.Min(.1f,rackAge+Step):Step;
+            float road=Mathf.InverseLerp(2f,14f,v);
+            float rise=Mathf.Lerp(.14f,.22f,road);
+            rackAge=command==rackDirection?Mathf.Min(rise,rackAge+Step):Step;
             rackDirection=command;
             var rack=tune18.Rack;
-            float rate=turn*steering<0?rack[0]:turn==0?Mathf.Lerp(rack[1],rack[2],rackAge*10):Mathf.Lerp(rack[3],rack[4],rackAge*10);
+            float into=Mathf.SmoothStep(0,1,rackAge/rise);
+            float apply=Mathf.Lerp(rack[3]*Mathf.Lerp(.84f,.57f,road),rack[4]*Mathf.Lerp(.96f,.8f,road),into);
+            float rate=turn*steering<0?rack[0]:turn==0?Mathf.Lerp(rack[1],rack[2],rackAge*10):apply;
             rate*=Mathf.Lerp(.64f,2.4f,settingsForVehicle.response*.01f);
             steering=Mathf.MoveTowards(steering,turn,Step*rate);
             float limit=Drive10Lock(v);

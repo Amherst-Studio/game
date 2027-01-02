@@ -1,4 +1,6 @@
+#if AMHERST_TESTS
 using System.Diagnostics;
+#endif
 using UnityEngine;
 using static Amherst.WorldData;
 
@@ -27,14 +29,17 @@ namespace Amherst
         float rag10Notice,rag10HornWait,rag10Hurry=1;
         bool rag10Calm;                  // probe: nobody gets out of the way
         int rag10Fled,rag10Watched,rag10Thumps;
-        float rag10LastHit;
-        long rag10Ticks,rag10FrameTicks,rag10Worst;int rag10Frames;
+#if AMHERST_TESTS
+        long rag10Ticks,rag10FrameTicks;int rag10Frames;
         static readonly float Rag10Ms=1000f/Stopwatch.Frequency;
+#endif
 
         // ---------------------------------------------------------- each step
         void Rag10PreStep(){
             if(!Rag10On)return;
+#if AMHERST_TESTS
             long began=Stopwatch.GetTimestamp();
+#endif
             Rag10Detect();
             if(motoring&&live80&&Valley.Time<until80){
                 glassFrom80=chassis.position;glassTurn80=chassis.rotation;
@@ -48,17 +53,23 @@ namespace Amherst
                 if(d.body[0].interpolation==RigidbodyInterpolation.Interpolate)continue;
                 for(int i=0;i<d.count;i++)d.body[i].interpolation=RigidbodyInterpolation.Interpolate;
             }
+#if AMHERST_TESTS
             rag10FrameTicks+=Stopwatch.GetTimestamp()-began;
+#endif
         }
         void Rag10PostStep(){
             if(!Rag10On)return;
+#if AMHERST_TESTS
             long began=Stopwatch.GetTimestamp();
+#endif
             Rag10Settle(Step);
 #if AMHERST_TESTS
             if(glassVictim98!=null)MeasureGlass98();
 #endif
             if(live80&&motoring&&Valley.Time<until80)GlassContact80();
+#if AMHERST_TESTS
             rag10FrameTicks+=Stopwatch.GetTimestamp()-began;
+#endif
             if(rag10Probing)Rag10Measure();
         }
         // True for contacts with a person: they thump, they do not crumple the car.
@@ -234,7 +245,7 @@ namespace Amherst
             var walk=new Vector3(f.vel.x,0,-f.vel.y);
             Rag10Activate(r,d,folk9Female[f.rig],Vector3.ClampMagnitude(walk,5)+push,rig.WorldSize);
             f.rag=r;f.vel=default;f.pace=0;
-            rag10Hits++;rag10LastHit=Valley.Time;
+            rag10Hits++;
             Wilhelm20Hit(f.map,f.lift,push,speedIn);
             Rag10Alarm(index,f.map,speedIn);
             if(f.faction28!=0)Factions28Fell(index);
@@ -294,7 +305,9 @@ namespace Amherst
         // ---------------------------------------------------------- each frame
         partial void Rag10Tick(float dt){
             if(!Rag10On)return;
+#if AMHERST_TESTS
             long began=Stopwatch.GetTimestamp();
+#endif
             rag10HornWait-=dt;
             if(!walking&&!inspecting&&rag10HornWait<=0&&Tap(UnityEngine.InputSystem.Key.E)){rag10HornWait=.35f;Rag10Horn();}
             rag10Notice-=dt;
@@ -314,7 +327,9 @@ namespace Amherst
                 }
             }
             Rag10Life(dt);
+#if AMHERST_TESTS
             rag10FrameTicks+=Stopwatch.GetTimestamp()-began;
+#endif
         }
         void Rag10Life(float dt){
             for(int i=0;i<Rag10Live;i++){
@@ -358,20 +373,6 @@ namespace Amherst
             for(int i=0;i<folks.Length;i++)if(folks[i]==f&&f.alive){FolkRemove(i);return;}
             Rag10End(r);
         }
-        // Posing in place of the walk, for someone who is down or getting up.
-        // Keep the settled pose for getting up. While loose, draw the
-        // interpolated transforms without changing the joint solver's samples.
-        void P1DrawDoll(Rag10Body r){
-            if(!r.loose){Rag10Pose(r);return;}
-            var d=r.doll;
-            var hips=d.body[0].transform.position;
-            d.root.position=new Vector3(hips.x,Mathf.Min(hips.y-.1f,Rag10Ground(hips)),hips.z);
-            for(int k=0;k<d.count;k++){
-                int i=d.order[k];
-                d.bone[i].rotation=d.body[i].transform.rotation*d.rest[i];
-                if(i==0)d.hips.position=hips;
-            }
-        }
         void Rag10Down(Folk f,float dt){
             var r=f.rag;
             if(!r.rising){P1DrawDoll(r);return;}
@@ -400,9 +401,10 @@ namespace Amherst
                 var r=rag10[i];
                 if(r.used&&r.folk==null){if(r.rising)Rag10Rising(r,Valley.Dt);else P1DrawDoll(r);}
             }
+#if AMHERST_TESTS
             rag10Ticks+=rag10FrameTicks;rag10Frames++;
-            if(rag10FrameTicks>rag10Worst&&Rag10Count()>0)rag10Worst=rag10FrameTicks;
             rag10FrameTicks=0;
+#endif
         }
         int Rag10Count(){int n=0;for(int i=0;i<Rag10Live;i++)if(rag10[i]!=null&&rag10[i].used)n++;return n;}
         // Takes over one person's step. False: the ordinary walk goes on.

@@ -195,6 +195,9 @@ namespace Amherst
                     }
                     if(river.scan<grove.Count)continue;
                     grove.RemoveRange(river.keep,grove.Count-river.keep);
+                    // These bank plants arrive after FortCrossing has cleared the deck.
+                    if(spanCells.ContainsKey(block.tile.cell))
+                        river.shrubs.RemoveAll(tree=>CrossingAt(new Vector2(tree.pose.m03,-tree.pose.m23),1.6f,out _,out _)!=null);
                     grove.AddRange(river.shrubs);
                     river.stage++;
                 }else if(river.stage==1){

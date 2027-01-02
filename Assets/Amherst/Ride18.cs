@@ -7,17 +7,19 @@ using System.Text;
 using UnityEngine;
 
 // How smooth the game really runs.
-//   While somebody plays: one line per second in <persistent data>/rides/ (frame times, place, speed; stays on this
-//   computer, the last 12 rides are kept).
+//   Launch with -rideLog for one line per second in <persistent data>/rides/ (frame times, place, speed).
+//   The last 12 rides stay on this computer.
 //   -amherstTest -detail -rideTest 60 [-rideFile ride.csv]
 //   drives a recorded ride again, or without a file a tour through town as fast as the bends allow (up to 86 km/h).
 namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        readonly List<float> ride18Second=new List<float>(256);
-        readonly StringBuilder ride18Text=new StringBuilder(8192);
-        readonly FrameTiming[] ride18Timing=new FrameTiming[1];
+        static readonly bool RideLogEnabled=Valley.Has("-rideLog");
+        static readonly bool DriveLogEnabled=Valley.Has("-driveLog");
+        List<float> ride18Second;
+        StringBuilder ride18Text;
+        FrameTiming[] ride18Timing;
         float ride19Dt,ride19Jump;Vector2 ride19Seen,ride19Before;int ride19Even;string ride18File;float ride18Span,ride18Cpu,ride18Gpu;double ride18Next;int ride18Swept,ride18Events;bool ride18Off;
         static string Ride18(float v,string form="F1")=>v.ToString(form,CultureInfo.InvariantCulture);
         // Every frame of play, from Update; the frame that has just ended took "seconds".
@@ -28,6 +30,9 @@ namespace Amherst
                 var old=Directory.GetFiles(folder,"ride-*.csv");Array.Sort(old,StringComparer.Ordinal);
                 for(int i=0;i<old.Length-11;i++)File.Delete(old[i]);
                 ride18File=Path.Combine(folder,"ride-"+DateTime.Now.ToString("yyyyMMdd-HHmmss",CultureInfo.InvariantCulture)+".csv");
+                ride18Second=new List<float>(256);
+                ride18Text=new StringBuilder(8192);
+                ride18Timing=new FrameTiming[1];
                 ride18Text.Append(FormattableString.Invariant($"# {Screen.width}x{Screen.height} preset {gfx15.preset} gi {gfx15.gi} shadow {gfx15.shadow} plants {gfx15.plants} sync {gfx15.sync} limit {gfx15.limit}\n"));
                 ride18Text.Append("clock,x,y,heading,speed,walking,frames,mean,worst,over25,over50,cpu,gpu,events,sweeps,hour,weather,megabytes,sync,uneven,jump\n");
                 ride18Next=Time.realtimeSinceStartupAsDouble+5;ride18Swept=GC.CollectionCount(0);
@@ -59,12 +64,12 @@ namespace Amherst
             System.Threading.Tasks.Task.Run(()=>{try{File.AppendAllText(file,part);}catch(IOException){}});
         }
 
-        // The drive recorder: every picture while driving, in <persistent data>/rides/drive-*.bin (one line of column names,
+        // Launch with -driveLog to record every picture while driving, in <persistent data>/rides/drive-*.bin (one line of column names,
         // then 32-bit numbers). scripts/read-drive.py reads it. The ` key marks the moment something looked wrong.
         // Ten minutes to a file, the last six files are kept, and they stay on this computer.
         const int DriveWheel=13,DriveNear=3,DriveSeen=6,DriveHead=39,DriveWide=DriveHead+4*DriveWheel+DriveNear*DriveSeen,DriveRows=256;
-        float[] driveRow=new float[DriveWide*DriveRows];int driveCount,driveTotal;string driveFile;bool driveOff,driveMark;float driveFixed;
-        System.Threading.Tasks.Task driveSaving=System.Threading.Tasks.Task.CompletedTask;
+        float[] driveRow;int driveCount,driveTotal;string driveFile;bool driveOff,driveMark;float driveFixed;
+        System.Threading.Tasks.Task driveSaving;
         static string DriveNames(){
             var n=new List<string>("clock dt real steps mark body speed steer throttle braking physX physY physZ smoothX smoothY smoothZ drawnX drawnY drawnZ pitch yaw roll eyeX eyeY eyeZ eyeYaw screenX screenY turnX turnY turnZ sway dive hot hit wheels sync timescale even".Split(' '));
             for(int i=0;i<4;i++)foreach(string c in "hubX hubY hubZ drawnX drawnY drawnZ load slipX slipY spin forceX forceY down".Split(' '))n.Add("w"+i+c);
@@ -72,11 +77,11 @@ namespace Amherst
             return string.Join(",",n);
         }
         void DriveRecord(float seconds){
-            if(driveOff||testing&&!Valley.Has("-driveLog")||coop16ServerOn)return;
+            if(driveOff||coop16ServerOn)return;
             if(walking||!motoring||page!=0){if(driveCount>0)DriveSave();return;}
             if(Actions.Tap(Cmd.Mark)){driveMark=true;Tell("Moment marked",1.5f);}
             if(driveCount==DriveRows){DriveSave();if(driveCount==DriveRows)return;}      // the disk is behind: skip a picture
-            var row=driveRow;int k=driveCount*DriveWide,first=k;
+            var row=driveRow??=new float[DriveWide*DriveRows];int k=driveCount*DriveWide,first=k;
             void Put(float v)=>row[k++]=v;
             void At(Vector3 v){Put(v.x);Put(v.y);Put(v.z);}
             var t=chassis.transform;var drawn=street13Other?street13Drawn:car.position;
@@ -109,7 +114,7 @@ namespace Amherst
             driveCount++;
         }
         void DriveSave(){
-            if(driveCount==0||!driveSaving.IsCompleted)return;
+            if(driveCount==0||driveSaving is {IsCompleted:false})return;
             try{
                 if(driveFile==null||driveTotal>24000){
                     string folder=testing?TestFolder:Path.Combine(Application.persistentDataPath,"rides");Directory.CreateDirectory(folder);

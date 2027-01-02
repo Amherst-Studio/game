@@ -33,7 +33,7 @@ namespace Amherst
             day155Paint=new Texture2D(4,1,TextureFormat.RGBA32,false,false){filterMode=FilterMode.Point};
             day155Paint.SetPixel(0,0,new Color32(197,197,180,255));
             day155Paint.SetPixel(1,0,new Color32(213,148,41,255));
-            day155Paint.SetPixel(2,0,Day155Edge(0));
+            day155Paint.SetPixel(2,0,new Color32(90,82,82,255));
             day155Paint.SetPixel(3,0,new Color32(164,156,139,255));
             day155Paint.Apply(false);
             stripeFinish=Lit(day155Paint,.3f);
@@ -139,20 +139,15 @@ namespace Amherst
             internal const int Limit=12288;
             internal readonly byte[] raw=new byte[Limit/3*13];
             internal PaintData cached;
-            internal int hits,reads;
-            internal long avoided;
             internal PaintData Get(int n){
-                reads++;
                 if(n>Limit)return new PaintData(n);
                 if(cached==null)cached=new PaintData(Limit);
-                else {hits++;avoided+=52L*n+13L*(n/3);}
                 return cached;
             }
         }
         // The same 49 x 49 ground nodes already belong to this reader.
         // Only markings extending past its boundary require new samples.
         static Vector2 PaintUV(int kind)=>new Vector2((kind+.5f)/4,.5f);
-        static Color32 Day155Edge(float noon)=>Color32.Lerp(new Color32(90,82,82,255),new Color32(70,70,68,255),noon);
         internal static PaintData DecodePaint(ReadOnlySpan<byte> raw,Vector2Int cell,WorldData data,
             StripeStaging packet=null,Vector3[] terrain=null){
             if(raw.IsEmpty)return null;

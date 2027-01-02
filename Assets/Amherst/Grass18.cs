@@ -1,14 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Buffers;
 using UnityEngine;
-using UnityEngine.Rendering;
 
-// The grass drawn Unity's way for many small things:
-//   the tufts of an 8 m patch are written into a GraphicsBuffer once, when the patch is made;
-//   Graphics.RenderMeshPrimitives draws them, one call for each kind in the patch, and the shader looks up its tuft;
-//   each patch has its own tight bounds and is left out when the camera does not see it;
-//   the tufts lie in random order, so drawing fewer of them thins the patch evenly.
-// Where grass may stand, and which kind, is decided in Grass9.cs. Resources/Grass9/Grass18.hlsl is the shader part.
+// Grass and undergrowth share streamed 8 m patches. The placement rules are in Grass9.cs
+// and Under18.cs. Unity draws each visible patch kind and LOD as a pooled MeshRenderer.
 namespace Amherst {
     public sealed partial class Homecoming {
         internal static bool Plants145Server=>Coop16ServerArgs();
@@ -17,27 +13,26 @@ namespace Amherst {
     }
     public sealed partial class Neighborhood {
         internal float woodsGrass43=1;
-        // As struct Tuft18 in Patch18.hlsl: 32 bytes.
         [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
         struct Tuft18 {
             internal Vector3 at;internal float turn;
             internal float slopeX,slopeZ,high,own;
         }
-        // Patches of small plants around the camera: made a few at a time, kept in one buffer each, drawn by kind.
-        // The grass uses it, and so does the undergrowth (Under18.cs): one drawing method for both.
+        // Placement lives in ordered roots. Native meshes are streamed for the needed prefixes.
         sealed partial class Plants18 {
             internal const float Size=8;                  // metres along a patch, placed as 2 x 2 squares of 4 m
             sealed class Patch {
                 internal Vector2Int key,cell;
                 internal WorldData.Tile tile;
-                internal GraphicsBuffer tufts;            // none where nothing grows
+                internal Tuft18[] roots;                 // rented only where something grows
+                internal PatchView[] views;               // near and far of each kind
                 internal Bounds bounds;
                 internal int[] first,count;
                 internal readonly MaterialPropertyBlock props=new MaterialPropertyBlock();
                 internal float born;
                 internal int squares;                     // of the four, how many are placed so far
             }
-            static readonly int tuftsId=Shader.PropertyToID("_Tufts18"),rangeId=Shader.PropertyToID("_Range18"),
+            static readonly int rangeId=Shader.PropertyToID("_Range18"),
                 plantsId=Shader.PropertyToID("_Plants18"),pageId=Shader.PropertyToID("_YardPage"),
                 cellId=Shader.PropertyToID("_YardCell"),wetId=Shader.PropertyToID("_YardWet");
 
@@ -51,7 +46,6 @@ namespace Amherst {
             readonly int kinds,most,keepers;
             static int Capacity(float range)=>(int)(Mathf.PI*(range+Size)*(range+Size)/(Size*Size)*1.15f)+8;
             readonly Action<Vector2Int,Vector2Int> place; // puts the plants of one 4 m square (its key, its cell) with Add
-            readonly Mesh[] meshes;                       // near and far of each kind
             internal readonly int[] weight;               // blades or triangles in each mesh, for the log
             internal int waiting;                         // patches still to make
             internal bool lush;
@@ -60,8 +54,6 @@ namespace Amherst {
             readonly Vector2Int[] order;                  // patches around the camera, nearest first
             readonly Dictionary<Vector2Int,Patch> patches=new Dictionary<Vector2Int,Patch>(256);
             readonly Stack<Patch> spare=new Stack<Patch>(288);
-            // Oldest first, so a buffer is not written while the graphics card may still be drawing it.
-            readonly Queue<GraphicsBuffer> buffers=new Queue<GraphicsBuffer>(288);
             readonly List<Vector2Int> wanted,gone;
             readonly Tuft18[][] made;
             readonly int[] count;
@@ -70,10 +62,11 @@ namespace Amherst {
             readonly System.Diagnostics.Stopwatch clock=new System.Diagnostics.Stopwatch();
             Patch now;                                    // the one being made
             Vector2 eyeMap=new Vector2(1e9f,0);
-            int hurry,frames,built,calls;
+            int hurry;
+#if AMHERST_TESTS
+            int frames,built,calls;
             long sent,weightSum;
             double msSum,worst,buildWorst;
-#if AMHERST_TESTS
             internal int plants145Frames,plants145Calls,plants147Lawn;
             internal long plants145Instances,plants145Parts;
             internal long woods156Ferns,woods156Saplings,woods156Branches,woods156Triangles;
@@ -91,7 +84,14 @@ namespace Amherst {
                 for(int kind=0;kind<kinds;kind++){made[kind]=new Tuft18[caps[kind]];most+=caps[kind];}
                 upload=new Tuft18[most];firsts=new int[kinds];counts=new int[kinds];
                 if(patches21)for(int i=0;i<4;i++)packets.Push(new Packet{tufts=new Tuft18[most],first=new int[kinds],count=new int[kinds]});
-                this.meshes=meshes;this.weight=weight;
+                this.weight=weight;
+                prototypes=new Prototype[meshes.Length];
+                try{
+                    for(int id=0;id<meshes.Length;id++)prototypes[id]=new Prototype(meshes[id]);
+                }catch{
+                    foreach(var shape in prototypes)shape.Dispose();
+                    throw;
+                }
                 int rings=Mathf.CeilToInt(far/Size)+1;
                 var steps=new List<Vector2Int>();
                 for(int j=-rings;j<=rings;j++)for(int i=-rings;i<=rings;i++)steps.Add(new Vector2Int(i,j));
@@ -103,18 +103,15 @@ namespace Amherst {
                 wanted=new List<Vector2Int>(keepers);
                 gone=new List<Vector2Int>(keepers+32);
             }
-            Patch Hitch130Patch()=>new Patch{first=new int[kinds],count=new int[kinds]};
 #if AMHERST_TESTS
             int hitch132Made;
 #endif
-            GraphicsBuffer Hitch130Buffer(){
-                Load13.Hitch130Count(Load13.Hitch130NewBuffer);
+            Patch Hitch130Patch(){
 #if AMHERST_TESTS
-                // -hitch132FailGrass, -hitch132FailUnder: the second buffer of that pool cannot be made.
                 if(Valley.Has(this==town.grass18?"-hitch132FailGrass":"-hitch132FailUnder")&&++hitch132Made==2)
-                    throw new InvalidOperationException("forced buffer failure in "+name);
+                    throw new InvalidOperationException("forced patch pool failure in "+name);
 #endif
-                return new GraphicsBuffer(GraphicsBuffer.Target.Structured,upload.Length,32);
+                return new Patch{first=new int[kinds],count=new int[kinds],views=new PatchView[kinds*2]};
             }
             bool Full171=>gfx15Reach>=1&&town.host!=null&&town.host.FullWoods40;
             // One reach for the search, the drawing, the clearing and the pool. The deep woods belong to High.
@@ -122,12 +119,9 @@ namespace Amherst {
             // Reserve the ordinary footprint. A larger view can still grow.
             internal System.Collections.IEnumerator Hitch130Warm(){
                 int target=Mathf.Min(keepers,Capacity(View171))+4;
-                int live=0;
-                foreach(var patch in patches.Values)if(patch.tufts!=null)live++;
                 double start=Time.realtimeSinceStartupAsDouble;
-                while(buffers.Count+live<target||spare.Count+patches.Count<target){
-                    if(buffers.Count+live<target)buffers.Enqueue(Hitch130Buffer());
-                    if(spare.Count+patches.Count<target)spare.Push(Hitch130Patch());
+                while(spare.Count+patches.Count<target){
+                    spare.Push(Hitch130Patch());
                     if(Time.realtimeSinceStartupAsDouble-start<.002)continue;
                     yield return null;
                     start=Time.realtimeSinceStartupAsDouble;
@@ -135,7 +129,7 @@ namespace Amherst {
             }
             internal void Release(){
                 Clear();
-                while(buffers.Count>0)buffers.Dequeue().Dispose();
+                ReleaseSurfaces();
             }
             internal void Clear(){
                 town.Patches21Stop();inHand=default;asks.Clear();
@@ -144,10 +138,13 @@ namespace Amherst {
                 foreach(var p in patches.Values)Drop(p);
                 patches.Clear();
                 if(now!=null){Drop(now);now=null;}
+                EndSurfaces();
             }
             void Drop(Patch patch){
-                if(patch.tufts!=null)buffers.Enqueue(patch.tufts);
-                patch.tufts=null;patch.tile=null;
+                foreach(var view in patch.views)if(view!=null)ForgetView(view);
+                if(patch.roots!=null)ArrayPool<Tuft18>.Shared.Return(patch.roots);
+                patch.roots=null;patch.tile=null;
+                patch.props.Clear();
                 spare.Push(patch);
             }
             internal bool Full(int kind)=>count[kind]>=made[kind].Length;
@@ -164,13 +161,16 @@ namespace Amherst {
             }
 
             internal void Draw(Camera cam){
+#if AMHERST_TESTS
                 long began=System.Diagnostics.Stopwatch.GetTimestamp();
-                // Placement changes with plant quality. Never reuse the other tier's buffers.
+#endif
+                // Placement changes with plant quality as well as draw range.
                 bool full=Full171;
                 if(lush!=full){Clear();lush=full;}
                 int take130=this==town.grass18?Load13.Hitch130GrassTake:Load13.Hitch130UnderTake;
                 Load13.Hitch130Begin(take130);
                 Take21();planned=false;
+                BeginSurfaces();
                 Load13.Hitch130End(take130);
                 var eye=cam.transform.position;
                 var look=cam.transform.forward;
@@ -179,7 +179,7 @@ namespace Amherst {
                 eyeMap=map;
                 // From high up there is nothing to see of it.
                 float headroom=above-(eye.y-town.Data.Height(eyeMap));
-                if(headroom<0){waiting=0;late=1e9f;return;}
+                if(headroom<0){waiting=0;late=1e9f;EndSurfaces();return;}
                 // Sink the short fans before the whole pass stops on a flyover.
                 float woodsScale=this==town.grass18&&lush?1-town.woodsGrass43*Mathf.SmoothStep(1,0,headroom/6):1;
                 var flat=new Vector2(look.x,-look.z);
@@ -188,6 +188,7 @@ namespace Amherst {
                 float limit=View171;
                 float radius=limit/Size+1.415f;
                 wanted.Clear();late=1e9f;
+                int missingMeshes=0;
                 foreach(var step in order){
                     if(step.sqrMagnitude>radius*radius)break;
                     var key=home+step;
@@ -209,35 +210,47 @@ namespace Amherst {
 #endif
                         continue;
                     }
-                    if(patch.tufts!=null)Show(patch,gap,cam,woodsScale);
+                    if(patch.roots!=null&&!Show(patch,gap,woodsScale)){
+                        missingMeshes++;late=Mathf.Min(late,gap);
+                    }
                 }
-                double build;
+#if AMHERST_TESTS
+                double build=0;
+#endif
                 var crew=this==town.grass18?town.grassCrew21:town.underCrew21;
                 if(patches21&&(lush||hurry==0&&(crew==null||crew.missed<3))){
                     if(now!=null){Drop(now);now=null;}
-                    planned=true;build=0;waiting=wanted.Count;
-                }else{inHand=default;build=Build(eye);}
+                    planned=true;waiting=wanted.Count;
+                }else{
+                    inHand=default;
+                    Build(eye);
+#if AMHERST_TESTS
+                    build=clock.Elapsed.TotalMilliseconds;
+#endif
+                }
                 if(patches.Count>Mathf.Min(keepers,Capacity(limit))){
                     gone.Clear();
                     foreach(var p in patches)if(Gap(p.Key,eyeMap)>limit+12)gone.Add(p.Key);
                     foreach(var key in gone){Drop(patches[key]);patches.Remove(key);}
                 }
-                double ms=(System.Diagnostics.Stopwatch.GetTimestamp()-began)*1000.0/System.Diagnostics.Stopwatch.Frequency;
+                waiting+=missingMeshes;
+                EndSurfaces();
 #if AMHERST_TESTS
+                double ms=(System.Diagnostics.Stopwatch.GetTimestamp()-began)*1000.0/System.Diagnostics.Stopwatch.Frequency;
                 plants145Frames++;
                 plants145Ms+=ms;
-#endif
                 msSum+=ms;
-                // The first frames after a jump build in a hurry behind a settling picture; report the rest.
-                if(hurry>0)hurry--;
-                else{worst=Math.Max(worst,ms);buildWorst=Math.Max(buildWorst,build);}
+                // Omit the frames immediately after a jump from the peak.
+                if(hurry==0){worst=Math.Max(worst,ms);buildWorst=Math.Max(buildWorst,build);}
                 if(Valley.Testing&&++frames==240){
                     if(!Load13.Hitch130Active)Debug.Log(FormattableString.Invariant($"AMHERST {name} cpu mean {msSum/frames:F3} ms worst {worst:F2} ms (build {buildWorst:F2}) patches {patches.Count} made {built} waiting {waiting} plants {sent/frames} parts {weightSum/frames} calls {calls/frames}"));
                     frames=built=calls=0;sent=weightSum=0;msSum=worst=buildWorst=0;
                 }
+#endif
+                if(hurry>0)hurry--;
             }
             // A few squares a frame, nearest patch first: at least one, then more while there is time.
-            double Build(Vector3 eye){
+            void Build(Vector3 eye){
                 clock.Restart();
                 double time=lush?(this==town.under18?.08:budget):hurry>0?6:budget;
                 int next=0;bool any=false;
@@ -258,7 +271,6 @@ namespace Amherst {
                 }
                 waiting=0;
                 foreach(var key in wanted)if(!patches.ContainsKey(key))waiting++;
-                return clock.Elapsed.TotalMilliseconds;
             }
             // ------------------------------------------------ by a worker (Patches21.cs)
             sealed class Packet {
@@ -322,27 +334,27 @@ namespace Amherst {
                 }
                 ready.RemoveRange(0,take);
             }
-            // Every patch that stands, laid out again here and compared with what the graphics card has.
+            // Lay each retained patch out again and compare it with the ordered mesh inputs.
             internal string Check21(){
-                inHand=default;now=null;int looked=0,wrong=0;
-                var card=new Tuft18[most];
+                inHand=default;
+                if(now!=null){Drop(now);now=null;}
+                int looked=0,wrong=0;
                 foreach(var patch in patches.Values){
                     if(!town.active.TryGetValue(patch.cell,out var block)||block.tile!=patch.tile)continue;
                     Array.Clear(count,0,kinds);
                     for(int k=0;k<4;k++)place(patch.key*2+new Vector2Int(k&1,k>>1),patch.cell);
                     int total=Order(patch.key,upload,firsts,counts,out _,out _);looked++;
-                    bool same=(patch.tufts!=null)==(total>0);
+                    bool same=(patch.roots!=null)==(total>0);
                     for(int k=0;k<kinds;k++)same&=counts[k]==patch.count[k];
                     if(same&&total>0){
-                        patch.tufts.GetData(card,0,0,total);
-                        same=System.Runtime.InteropServices.MemoryMarshal.AsBytes(new ReadOnlySpan<Tuft18>(card,0,total)).SequenceEqual(
+                        same=System.Runtime.InteropServices.MemoryMarshal.AsBytes(new ReadOnlySpan<Tuft18>(patch.roots,0,total)).SequenceEqual(
                             System.Runtime.InteropServices.MemoryMarshal.AsBytes(new ReadOnlySpan<Tuft18>(upload,0,total)));
                     }
                     if(!same)wrong++;
                 }
                 return $"{looked} checked, {wrong} different";
             }
-            // All four squares are placed: into random order and onto the graphics card, once.
+            // All four squares are placed. Retain the random order for every mesh prefix.
             void Finish(Patch patch){
                 int total=Order(patch.key,upload,firsts,counts,out var low,out var high);
                 Publish(patch,upload,firsts,counts,total,low,high);
@@ -371,26 +383,27 @@ namespace Amherst {
                     // Room for a blade blown sideways, and for the tallest plants.
                     if(this==town.under18)patch.bounds.SetMinMax(low-new Vector3(1.6f,1,1.6f),high+new Vector3(1.6f,2.6f,1.6f));
                     else patch.bounds.SetMinMax(low-new Vector3(.8f,.3f,.8f),high+new Vector3(.8f,1.6f,.8f));
-                    patch.tufts=buffers.Count>0?buffers.Dequeue():Hitch130Buffer();
-                    patch.tufts.SetData(upload,0,0,total);
+                    patch.roots=ArrayPool<Tuft18>.Shared.Rent(total);
+                    Array.Copy(upload,patch.roots,total);
                     var origin=WorldData.Origin(patch.cell);
-                    patch.props.SetBuffer(tuftsId,patch.tufts);
                     patch.props.SetVector(cellId,new Vector4(origin.x,origin.y,0,0));
                 }
                 patch.born=hurry>0&&!lush?-10:Time.time;
                 patches[patch.key]=patch;
+#if AMHERST_TESTS
                 built++;
+#endif
             }
-            void Show(Patch patch,float gap,Camera cam,float woodsScale){
-                if(this==town.under18&&gap>=52&&patch.count[Woods156Fern]+patch.count[Woods156Sapling]+patch.count[Woods156Branch]==0)return;
-                if(!Valley.Visible(patch.bounds))return;
-                if(!town.active.TryGetValue(patch.cell,out var block)||block.tint==null)return;
+            bool Show(Patch patch,float gap,float woodsScale){
+                if(this==town.under18&&gap>=52&&patch.count[Woods156Fern]+patch.count[Woods156Sapling]+patch.count[Woods156Branch]==0)return true;
+                // Prioritise mesh work for the current view. Once enabled, Unity culls the renderer against its bounds.
+                if(!Valley.Visible(patch.bounds))return true;
+                if(!town.active.TryGetValue(patch.cell,out var block)||block.tint==null)return true;
+                bool ready=true;
                 patch.props.SetTexture(pageId,block.tint);
                 var settings=new Vector4(gfx15Thin/4f,hold,lush?1:0,town.woodsGrass43);
                 patch.props.SetVector(plantsId,settings);
                 patch.props.SetColor(wetId,town.groundWet);
-                var args=new RenderParams(material){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=true,
-                    worldBounds=patch.bounds,matProps=patch.props,camera=cam};
                 float grown=Mathf.Clamp01((Time.time-patch.born)/.7f);
                 if(town.low73!=0){
                     var center=patch.bounds.center;
@@ -431,24 +444,35 @@ namespace Amherst {
                         int id=kind*2+lod;
                         float scale=Mathf.Min(1,2*(lod==0?1-blend:blend));
                         if(kind==Grass9Woods)scale*=woodsScale;
-                        patch.props.SetVector(rangeId,new Vector4(patch.first[kind],ranks,grown*scale,limit));
-                        Graphics.RenderMeshPrimitives(args,meshes[id],0,n);
+                        patch.props.SetVector(rangeId,new Vector4(0,ranks,grown*scale,limit));
+                        int drawn=Surface(patch,id,n,all);
+                        if(drawn<n)ready=false;
+                        if(drawn==0&&(blend==0||blend==1)){
+                            // Keep the previous LOD during the asynchronous replacement.
+                            int previous=id^1;
+                            drawn=Surface(patch,previous,n,all,false);
 #if AMHERST_TESTS
-                        if(lawn&&gap<12)plants147Lawn+=n;
+                            if(drawn>0)id=previous;
+#endif
+                        }
+#if AMHERST_TESTS
+                        if(drawn==0)continue;
+                        if(lawn&&gap<12)plants147Lawn+=drawn;
                         if(forest){
-                            if(gap>limit*.95f)view171Outer=Mathf.Max(view171Outer,n/(float)all);
-                            if(kind==Woods156Fern)woods156Ferns+=n;
-                            else if(kind==Woods156Sapling)woods156Saplings+=n;
-                            else woods156Branches+=n;
-                            woods156Triangles+=(long)n*weight[id];
+                            if(gap>limit*.95f)view171Outer=Mathf.Max(view171Outer,drawn/(float)all);
+                            if(kind==Woods156Fern)woods156Ferns+=drawn;
+                            else if(kind==Woods156Sapling)woods156Saplings+=drawn;
+                            else woods156Branches+=drawn;
+                            woods156Triangles+=(long)drawn*weight[id];
                         }
                         plants145Calls++;
-                        plants145Instances+=n;
-                        plants145Parts+=(long)n*weight[id];
+                        plants145Instances+=drawn;
+                        plants145Parts+=(long)drawn*weight[id];
+                        calls++;sent+=drawn;weightSum+=(long)drawn*weight[id];
 #endif
-                        calls++;sent+=n;weightSum+=(long)n*weight[id];
                     }
                 }
+                return ready;
             }
         }
 
@@ -462,8 +486,8 @@ namespace Amherst {
             grass18Ready=true;
             var template=Resources.Load<Material>("Grass9/Grass18");
             var set=PlantDetailMeshes.Load();
-            if(!set||!template||!template.shader||!template.shader.isSupported||!SystemInfo.supportsComputeShaders){
-                Shader.SetGlobalFloat("_Grass9",0);Debug.LogError("AMHERST grass18 requires Grass9/DetailMeshes, Grass9/Grass18, a supported shader and compute support");return;
+            if(!set||!template||!template.shader||!template.shader.isSupported){
+                Shader.SetGlobalFloat("_Grass9",0);Debug.LogError("AMHERST grass18 requires Grass9/DetailMeshes and a supported Grass9/Grass18 shader");return;
             }
             Shader.SetGlobalFloat("_Grass9",1);
             // Up to 16 tufts on each square metre, and three weeds.
@@ -564,7 +588,7 @@ namespace Amherst {
                 }
             }
             var mesh=new Mesh{name="Grass tuft "+kind+(far?" far":"")};
-            mesh.indexFormat=m.v.Count>65000?IndexFormat.UInt32:IndexFormat.UInt16;
+            mesh.indexFormat=m.v.Count>65000?UnityEngine.Rendering.IndexFormat.UInt32:UnityEngine.Rendering.IndexFormat.UInt16;
             mesh.SetVertices(m.v);mesh.SetNormals(m.n);mesh.SetUVs(0,m.uv);mesh.SetUVs(1,m.root);mesh.SetUVs(2,m.side);
             mesh.SetColors(m.data);mesh.SetTriangles(m.tri,0);
             var tangents=new Vector4[m.v.Count];

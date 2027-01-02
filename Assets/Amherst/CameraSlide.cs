@@ -83,6 +83,12 @@ namespace Amherst {
             tracking.BindingMode=BindingMode.LockToTargetWithWorldUp;
             tracking.PositionDamping=fixedView?Vector3.zero:foot?new Vector3(.06f,.23f,.08f):new Vector3(.09f,.28f,.05f);
             tracking.RotationDamping=Vector3.up*(fixedView?0:foot?.19f:.54f);
+            if(kind==Rig67.Drive){
+                // Take out short suspension jolts without letting the car outrun the camera.
+                tracking.PositionDamping=new Vector3(.16f,.55f,.075f);
+                tracking.RotationDamping=Vector3.up*.76f;
+            }
+            if(kind==Rig67.Walk)tracking.PositionDamping=new Vector3(.07f,.34f,.08f);
             if(kind==Rig67.Room||kind==Rig67.Aim){
                 var body=v.shoulder=node.AddComponent<CinemachineThirdPersonFollow>();
                 body.CameraSide=1;
@@ -113,6 +119,10 @@ namespace Amherst {
             composer.Composition.DeadZone.Enabled=!inspect;
             composer.Composition.DeadZone.Size=foot?new Vector2(.025f,.04f):new Vector2(.045f,.06f);
             composer.Damping=inspect?Vector2.zero:foot?new Vector2(.09f,.17f):new Vector2(.22f,.3f);
+            if(kind==Rig67.Drive){
+                composer.Damping=new Vector2(.34f,.48f);
+                composer.Composition.DeadZone.Size=new Vector2(.055f,.085f);
+            }
             if(limp)cam.BlendHint=CinemachineCore.BlendHints.CylindricalPosition|CinemachineCore.BlendHints.FreezeWhenBlendingOut;
             if(kind!=Rig67.Room)Obstacles67(node,foot?Outside67:VehicleMask67,
                 inspect||limp?0:foot?1.28f:1.65f,limp||kind==Rig67.Walk);
@@ -173,7 +183,9 @@ namespace Amherst {
         bool SelectCamera67(ViewRig67 next,Vector3 at,float dt,float bearing){
             var previous=current67?.camera.Follow;
             var delta=previous?at-previous.position:Vector3.zero;
-            bool warp=delta.sqrMagnitude>25;
+            // A delayed render on a fast straight is not a teleport.
+            float warpDistance=next.kind==Rig67.Drive?5f+Mathf.Abs(speed)*Mathf.Clamp(dt,0,.15f):5f;
+            bool warp=delta.sqrMagnitude>warpDistance*warpDistance;
             bool recovery=current67==limp67&&(next.kind==Rig67.Walk||next.kind==Rig67.Eyes);
             bool cut=(!recovery&&current67?.kind!=next.kind)||dt>=.5f||warp;
             if(warp)current67.camera.OnTargetObjectWarped(previous,delta);
@@ -221,7 +233,7 @@ namespace Amherst {
             float lift=ChaseLift33(2.18f+view19Speed*.018f);
             v.follow.FollowOffset=new Vector3(0,Mathf.Max(chase33==ViewLow?.5f:1.3f,lift+pitch),
                 -(6.32f+view19Speed*.049f)*ChaseRange33);
-            v.composer.TargetOffset=new Vector3(0,ChaseAim33+Mathf.Max(0,-pitch-.9f)*1.64f,6+view19Speed*.13f);
+            v.composer.TargetOffset=new Vector3(0,ChaseAim33+Mathf.Max(0,-pitch-.9f)*1.64f,4.8f+view19Speed*.095f);
             v.camera.Lens.FieldOfView=48.5f+view19Speed*.25f;
             if(feel)v.camera.Lens.FieldOfView+=4.5f*Mathf.SmoothStep(0,1,(view19Speed-9)/32);
             ApplyCamera67(dt);

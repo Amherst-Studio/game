@@ -36,6 +36,8 @@ namespace Amherst
             return Mathf.Lerp(Mathf.Max(grade,ground),ground,Mathf.SmoothStep(0,1,(d-37)/5));
         }
         bool FortFloor(Vector2 p,out float y){
+            var span=CrossingAt(p,.12f,out float tSpan,out float wSpan);
+            if(span!=null&&!span.OnGrade){y=span.Height(Data,tSpan,wSpan);return true;}
             if(GroffLocal(p,out float along,out float side)&&Mathf.Abs(side)<=1.68f){
                 y=GroffHeight(along,side);return true;
             }
@@ -48,6 +50,11 @@ namespace Amherst
             (y< -49.6f&&GroffLocal(p,out float along,out float side)&&Mathf.Abs(along)<GroffEnd-.65f&&Mathf.Abs(side)<2.1f)||
             y< -42.5f&&FortLocal(p,out float t,out float w)&&Mathf.Abs(t)<FortEnd-1&&w<3;
         bool FortBarrier(Vector2 p,float margin,out bool blocked){
+            var span=CrossingAt(p,margin+.1f,out float tSpan,out float wSpan);
+            if(span!=null&&span.kind!=SpanKind.Drain&&Mathf.Abs(tSpan)<=span.end){
+                blocked=(!span.OnGrade&&margin>=.6f)||Mathf.Abs(wSpan)+margin>=span.half-.05f;
+                return true;
+            }
             if(GroffLocal(p,out float along,out float side)&&Mathf.Abs(side)<1.95f+margin){
                 blocked=Mathf.Abs(along)<=GroffEnd+4.55f&&(margin>=.6f||Mathf.Abs(side)+margin>=GroffRail-.03f);
                 return true;
@@ -70,6 +77,7 @@ namespace Amherst
         };
         static float FortLevel(int i)=>-48.27f+(630+9*i-828)*.003f-Mathf.Max(0,5-i)*.48f;
         bool FortCleared(Vector2 p){
+            if(CrossingAt(p,1.6f,out _,out _)!=null)return true;
             if(GroffLocal(p,out _,out float side)&&Mathf.Abs(side)<3.25f)return true;
             if(ConteClear(p))return true;
             if(FortLocal(p,out _,out float w)&&w<4.2f)return true;
@@ -79,6 +87,7 @@ namespace Amherst
             var cell=block.tile.cell;
             FortTile(block);
             GroffCrossing(block);
+            WaterCrossings(block);
             ConteAttach(block);
             if(cell.x<4||cell.x>6||cell.y<23||cell.y>25)return;
             block.grove.RemoveAll(tree=>FortCleared(new Vector2(tree.pose.m03,-tree.pose.m23)));
@@ -170,6 +179,21 @@ namespace Amherst
                 Face(a+w-h,a+w+h,b+w+h,b+w-h);
                 Face(a+w+h,a-w+h,b-w+h,b+w+h);
                 Face(a-w+h,a-w-h,b-w-h,b-w+h);
+            }
+            // TrailBoards is a clamped atlas. Only its upper rows are timber.
+            // Map the long edge of each plank or rail along the grain.
+            public void MapBoards(){
+                for(int i=0;i<uv.Count;i+=4){
+                    float a=uv[i+1].x,b=uv[i+3].y;
+                    float length=Mathf.Clamp(Mathf.Max(a,b)*.31f,.08f,.97f);
+                    float x=.015f+(.97f-length)*((i/4*7)%13)/12f;
+                    float y=.685f+.061f*((i/4*3)%5);
+                    var start=new Vector2(x,y);
+                    var along=new Vector2(length,0);
+                    var across=new Vector2(0,.049f);
+                    uv[i]=start;uv[i+1]=start+(a>b?along:across);
+                    uv[i+2]=start+along+across;uv[i+3]=start+(a>b?across:along);
+                }
             }
             public void MapTrail(){
                 for(int i=0;i<points.Count;i++)uv[i]=new Vector2(points[i].x,points[i].z)*.29f;

@@ -28,12 +28,9 @@ namespace Amherst
             public Vector3[] positions,normals;
             public Vector2[] uv;
             public List<int>[] layers;
-            public int reused,requests;
-            public long avoided;
             public bool Accepts(int bytes)=>bytes>0&&bytes%72==0&&bytes<=ceiling*24;
             public byte[] Reserve(int bytes){
                 int n=bytes/24;
-                requests++;
                 if(positions==null||positions.Length<n){
                     int capacity=1536;
                     while(capacity<n)capacity*=2;
@@ -41,10 +38,6 @@ namespace Amherst
                     normals=new Vector3[capacity];
                     uv=new Vector2[capacity];
                     packed=new byte[capacity*24];
-                }else{
-                    ++reused;
-                    // Exact payload of the four arrays reused for this read.
-                    avoided+=(long)n*(24+12+12+8);
                 }
                 if(layers==null){
                     layers=new List<int>[32];
@@ -53,7 +46,6 @@ namespace Amherst
                 return packed;
             }
             public void Reset(){
-                requests=reused=0;avoided=0;
                 if(layers==null)return;
                 int capacity=0;
                 foreach(var layer in layers){
@@ -63,11 +55,5 @@ namespace Amherst
                 if(capacity>3*ceiling)layers=null;
             }
         }
-        // Published on the main thread, including discarded prefetch jobs.
-        public int MeshRequests{get;private set;}
-        public int MeshReused{get;private set;}
-        public long MeshBytesSaved{get;private set;}
-        public int LargeLoans{get;private set;}
-        public int LargeBypasses{get;private set;}
     }
 }

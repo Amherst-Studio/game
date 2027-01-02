@@ -1,5 +1,7 @@
 using System;
+#if AMHERST_TESTS
 using System.Diagnostics;
+#endif
 
 namespace Amherst
 {
@@ -19,12 +21,15 @@ namespace Amherst
         float gEngine,gTyre,gAir,gUi,master;
         float dcInL,dcInR,dcL,dcR,envelope;
         readonly float dcPole,attack,release;
+#if AMHERST_TESTS
         // Probe tap: the final mix, interleaved stereo, preallocated by the probe.
         public float[] tap;
         public volatile int tapCount;
         public volatile bool tapping,silent;
-        public long calls,ticks,worstTicks,frames,nans,late;
-        public int sampleRate,lastChannels,lastLength;
+        public long calls,ticks,worstTicks,nans,late;
+        public int lastChannels,lastLength;
+#endif
+        public int sampleRate;
         public MixBus(int rate,int seed){
             sampleRate=rate;
             air=new AirVoice(rate,state,seed+2);
@@ -39,10 +44,14 @@ namespace Amherst
             left=(float)Math.Cos(a);right=(float)Math.Sin(a);
         }
         public void Render(float[] data,int channels){
+#if AMHERST_TESTS
             long began=Stopwatch.GetTimestamp();
+#endif
             if(channels<1)return;
             int total=data.Length/channels;
+#if AMHERST_TESTS
             lastChannels=channels;lastLength=total;
+#endif
             float k=1-(float)Math.Exp(-(double)Block/(.03*sampleRate));
             for(int at=0;at<total;at+=Block){
                 int n=Math.Min(Block,total-at);
@@ -60,7 +69,12 @@ namespace Amherst
                     float f=(i+1)*inv;
                     float ge=e+(gEngine-e)*f,gt=t+(gTyre-t)*f,ga=a+(gAir-a)*f,gu=u+(gUi-u)*f,gm=m+(master-m)*f;
                     float l=el[i]*ge+tl[i]*gt+al[i]*ga+ul[i]*gu,r=er[i]*ge+tr[i]*gt+ar[i]*ga+ur[i]*gu;
-                    if(!float.IsFinite(l)||!float.IsFinite(r)){nans++;l=r=0;}
+                    if(!float.IsFinite(l)||!float.IsFinite(r)){
+#if AMHERST_TESTS
+                        nans++;
+#endif
+                        l=r=0;
+                    }
                     // DC blocker
                     float ol=l-dcInL+dcPole*dcL,or=r-dcInR+dcPole*dcR;
                     dcInL=l;dcInR=r;dcL=ol;dcR=or;
@@ -78,7 +92,7 @@ namespace Amherst
                     }
                 }
             }
-            frames+=total;
+#if AMHERST_TESTS
             if(tapping&&tap!=null){
                 int w=tapCount;
                 for(int i=0;i<total&&w+1<tap.Length;i++){
@@ -90,6 +104,7 @@ namespace Amherst
             long spent=Stopwatch.GetTimestamp()-began;
             calls++;ticks+=spent;if(spent>worstTicks)worstTicks=spent;
             if(spent>Stopwatch.Frequency/100)late++;
+#endif
         }
         static float Soft(float x){
             float a=Math.Abs(x);

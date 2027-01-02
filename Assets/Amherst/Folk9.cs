@@ -282,7 +282,7 @@ namespace Amherst
             if(fresh){
                 s.Clear48();s.gait.Reset48(speed,stride);
                 s.moving48=move;s.seat48=seat?1:0;
-            }else if(near&&!follow&&!nearby)root.rotation=Quaternion.RotateTowards(s.facing48,root.rotation,450*dt);
+            }else if(near&&!follow&&!nearby)root.rotation=Quaternion.RotateTowards(s.facing48,root.rotation,315*dt);
             s.at48=at;s.facing48=root.rotation;s.frame48=frame;s.visible48=near;
             var pose=folk9Blend;
             // Walking replaces the idle clip. Keep the speaker's hands without its leg motion.
@@ -365,13 +365,7 @@ namespace Amherst
             else if(boarding52)return;
             else{
                 if(nearby){
-#if AMHERST_TESTS
-                    long began134=System.Diagnostics.Stopwatch.GetTimestamp();
-#endif
                     Weight134PersonPose(gang,rig,dt);
-#if AMHERST_TESTS
-                    Weight134PeopleCost+=System.Diagnostics.Stopwatch.GetTimestamp()-began134;
-#endif
                 }else if(!follow)s.anim124Weight.Apply(rig,root,speed,clock,dt,ref s.soles.left,ref s.soles.right,lean);
                 if(guest){
                     s.body??=new Folk9Body(folk9Library,rig.person.female?1:0,root,rig.named);
@@ -421,8 +415,8 @@ namespace Amherst
             // They come down for a long step, but not for a low spot: that leg reaches with its toe.
             Vector3 rise=Vector3.up*up;
             rig.pelvis.position+=Vector3.down*Mathf.Max(Folk9Drop(rig.left,a+rise),Folk9Drop(rig.right,b+rise));
-            Folk9Leg(rig.left,a+Vector3.up*onA.Rise(up),ref s.left,onA.near,right,forward,dt);
-            Folk9Leg(rig.right,b+Vector3.up*onB.Rise(up),ref s.right,onB.near,right,forward,dt);
+            Folk9Leg(rig.person,rig.left,a+Vector3.up*onA.Rise(up),ref s.left,onA.near,right,forward,dt);
+            Folk9Leg(rig.person,rig.right,b+Vector3.up*onB.Rise(up),ref s.right,onB.near,right,forward,dt);
         }
         // Where the leg goes on level ground, and in 'on' how the real ground under the shoe differs from that.
         Vector3 Folk9Shoe(BodySide side,ref Folk9Foot foot,bool down,bool mayStep,Vector3 forward,float limit,float baseHeight,float scale,float dt,ref float put,out Folk9Step on){
@@ -457,7 +451,7 @@ namespace Amherst
             return Mathf.Clamp(line.y-Mathf.Sqrt(Mathf.Max(0,leg*leg-flat)),0,room);
         }
         // A leg too short for its spot lifts the heel and keeps the toe there: pushing off from below, or reaching down.
-        void Folk9Leg(BodySide side,Vector3 goal,ref Folk9Foot foot,float near,Vector3 right,Vector3 forward,float dt){
+        static void Folk9Leg(People20Rig person,BodySide side,Vector3 goal,ref Folk9Foot foot,float near,Vector3 right,Vector3 forward,float dt){
             var hold=Quaternion.AngleAxis(foot.turn,Vector3.up);
             var rotation=hold*side.ankle.rotation;
             Vector3 hip=side.thigh.position,knee=side.knee.position,sole=hold*(side.ankle.position-side.toe.position),toe=goal-sole,line=hip-toe;
@@ -472,7 +466,7 @@ namespace Amherst
                 var turn=Quaternion.AngleAxis(foot.tiptoe,Vector3.Cross(sole,line));
                 goal=toe+turn*sole;rotation=turn*rotation;
             }
-            Reach(side.thigh,side.knee,side.ankle,goal,forward+right*(side.sign*.084f));
+            ReachFoot(person,side,goal,forward+right*(side.sign*.084f));
             side.ankle.rotation=rotation;
             foot.Anim124Solved(side.ankle.position,side.toe.position);
         }

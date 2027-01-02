@@ -1,5 +1,7 @@
 using System;
+#if AMHERST_TESTS
 using System.Diagnostics;
+#endif
 using UnityEngine;
 using static Amherst.WorldData;
 
@@ -29,8 +31,8 @@ namespace Amherst
 #if AMHERST_TESTS
         float gearShift;
         int audioGear=1,wasFoot=-1,wasRide;
-#endif
         public long audioMainTicks,audioMainWorst,audioMainCalls,audioMainSlow;
+#endif
 
         partial void AudioStart(){
             if(coop16ServerOn||sound==null||AudioSettings.outputSampleRate<=0)return;
@@ -86,10 +88,14 @@ namespace Amherst
         partial void AudioLate(float dt){
             World80(dt);
             if(mix==null)return;
+#if AMHERST_TESTS
             long began;
+#endif
             try{
                 if(!townAudio.Ready(mix))return;
+#if AMHERST_TESTS
                 began=Stopwatch.GetTimestamp();
+#endif
                 Listen(dt);TownAudioDrive(dt);
             }
             catch{
@@ -99,12 +105,18 @@ namespace Amherst
                 if(sound!=null)sound.Attach(null);
                 mix=null;throw;
             }
+#if AMHERST_TESTS
             long spent=Stopwatch.GetTimestamp()-began;
             audioMainTicks+=spent;audioMainCalls++;if(spent>audioMainWorst)audioMainWorst=spent;
             if(spent>Stopwatch.Frequency/1000)audioMainSlow++;
+#endif
         }
         void TownAudioDrive(float dt){
-            townAudio.Level23(mix.silent||Valley.Muted,1-.9f*Switch30Wind);
+            bool muted=Valley.Muted;
+#if AMHERST_TESTS
+            muted|=mix.silent;
+#endif
+            townAudio.Level23(muted,1-.9f*Switch30Wind);
             if(dt>0&&folkReady&&Valley.WalkerCount>0)Footsteps23();
             if(townAudioArmed==0){townAudioArmed=1;townAudioJumps=m10Jumps;townAudioAir=m10State==M10.Air?1:0;}
             bool trees=canopy>.45f;

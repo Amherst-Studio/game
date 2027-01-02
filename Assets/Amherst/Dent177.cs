@@ -4,7 +4,9 @@ using Unity.Collections;
 using Unity.Jobs;
 using UnityEngine;
 using UnityEngine.Rendering;
+#if AMHERST_TESTS
 using Clock=System.Diagnostics.Stopwatch;
+#endif
 using S=Amherst.Dent177Solver;
 
 namespace Amherst
@@ -240,23 +242,34 @@ namespace Amherst
         }
         int dent177Cursor,dent177Frame=-1;
         double dent177Cost;
+#if AMHERST_TESTS
         readonly double[] dent184Peak=new double[8];
-        [System.Diagnostics.Conditional("AMHERST_TESTS")]
         void Dent184Time(int stage,long start){
             dent184Peak[stage]=Math.Max(dent184Peak[stage],(Clock.GetTimestamp()-start)*1000.0/Clock.Frequency);
         }
+#endif
         bool Dent177Upload(Crash8Part p){
             int n=Math.Min(4096,p.work.Length-dent177Cursor);
             const MeshUpdateFlags flags=MeshUpdateFlags.DontRecalculateBounds;
+#if AMHERST_TESTS
             long start=Clock.GetTimestamp();
+#endif
             p.dent177Back.SetVertexBufferData(p.work,dent177Cursor,dent177Cursor,n,0,flags);
+#if AMHERST_TESTS
             Dent184Time(0,start);start=Clock.GetTimestamp();
+#endif
             p.dent177Back.SetVertexBufferData(p.normals,dent177Cursor,dent177Cursor,n,1,flags);
+#if AMHERST_TESTS
             Dent184Time(1,start);
+#endif
             if(p.paint){
+#if AMHERST_TESTS
                 start=Clock.GetTimestamp();
+#endif
                 p.dent177Back.SetVertexBufferData(p.dent184UV,dent177Cursor,dent177Cursor,n,3,flags);
+#if AMHERST_TESTS
                 Dent184Time(2,start);
+#endif
             }
             dent177Cursor+=n;
             if(dent177Cursor<p.work.Length)return false;

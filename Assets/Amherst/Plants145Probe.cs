@@ -10,14 +10,12 @@ namespace Amherst {
         sealed partial class Plants18 {
             internal int Plants150Roots(Vector2 start,Vector2 inward,Vector2 along,float[] end,bool[] occupied){
                 int kind=this==town.grass18?Grass9Woods:Under18Fern;
-                var roots=new Tuft18[made[kind].Length];
                 int total=0;
                 foreach(var patch in patches.Values){
                     int n=patch.count[kind];
-                    if(patch.tufts==null||n==0||Gap(patch.key,start)>13)continue;
-                    patch.tufts.GetData(roots,0,patch.first[kind],n);
+                    if(patch.roots==null||n==0||Gap(patch.key,start)>13)continue;
                     for(int i=0;i<n;i++){
-                        var root=roots[i];
+                        var root=patch.roots[patch.first[kind]+i];
                         // Short woodland fans don't count toward tall cover.
                         if(this==town.grass18&&root.high<2.8f)continue;
                         var delta=new Vector2(root.at.x,-root.at.z)-start;
@@ -45,7 +43,7 @@ namespace Amherst {
                 float depth=Vector2.Dot(delta,inward);
                 if((uint)bin<6&&depth>0)end[bin]=Mathf.Min(end[bin],depth);
             }
-            // Check exclusions at cell centers separately from the jittered roots on the card.
+            // Check exclusions at cell centers separately from the jittered patch roots.
             int cells=0,filled=0,outside=0,mown=0,blocked=0,drift=0;
             for(int x=0;x<24;x++)for(int y=0;y<Mathf.CeilToInt(end[x/4]*2);y++){
                 cells++;

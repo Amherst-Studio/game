@@ -233,10 +233,19 @@ namespace Amherst {
         int drawFrame41=-1,submitted41;
         internal Material Ground41=>ground41;
         internal int Workers41=>System.Threading.Volatile.Read(ref workers41);
-        internal int Objects41=>(woods41==null?0:1)+(ground41?1:0)+(ridgeTint41==null?0:1)+(upload41.IsCreated?1:0)+
-            (fill41==null?0:1)+Workers41;
-        internal long Bytes41=>(upload41.IsCreated?upload41.Length*64L:0)+(woods41?.pages?.LongLength??0)*40+
-            (woods41?.trees??0)*68L;
+        internal int Objects41=>(woods41==null?0:1)+(ground41?1:0)+(ridgeTint41==null?0:1)+
+            (flightTreeStore==null?0:1)+flightTreePages.Count+Workers41;
+        internal long Bytes41{
+            get{
+                long bytes=(woods41?.pages?.LongLength??0)*40+(woods41?.trees??0)*68L;
+                foreach(var page in flightTreePages.Values)foreach(var piece in page.pieces){
+                    var mesh=piece.form.sharedMesh;
+                    bytes+=(long)mesh.vertexCount*mesh.GetVertexBufferStride(0);
+                    bytes+=(long)mesh.GetIndexCount(0)*4;
+                }
+                return bytes;
+            }
+        }
         internal int Drawn41=>drawFrame41==Time.frameCount?submitted41:0;
         // Check map candidates independently of submission, including the frame
         // when the camera first reaches a stand between the two live rings.

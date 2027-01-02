@@ -333,7 +333,10 @@ namespace Amherst
             U4Save.Flush();
         }
         void OnDestroy(){SyncCursor550(false);Props124.Dispose();DealerSiteDispose78();Dispose72();Intro30Dispose();Hud.Paint-=I4Paint;Hud.Paint-=Switch30Caption;EndTests();Actions.Stop();Coop16Dispose();Crash8Dispose();DisposeHooks();ReleaseLights();}
-        void OnApplicationQuit(){Save();DriveSave();driveSaving.Wait(500);}
+        void OnApplicationQuit(){
+            Save();
+            if(DriveLogEnabled){DriveSave();driveSaving?.Wait(500);}
+        }
         void OnApplicationFocus(bool active){
             Intro30Focus(active);
             if(!active&&ready&&!active72&&!openingOn&&!testing)Save();
@@ -694,7 +697,7 @@ namespace Amherst
             if(paceDisplay)PaceDisplay(updateStart);
             if(!TimingActive)trackingInterval=false;
             else FrameInterval(updateStart,elapsed);
-            Ride18Frame(elapsed);
+            if(RideLogEnabled)Ride18Frame(elapsed);
             // Keep the existing stall cap and the original film/QA clock.
             float dt=Mathf.Min(.066f,fixedCapture?Time.deltaTime:Pace19Even(elapsed)*Time.timeScale);ride19Dt=dt;
             if(live80&&dt>0)Tick80(dt);
@@ -843,7 +846,8 @@ namespace Amherst
             long m13=Load13.Begin();town.Stream(Intro32Stream);Load13.End(Load13.Stream,m13);street=town.Street(player,floor);town.TickRoads(live?dt:0);
             double startDraw=Time.realtimeSinceStartupAsDouble;
             FinishWork(startStream,startDraw);
-            long d13=Load13.Begin();town.Draw(lens);Load13.End(Load13.Draw,d13);DriveRecord(elapsed);
+            long d13=Load13.Begin();town.Draw(lens);Load13.End(Load13.Draw,d13);
+            if(DriveLogEnabled)DriveRecord(elapsed);
             Climate(live?dt:0);
         }
     }

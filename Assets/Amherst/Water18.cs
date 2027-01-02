@@ -1,7 +1,5 @@
 using UnityEngine;
 using UnityEngine.Rendering;
-using UnityEngine.Rendering.RenderGraphModule;
-using UnityEngine.Rendering.Universal;
 
 // All open water with one Shader Graph (workspace issue 116), Fx/Water18.shadergraph: colour by depth, a soft shore,
 // foam, and two ripple layers that the graph moves by itself. No refraction. Three settings of it: still (lakes, ponds,
@@ -10,30 +8,11 @@ using UnityEngine.Rendering.Universal;
 // on using that height: Reservoirs.levels, -28.96 for Puffer's Pond and -29.08 for the Campus Pond.
 namespace Amherst
 {
-    // In TownRenderer the depth picture is copied after the transparent things. A depth prepass (mirrors, bounced light)
-    // makes it earlier, but the low preset has none. This empty pass is URP's way to say that it is needed before.
-    sealed class WaterDepth18 : MonoBehaviour
-    {
-        sealed class Ask : ScriptableRenderPass{
-            public Ask(){
-                renderPassEvent=RenderPassEvent.BeforeRenderingTransparents;
-                ConfigureInput(ScriptableRenderPassInput.Depth);
-            }
-            public override void RecordRenderGraph(RenderGraph graph,ContextContainer frame){}
-        }
-        Ask ask;
-        void OnEnable(){ask??=new Ask();RenderPipelineManager.beginCameraRendering+=Begin;}
-        void OnDisable(){RenderPipelineManager.beginCameraRendering-=Begin;}
-        void Begin(ScriptableRenderContext context,Camera cam){
-            if(cam.cameraType==CameraType.Game)cam.GetUniversalAdditionalCameraData().scriptableRenderer?.EnqueuePass(ask);
-        }
-    }
     public sealed partial class Neighborhood
     {
         enum WaterKind18{Still,Flowing,Falling}
         Material stream18;          // the river; lake and cascade are the materials there always were
         Shader waterGraph18;
-        WaterDepth18 waterDepth18;
         bool waterOn18,waterDressed18,waterMissing18;
 
         // Called by LoadRiver, after Rain() may have run already.
@@ -64,7 +43,6 @@ namespace Amherst
                 WaterDress18(cascade,"Fx/Falls",WaterKind18.Falling);
                 damp=-1;
                 waterOn18=true;
-                if(waterDepth18==null)waterDepth18=gameObject.AddComponent<WaterDepth18>();
             }
             if(waterOn18&&stream18!=null)stream18.SetFloat("_BumpScale",Mathf.Lerp(.32f,.45f,wet));
             return waterOn18;

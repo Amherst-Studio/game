@@ -132,7 +132,7 @@ namespace Amherst
         }
         void Wheels(float dt){
             if(FleetOwn78)return;
-            CabinPose();MotorPose(dt);
+            MotorPose(dt);
             int flats=Wreck31Current?.DriveFlats??0;
             for(int i=0;i<4;i++){
                 var hub=touring?coupeWheels[i]:rims[i];
