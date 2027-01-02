@@ -230,8 +230,27 @@ namespace Amherst {
             Selfie132Look(rig);
         }
 
-        // Rigid two-link solver. Preserve the sampled twist and skin bind
-        // lengths, including when an ankle or wheel lies just out of reach.
+        static float LimbDistance(float distance,float upper,float lower,float flex)=>
+            Mathf.Clamp(distance,Mathf.Abs(upper-lower)+.0005f,
+                flex>0?Weight134Stance.Length(upper,lower,flex):upper+lower-.0005f);
+
+        static void ReachFoot(People20Rig person,BodySide side,Vector3 goal,Vector3 bend,float flex=0){
+            var hip=side.thigh.position;
+            var knee=side.knee.position;
+            var ankle=side.ankle.position;
+            var line=goal-hip;
+            float distance=line.magnitude,upper=(knee-hip).magnitude,lower=(ankle-knee).magnitude;
+            if(distance<.0001f||upper<.001f||lower<.001f)return;
+            line/=distance;
+            float length=LimbDistance(distance,upper,lower,flex);
+            var pole=Vector3.ProjectOnPlane(bend,line);
+            if(pole.sqrMagnitude<.0001f)pole=Vector3.ProjectOnPlane(knee-hip,line);
+            if(person.SolveFoot(side.sign,side.thigh,side.knee,side.ankle,hip+line*length,hip+pole))return;
+            Reach(side.thigh,side.knee,side.ankle,goal,bend,flex);
+        }
+
+        // Rigid two-link solver for scene poses and rigs without a humanoid animation stream.
+        // Retain sampled twist and skin bind lengths.
         static void Reach(Transform root,Transform middle,Transform end,Vector3 goal,Vector3 bend,float flex=0){
             Vector3 a=root.position,b=middle.position,c=end.position;
             float u=(b-a).magnitude,v=(c-b).magnitude;
@@ -239,7 +258,7 @@ namespace Amherst {
             float distance=line.magnitude;
             if(distance<.0001f||u<.001f||v<.001f)return;
             line/=distance;
-            float d=Mathf.Clamp(distance,Mathf.Abs(u-v)+.0005f,flex>0?Weight134Stance.Length(u,v,flex):u+v-.0005f);
+            float d=LimbDistance(distance,u,v,flex);
             float along=(u*u-v*v+d*d)/(2*d);
             float height=Mathf.Sqrt(Mathf.Max(0,u*u-along*along));
             Vector3 side=Vector3.ProjectOnPlane(bend,line);
@@ -338,11 +357,11 @@ namespace Amherst {
             float y=data.Height(p)+folkWalks.Lift(p);
             return Mathf.Abs(y-height)<.22f?y:height;
         }
-        static void SetFoot(BodySide side,FootTarget target,Quaternion facing,ref Folk9Foot foot,float rise,float dt){
+        static void SetFoot(People20Rig person,BodySide side,FootTarget target,Quaternion facing,ref Folk9Foot foot,float rise,float dt){
             var pole=facing*new Vector3(side.sign*.084f,0,1);
             var goal=target.goal;
             goal.y=foot.Anim125Reach(rise,dt);
-            Reach(side.thigh,side.knee,side.ankle,goal,pole,target.Weight134Flex);
+            ReachFoot(person,side,goal,pole,target.Weight134Flex);
             side.ankle.rotation=target.rotation;
             foot.Step131Rotation=target.rotation;
             foot.Anim124Solved(side.ankle.position,side.toe.position);
@@ -377,8 +396,8 @@ namespace Amherst {
             var hip=rig.pelvis.position;
             float hipRise=hip.y-soles.anim125HipY;
             soles.anim125HipY=hip.y;
-            SetFoot(rig.left,left,facing,ref soles.left,hipRise,dt);
-            SetFoot(rig.right,right,facing,ref soles.right,hipRise,dt);
+            SetFoot(rig.person,rig.left,left,facing,ref soles.left,hipRise,dt);
+            SetFoot(rig.person,rig.right,right,facing,ref soles.right,hipRise,dt);
 #if AMHERST_TESTS
             if(!guest){
                 Weight134FootCost+=System.Diagnostics.Stopwatch.GetTimestamp()-began134;

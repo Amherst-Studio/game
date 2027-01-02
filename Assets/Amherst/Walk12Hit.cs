@@ -1,5 +1,7 @@
+#if AMHERST_TESTS
 using System;
 using System.Diagnostics;
+#endif
 using UnityEngine;
 using static Amherst.WorldData;
 using Debug=UnityEngine.Debug;
@@ -36,9 +38,12 @@ namespace Amherst
         Neighbor walk12Striker;
         Vector3 walk12CarAt,walk12CarWay;
         float walk12CarSpeed;
-        int walk12Strikes;
-        // Read by the probe.
-        float walk12Fold,walk12High,walk12Touch;int walk12Steps;long walk12Ticks,walk12Worst;int walk12Timed;
+#if AMHERST_TESTS
+        // Read by Walk12Strips.
+        float walk12Fold,walk12High;
+        long walk12Ticks,walk12Worst;
+        int walk12Timed;
+#endif
 
         void Walk12Build(){
             var go=new GameObject("Walk12 struck car");
@@ -121,7 +126,6 @@ namespace Amherst
             go.SetActive(true);
             go.transform.SetPositionAndRotation(walk12CarAt,turn);
             walk12Car.position=walk12CarAt;walk12Car.rotation=turn;
-            walk12Strikes++;
         }
         bool Walk12Striking=>walk12Car&&walk12Car.gameObject.activeSelf;
         // The car shape the walking code holds a body out of: not the one that is hitting them.
@@ -130,21 +134,24 @@ namespace Amherst
         // Once a physics step: move on to where the car will be after the next one.
         void Walk12Advance(){
             if(!Walk12Striking)return;
+#if AMHERST_TESTS
             long began=Stopwatch.GetTimestamp();
+#endif
             walk12CarAt+=walk12CarWay*(walk12CarSpeed*Step);
             walk12CarSpeed=Mathf.Max(0,walk12CarSpeed-Walk12Brake*Step);
             walk12CarAt.y=data.Height(new Vector2(walk12CarAt.x,-walk12CarAt.z));
             walk12Car.MovePosition(walk12CarAt);
+#if AMHERST_TESTS
             if(m10Doll!=null&&m10Doll.doll!=null){
                 var d=m10Doll.doll;
                 float g=data.Height(Move10Map(d.now[0]));
                 var trunk=d.body[2].rotation*Vector3.up;
                 walk12Fold=Mathf.Max(walk12Fold,Vector3.Angle(Vector3.up,trunk));
                 walk12High=Mathf.Max(walk12High,d.now[0].y-g);
-                walk12Steps++;
             }
             long took=Stopwatch.GetTimestamp()-began;
             walk12Ticks+=took;walk12Worst=Math.Max(walk12Worst,took);walk12Timed++;
+#endif
         }
         void Walk12HitEnd(){
             if(Walk12Striking)walk12Car.gameObject.SetActive(false);
@@ -160,7 +167,9 @@ namespace Amherst
             m10Doll.hitSpeed=speed;
             PlayerHit80(closing,new Vector3(vel.x,0,-vel.y));
             walk12Striker.walk12Hit=4;
-            walk12Fold=walk12High=0;walk12Steps=0;
+#if AMHERST_TESTS
+            walk12Fold=walk12High=0;
+#endif
             // Cut side-on, keeping the viewer on the same side of the car's path.
             var side=new Vector2(-f.y,f.x);
             m10CamYaw=Heading(Vector2.Dot(Move10Map(lens.transform.position)-player,side)>=0?-side:side);

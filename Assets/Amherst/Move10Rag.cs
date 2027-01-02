@@ -147,7 +147,6 @@ namespace Amherst
                     break;
                 case 7:
                     Move10Compile56((Move213Slide)Move10Slide);
-                    Move10Compile56((Move213Slide)Move10Push);
                     Move10Compile56((Func<Vector2,float,bool>)Move10Legal);
                     Move10Compile56((Func<Vector2,bool>)Move10People);
                     Move10Compile56((Move213People)FolkWalkBlocked);

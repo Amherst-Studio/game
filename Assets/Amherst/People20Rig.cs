@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Animations;
+using UnityEngine.Animations.Rigging;
 using UnityEngine.Playables;
 
 namespace Amherst
@@ -97,6 +98,81 @@ namespace Amherst
             if(!armsOnly66&&Application.isPlaying&&isActiveAndEnabled&&animator.isHuman)
                 CheckHinge(pose.planted);
         }
+        struct FootBinding {
+            internal ReadWriteTransformHandle thigh,knee,ankle;
+            internal bool bound;
+
+            internal void Bind(Animator animator,Transform upper,Transform lower,Transform foot){
+                thigh=ReadWriteTransformHandle.Bind(animator,upper);
+                knee=ReadWriteTransformHandle.Bind(animator,lower);
+                ankle=ReadWriteTransformHandle.Bind(animator,foot);
+                bound=true;
+            }
+        }
+        readonly struct StreamPose {
+            readonly Vector3 position,scale;
+            readonly Quaternion rotation;
+
+            internal StreamPose(AnimationStream stream,ReadWriteTransformHandle bone){
+                bone.GetLocalTRS(stream,out position,out rotation,out scale);
+            }
+
+            internal void Restore(AnimationStream stream,ReadWriteTransformHandle bone)=>
+                bone.SetLocalTRS(stream,position,rotation,scale);
+        }
+        FootBinding leftFoot,rightFoot;
+        Transform footGoal,footPole;
+        ReadOnlyTransformHandle footGoalHandle,footPoleHandle;
+
+        internal bool SolveFoot(int side,Transform thigh,Transform knee,Transform ankle,Vector3 goal,Vector3 pole){
+            if(!graph.IsValid()||!animator.isHuman||!animator.isActiveAndEnabled)return false;
+            ref var leg=ref (side<0?ref leftFoot:ref rightFoot);
+            if(!leg.bound)leg.Bind(animator,thigh,knee,ankle);
+            if(!footGoal){
+                // Scene handles reference controls outside the Animator's hierarchy.
+                footGoal=new GameObject("Foot IK Target"){hideFlags=HideFlags.HideAndDontSave}.transform;
+                footPole=new GameObject("Foot IK Hint"){hideFlags=HideFlags.HideAndDontSave}.transform;
+                footPole.SetParent(footGoal,false);
+                footGoalHandle=ReadOnlyTransformHandle.Bind(animator,footGoal);
+                footPoleHandle=ReadOnlyTransformHandle.Bind(animator,footPole);
+            }
+            footGoal.position=goal;
+            footPole.position=pole;
+            var stream=default(AnimationStream);
+            if(!animator.OpenAnimationStream(ref stream))return false;
+            Vector3 hipAt,kneeAt,solvedKnee,solvedAnkle;
+            Quaternion hipTurn;
+            try{
+                if(!stream.isValid||!stream.isHumanStream||!leg.thigh.IsValid(stream)||!leg.knee.IsValid(stream)||
+                    !leg.ankle.IsValid(stream)||!footGoalHandle.IsValid(stream)||!footPoleHandle.IsValid(stream))return false;
+                thigh.GetPositionAndRotation(out hipAt,out hipTurn);
+                knee.GetPositionAndRotation(out kneeAt,out var kneeTurn);
+                ankle.GetPositionAndRotation(out var ankleAt,out var ankleTurn);
+                var hipPose=new StreamPose(stream,leg.thigh);
+                var kneePose=new StreamPose(stream,leg.knee);
+                var anklePose=new StreamPose(stream,leg.ankle);
+                try{
+                    // Seed from the posed scene after hip and gait corrections. Replaying
+                    // the clip here would discard those layers and move the other foot.
+                    leg.thigh.SetGlobalTR(stream,hipAt,hipTurn);
+                    leg.knee.SetGlobalTR(stream,kneeAt,kneeTurn);
+                    leg.ankle.SetGlobalTR(stream,ankleAt,ankleTurn);
+                    AnimationRuntimeUtils.SolveTwoBoneIK(stream,leg.thigh,leg.knee,leg.ankle,
+                        footGoalHandle,footPoleHandle,1,0,1,AffineTransform.identity);
+                    solvedKnee=leg.knee.GetPosition(stream);
+                    solvedAnkle=leg.ankle.GetPosition(stream);
+                }finally{
+                    hipPose.Restore(stream,leg.thigh);
+                    kneePose.Restore(stream,leg.knee);
+                    anklePose.Restore(stream,leg.ankle);
+                }
+            }finally{animator.CloseAnimationStream(ref stream);}
+            // Apply the native joint positions while preserving the clip's bone roll.
+            thigh.rotation=Quaternion.FromToRotation(kneeAt-hipAt,solvedKnee-hipAt)*hipTurn;
+            knee.rotation=Quaternion.FromToRotation(ankle.position-knee.position,solvedAnkle-solvedKnee)*knee.rotation;
+            return true;
+        }
+
         HandContactIK contact;
         Transform[] posed;
         Vector3[] positions;
@@ -253,7 +329,10 @@ namespace Amherst
             if(!known.TryGetValue(clip,out var c))known[clip]=c=new Folk9Clip{clip=clip,length=clip.length};
             c.close=CloseOf(name,female);return c;
         }
-        void OnDestroy(){if(graph.IsValid())graph.Destroy();}
+        void OnDestroy(){
+            if(graph.IsValid())graph.Destroy();
+            if(footGoal)Destroy(footGoal.gameObject);
+        }
 
         // The rest of the game asks for bones by the names of the first people it had.
         static readonly string[] names={"","root"," Pelvis","pelvis"," Spine","spine_01"," Spine1","spine_03"," Spine2","spine_05"," Neck","neck_01"," Head","head"};

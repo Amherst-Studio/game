@@ -92,7 +92,6 @@ namespace Amherst
         // Extra obstacles on foot: the step from 'from' to 'to' (map space, .24 m body radius) is refused when blocked=true.
         partial void KerbsideWalkBlocked(Vector2 from,Vector2 to,ref bool blocked);
         partial void FolkWalkBlocked(Vector2 from,Vector2 to,ref bool blocked);
-        partial void ErrandsWalkBlocked(Vector2 from,Vector2 to,ref bool blocked);     // without code: Move10.cs still names it
 
         // ---------------------------------------------------------------
         // Camera. Called right after Pose(dt) each playing frame with the pose the game chose.
