@@ -82,10 +82,6 @@ namespace Amherst
                         for(int i=0;i<3;i++)Crash8Emit(kind,at+Crash8Scatter()*.3f,Vector3.up,.1f,5);
                     CrashFrameSpray18(.01f);
                 }
-                crash8Blinker??=new EffectCards(Valley.NewMaterial("CarLampGlow"),EffectCards.Shape.Lamp);
-                crash8Blinker.Begin(lens);
-                crash8Blinker.Quad(at,lens.transform.right*.03f,lens.transform.up*.03f,Color.white);
-                crash8Blinker.Draw(lens);
                 if(frame==0&&!coop16ServerOn)town.WarmFlight44(lens,player,gfx15.preset!=0);
                 if(frame==1&&!coop16ServerOn)town.Switch30FloorDrop();
                 yield return null;
