@@ -17,6 +17,7 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 
 | Task | Assigned Agent | Locked Files | Status |
 | --- | --- | --- | --- |
+| January 1 six playtest fixes, coordinate with #394 on tyre spray and #384 on regenerated driving evidence | Codex | `Assets/Amherst/LightRig.cs`, `Assets/Amherst/CarLamps.cs`, `Assets/Amherst/MechanicDrive.cs`, `Assets/Amherst/Handling.cs`, `Assets/Amherst/CameraSlide.cs`, `Assets/Amherst/Burnout20.cs`, `Assets/Amherst/Folk9.cs`, `Assets/Amherst/Folk9Player.cs` | In progress |
 | #398 Retire broken traffic and HDRP maintenance paths | Codex | `tools/stuck86.py`, `Notes/exposure-shader-edits.py`, `LIGHTING.md` | Review |
 | #396 Remove orphaned inspection helpers | Codex | `Assets/Amherst/Arms29Probe.cs`, `Assets/Amherst/Rooms19Probe.cs`, `Assets/Amherst/NeighborhoodHooks.cs`, `Assets/Editor/ShapeRefine.cs`, `Assets/Editor/ShapeRefine.cs.meta` | Review |
 | #394 Stop duplicate spray during wet rolling burnouts | Codex | `Assets/Amherst/Drive10Fx.cs` | Review |
