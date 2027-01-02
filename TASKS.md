@@ -46,6 +46,7 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 | #201 churchill201 | Codex | `Assets/Amherst/TreePits.cs` | In progress |
 | #201 frame201 | Codex | `Assets/Amherst/BlockUpload.cs` | In progress |
 | #125 arrival199 | Codex | `Assets/Amherst/Journeys.cs` | In progress |
+| #434 Retire old glare and weather effects | Codex | `Assets/Amherst/CarLamps.cs`, `Assets/Amherst/Crash8Fx.cs`, `Assets/Amherst/Crash16Warm.cs`, `Assets/Amherst/SmallEffects.cs`, `Assets/Amherst/SmallEffects.cs.meta`, `Assets/Amherst/Shown18.cs`, `Assets/Amherst/Shown18.cs.meta`, `Assets/Resources/Fx/Glare254.hlsl`, `Assets/Resources/Fx/Glare254.hlsl.meta`, `Assets/Resources/Fx/Glare254.shadergraph`, `Assets/Resources/Fx/Glare254.shadergraph.meta`, `Assets/Resources/Fx/DropFade.png`, `Assets/Resources/Fx/DropFade.png.meta`, `Assets/Resources/Fx/Shower.mat`, `Assets/Resources/Fx/Shower.mat.meta`, `Assets/Resources/Fx/StreetGlint.png`, `Assets/Resources/Fx/StreetGlint.png.meta`, `Assets/Resources/Fx/WetSheen.mat`, `Assets/Resources/Fx/WetSheen.mat.meta`, `scripts/rules.json` | In progress |
 
 ## Grok-Build
 
