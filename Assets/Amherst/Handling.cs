@@ -213,6 +213,7 @@ namespace Amherst
         // leaves the shared world running, just as in Homecoming.Update.
         float p1ResumeScale;
         void LateUpdate(){
+            SyncCursor550(Application.isFocused);
             if(!ready||coop16ServerOn)return;
             if(wheelPending70&&(!WheelAllowed70||!Arms29CanHold||World16Frozen))WheelClose70();
             if(page==0&&!World16Frozen&&!motoring&&!drive10OnPad&&!aboard14&&!inspecting)ValleyExit(player);

@@ -43,6 +43,7 @@ namespace Amherst
             if(coop16==null)return false;
             if(Window16InSession)return true;       // the window reads its own keys (Window16Tap)
             if(key==Key.Escape||key==Key.Enter)return false;
+            if(page==1&&!typing&&key==Actions.Legacy(Cmd.Map))return false;
             if(coop16On&&typing||coop16Menu)return true;
             return coop16Client&&(key==Key.T||key==Key.Y);
         }

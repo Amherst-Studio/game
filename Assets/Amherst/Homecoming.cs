@@ -170,6 +170,11 @@ namespace Amherst
 #if AMHERST_TESTS
             if(testing&&Valley.Has("-start72Probe"))StartCoroutine(ShotGuard(Probe72()));
 #endif
+            // The intro opens before the render pipeline is ready.
+            if(!testing&&!coop16ServerOn&&!Valley.Headless){
+                gfx15=Gfx15Read()??gfx15;
+                Gfx15Size();
+            }
             Intro30Begin();
             while(Intro30Covers&&!intro30Started)yield return null;
             bool lightCheck=testing&&Array.IndexOf(Environment.GetCommandLineArgs(),"-lightCheck")>=0;
@@ -327,12 +332,32 @@ namespace Amherst
             SaveHooks();
             U4Save.Flush();
         }
-        void OnDestroy(){Props124.Dispose();DealerSiteDispose78();Dispose72();Intro30Dispose();Hud.Paint-=I4Paint;Hud.Paint-=Switch30Caption;EndTests();Actions.Stop();Coop16Dispose();Crash8Dispose();DisposeHooks();ReleaseLights();}
+        void OnDestroy(){SyncCursor550(false);Props124.Dispose();DealerSiteDispose78();Dispose72();Intro30Dispose();Hud.Paint-=I4Paint;Hud.Paint-=Switch30Caption;EndTests();Actions.Stop();Coop16Dispose();Crash8Dispose();DisposeHooks();ReleaseLights();}
         void OnApplicationQuit(){
             Save();
             if(DriveLogEnabled){DriveSave();driveSaving?.Wait(500);}
         }
-        void OnApplicationFocus(bool active){Intro30Focus(active);if(!active&&ready&&!testing&&!active72&&!openingOn){Save();if(page==0&&!cleanFrame)page=3;}}
+        void OnApplicationFocus(bool active){
+            Intro30Focus(active);
+            if(!active&&ready&&!active72&&!openingOn&&!testing)Save();
+            if(active)SyncCursor550(true);
+            else PauseForFocus550();
+#if AMHERST_TESTS && UNITY_STANDALONE_WIN
+            if(!active)RecordLoss550(true);
+#endif
+        }
+        void OnApplicationPause(bool paused){
+            // A suspended player may not get another frame until it returns.
+            if(paused)PauseForFocus550();
+#if AMHERST_TESTS && UNITY_STANDALONE_WIN
+            if(paused)RecordLoss550(false);
+#endif
+        }
+        void PauseForFocus550(){
+            if(ready&&!coop16ServerOn&&!active72&&!openingOn&&page==0&&!cleanFrame&&
+                (!testing||Valley.Probe("-display550Probe")))page=3;
+            SyncCursor550(false);
+        }
         bool preparingPlace31;
         IEnumerator PreparePlace31(Vector2 at,string stage){
             preparingPlace31=true;
@@ -747,8 +772,7 @@ namespace Amherst
                 if(chaseLook)Pad16.Look(this,dt);
                 else look32=0;
                 if(inspecting)OrbitInput(mouse,dt);
-                else if(!InTalk36&&mouse!=null&&(!Answers278||Row278(AnswerPointer278(),Count278)<0)&&(Actions.Held(Cmd.Primary)||Actions.Held(Cmd.Secondary))){
-                    Vector2 d=Actions.Vector(Cmd.Motion);
+                else if(MouseLook550(out var d)){
                     if(chaseLook&&d.sqrMagnitude>0)look32=1.2f;
                     if(walking)heading+=d.x*.005f*Arms29LookScale;
                     else gaze+=d.x*.005f;

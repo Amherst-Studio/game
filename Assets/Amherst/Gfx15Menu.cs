@@ -78,7 +78,9 @@ namespace Amherst
 
             int s=Row("Preset",Gfx15Presets[o.preset]);
             if(s!=0){Gfx15Preset(o,o.preset>3?(s>0?0:3):Turn(o.preset,s,4));changed=true;}
-            s=Row("Resolution",Gfx15SizeNames[Gfx15SizeIndex()]);
+            s=Row("Display mode",o.window==1?"Windowed":"Full screen");
+            if(s!=0){o.window=o.window==1?0:1;changed=true;}
+            s=Row("Resolution",o.window==1?"Resize window":Gfx15SizeNames[Gfx15SizeIndex()],o.window==1);
             if(s!=0){o.size=Turn(Gfx15SizeIndex(),s,4);changed=true;}
             int at=Gfx15Index();
             string active=Gfx15Active();
