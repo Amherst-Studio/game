@@ -215,8 +215,6 @@ namespace Amherst
             if(!gfx15On)return;
             var o=gfx15;
             Gfx15Level(o.shadow);
-            // LightRig owns ambient intensity and sky updates. Refresh the sky when it takes over from GI.
-            if(bounceLight.enabled.value&&o.gi==0)DynamicGI.UpdateEnvironment();
             bounceLight.enabled.Override(o.gi>0);
             bounceLight.ApplyPreset(o.gi==2?SurfaceCacheGIVolumeOverride.PresetQuality.Medium:SurfaceCacheGIVolumeOverride.PresetQuality.Low);
             // With the volume off and the feature still active, URP hands every surface a black light map (SurfaceCacheZeroGIPass).

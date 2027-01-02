@@ -72,7 +72,7 @@ namespace Amherst
                 up=camera.transform.up,fov=camera.fieldOfView,post=lensData.renderPostProcessing,
                 actorBound=trigger&&trigger==(walking?walker:car),
                 trigger=t==camera.transform?"camera":t.name,anchor=t.position,volumeMask=lensData.volumeLayerMask.value,
-                ev=stack.GetComponent<ColorAdjustments>().postExposure.value,
+                ev=stack.GetComponent<ExposureVolume>().fixedExposure.value,
                 gi=gi.active&&gi.enabled.value,giSteps=gi.volumeCascadeCount.value,
                 transport=gi.lightTransportRenderingLayerMask.value
             };
