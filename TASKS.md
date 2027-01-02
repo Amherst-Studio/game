@@ -17,7 +17,6 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 
 | Task | Assigned Agent | Locked Files | Status |
 | --- | --- | --- | --- |
-| #409 Native GI layers and tree shadow LODs | Codex | `Assets/Amherst/LitMesh.cs`, `Assets/Amherst/Neighborhood.cs`, `Assets/Amherst/TreeShadows.cs`, `Assets/Amherst/TreeShadows.cs.meta`, `Assets/Amherst/Flora13.cs`, `Assets/Amherst/Burst21.cs`, `Assets/Amherst/Burst21Probe.cs`, `Assets/Amherst/Trees18.cs`, `Assets/Amherst/Load13.cs`, `Assets/Resources/TownLight/Day.asset`, `Assets/Resources/TownLight/Day.asset.meta`, `ProjectSettings/TagManager.asset`, `Assets/Amherst/Burst21Trees.cs`, `Assets/Amherst/WireTrees.cs`, `Assets/Editor/Trees18Import.cs`, `Assets/Resources/Trees18/StreetTreeGreen.prefab`, `Assets/Resources/Trees18/StreetTreeGreen.prefab.meta`, `Assets/Resources/Trees18/WhitePineTree.prefab`, `Assets/Resources/Trees18/WhitePineTree.prefab.meta`, `Assets/Resources/Trees18/HemlockTree.prefab`, `Assets/Resources/Trees18/HemlockTree.prefab.meta` | In progress |
 | #398 Retire broken traffic and HDRP maintenance paths | Codex | `tools/stuck86.py`, `Notes/exposure-shader-edits.py`, `LIGHTING.md` | Review |
 | #396 Remove orphaned inspection helpers | Codex | `Assets/Amherst/Arms29Probe.cs`, `Assets/Amherst/Rooms19Probe.cs`, `Assets/Amherst/NeighborhoodHooks.cs`, `Assets/Editor/ShapeRefine.cs`, `Assets/Editor/ShapeRefine.cs.meta` | Review |
 | #394 Stop duplicate spray during wet rolling burnouts | Codex | `Assets/Amherst/Drive10Fx.cs` | Review |
