@@ -41,25 +41,18 @@ static class Trees18Import
             foreach(var r in all){
                 bool crown=r.name.StartsWith("Crown");
                 r.sharedMaterials=r.sharedMaterials.Select(x=>crown?m:x&&x.name.StartsWith("Limbs")?limbs:trunk).ToArray();
-                // All of it only receives bounced light. The light would take the leaf cards for solid boards, and trace the wood of all four levels at once.
+                // Trees and shrubs receive bounced light on the vegetation rendering layer.
                 r.renderingLayerMask=1u<<6;
                 r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.On;
             }
             var group=go.GetComponent<LODGroup>();if(!group)group=go.AddComponent<LODGroup>();
             group.fadeMode=LODFadeMode.CrossFade;group.animateCrossFading=false;   // the GPU Resident Drawer blends by distance only
-            if(shrub){
-                LOD Level(int i,float height)=>new LOD(height,all.Where(r=>r.name.EndsWith("_LOD"+i)).Cast<Renderer>().ToArray());
-                group.SetLODs(Eighths(Level(0,.35f),Level(1,.08f),Level(2,.012f)));group.RecalculateBounds();
-                PrefabUtility.SaveAsPrefabAsset(go,Home+go.name+".prefab");Object.DestroyImmediate(go);return;
-            }
-            // The near trees would draw every leaf card again for each shadow range. A simpler level casts for them.
-            var casters=all.Where(r=>r.name.EndsWith("_LOD2")).Select(r=>{
-                var c=(MeshRenderer)Object.Instantiate(r,r.transform.parent);c.name=r.name.Replace("_LOD2","_Shadow");
-                c.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;c.renderingLayerMask=1u<<6;return (Renderer)c;}).ToArray();
-            foreach(var r in all)if(r.name.EndsWith("_LOD0")||r.name.EndsWith("_LOD1"))r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
-            LOD At(int i,float height)=>new LOD(height,all.Where(r=>r.name.EndsWith("_LOD"+i)).Cast<Renderer>().Concat(i<2?casters:new Renderer[0]).ToArray());
+            LOD Level(int i,float height)=>new LOD(height,all.Where(r=>r.name.EndsWith("_LOD"+i)).Cast<Renderer>().ToArray());
             // Shares of the screen height at the quality level the game runs with (Ultra, LOD bias 2): really half of these.
-            group.SetLODs(Eighths(At(0,.99f),At(1,.8f),At(2,.34f),At(3,.012f)));group.RecalculateBounds();
+            var lods=shrub
+                ? Eighths(Level(0,.35f),Level(1,.08f),Level(2,.012f))
+                : Eighths(Level(0,.99f),Level(1,.8f),Level(2,.34f),Level(3,.012f));
+            group.SetLODs(lods);group.RecalculateBounds();
             PrefabUtility.SaveAsPrefabAsset(go,Home+go.name+".prefab");Object.DestroyImmediate(go);
         }
     }

@@ -514,9 +514,6 @@ namespace Amherst
             FillPlayer();
             Shader.SetGlobalVector(Valley.TimeId,new Vector4(Valley.Time,Valley.Dt,Time.unscaledTime,Valley.Quality));
             Shader.SetGlobalVector(Valley.WindId,new Vector4(Valley.Wind.x,Valley.Wind.y,Valley.Wind.z,Valley.Gust));
-            Shader.SetGlobalVector(Valley.ClimateId,new Vector4(Valley.Night,Valley.Dusk,Valley.Wet,Valley.Rain));
-            Shader.SetGlobalVector(Valley.SunId,new Vector4(Valley.SunDir.x,Valley.SunDir.y,Valley.SunDir.z,Valley.Hour));
-            Shader.SetGlobalVector(Valley.FogId,new Vector4(Valley.FogColor.r,Valley.FogColor.g,Valley.FogColor.b,Valley.FogDensity));
             if(Valley.TakeToast(out string message,out float seconds))Tell(message,seconds);
             if(!valleyOn)return;
             long t13=Load13.Begin();if(On(Valley.Sys.Light))try{LightLate(dt);}catch(Exception e){Fault(Valley.Sys.Light,e);}Load13.End(Load13.SysLate+0,t13);

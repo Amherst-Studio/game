@@ -181,6 +181,8 @@ namespace Amherst
                     Folk9Frame(person,rig*folkRigsPerPerson,rig,f>=FolkLooks.FirstPark?FolkLooks.FirstIdle:f);
                     if(f>=FolkLooks.FirstPark)Park100Bake(person,3+f-FolkLooks.FirstPark);
                     WearAnchor(person,rig,f);
+                    // The server simulates people and their attachments, but never draws the pose meshes.
+                    if(coop16ServerOn&&Valley.Headless)continue;
                     skin.BakeMesh(baked,true);
                     baked.GetVertices(vertices);baked.GetNormals(normals);baked.GetTangents(tangents);
                     var pose=skin.transform.localToWorldMatrix;

@@ -59,7 +59,7 @@ namespace Amherst {
             kinds18=null;
             ClearStands18();
             if(root18){root18.gameObject.SetActive(false);Destroy(root18.gameObject);}
-            root18=null;
+            root18=null;lastTrees18=null;requestedTrees18.Clear();retiredTrees18.Clear();lastTreeDraw18=0;
             foreach(var material in woods156Materials.Values)Destroy(material);
             woods156Materials.Clear();
         }
@@ -67,7 +67,7 @@ namespace Amherst {
             if(plants13)foreach(var k in kinds18)k.far.Clear();
         }
         // From GatherGrove, for every record that has a new model.
-        void Flora13Add(in Tree tree,Matrix4x4 m,float d,float dx,float dz,float range,Grove21 kept=null,int n=0){
+        void Flora13Add(in Tree tree,Matrix4x4 m,float d,float range,Grove21 kept=null,int n=0){
             int k=tree.model13;
             if(k<=Trees13){Tree18(tree,m,range,kept,n);return;}
             float grown=1;

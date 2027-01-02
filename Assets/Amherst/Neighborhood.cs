@@ -333,14 +333,15 @@ namespace Amherst
             yield return null;
             foreach(var level in fleet.Cars124())yield return null;
             siding=Lit(Resources.Load<Texture2D>("facades"),.13f);
-            sashGlass=Lit(Resources.Load<Texture2D>("Sashes"),.59f);
+            sashGlass=Glass18.Create(Glass18.Sash);
+            Glass18.LoadSashes();
             foreach(var data in geo.models){
                 int id=models.Count;
                 if(id>=40&&id<=43){
                     var shop=DecodeSurface(data,id);
                     var slots=shopSlots[id-40]=UsedSlots(shop.groups,shop.groupCount);
                     models.Add(UploadSurface(shop,id,slots));
-                }else models.Add(id>=44&&id<50?null:ToMesh(data,SmallLanding(id)?id-26:id));
+                }else models.Add(id>=44&&id<50?null:ToMesh(data,SmallLanding(id)?id-26:id,(id>=24&&id<40)||SmallLanding(id)?id:-1));
                 yield return null;
             }
             foliage=LeafMaterial();
@@ -554,8 +555,8 @@ namespace Amherst
             if(materials.Length>1)go.GetComponent<MeshRenderer>().sharedMaterials=materials;
             return go;
         }
-        static Mesh ToMesh(byte[] raw,int id=-1)=>UploadSurface(DecodeSurface(raw,id),id);
-        static Mesh UploadSurface(SurfaceBuffers buffers,int id,int[] slots=null){
+        static Mesh ToMesh(byte[] raw,int id=-1,int sashId=-1)=>UploadSurface(DecodeSurface(raw,id),id,sashId:sashId);
+        static Mesh UploadSurface(SurfaceBuffers buffers,int id,int[] slots=null,int sashId=-1){
             var vertices=buffers.vertices;var uv=buffers.uv;int n=buffers.vertexCount;
             var mesh=TownMesh(n);
             mesh.SetVertices(vertices,0,n);
@@ -563,7 +564,8 @@ namespace Amherst
                 mesh.subMeshCount=slots?.Length??buffers.groupCount;
                 for(int k=0;k<mesh.subMeshCount;k++)mesh.SetTriangles(buffers.groups[slots==null?k:slots[k]],k,false);
             }else mesh.SetTriangles(buffers.order,0,false);
-            mesh.SetUVs(0,uv,0,n);
+            if(sashId>=0&&buffers.groupCount>2)mesh.SetUVs(0,SashUv(sashId,buffers));
+            else mesh.SetUVs(0,uv,0,n);
             if(buffers.normals==null)mesh.RecalculateNormals();
             else mesh.SetNormals(buffers.normals,0,n);
             if(id==-2){
@@ -588,7 +590,7 @@ namespace Amherst
             go.transform.SetParent(parent,false);
             go.AddComponent<MeshFilter>().sharedMesh=mesh;
             var view=go.AddComponent<MeshRenderer>();
-            view.sharedMaterial=mat;view.Bounce(mesh);
+            view.sharedMaterial=mat;
             return go;
         }
         Transform Label(string title,Transform parent,float width,float height){
@@ -1100,15 +1102,13 @@ namespace Amherst
                 int id=batch.Key;var poses=batch.Value;
                 if(id<0&&id>=-3&&poses.Count>0)(block.solid18??=new Dictionary<int,Solid18.Part>())[id]=StandHardware18(block,id,poses);
                 if(!Stands18(id)||poses.Count==0)continue;
-                var mesh=models[id];var paint=walls;
-                // One material for the mailboxes from the start: the night shade (Rain9.cs) then only changes its colour.
-                if(id>=postKit&&id<postKit+3)paint=rainPost??=new Material(walls){name="Mailbox at night"};
+                var mesh=models[id];
                 (block.solid18??=new Dictionary<int,Solid18.Part>())[id]=Solid18.Load(block.root.transform,"Block kit",poses.Count,(home,i)=>{
                     var pose=poses[i];
-                    var r=Solid18.Stand(home,"Kit "+id,mesh,paint,pose,ShadowCastingMode.On);
+                    var r=Solid18.Stand(home,"Kit "+id,mesh,walls,pose,ShadowCastingMode.On);
                     // Only what is large enough to give light back, the measure of the record town's pieces.
                     var s=Vector3.Scale(mesh.bounds.size,pose.lossyScale);s=new Vector3(Mathf.Abs(s.x),Mathf.Abs(s.y),Mathf.Abs(s.z));
-                    if(Mathf.Max(s.x,Mathf.Max(s.y,s.z))>=2&&Mathf.Min(s.x,Mathf.Min(s.y,s.z))>=.5f)r.Bounce(mesh);
+                    if(Mathf.Max(s.x,Mathf.Max(s.y,s.z))>=2&&Mathf.Min(s.x,Mathf.Min(s.y,s.z))>=.5f)r.ContributeGi();
                     return r.gameObject;
                 });
             }
@@ -1176,13 +1176,10 @@ namespace Amherst
         readonly Vector4[] objectPlanes=new Vector4[6];
         Bounds[] localBoxes;
         void PrepareGrove(){
-            // The late afternoon sun can project a shadow far in front
-            // of a tree behind the player. Sweep toward the light rather
-            // than culling shadow casters against the camera alone.
+            // Keep streamed renderers available to Unity when their shadows can reach the view.
             var sun=RenderSettings.sun;
             var ray=sun==null?Vector3.down:sun.transform.forward;
             var sweep=ray*(45f/Mathf.Max(.1f,-ray.y));
-            ResetCasters(sweep);
             Flora13Clear();
             for(int i=0;i<6;i++){
                 Vector3 v=planes[i].normal;
@@ -1217,7 +1214,7 @@ namespace Amherst
                 float dx=m.m03-eye.x,dy=m.m13-eye.y,dz=m.m23-eye.z;
                 float range=dx*dx+dz*dz,d=range+dy*dy;
                 if(range>=FullWood*FullWood||tree.brushRange>0&&d>=tree.brushRange*tree.brushRange)continue;
-                // Retain nearby off-camera shadow casters.
+                // Keep nearby off-camera renderers available to Unity's shadow pass.
                 if(!Inside(d>105*105?canopyPlanes:shadePlanes,m.m03,m.m13,m.m23))continue;
                 // The valley forest reaches full size at 429 m. Match its
                 // horizontal distance and let it take over before a streamed
@@ -1229,17 +1226,17 @@ namespace Amherst
                     if(taper<.025f)continue;
                     m.m00*=taper;m.m02*=taper;m.m20*=taper;m.m22*=taper;m.m11*=taper;
                 }
-                GroveOne(tree,m,d,dx,dz,range,null,0);
+                GroveOne(tree,m,d,range,null,0);
             }
         }
         // What is drawn for a tree that is seen, from the loop above or from the job (Grove21Take).
-        void GroveOne(in Tree tree,Matrix4x4 m,float d,float dx,float dz,float range,Grove21 kept,int n){
+        void GroveOne(in Tree tree,Matrix4x4 m,float d,float range,Grove21 kept,int n){
             int id=tree.species;float level=d*gfx15Leaf;
             if(tree.model13!=0){
-                Flora13Add(tree,m,level,dx,dz,range,kept,n);
+                Flora13Add(tree,m,level,range,kept,n);
             }else if(tree.brushRange>0){
                 m.m11*=Mathf.Clamp01((tree.brushRange-Mathf.Sqrt(d))/49);
-                GroveModel(id>=18?frondStart+id-18:brushStart+id%3,id>=18?fronds:foliage,m,ShadowCastingMode.On);
+                GroveModel(id>=18?frondStart+id-18:brushStart+id%3,id>=18?fronds:foliage,m);
             }else if(tree.trim!=0){
                 int slot=trimStart+6*(tree.trim-1)+(level<tree.close2?0:level<tree.middle2?2:4);
 #if AMHERST_TESTS
@@ -1247,17 +1244,15 @@ namespace Amherst
 #endif
                 buffer[0]=m;RenderTrimmed(slot,1);
             }else{
-                if(level<tree.middle2)AddCaster(id,m,dx,dz,range);
-                if(!Inside(canopyPlanes,m.m03,m.m13,m.m23))return;
                 int wood=level<tree.close2?highResWood:level<tree.middle2?6:highResLeaves+36;
                 int leaves=level<tree.close2?highResLeaves:level<tree.middle2?highResLeaves+18:highResLeaves+54;
-                GroveModel(wood+id,bark,m,ShadowCastingMode.Off);
-                GroveModel(leaves+id,foliage,m,ShadowCastingMode.Off);
+                GroveModel(wood+id,bark,m);
+                GroveModel(leaves+id,foliage,m);
             }
         }
         // GroveOne already has the job's final pose, including the overlap with the distant forest.
         Shown18 groveShown;
-        void GroveModel(int model,Material material,in Matrix4x4 pose,ShadowCastingMode shadows){
+        void GroveModel(int model,Material material,in Matrix4x4 pose){
 #if AMHERST_TESTS
             if(recordGrove21){
                 if(!visible.TryGetValue(model,out var list))visible.Add(model,list=new());
@@ -1265,9 +1260,8 @@ namespace Amherst
             }
 #endif
             if(!groveShown)groveShown=Shown18.New("Grove",transform);
-            groveShown.Put(models[model],material,pose,0,shadows);
+            groveShown.Put(models[model],material,pose);
         }
-        public Matrix4x4 Contact;
         internal bool testHideTrees,testHideDistance;
         public void Draw(Camera cam){
             if(Valley.Headless)return;
@@ -1277,13 +1271,9 @@ namespace Amherst
             PrepareGrove();
             bool jobs21=Burst21Begin(cam.transform.position);     // the trees, on the other cores until they are taken in below
             RenderPlants(cam);Load13.Next(Load13.DrawPlants,ref t21);
-#if AMHERST_TESTS
-            if(!jobs21&&!testHideTrees&&!testHideDistance)DrawForest(cam.transform.position);
-#endif
             DrawNorth(cam.transform.position);
             Load13.Next(Load13.DrawForest,ref t21);
             var eye=cam.transform.position;
-            FortReflection(eye);
             WaterUpdate(cam);
             StandHomes(eye);Load13.Next(Load13.DrawHomes,ref t21);
             if(!testHideDistance)DrawSkyline(eye);Load13.Next(Load13.DrawSkyline,ref t21);
@@ -1293,7 +1283,7 @@ namespace Amherst
             DrawGarageParking(eye);
             DrawTransit(eye);
             if(car10Feed!=null){passing.Clear();passing.AddRange(car10Feed);}
-            foreach(var car in passing)if(car.own)fleet.Under14(car.pose,Body14.Named(model14.name));else fleet.Add(car.type,car.pose,car.paint,!car.parked,car.braking,car.travel,eye,planes,car.dent,car.flat,car.lift,car.rack79,car.cars128Id);
+            foreach(var car in passing)if(!car.own)fleet.Add(car.type,car.pose,car.paint,!car.parked,car.braking,car.travel,eye,planes,car.dent,car.flat,car.lift,car.rack79,car.cars128Id);
             Load13.Next(Load13.DrawCars,ref t21);
             Lots10Draw(eye);Load13.Next(Load13.DrawLots,ref t21);
             foreach(var kv in active){
@@ -1311,17 +1301,15 @@ namespace Amherst
                 Load13.Next(Load13.DrawKit,ref t21);
             }
             FrontDraw22(cam);
-            fleet.Draw(Contact);Load13.Next(Load13.DrawFleet,ref t21);
+            fleet.Draw();Load13.Next(Load13.DrawFleet,ref t21);
             Grove21Take(eye);              // before the hooks: garden shrubs share its budget of new objects
-            DrawTreeShadows();Load13.Next(Load13.DrawShadows,ref t21);
+            Load13.Next(Load13.DrawGrovePublish,ref t21);
             HomesBegin();
             DrawHooks(cam);
             t21=Load13.Begin();FabricDraw(cam);Load13.Next(Load13.DrawFabric,ref t21);
-            HomesDraw(cam);
-            WetDraw(cam);Load13.Next(Load13.DrawHomeLight,ref t21);
-            LitMesh.Admit(cam.transform.position);Load13.Next(Load13.DrawBounce,ref t21);
+            HomesDraw(cam);Load13.Next(Load13.DrawHomeLight,ref t21);
             Flora13Draw();Load13.Next(Load13.DrawTrees,ref t21);
-            Forest21Take();
+            UpdateRidgeForest(eye);
             Load13.End(Load13.DrawBatches,t21);
             Patches21Start(eye);
         }

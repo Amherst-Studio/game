@@ -24,14 +24,21 @@ namespace Amherst
             this.room = room;
             var r = room.room;
             var local = new Bounds();
-            local.SetMinMax(new Vector3(-r.doorWidth*.5f,.005f,-.75f),
+            // The adjoining storefront projects 3.05 m in front of Antonio’s
+            // sill, across the right half of the passage. Keep the lintel above it.
+            float front=r.name=="antonios"?-3.1f:-.75f;
+            local.SetMinMax(new Vector3(-r.doorWidth*.5f,.005f,front),
                             new Vector3( r.doorWidth*.5f,r.doorHeight,1f));
             // The surveyed front wall continues behind the projecting Walmart
             // vestibule at x=3.95. The room supplies the glazing and two ways
             // through it. Only clear the strip behind this inner screen.
-            openings = r.name=="walmart"
-                ? new[]{local,new Bounds(new Vector3(3.95f,1.575f,7.7f),new Vector3(.16f,3.15f,15.04f))}
-                : new[]{local};
+            openings = r.name switch {
+                "walmart" => new[]{local,new Bounds(new Vector3(3.95f,1.575f,7.7f),new Vector3(.16f,3.15f,15.04f))},
+                // PizzaFront and its neighbor overlap the aisle at x=-.028 to +.20.
+                // The room shell already supplies the wall behind the stools.
+                "antonios" => new[]{local,new Bounds(new Vector3(.09f,r.height*.5f,6.75f),new Vector3(.30f,r.height,13.3f))},
+                _ => new[]{local}
+            };
             var box = new Bounds(room.root.TransformPoint(local.center),Vector3.zero);
             foreach(var opening in openings)
             for(int i=0;i<8;i++)

@@ -1,16 +1,12 @@
 using UnityEngine;
 using UnityEngine.Rendering;
-using UnityEngine.Rendering.Universal;
 
 namespace Amherst
 {
     // One local profile per streamed interior. All boxes on the same Volume contribute
     // the nearest distance, so overlapping parts of a room never double the adjustment.
-    sealed class InteriorVolume : MonoBehaviour
+    static class InteriorVolume
     {
-        VolumeProfile profile;
-        float exposure,temperature;
-
         static GameObject Site(Transform parent,string name){
             var go=new GameObject(name){layer=2}; // Ignore Raycast
             go.SetActive(false);
@@ -26,29 +22,14 @@ namespace Amherst
             box.size=new Vector3(right-left,top-bottom,zMax-zMin);
         }
 
-        static void Grade(GameObject go,float blend,float ev,float warmth){
-            var volume=go.AddComponent<Volume>();
-            volume.isGlobal=false;
-            volume.priority=105; // Above Day (100), below Night (110): the rig still owns dark adaptation.
-            volume.blendDistance=blend;
-            var owner=go.AddComponent<InteriorVolume>();
-            owner.exposure=ev;
-            owner.temperature=warmth;
+        static void AddVolume(GameObject go, float blend, string profileName)
+        {
+            var volume = go.AddComponent<Volume>();
+            volume.isGlobal = false;
+            volume.priority = 105;
+            volume.blendDistance = blend;
+            volume.sharedProfile = Resources.Load<VolumeProfile>("TownLight/" + profileName);
             go.SetActive(true);
-        }
-
-        // A room can stream out without ever activating. Only allocate its profile on first use.
-        void Awake(){
-            profile=GetComponent<Volume>().profile;
-            profile.name=gameObject.name;
-            profile.Add<ColorAdjustments>().postExposure.Override(exposure);
-            profile.Add<WhiteBalance>().temperature.Override(temperature);
-        }
-
-        void OnDestroy(){
-            if(!profile)return;
-            foreach(var component in profile.components)Destroy(component);
-            Destroy(profile);
         }
 
         internal static void Room(Rooms19Live live,float x0,float x1,float z0,float z1){
@@ -70,22 +51,7 @@ namespace Amherst
                 if(left<right)Box(go,left,right,-.1f,room.height,z0,blend);
             }
 
-            // Packed room IDs, not the shared "shop" kind. Keep whites close to neutral.
-            var (ev,warmth)=room.name switch {
-                "antonios" => (.12f,3),
-                "cvs" => (.07f,-2),
-                "cinemark" => (.05f,1),
-                "homedepot" => (.10f,-1),
-                "walmart" => (.08f,-2),
-                "townhall" => (.10f,1),
-                "library" or "books" => (.11f,2),
-                "tower" or "franklin" => (.08f,1),
-                "diner" or "lookout" => (.10f,2),
-                "garage" or "dicks" => (.09f,-1),
-                "barber" or "store" => (.08f,0),
-                _ => (.06f,0)
-            };
-            Grade(go,blend,ev,warmth);
+            AddVolume(go, blend, "RoomExposure");
         }
 
         internal static void Parking(Transform root,BoltwoodGarage garage){
@@ -99,7 +65,7 @@ namespace Amherst
             float aisle=walls[5][3]+blend;
             Box(go,edge.Left,edge.Right,low,high,-aisle,-edge.Toe);
             Box(go,walls[0][2],walls[1][0],low,high,-walls[2][1],-aisle);
-            Grade(go,blend,.16f,-1);
+            AddVolume(go, blend, "ParkingExposure");
         }
     }
 }

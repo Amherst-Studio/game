@@ -18,9 +18,9 @@ namespace Amherst
         readonly Folk9Fade folk9Fade=new Folk9Fade();
         Anim124Weight anim124Weight;
         Folk9Soles anim124Floor;
-        float anim124TurnRate,anim124LookWait,anim124LookTime;
-        int anim124Passer=-1,anim124Idle;
-        float anim124IdleTime,anim124LookYaw;
+        float anim124TurnRate;
+        int anim124Idle;
+        float anim124IdleTime;
         enum Step20{Rest,Start,Move,Stop}
         Step20 step20;
         Folk9Clip step20Clip;
@@ -64,7 +64,7 @@ namespace Amherst
             if(snap){
                 Weight134Release();
                 folk9Traveler=traveler;folk9Metres=0;anim128Player.Reset();folk9Fade.Reset();
-                anim124Weight=default;anim124Floor.Clear();anim124TurnRate=anim124LookTime=folk9TurnWait=0;
+                anim124Weight=default;anim124Floor.Clear();anim124TurnRate=folk9TurnWait=0;
                 folk9Gait.Reset48(pace>0?FootSpeed(runWeight>.5f):0,0);folk9Gait.move=pace;folk9Turning=false;
                 Step20Go(pace>.5f?Step20.Move:Step20.Rest,null);
             }
@@ -99,7 +99,7 @@ namespace Amherst
                     if(physical){
                         // Distance selects the start pose. The supporting shoe selects the loop sample.
                         float progress=b.Steps-Weight134First+b.Phase;
-                        into=Move10Ease(.54f,fast?1.42f:1.78f,progress);
+                        into=Move10Ease(.38f,fast?1.48f:1.86f,progress);
                         step20Phase=Mathf.Max(step20Phase,own);
                         feet=b.Cycle;
                         folk9Gait.Anim128Phase(feet);
@@ -163,11 +163,13 @@ namespace Amherst
             long began134=System.Diagnostics.Stopwatch.GetTimestamp();
 #endif
             anim124Weight.Apply(rig,walker,actual,folk9Clock,folk9Dt,ref folk9Left,ref folk9Right,0);
-            float seconds=step20==Step20.Rest?.32f:step20==Step20.Start?.18f:.21f;
+            // Give the torso time to settle across short frames and direction reversals.
+            // The stance and foot contacts still follow actual distance.
+            float seconds=step20==Step20.Rest?.38f:step20==Step20.Start?(fast?.21f:.26f):
+                step20==Step20.Stop?.28f:.21f;
             bool step131Settle=step131From!=step20&&(step131From==Step20.Rest||step131From==Step20.Stop||step20==Step20.Rest);
             folk9Gait.contact=anim128Player.Apply(body,100+step20Count,seconds,folk9Dt,folk9Gait.contact,step131Settle);
             Folk9Turn(folk9Dt);
-            Anim124Look(folk9Dt);
 #if AMHERST_TESTS
             Weight134ActionCost+=System.Diagnostics.Stopwatch.GetTimestamp()-began134;
             Weight134ActionSamples++;
@@ -222,24 +224,6 @@ namespace Amherst
                 rig.head.rotation=Quaternion.Slerp(Quaternion.identity,Quaternion.Inverse(chest),.72f)*rig.head.rotation;
             }
         }
-        // Only scan occupied near slots, and leave a pause between people.
-        void Anim124Look(float dt){
-            anim124LookTime-=dt;anim124LookWait-=dt;
-            if(step20!=Step20.Rest||inspecting||Anim125Directed||anim125Talking||folkPoolUser==null){anim124LookTime=0;return;}
-            if(anim124LookWait>0)return;
-            anim124LookWait=.32f;
-            float best=20;int last=anim124Passer;
-            for(int i=0;i<folkPoolUser.Length;i++){
-                int slot=folkPoolUser[i];
-                if(slot<0)continue;
-                var f=folks[slot];var offset=f.map-player;
-                if(!f.alive||f.id==last||f.vel.sqrMagnitude<.25f||offset.sqrMagnitude>=best||f.rag!=null)continue;
-                float angle=Angle(bodyAngle,Heading(offset))*Mathf.Rad2Deg;
-                if(Mathf.Abs(angle)>64)continue;
-                best=offset.sqrMagnitude;anim124Passer=f.id;anim124LookYaw=angle*.56f;
-                anim124LookTime=.85f;anim124LookWait=3.4f;
-            }
-        }
         // Keep running until the stop clip can cover the remaining distance.
         const float Step20Room=.5f;
         float Step20Left(float speed)=>Weight134OnFoot?Weight134Motion.StopDistance(speed,Weight134Floor):0;
@@ -273,7 +257,7 @@ namespace Amherst
                 Weight134Look=true;
                 Weight134TurnGoal=target;
             }else{
-                float step=Mathf.SmoothDampAngle(0,off*Mathf.Rad2Deg,ref anim124TurnRate,.15f,180,dt);
+                float step=Mathf.SmoothDampAngle(0,off*Mathf.Rad2Deg,ref anim124TurnRate,.21f,155,dt);
                 bodyAngle+=step*Mathf.Deg2Rad;
             }
             if(Mathf.Abs(off)<Mathf.Deg2Rad&&(!Weight134OnFoot||Mathf.Abs(Weight134Motion.YawRate)<.05f)){

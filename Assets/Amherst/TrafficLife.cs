@@ -62,6 +62,11 @@ namespace Amherst
         Neighbor[] carPool;
         Neighbor carProbe;
         readonly Vector2[] pathPoint=new Vector2[PoolCars*PathSteps],pathDir=new Vector2[PoolCars*PathSteps];
+        struct FollowingSegment {
+            public float length;
+            public Vector2 tangent;
+        }
+        readonly FollowingSegment[] followingSegments=new FollowingSegment[PathSteps-1];
         const int SiteLimit=6000;
         readonly RoadLink[] sites=new RoadLink[SiteLimit];
         readonly float[] siteWeight=new float[SiteLimit];
@@ -1179,6 +1184,8 @@ namespace Amherst
             float following=float.PositiveInfinity;
             bool wait=false;
             int at=slot*PathSteps;
+            // Nearby cars use the same traced lane. Prepare only the segments this driver scans.
+            int segmentsReady=0;
             for(int j=0;j<traffic.Count;j++){
                 var other=traffic[j];
                 if(other==car||other.deck!=level||(other.lane-lane).sqrMagnitude>40*40||other.uid==car.crash8Past||Life21Beside(car,other)||Rounds22(car,other))continue;
@@ -1190,10 +1197,18 @@ namespace Amherst
                 }
                 if(Passing22(car,other.uid)||car.meeting.first==other.uid)continue;
                 for(int k=0;k<PathSteps-1;k++){
-                    var a=pathPoint[at+k];var segment=pathPoint[at+k+1]-a;
-                    float size=segment.magnitude;
+                    var a=pathPoint[at+k];
+                    ref var segment=ref followingSegments[k];
+                    if(k==segmentsReady){
+                        var delta=pathPoint[at+k+1]-a;
+                        float length=delta.magnitude;
+                        segment.length=length;
+                        segment.tangent=length<.1f?default:delta/length;
+                        segmentsReady++;
+                    }
+                    float size=segment.length;
                     if(size<.1f)continue;
-                    var tangent=segment/size;
+                    var tangent=segment.tangent;
                     var rel=other.lane-a;
                     float along=Vector2.Dot(rel,tangent);
                     if(along<(k==0?.05f:0)||along>size)continue;

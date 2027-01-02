@@ -107,10 +107,6 @@ namespace Amherst
             readonly Mesh[] closed64=new Mesh[Shapes];
             readonly Mesh[][] split64=new Mesh[Shapes][];
             readonly Material[] upholstery64=new Material[3];
-            readonly List<Car10Pose>[] nearby64=new List<Car10Pose>[Shapes*3];
-            readonly List<int> used64=new(Shapes*3);
-            readonly List<Car10Pose> driver64=new(1);
-            int driven64;
 
             // Weld split normals by position. Only edges used once border the cut.
             static Vector3[] Rim67(Vector3[] p,int[] indices,int first,int count,float belt,float width,int samples){
@@ -250,7 +246,6 @@ namespace Amherst
                     labels67[id]=closed.labels67.ToArray();
 #endif
                     closed64[id]=Keep(closed.Sew64(b.name+" cabin"));
-                    for(int i=0;i<3;i++)nearby64[id*3+i]=new List<Car10Pose>(16);
                 }
             }
 
@@ -347,30 +342,29 @@ namespace Amherst
                 Part("pocket_lip",.027f,.194f+.05f/height,.027f,.034f,.009f,.56f,5);
             }
 
-            void Queue64(int id,int fabric,Car10Pose pose,bool driver){
+            void ClosedCabin64(TrafficView18 car,int id,int fabric,in Matrix4x4 pose,bool driver,bool aisle){
 #if AMHERST_TESTS
                 long begin64=System.Diagnostics.Stopwatch.GetTimestamp();
 #endif
-                int key=id*3+fabric;
-                var batch=driver?driver64:nearby64[key];
-                if(driver)driven64=key;
-                else if(batch.Count==0)used64.Add(key);
-                batch.Add(pose);
+                var mesh=closed64[id];
+                var material=upholstery64[fabric];
+                if(car==null)Stand18(mesh,pose,driver,material,aisle:aisle);
+                else{
+                    var cast=driver?ShadowCastingMode.On:ShadowCastingMode.Off;
+                    bool continuous=car.continuous&&car.cabin&&car.cabin.enabled;
+                    if(!car.cabin)car.cabin=Doors18.Stand(car.body,mesh,cast,material);
+                    else{
+                        if(car.cabin.sharedMaterial!=material)car.cabin.sharedMaterial=material;
+                        if(car.cabin.shadowCastingMode!=cast)car.cabin.shadowCastingMode=cast;
+                    }
+                    car.cabin.AisleLight(aisle);
+                    Doors18.Moves(car.cabin,continuous);
+                    car.cabinShown=true;
+                    Car10Count(mesh,1);
+                }
 #if AMHERST_TESTS
                 ticks64+=System.Diagnostics.Stopwatch.GetTimestamp()-begin64;
 #endif
-            }
-            void Draw64(){
-                if(driver64.Count>0){
-                    Render(driver64,upholstery64[driven64%3],closed64[driven64/3],true,true);
-                    driver64.Clear();
-                }
-                foreach(int key in used64){
-                    var batch=nearby64[key];
-                    Render(batch,upholstery64[key%3],closed64[key/3],false,true);
-                    batch.Clear();
-                }
-                used64.Clear();
             }
         }
     }

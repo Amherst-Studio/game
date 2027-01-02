@@ -85,7 +85,6 @@ Transform:
   - {fileID: 2689686146284703207}
   - {fileID: 3115581510230312276}
   - {fileID: 7420487406331653661}
-  - {fileID: 7763991109531199119}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &2513725290940683453
@@ -103,24 +102,58 @@ MonoBehaviour:
   Sun: {fileID: 7623112292466377967}
   Day: {fileID: 2026034472670417192}
   Night: {fileID: 2159612731413472387}
-  Sky: {fileID: 8307299882201193293}
-  Skybox: {fileID: 2100000, guid: a6507eb1845c4f9caa352f4098dd863d, type: 2}
   SunIntensity: 3.6
   MoonIntensity: 0.8
   SunKelvin: 5700
   SunsetKelvin: 2300
   MoonKelvin: 8000
   Overcast: 0.08
-  WhiteDay: 0.8
-  WhiteLow: 0.85
-  WhiteGold: 0.9
-  WhiteDusk: 0.6
-  WhiteNight: 0.05
-  WhiteGrey: 0.8
-  WhiteRain: 0.5
-  SkyTurn: 90
   NightFrom: 6
   NightFull: -3
+  clearSkies:
+  - material: {fileID: 2100000, guid: a6de7b89b40a4ce79a0db601e08278d2, type: 2}
+    elevation: -9
+    reflectionStrength: 0.09
+    horizon: {r: 0.006, g: 0.01, b: 0.02, a: 1}
+    ambientSky: {r: 0.08, g: 0.1, b: 0.16, a: 1}
+    ambientEquator: {r: 0.043, g: 0.052, b: 0.078, a: 1}
+    ambientGround: {r: 0.027, g: 0.033, b: 0.043, a: 1}
+  - material: {fileID: 2100000, guid: 5e742078de8b4425bf5e6d963ef92078, type: 2}
+    elevation: -1.5
+    reflectionStrength: 0.6
+    horizon: {r: 0.52, g: 0.37, b: 0.32, a: 1}
+    ambientSky: {r: 0.39, g: 0.43, b: 0.53, a: 1}
+    ambientEquator: {r: 0.31, g: 0.25, b: 0.24, a: 1}
+    ambientGround: {r: 0.14, g: 0.12, b: 0.12, a: 1}
+  - material: {fileID: 2100000, guid: 9c6619867a7142f9b0a78241cb69bdf7, type: 2}
+    elevation: 5
+    reflectionStrength: 0.9
+    horizon: {r: 0.94, g: 0.74, b: 0.61, a: 1}
+    ambientSky: {r: 0.6, g: 0.63, b: 0.7, a: 1}
+    ambientEquator: {r: 0.55, g: 0.46, b: 0.37, a: 1}
+    ambientGround: {r: 0.26, g: 0.25, b: 0.23, a: 1}
+  - material: {fileID: 2100000, guid: e849e1982b4d443fb605ab3789bb1c19, type: 2}
+    elevation: 13
+    reflectionStrength: 0.85
+    horizon: {r: 0.8, g: 0.86, b: 0.95, a: 1}
+    ambientSky: {r: 0.65, g: 0.72, b: 0.83, a: 1}
+    ambientEquator: {r: 0.53, g: 0.57, b: 0.62, a: 1}
+    ambientGround: {r: 0.32, g: 0.33, b: 0.34, a: 1}
+  - material: {fileID: 2100000, guid: a6507eb1845c4f9caa352f4098dd863d, type: 2}
+    elevation: 24
+    reflectionStrength: 0.8
+    horizon: {r: 0.73, g: 0.8, b: 0.94, a: 1}
+    ambientSky: {r: 0.7, g: 0.78, b: 0.89, a: 1}
+    ambientEquator: {r: 0.57, g: 0.6, b: 0.67, a: 1}
+    ambientGround: {r: 0.37, g: 0.37, b: 0.37, a: 1}
+  overcastSky:
+    material: {fileID: 2100000, guid: 5b3eaa375d9f4022bc2d5ff5c2376fc4, type: 2}
+    elevation: 12
+    reflectionStrength: 0.68
+    horizon: {r: 0.47, g: 0.5, b: 0.55, a: 1}
+    ambientSky: {r: 0.58, g: 0.61, b: 0.66, a: 1}
+    ambientEquator: {r: 0.48, g: 0.5, b: 0.54, a: 1}
+    ambientGround: {r: 0.32, g: 0.34, b: 0.35, a: 1}
 --- !u!1 &2009032914415162823
 GameObject:
   m_ObjectHideFlags: 0
@@ -270,69 +303,3 @@ Light:
   m_LightUnit: 1
   m_LuxAtDistance: 1
   m_EnableSpotReflector: 1
---- !u!1 &8965186864809766114
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 7763991109531199119}
-  - component: {fileID: 8307299882201193293}
-  m_Layer: 0
-  m_Name: Sky
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &7763991109531199119
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8965186864809766114}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: -3000, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 533332427971850101}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!215 &8307299882201193293
-ReflectionProbe:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8965186864809766114}
-  m_Enabled: 1
-  serializedVersion: 2
-  m_Type: 0
-  m_Mode: 1
-  m_RefreshMode: 2
-  m_TimeSlicingMode: 0
-  m_Resolution: 512
-  m_UpdateFrequency: 0
-  m_BoxSize: {x: 0.01, y: 0.01, z: 0.01}
-  m_BoxOffset: {x: 0, y: 0, z: 0}
-  m_NearClip: 0.3
-  m_FarClip: 10
-  m_ShadowDistance: 100
-  m_ClearFlags: 1
-  m_BackGroundColor: {r: 0.19215687, g: 0.3019608, b: 0.4745098, a: 0}
-  m_CullingMask:
-    serializedVersion: 2
-    m_Bits: 0
-  m_IntensityMultiplier: 1
-  m_ExposureValue: 0
-  m_BlendDistance: 1
-  m_HDR: 1
-  m_BoxProjection: 0
-  m_RenderDynamicObjects: 0
-  m_UseOcclusionCulling: 1
-  m_Importance: 1
-  m_CustomBakedTexture: {fileID: 0}

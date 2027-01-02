@@ -67,9 +67,29 @@ namespace Amherst
                     (Array.IndexOf(args,"-coop16Host")>=0||Array.IndexOf(args,"-coop16Join")>=0),
                     "-coop28All/-coop28Extra require -coop16Probe with -coop16Host or -coop16Join");
             }
+            if(Application.isBatchMode&&!Valley.Headless&&Valley.Has("-offscreenTour"))
+                StartCoroutine(OffscreenFrames347());
+        }
+        // Batch players have no automatic camera loop. During long loads and simulation
+        // waits, URP loses its renderer change history after 64 frames without a draw.
+        // Leave the probe's own draws alone whenever they keep the camera current.
+        int lastDraw347;
+        void Drawn347(UnityEngine.Rendering.ScriptableRenderContext context,Camera camera){
+            if(camera==lens)lastDraw347=Time.frameCount;
+        }
+        IEnumerator OffscreenFrames347(){
+            lastDraw347=Time.frameCount;
+            UnityEngine.Rendering.RenderPipelineManager.endCameraRendering+=Drawn347;
+            while(true){
+                yield return null;
+                if(lens&&lens.targetTexture&&Time.frameCount-lastDraw347>=32)lens.Render();
+            }
         }
         partial void PlayTests(bool lightCheck)=>StartCoroutine(lightCheck?CheckLight():P1DriveTests());
-        partial void EndTests()=>crash8Scripted=false;
+        partial void EndTests(){
+            UnityEngine.Rendering.RenderPipelineManager.endCameraRendering-=Drawn347;
+            crash8Scripted=false;
+        }
         IEnumerator P1DriveTests(){
             try{yield return DriveTest();}
             finally{crash8Scripted=false;}
@@ -220,7 +240,6 @@ namespace Amherst
             "-plants145Probe",
             "-pond84Probe","-park100Probe",
             "-road84Probe",
-            "-shade145Probe",
             "-town84Probe",
             "-voices76PeopleProbe",
             "-dealer78Probe","-dealers124Probe",
@@ -533,7 +552,6 @@ namespace Amherst
             }
             if(Valley.Has("-rain501Probe")){yield return ShotGuard(Rain501Probe());Application.Quit(rainPassed501?0:3);yield break;}
             if(Valley.Has("-plants145Probe")){yield return ShotGuard(Plants145Probe());Application.Quit();yield break;}
-            if(Valley.Has("-shade145Probe")){yield return ShotGuard(Shade145Probe());Application.Quit();yield break;}
             if(Valley.Has("-day155Probe")){yield return ShotGuard(Day155Probe());Application.Quit(day155Passed?0:3);yield break;}
             if(Valley.Has("-night148Probe")){yield return ShotGuard(Night148Probe());Application.Quit();yield break;}
             if(Valley.Has("-ground96Probe")){

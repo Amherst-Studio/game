@@ -260,7 +260,6 @@ namespace Amherst
             int score=side15ComboCash*side15ComboMul;
             side15StuntPays++;      // points and driving skill only, no money
             if(!game.QuestOn84&&Rally21.Running<0)game.Side15Tell("Stunt  "+score+" points   x"+side15ComboMul);     // the stage clock stands there
-            if(side15Air>=40)Feed21.Tell("stunt",score);   // a second or more off the ground
             side15ComboCash=0;side15ComboMul=1;side15ComboLeft=0;
             side15Air=side15Drift=side15Near=side15Two=side15Top=0;
         }

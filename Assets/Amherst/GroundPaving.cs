@@ -951,31 +951,20 @@ namespace Amherst
             }
             b.SetFloat("_NumLayersCount",4);
         }
-        int day155Step;
-        internal void Day155Road(float noon){
-            int step=Mathf.RoundToInt(noon*32);
-            if(step==day155Step||dryGround32==null||damp<0)return;
-            day155Step=step;
-            Day155Tint(damp);
-            day155Paint.SetPixel(2,0,Day155Edge(step/32f));
-            day155Paint.Apply(false);
-        }
-        void Day155Tint(float wet){
+        void WetAsphalt(float wet){
             // Road39 and Lit share the same grain. Wear changes brightness alone.
-            float noon=day155Step/32f;
-            var tint=Color.Lerp(Color.white,new Color(1,1.034f,.969f),noon);
-            var asphalt=dryGround32[1].GetColor("_BaseColor")*tint;
+            var asphalt=dryGround32[1].GetColor("_BaseColor");
             groundLooks[1].SetColor("_BaseColor",asphalt*groundWet);
             paving32[1].SetColor("_BaseColor",asphalt*Color.Lerp(Color.white,new Color(.50f,.53f,.57f),wet));
-            asphaltWork.SetColor("_BaseColor",tint*Color.Lerp(Color.white,new Color(.58f,.61f,.65f),wet));
-            fronts[30].SetColor("_BaseColor",Color.Lerp(new Color(.98f,.99f,1.024f),new Color(1,1,.98f),noon)*(1.08f-.48f*wet));
-            fronts[8].SetColor("_BaseColor",Color.Lerp(new Color(.86f,.98f,1.13f),new Color(.96f,.98f,.97f),noon)*(1.12f-.47f*wet));
+            asphaltWork.SetColor("_BaseColor",Color.Lerp(Color.white,new Color(.58f,.61f,.65f),wet));
+            fronts[30].SetColor("_BaseColor",new Color(.98f,.99f,1.024f)*(1.08f-.48f*wet));
+            fronts[8].SetColor("_BaseColor",new Color(.86f,.98f,1.13f)*(1.12f-.47f*wet));
         }
         // Rain softens the paving normals for longer reflections without puddles.
         void WetGround(float wet){
             if(stripes39)stripes39.SetFloat("_Smoothness",.31f+wet*.32f);
             groundWet=Color.Lerp(Color.white,new Color(.66f,.70f,.74f),wet);
-            Day155Tint(wet);
+            WetAsphalt(wet);
             for(int k=1;k<4;k++){
                 var dry=dryGround32[k];
                 float smooth=dry.GetFloat("_Smoothness");
