@@ -3866,41 +3866,6 @@
         {
             "first": {
                 "serializedVersion": "2",
-                "Hash": "e42ddfddec2e070b2c21cca19e8f25f1"
-            },
-            "second": {
-                "shaderName": "Amherst/NightSky",
-                "shaderAssetGUID": "f902311d8d4cd45f3b78c375efbeca28",
-                "shaderAssetLocalIdentifierInFile": 4800000,
-                "keywordNames": "",
-                "subShaderIndex": 0,
-                "passIndex": 0,
-                "graphicsStateInfoSet": [
-                    {
-                        "vertexLayout": 760710155210437484,
-                        "renderPass": 6095756593406894738,
-                        "renderState": 4161966877222828655,
-                        "subPassIndex": 2,
-                        "topology": 0,
-                        "forceCullMode": -1,
-                        "shadingRateCombinerPrimitive": 0,
-                        "shadingRateCombinerFragment": 0,
-                        "baseShadingRate": 0,
-                        "depthBias": 0.0,
-                        "slopeDepthBias": 0.0,
-                        "userBackface": false,
-                        "appBackface": false,
-                        "wireframe": false,
-                        "invertProjectionMatrix": true,
-                        "unfilterableTextureBindings": 0,
-                        "nonfilteringSamplerBindings": 0
-                    }
-                ]
-            }
-        },
-        {
-            "first": {
-                "serializedVersion": "2",
                 "Hash": "f98d7637860516f36b682b920dd089fa"
             },
             "second": {
