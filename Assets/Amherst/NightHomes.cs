@@ -46,6 +46,7 @@ namespace Amherst {
         static readonly Color ShopColour=new Color(1,.8f,.56f);
         static readonly Color WallPackColour=new Color(1,.79f,.44f);
         bool homesOn;
+        Light homeSpot;
         Light[] homeLights;
         GameObject homeRoot;
         Props22 homeLenses;
@@ -62,15 +63,17 @@ namespace Amherst {
         void HomesInit(){
             homesOn=!Valley.Failed("night");
             if(!homesOn||Valley.Headless)return;
+            var fixture=Resources.Load<GameObject>("TownLight/FixtureSpot");
+            if(!fixture||!fixture.TryGetComponent(out homeSpot)||homeSpot.type!=LightType.Spot){
+                Debug.LogError("AMHERST night: the home and shop Light prefab is missing or invalid");
+                return;
+            }
             homeRoot=new GameObject("Home and shop fixtures");
             homeRoot.transform.SetParent(transform,false);
             homeLights=new Light[HomeRealLights];
             for(int i=0;i<HomeRealLights;i++){
-                var go=new GameObject("Fixture light "+i);go.transform.SetParent(homeRoot.transform,false);
-                var light=go.AddComponent<Light>().TownLight();
-                light.type=LightType.Spot;
-                light.useColorTemperature=false;light.shadows=LightShadows.None;
-                light.enabled=false;
+                var light=Instantiate(homeSpot,homeRoot.transform).TownLight();
+                light.name="Fixture light "+i;
                 homeLights[i]=light;
             }
 
@@ -163,25 +166,26 @@ namespace Amherst {
                 var source=homeNearestAt[i];
                 var ahead=source.ahead;
                 var aim=ahead*.55f+Vector3.down;
-                float offset=.06f,angle=155,range=6.5f,candela=2600;
-                Color colour=PorchColour;
+                float offset=.06f,angle=homeSpot.spotAngle,range=homeSpot.range,intensity=homeSpot.intensity;
+                Color colour=homeSpot.color;
                 switch(source.kind){
                     case HomeLightKind.Window:
-                        range=3.8f;candela=620;offset=.15f;angle=120;
+                        range=3.8f;intensity=Homecoming.LampLight(620);offset=.15f;angle=120;
                         break;
                     case HomeLightKind.ShopWindow:
-                        range=11;candela=3000;offset=.18f;colour=ShopColour;
+                        range=11;intensity=Homecoming.LampLight(3000);offset=.18f;colour=ShopColour;
                         break;
                     case HomeLightKind.Sign:
-                        range=4.5f;candela=920;angle=115;aim=Vector3.down-ahead*.4f;
+                        range=4.5f;intensity=Homecoming.LampLight(920);angle=115;aim=Vector3.down-ahead*.4f;
                         break;
                     case HomeLightKind.WallPack:
-                        range=7;candela=1950;angle=130;colour=WallPackColour;
+                        range=7;intensity=Homecoming.LampLight(1950);angle=130;colour=WallPackColour;
                         break;
                 }
                 light.transform.SetPositionAndRotation(source.at+ahead*offset,Quaternion.LookRotation(aim));
-                light.range=range;light.spotAngle=angle;light.innerSpotAngle=angle*.52f;
-                light.color=colour;light.intensity=Homecoming.LampLight(candela)*level;
+                light.range=range;light.spotAngle=angle;
+                light.innerSpotAngle=angle*(homeSpot.innerSpotAngle/homeSpot.spotAngle);
+                light.color=colour;light.intensity=intensity*level;
             }
         }
 
