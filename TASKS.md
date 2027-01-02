@@ -17,11 +17,9 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 
 | Task | Assigned Agent | Locked Files | Status |
 | --- | --- | --- | --- |
-| #420 Release-frame vehicle render telemetry | Codex | `Assets/Amherst/Car10.cs`, `Assets/Amherst/Cars128.cs`, `Assets/Amherst/Fleet.cs`, `Assets/Amherst/Cabin64.cs` | In progress |
 | #414 Native physics and movement | Codex | `Assets/Amherst/Crash8.cs`, `Assets/Amherst/Handling.cs`, `Assets/Amherst/Hooks.cs`, `Assets/Amherst/TrafficSolid.cs`, `Assets/Resources/PlayerCar.prefab`, `Assets/Resources/PlayerCar.prefab.meta`, `scripts/rules.json` | Blocked |
 | #398 Retire broken traffic and HDRP maintenance paths | Codex | `tools/stuck86.py`, `Notes/exposure-shader-edits.py`, `LIGHTING.md` | Review |
 | #396 Remove orphaned inspection helpers | Codex | `Assets/Amherst/Arms29Probe.cs`, `Assets/Amherst/Rooms19Probe.cs`, `Assets/Amherst/NeighborhoodHooks.cs`, `Assets/Editor/ShapeRefine.cs`, `Assets/Editor/ShapeRefine.cs.meta` | Review |
-| #394 Stop duplicate spray during wet rolling burnouts | Codex | `Assets/Amherst/Drive10Fx.cs` | Review |
 | #384 | Codex | `Assets/Amherst/ClubRaceCheck.cs`, `Assets/Amherst/Side15.cs`, `Assets/Amherst/StreetRaceRules.cs`, `scripts/DrivingTests.cs`, `scripts/driving-evidence.txt` | In progress |
 | #366 | Codex | `DRIVING.md`, `scripts/VehicleSim.cs`, `scripts/DrivingTests.csproj`, `scripts/BoltwoodContactTests.cs`, `scripts/boltwood_fixture.py`, `scripts/check-rules.py`, `scripts/test-driving-rules.py`, `scripts/driving-evidence.py`, `scripts/test-driving-evidence.py` | In progress |
 | #376 voice readiness | Codex | `Assets/Amherst/Voice76.cs`, `Assets/Amherst/Face127Probe.cs`, `Assets/Amherst/Missions13Hud.cs`, `Assets/Amherst/Cine132Hud.cs`, `Assets/Amherst/Homecoming.cs` | In progress |
@@ -32,9 +30,6 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 | #364 runtime audit | Codex | `Assets/Amherst/Rally21Event.cs`, `Assets/Amherst/Rally21Ghost.cs` | In progress |
 | #365 runtime audit | Codex | `Assets/Amherst/Homecoming.cs`, `Assets/Amherst/Horizon.cs`, `Assets/Amherst/RidgeForest.cs`, `Assets/Amherst/Townsfolk.cs` | In progress |
 | #366 runtime audit | Codex | `Assets/Amherst/Vehicles13/Vehicle.cs`, `scripts/driving-evidence.txt` | In progress |
-| #357 cleanup | Codex | `Assets/Amherst/Side15Races.cs` | In progress |
-| #358 cleanup | Codex | `Assets/Amherst/Autumn21Mesh.cs`, `Assets/Amherst/Solid18.cs`, `Assets/Amherst/Burst21Trees.cs`, `Assets/Amherst/Patches21.cs`, `Assets/Amherst/KerbsideProps.cs` | In progress |
-| #359 cleanup | Codex | `Assets/Amherst/Streaming.cs`, `Assets/Amherst/MeshStaging.cs`, `Assets/Amherst/RoadFurniture.cs` | In progress |
 | #126 asphalt126 | Codex | `Assets/Amherst/GroundPaving.cs` | In progress |
 | #128 arcade128 | Codex | `Assets/Amherst/Fabric.cs` | In progress |
 | #128 arcade-low | Codex | `Assets/Amherst/SolidWorld.cs` | In progress |
