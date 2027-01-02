@@ -86,6 +86,7 @@ namespace Amherst
             Crash8Shape();
             crash8PreVelocity=chassis.linearVelocity;crash8PreSpin=chassis.angularVelocity;
             crash8Other=null;
+            solidDeepContact=false;
             var up=chassis.rotation*Vector3.up;
             int grounded=0;
             for(int i=0;i<4;i++)if(tires[i].isGrounded)grounded++;
@@ -105,11 +106,18 @@ namespace Amherst
             int count=hit.contactCount;
             var at=hit.GetContact(0);
             var normal=at.normal;var point=at.point;
+            float separation=at.separation;
             var other=at.otherCollider;
             if(enter)Factions28BikeContact(other,hit.relativeVelocity);
             Collide16Touched(other);
-            for(int i=1;i<count;i++){var next=hit.GetContact(i);normal+=next.normal;point+=next.point;}
+            for(int i=1;i<count;i++){
+                var next=hit.GetContact(i);
+                normal+=next.normal;point+=next.point;
+                separation=Mathf.Min(separation,next.separation);
+            }
             point/=count;normal=normal.sqrMagnitude>.01f?normal.normalized:at.normal;
+            if(other is BoxCollider lanePanel&&On(Valley.Sys.Traffic))
+                try{SolidContact(lanePanel,normal,separation);}catch(Exception e){Fault(Valley.Sys.Traffic,e);}
             // Bottoming out on the road is not a crash.
             var up=chassis.rotation*Vector3.up;
             Standing82(other,point,hit.relativeVelocity.magnitude,enter);
@@ -216,12 +224,11 @@ namespace Amherst
             bool person=false;
             if(On(Valley.Sys.Folk))try{FolkDriveBlocked(centre,dir,u,ref person);}catch(Exception e){Fault(Valley.Sys.Folk,e);}
             if(person)return 2;
-            bool deep=false;
-            if(On(Valley.Sys.Traffic))try{TrafficDriveBlocked(centre,dir,u,ref deep);}catch(Exception e){Fault(Valley.Sys.Traffic,e);}
+            if(On(Valley.Sys.Traffic))try{if(solidLive&&Living)SolidShell();}catch(Exception e){Fault(Valley.Sys.Traffic,e);}
             float reach=u<0?-1.83f:1.92f;
             var probe=centre+dir*reach;
             var at=centre;
-            bool bad=deep;
+            bool bad=solidDeepContact;
             if(!bad){
                 if(BridgeBarrier(centre,.94f))bad=true;
                 else if(BridgeBarrier(probe,.82f)){bad=true;at=probe;}

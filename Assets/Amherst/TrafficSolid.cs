@@ -25,10 +25,13 @@ namespace Amherst
         sealed class SolidBox { public GameObject go; public Rigidbody body; public BoxCollider box; public Neighbor car; public int uid; public bool near; }
         readonly SolidBox[] solids=new SolidBox[SolidCount];
         PhysicsMaterial solidSkin;
-        bool solidLive;
+        bool solidLive,solidDeepContact;
         Vector2 parkedMap,shellMap,shellForward=Vector2.up;
+#if AMHERST_TESTS
+        float solidClosest=float.PositiveInfinity;
+#endif
         // Read by the probe.
-        float solidClosest=float.PositiveInfinity,solidHitSpeed;
+        float solidHitSpeed;
         int solidStrikes,solidHorns,solidStuckBlocks;
         Neighbor solidStruck;
 
@@ -155,31 +158,35 @@ namespace Amherst
             float then=BoxGap(next,dir,BodyLength(c),BodyWidth(c),shellMap,shellForward,shellLength,shellWidth,out _);
             return then<.25f&&then<BoxGap(c.lane,dir,BodyLength(c),BodyWidth(c),shellMap,shellForward,shellLength,shellWidth,out _)-.0002f;
         }
-        // Called for every physics step of the player's car.
-        partial void TrafficDriveBlocked(Vector2 centre,Vector2 forward,float forwardSpeed,ref bool blocked){
-            if(!solidLive||!Living)return;
-            SolidShell();
-            var shell=centre+forward*shellShift;
-            var velocity=chassis.linearVelocity;
-            var mine=new Vector2(velocity.x,-velocity.z);
+        // Use the chassis contact patch for a lane car that stayed kinematic.
+        void SolidContact(BoxCollider collider,Vector3 normal,float separation){
+            if(!solidLive||!Living||!motoring||drive10OnPad||BoltwoodBelow||Mathf.Abs(normal.y)>.8f)return;
             for(int i=0;i<SolidCount;i++){
                 var s=solids[i];
+                if(s.box!=collider)continue;
                 var c=s.car;
-                if(c==null||!s.near||c.uid!=s.uid||c.deck!=floor)continue;
-                if((c.lane-shell).sqrMagnitude>8*8)continue;
-                float gap=BoxGap(shell,forward,shellLength,shellWidth,c.lane,c.forward,BodyLength(c),BodyWidth(c),out var normal);
-                if(gap<solidClosest)solidClosest=gap;
-                if(gap>.09f)continue;
-                float closing=Vector2.Dot(mine-c.forward*c.speed,normal);
-                if((!coop16Client||c.ride14)&&c.touchFor<=0&&(closing>.35f||Vector2.Dot(mine,normal)>.35f)){
-                    Rage27Hit(c,closing,Vector2.Dot(mine,normal));
-                    Strike(c,Mathf.Max(closing,Vector2.Dot(mine,normal)));
+                if(c==null||c.uid!=s.uid||c.deck!=floor)return;
+#if AMHERST_TESTS
+                solidClosest=Mathf.Min(solidClosest,separation);
+#endif
+                if(separation>.09f)return;
+                var toward=-SolidMap(normal).normalized;
+                // The lane controls this kinematic collider's pose and speed.
+                float into=Vector2.Dot(SolidMap(crash8PreVelocity),toward);
+                float closing=into-Vector2.Dot(c.forward*c.speed,toward);
+                if((!coop16Client||c.ride14)&&c.touchFor<=0&&(closing>.35f||into>.35f)){
+                    Rage27Hit(c,closing,into);
+                    Strike(c,Mathf.Max(closing,into));
                 }
                 c.touchFor=.6f;
                 // Wait while still being pushed. Merely touching must not pin a car for good.
                 if(closing>.3f&&c.holdFor<.6f)c.holdFor=.6f;
-                // Safety net only: the physics keeps the bodies apart.
-                if(gap<-.45f&&Vector2.Dot(mine,normal)>.2f){blocked=true;solidStuckBlocks++;}
+                // Keep the map recovery for deep overlaps the solver could not clear.
+                if(!solidDeepContact&&separation<-.45f&&Vector2.Dot(SolidMap(chassis.linearVelocity),toward)>.2f){
+                    solidDeepContact=true;
+                    solidStuckBlocks++;
+                }
+                return;
             }
         }
         void Strike(Neighbor c,float closing){

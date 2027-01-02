@@ -15,29 +15,16 @@ namespace Amherst
         float rackDirection,rackAge,wheelbase,halfTrackRatio;
         const float Step=.01f;
         void CreateChassis(){
-            Physics.simulationMode=SimulationMode.FixedUpdate;
             Time.fixedDeltaTime=Step;
             Time.maximumDeltaTime=.066f;
             StartCoroutine(P1AfterPhysics());
-            var go=new GameObject("Valley GT · four wheel suspension");
-            chassis=go.AddComponent<Rigidbody>();
-            chassis.interpolation=RigidbodyInterpolation.Interpolate;
-            chassis.isKinematic=true;chassis.mass=1490;
-            chassis.angularDamping=1.54f;chassis.linearDamping=.018f;
-            var shell=go.AddComponent<BoxCollider>();
-            shell.center=new Vector3(0,.64f,.075f);shell.size=new Vector3(1.98f,.74f,4.09f);
-            chassis.centerOfMass=new Vector3(0,.393f,.05f);
-            chassis.inertiaTensor=new Vector3(2020,2450,690);
-            for(int i=0;i<4;i++){
-                var t=new GameObject("Contact "+i).transform;
-                t.SetParent(go.transform,false);
-                t.localPosition=rims[i].localPosition+Vector3.up*.155f;
-                var w=tires[i]=t.gameObject.AddComponent<WheelCollider>();
-                w.radius=.3837f;w.mass=28;w.wheelDampingRate=.52f;
-                w.suspensionDistance=.31f;
-                w.suspensionSpring=new JointSpring{spring=41800,damper=5350,targetPosition=.78f};
-                w.forceAppPointDistance=.21f;
-            }
+            var prefab=Resources.Load<GameObject>("PlayerCar");
+            var go=Instantiate(prefab);
+            go.name=prefab.name;
+            chassis=go.GetComponent<Rigidbody>();
+            // The controller indexes front right, front left, rear right, rear left.
+            for(int i=0;i<tires.Length;i++)
+                tires[i]=go.transform.GetChild(i).GetComponent<WheelCollider>();
             tires[0].ConfigureVehicleSubsteps(6,3,1);
             go.SetActive(false);
         }

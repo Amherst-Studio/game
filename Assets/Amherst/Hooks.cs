@@ -87,7 +87,6 @@ namespace Amherst
         // The car entered a building, bridge rail, deep water or a hook-reported obstacle. The game stops the car.
         partial void AudioImpact(in Valley.Impact impact);
         // Extra obstacles for the car: set blocked=true when a body centred at centre (map space, facing forward) overlaps yours.
-        partial void TrafficDriveBlocked(Vector2 centre,Vector2 forward,float forwardSpeed,ref bool blocked);
         partial void FolkDriveBlocked(Vector2 centre,Vector2 forward,float forwardSpeed,ref bool blocked);
         // Extra obstacles on foot: the step from 'from' to 'to' (map space, .24 m body radius) is refused when blocked=true.
         partial void KerbsideWalkBlocked(Vector2 from,Vector2 to,ref bool blocked);
