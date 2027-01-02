@@ -6,13 +6,7 @@ namespace Amherst {
         [SerializeField] internal Mesh[] grass,wood;
         [SerializeField] internal int[] blades;
 
-        internal static PlantDetailMeshes Load(){
-            var set=Resources.Load<PlantDetailMeshes>("Grass9/DetailMeshes");
-            if(set && !Application.isEditor){
-                foreach(var mesh in set.grass)if(mesh.isReadable)mesh.UploadMeshData(true);
-                foreach(var mesh in set.wood)if(mesh.isReadable)mesh.UploadMeshData(true);
-            }
-            return set;
-        }
+        // The runtime patch jobs copy these authored silhouettes into their combined meshes.
+        internal static PlantDetailMeshes Load()=>Resources.Load<PlantDetailMeshes>("Grass9/DetailMeshes");
     }
 }

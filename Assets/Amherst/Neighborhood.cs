@@ -333,14 +333,15 @@ namespace Amherst
             yield return null;
             foreach(var level in fleet.Cars124())yield return null;
             siding=Lit(Resources.Load<Texture2D>("facades"),.13f);
-            sashGlass=Lit(Resources.Load<Texture2D>("Sashes"),.59f);
+            sashGlass=Glass18.Create(Glass18.Sash);
+            Glass18.LoadSashes();
             foreach(var data in geo.models){
                 int id=models.Count;
                 if(id>=40&&id<=43){
                     var shop=DecodeSurface(data,id);
                     var slots=shopSlots[id-40]=UsedSlots(shop.groups,shop.groupCount);
                     models.Add(UploadSurface(shop,id,slots));
-                }else models.Add(id>=44&&id<50?null:ToMesh(data,SmallLanding(id)?id-26:id));
+                }else models.Add(id>=44&&id<50?null:ToMesh(data,SmallLanding(id)?id-26:id,(id>=24&&id<40)||SmallLanding(id)?id:-1));
                 yield return null;
             }
             foliage=LeafMaterial();
@@ -554,8 +555,8 @@ namespace Amherst
             if(materials.Length>1)go.GetComponent<MeshRenderer>().sharedMaterials=materials;
             return go;
         }
-        static Mesh ToMesh(byte[] raw,int id=-1)=>UploadSurface(DecodeSurface(raw,id),id);
-        static Mesh UploadSurface(SurfaceBuffers buffers,int id,int[] slots=null){
+        static Mesh ToMesh(byte[] raw,int id=-1,int sashId=-1)=>UploadSurface(DecodeSurface(raw,id),id,sashId:sashId);
+        static Mesh UploadSurface(SurfaceBuffers buffers,int id,int[] slots=null,int sashId=-1){
             var vertices=buffers.vertices;var uv=buffers.uv;int n=buffers.vertexCount;
             var mesh=TownMesh(n);
             mesh.SetVertices(vertices,0,n);
@@ -563,7 +564,8 @@ namespace Amherst
                 mesh.subMeshCount=slots?.Length??buffers.groupCount;
                 for(int k=0;k<mesh.subMeshCount;k++)mesh.SetTriangles(buffers.groups[slots==null?k:slots[k]],k,false);
             }else mesh.SetTriangles(buffers.order,0,false);
-            mesh.SetUVs(0,uv,0,n);
+            if(sashId>=0&&buffers.groupCount>2)mesh.SetUVs(0,SashUv(sashId,buffers));
+            else mesh.SetUVs(0,uv,0,n);
             if(buffers.normals==null)mesh.RecalculateNormals();
             else mesh.SetNormals(buffers.normals,0,n);
             if(id==-2){
@@ -1100,12 +1102,10 @@ namespace Amherst
                 int id=batch.Key;var poses=batch.Value;
                 if(id<0&&id>=-3&&poses.Count>0)(block.solid18??=new Dictionary<int,Solid18.Part>())[id]=StandHardware18(block,id,poses);
                 if(!Stands18(id)||poses.Count==0)continue;
-                var mesh=models[id];var paint=walls;
-                // One material for the mailboxes from the start: the night shade (Rain9.cs) then only changes its colour.
-                if(id>=postKit&&id<postKit+3)paint=rainPost??=new Material(walls){name="Mailbox at night"};
+                var mesh=models[id];
                 (block.solid18??=new Dictionary<int,Solid18.Part>())[id]=Solid18.Load(block.root.transform,"Block kit",poses.Count,(home,i)=>{
                     var pose=poses[i];
-                    var r=Solid18.Stand(home,"Kit "+id,mesh,paint,pose,ShadowCastingMode.On);
+                    var r=Solid18.Stand(home,"Kit "+id,mesh,walls,pose,ShadowCastingMode.On);
                     // Only what is large enough to give light back, the measure of the record town's pieces.
                     var s=Vector3.Scale(mesh.bounds.size,pose.lossyScale);s=new Vector3(Mathf.Abs(s.x),Mathf.Abs(s.y),Mathf.Abs(s.z));
                     if(Mathf.Max(s.x,Mathf.Max(s.y,s.z))>=2&&Mathf.Min(s.x,Mathf.Min(s.y,s.z))>=.5f)r.ContributeGi();
@@ -1262,7 +1262,6 @@ namespace Amherst
             if(!groveShown)groveShown=Shown18.New("Grove",transform);
             groveShown.Put(models[model],material,pose);
         }
-        public Matrix4x4 Contact;
         internal bool testHideTrees,testHideDistance;
         public void Draw(Camera cam){
             if(Valley.Headless)return;
@@ -1272,9 +1271,6 @@ namespace Amherst
             PrepareGrove();
             bool jobs21=Burst21Begin(cam.transform.position);     // the trees, on the other cores until they are taken in below
             RenderPlants(cam);Load13.Next(Load13.DrawPlants,ref t21);
-#if AMHERST_TESTS
-            if(!jobs21&&!testHideTrees&&!testHideDistance)DrawForest(cam.transform.position);
-#endif
             DrawNorth(cam.transform.position);
             Load13.Next(Load13.DrawForest,ref t21);
             var eye=cam.transform.position;
@@ -1287,7 +1283,7 @@ namespace Amherst
             DrawGarageParking(eye);
             DrawTransit(eye);
             if(car10Feed!=null){passing.Clear();passing.AddRange(car10Feed);}
-            foreach(var car in passing)if(car.own)fleet.Under14(car.pose,Body14.Named(model14.name));else fleet.Add(car.type,car.pose,car.paint,!car.parked,car.braking,car.travel,eye,planes,car.dent,car.flat,car.lift,car.rack79,car.cars128Id);
+            foreach(var car in passing)if(!car.own)fleet.Add(car.type,car.pose,car.paint,!car.parked,car.braking,car.travel,eye,planes,car.dent,car.flat,car.lift,car.rack79,car.cars128Id);
             Load13.Next(Load13.DrawCars,ref t21);
             Lots10Draw(eye);Load13.Next(Load13.DrawLots,ref t21);
             foreach(var kv in active){
@@ -1305,7 +1301,7 @@ namespace Amherst
                 Load13.Next(Load13.DrawKit,ref t21);
             }
             FrontDraw22(cam);
-            fleet.Draw(Contact);Load13.Next(Load13.DrawFleet,ref t21);
+            fleet.Draw();Load13.Next(Load13.DrawFleet,ref t21);
             Grove21Take(eye);              // before the hooks: garden shrubs share its budget of new objects
             Load13.Next(Load13.DrawGrovePublish,ref t21);
             HomesBegin();
@@ -1313,7 +1309,7 @@ namespace Amherst
             t21=Load13.Begin();FabricDraw(cam);Load13.Next(Load13.DrawFabric,ref t21);
             HomesDraw(cam);Load13.Next(Load13.DrawHomeLight,ref t21);
             Flora13Draw();Load13.Next(Load13.DrawTrees,ref t21);
-            Forest21Take();
+            UpdateRidgeForest(eye);
             Load13.End(Load13.DrawBatches,t21);
             Patches21Start(eye);
         }

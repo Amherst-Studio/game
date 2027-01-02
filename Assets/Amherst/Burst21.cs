@@ -7,7 +7,7 @@ using UnityEngine;
 // Loops of plain arithmetic that ran on the main thread and now run on the other cores, compiled by Burst.
 //   -burst21Probe   compares both, thing by thing, and times the main thread (Burst21Probe.cs)
 // A job is given copies of what it needs and touches nothing of Unity, so blocks may come and go while one runs.
-//   Trees (Burst21Trees.cs)   scheduled at the start of Neighborhood.Draw, when the camera and the loaded blocks are final
+//   Groves (Burst21Trees.cs)   scheduled at the start of Neighborhood.Draw, when the camera and the loaded blocks are final
 //                             for this frame, and taken in as late in the same Draw as the result allows. The headless
 //                             server never draws and so never schedules them.
 //   Walks (Burst21Crowd.cs)   a cell's walk raster; runs over several frames and is only asked whether it is done.
@@ -47,7 +47,7 @@ namespace Amherst {
         bool Burst21Begin(Vector3 eye){
             Burst21.Tell();
             // A Draw that broke off half way may have left these.
-            grove21Job.Complete();forest21Job.Complete();grove21Out=forest21Out=false;
+            grove21Job.Complete();grove21Out=false;
             if(!Burst21.On)return false;
             if(testHideTrees)return true;
             if(!burst21Clip.IsCreated)Burst21.Renew(ref burst21Clip,12);
@@ -57,8 +57,7 @@ namespace Amherst {
                 plane.distance=shadePlanes[i].w;burst21Clip[6+i]=plane;
             }
             Grove21Begin(eye);
-            if(!testHideDistance)Forest21Begin(eye);
-            if(grove21Out||forest21Out)JobHandle.ScheduleBatchedJobs();
+            if(grove21Out)JobHandle.ScheduleBatchedJobs();
             return true;
         }
         void Burst21Release(){

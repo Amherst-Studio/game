@@ -164,6 +164,11 @@ namespace Amherst {
         void FrontPage22(List<FrontSite22> page,ref bool worked){
             for(int n=0;n<page.Count;n++){
                 var s=page[n];
+#if AMHERST_TESTS
+                if(s.kind==K.Window&&!frontTiming22)continue;
+#else
+                if(s.kind==K.Window)continue;
+#endif
                 if(s.attempt==FrontRejected22)continue;
                 float d2=(s.at-frontEye22).sqrMagnitude;
                 if(d2>=100*100&&s.drawnScale>0){s.Hide();page[n]=s;}
@@ -224,10 +229,12 @@ namespace Amherst {
                     if(frontCold22>.001f)FrontPlume22(s,scale*frontCold22,false);
                     continue;
                 }
+#if AMHERST_TESTS
                 if(s.kind==K.Window){
                     if(Valley.Night>.01f&&Vector3.Dot(frontEye22-s.at,s.face)>0)FrontWindow22(s,scale);
                     continue;
                 }
+#endif
                 frontArt22.fade=Mathf.SmoothStep(0,1,s.glow);
                 if(s.kind!=K.Drive&&(s.drawnScale!=scale||s.drawnFade!=frontArt22.fade||s.drawnFlip!=s.flip)){
                     if(s.main==null&&!frontArt22.Room(s.kind))continue;
@@ -247,8 +254,7 @@ namespace Amherst {
             }
         }
 
-        // Call HomePorch only between the existing Begin and Draw of the wash
-        // batch. A sensor never changes the selection of the real spot lights.
+        // Queue active motion sensors so the shared fixture selection can light the nearest porches.
         void FrontSensor22(ref FrontSite22 s,float d2){
             if(!homesOn||HomeDark<=0||d2>42*42){s.hold=s.glow=0;return;}
             float dt=Valley.Dt;
@@ -258,14 +264,16 @@ namespace Amherst {
             if(s.glow<=0||s.rank/255f<frontShare22.z||frontLampCount22>=frontLamps22.Length)return;
             frontLamps22[frontLampCount22++]=s;
         }
-        void FrontSpill22(){
+        void FrontPorchLights22(Vector3 focus){
             if(frontLampCount22==0||frontFault22)return;
             long start=frontTiming22?Clock.GetTimestamp():0,bytes=frontTiming22?GC.GetAllocatedBytesForCurrentThread():0;
             try{
                 for(int i=0;i<frontLampCount22;i++){
                     var s=frontLamps22[i];
                     float fade=1-NightRig.Ramp(24,42,Vector3.Distance(frontEye22,s.at));
-                    HomePorch(s.at,s.face,HomeDark*fade,Mathf.SmoothStep(0,1,s.glow));frontFrame22.porches++;
+                    var porch=new HomeLight{at=s.at,ahead=s.face,kind=HomeLightKind.Porch};
+                    HomePorch(porch,focus,HomeDark*fade*Mathf.SmoothStep(0,1,s.glow));
+                    frontFrame22.porches++;
                 }
             }catch(Exception e){FrontError22(e);}
             if(frontTiming22){
@@ -297,6 +305,7 @@ namespace Amherst {
             if(steam)frontFrame22.vents++;else frontFrame22.plumes++;
         }
 
+#if AMHERST_TESTS
         void FrontWindow22(in FrontSite22 s,float scale){
             if(!homesOn||!HomeHours.Lit(s.rank,frontShare22))return;
             float h=Valley.Hour;
@@ -306,14 +315,11 @@ namespace Amherst {
             if(scale<.004f)return;
             bool tv=s.roll<.48f&&(h>17||h<1);
             float phase=RoadTime*(3.4f+4*s.roll)+s.roll*154;
-            float mix=tv?FrontPeriod22(h<1?h+24:h,17,18,23.4f,25):0;
             float level=.77f+.14f*Mathf.Sin(phase)+.085f*Mathf.Sin(phase*2.37f);
-            var turn=Quaternion.LookRotation(-s.face);
-            if(mix<.998f)frontArt22.Add(Part.Warm,Matrix4x4.TRS(s.at,turn,new Vector3(s.width,s.height,1)*((1-mix)*scale)));
-            if(mix>.002f)frontArt22.Add(Part.TV,Matrix4x4.TRS(s.at,turn,new Vector3(s.width,s.height,1)*(mix*level*scale)));
             frontFrame22.lights++;
             if(tv){frontFrame22.tv++;frontFrame22.motion+=level;}
         }
+#endif
 
         static Quaternion FrontRotation22(in FrontSite22 s){
             var q=Quaternion.LookRotation(-s.face);

@@ -1,10 +1,8 @@
-// For the buffer in Patch18.hlsl. The graph includes this file with its pragmas.
-#pragma target 4.5
 #ifndef GRASS18_INCLUDED
 #define GRASS18_INCLUDED
-// Grass blades of Grass18.cs: the original blade shapes and colours, with each tuft's place read from the patch's buffer.
+// Grass blades of Grass18.cs: the original blade shapes and colours, with each tuft's pose carried by its mesh UVs.
 // A blade is so small that its colour is worked out at its three to five points and not again in every pixel.
-// Mesh: POSITION the blade's centre line, uv0 (kind, height 0..1), uv1 the root (x,z), uv2 half the width (x,z),
+// Mesh: POSITION the blade's centre line, uv0 (kind, height 0..1), uv1 the root (x,z), uv2 half the width (x,z), uv3 the tuft root,
 // colour (random, close blade, dryness, unused). kind: 0 mown, 1 verge, 2 field, 3 woods, 4 broad leaf.
 #include "Assets/Resources/Grass9/Patch18.hlsl"
 
@@ -19,11 +17,11 @@ float Green18(float3 tint){
     return smoothstep(1.2,1.55,tint.g/(tint.b+.001))*smoothstep(.77,.92,tint.g/(tint.r+.001));
 }
 
-void GrassVertex18_float(float3 positionOS, float3 normalOS, float4 uv0, float4 uv1, float4 uv2, float4 data, float instance,
+void GrassVertex18_float(float3 positionOS, float3 normalOS, float4 uv0, float4 uv1, float4 uv2, float4 data, float4 uv3,
     UnityTexture2D page, float4 cell, float4 wetTint,
     out float3 position, out float3 normal, out float4 colour)
 {
-    Tuft18 tuft=Read18(instance);
+    Tuft18 tuft=Read18(uv0,uv1,uv2,uv3);
     float2 slope=tuft.shape.xy;
     float turn=tuft.place.w, seed=tuft.shape.w;
     float kind=floor(uv0.x+.5), t=saturate(uv0.y);
@@ -37,7 +35,7 @@ void GrassVertex18_float(float3 positionOS, float3 normalOS, float4 uv0, float4 
     float3 cam=GetCameraPositionWS();
     float d=length(root.xz-cam.xz), x=d/max(_Range18.w,.1);
     // One distance for the whole tuft, the same that Grass18.cs counts with.
-    float alive=Alive18(instance,length(tuft.place.xz-cam.xz));
+    float alive=Alive18(uv0.z,length(tuft.place.xz-cam.xz));
     // Extra fans disappear before the cheaper lawn mesh takes over.
     if(kind==0. && data.g>.5) alive*=1.-smoothstep(7.,12.,d);
     // All fans share one fixed clearing mask, independent of camera and wind.
@@ -112,18 +110,9 @@ void GrassVertex18_float(float3 positionOS, float3 normalOS, float4 uv0, float4 
         if(kind>3.5) albedo=turf*float3(.82,1.08,.85)*(.8+.45*rand)*lerp(.75,1.2,t);
         if(kind!=3.) albedo=lerp(tint,albedo,max(green,.4));
 
-        // Light through the blade when the sun is beyond it. It is still the sun's light: none in shadow or at night.
-        float3 sun=_ValleySun.xyz, V=normalize(cam-root);
-        float back=pow(saturate(dot(-V,sun)),3.)*saturate(t*1.3)*(1.-far)*saturate(sun.y*8.);
-        albedo*=1.+(kind==0. ? .28 : 1.)*back*float3(.9,.95,.2);
-
-        // Mesh normals lean from straight up. By lamp and headlight, which come in low, blades take the ground's
-        // normal almost whole; otherwise half of them go black.
         n=normalOS; n.xz=Turn18(n.xz,turn);
         float3 ground=normalize(float3(-slope.x,1,-slope.y));
-        float lamps=1.-saturate(sun.y*8.);
-        n=normalize(lerp(n,ground,max(.35+.6*far,.88*lamps)));
-        n=normalize(lerp(n,sun,back*.45));
+        n=normalize(lerp(n,ground,.35+.6*far));
         float rootAO=kind==0. ? .62 : lerp(.42,.73,woods);
         colour=float4(max(albedo,0.),lerp(lerp(rootAO,.75,far),1.,saturate(t*1.3)));
     }

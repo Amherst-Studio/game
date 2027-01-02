@@ -589,7 +589,11 @@ namespace Amherst {
 
         partial void NatureDraw(Camera cam){
             try{UpdateYardCover(cam);}
-            catch{yardStore?.Show(false);throw;}
+            catch{
+                yardStore?.Show(false);
+                grass18?.Hide();under18?.Hide();
+                throw;
+            }
         }
         void UpdateYardCover(Camera cam){
             if(!yardReady)YardInit();

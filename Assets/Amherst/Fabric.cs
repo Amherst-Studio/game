@@ -27,6 +27,7 @@ namespace Amherst {
         Material[] fabricDayMats;       // the same, with the day glass in the glazed slots
         Material[] fabricShown;         // whichever of the two the hour calls for
         Material fabricGlow,fabricKitLight,fabricDark,fabricDarkShell;
+        readonly Material[] fabricTelevisions=new Material[4];
         Texture2D fabricPanes,fabricMask;
         readonly Color32[] fabricRooms=new Color32[256];
         int fabricSchedule=-1;
@@ -183,6 +184,9 @@ namespace Amherst {
             Valley.Template("FabricBrickLook");
             fabricKitLight=Valley.NewMaterial("HomeGlass");
             fabricKitLight.SetTexture("_BaseMap",fabricPanes);
+            for(int i=0;i<fabricTelevisions.Length;i++){
+                fabricTelevisions[i]=new Material(fabricKitLight){name="Fabric television "+i};
+            }
             fabricDark=Valley.NewMaterial("FabricGlass");
             fabricDark.SetTexture("_BaseMap",fabricPanes);
             fabricDark.SetColor("_BaseColor",new Color(.55f,.56f,.6f));
@@ -217,6 +221,15 @@ namespace Amherst {
             FabricGlassDay();
             Shops12Materials();
         }
+        // Same residential window selection as the facade records, with shared phases for the screen flicker.
+        int FabricTelevision(FabricKit kit,in Matrix4x4 pose){
+            if(!kit.name.StartsWith("win_dh_",StringComparison.Ordinal)||kit.name=="win_dh_pair"||kit.height*pose.m11<.85f)return 0;
+            var foot=new Vector2(pose.m03,-pose.m23);
+            if(Valley.Hash01(pose.m03,pose.m23,220)>.32f||pose.m13-Data.Height(foot)>4.9f)return 0;
+            float roll=Valley.Hash01(pose.m03,pose.m23,221);
+            return roll>=.48f?0:1+Mathf.Min(fabricTelevisions.Length-1,(int)(roll*fabricTelevisions.Length/.48f));
+        }
+
         // The material of one sub-mesh; paint -1: the colours are in the palette.
         Material FabricMaterial(int slot,int paint){
             if(paint<0)return fabricShown[slot];
@@ -285,7 +298,8 @@ namespace Amherst {
                     var go=Make(built.root36.transform,kit.name,batch.mesh,fabricMats[0]);
                     go.transform.SetPositionAndRotation(pose.GetColumn(3),pose.rotation);
                     go.transform.localScale=pose.lossyScale;
-                    var piece=new FabricPiece{view=go.GetComponent<MeshRenderer>(),batch=batch,rank=group.rank==null?-1:group.rank[i]};
+                    var piece=new FabricPiece{view=go.GetComponent<MeshRenderer>(),batch=batch,rank=group.rank==null?-1:group.rank[i],
+                        television=FabricTelevision(kit,pose)};
                     FabricDress(piece);live.pieces.Add(piece);
                     if(fabricClock.Elapsed.TotalMilliseconds>=until)return false;
                 }
@@ -366,6 +380,7 @@ namespace Amherst {
                 piece.reach=Solid18.Reach(piece.near.gameObject,Vector3.zero,full<range?full:range,piece.near,range,piece.far);
             }
             piece.group=group;piece.index=cell.index;piece.pool=pool;piece.close=a;piece.distant=b;
+            piece.television=FabricTelevision(kit,pose);
             piece.glazed=FabricGlazed18(a)||b!=null&&FabricGlazed18(b);
             FabricWear18(ref piece,FabricLit18(piece));
             cell.made[cell.count++]=piece;cell.index++;fabricStanding18++;
@@ -398,24 +413,30 @@ namespace Amherst {
         }
         bool FabricLit18(in FabricSmall18 p)=>fabricNight&&(!homesOn||p.group.rank!=null&&HomeHours.Lit(p.group.rank[p.index],homeShare));
         // Shared by all pieces of one kind, remade when the glass changes.
-        Material[] FabricCoat18(FabricBatch batch,bool lit){
-            if(batch.stamp18!=fabricStamp18){batch.stamp18=fabricStamp18;batch.plain18=batch.lit18=null;}
-            var mats=lit?batch.lit18:batch.plain18;
+        Material[] FabricCoat18(FabricBatch batch,bool lit,int television){
+            if(batch.stamp18!=fabricStamp18){
+                batch.stamp18=fabricStamp18;batch.plain18=batch.lit18=null;batch.televisions18=null;
+            }
+            bool viewing=lit&&homesOn&&television>0;
+            var mats=viewing?batch.televisions18?[television-1]:lit?batch.lit18:batch.plain18;
             if(mats!=null)return mats;
             mats=new Material[batch.slots.Length];
             for(int s=0;s<mats.Length;s++){
                 int slot=batch.slots[s];
                 bool pane=fabric.slots[slot].EndsWith("glass");
-                mats[s]=pane&&lit&&(homesOn||batch.lit||fabric.slots[slot]=="lit_glass")?fabricKitLight:
+                mats[s]=pane&&lit&&(homesOn||batch.lit||fabric.slots[slot]=="lit_glass")?
+                    (viewing?fabricTelevisions[television-1]:fabricKitLight):
                     pane&&fabricShown==fabricMats?fabricDark:FabricMaterial(slot,batch.paints[s]);
             }
-            if(lit)batch.lit18=mats;else batch.plain18=mats;
+            if(viewing)(batch.televisions18??=new Material[fabricTelevisions.Length][])[television-1]=mats;
+            else if(lit)batch.lit18=mats;
+            else batch.plain18=mats;
             return mats;
         }
         void FabricWear18(ref FabricSmall18 p,bool lit){
             p.worn=fabricStamp18<<1|(lit?1:0);
-            p.near.sharedMaterials=FabricCoat18(p.close,lit);
-            if(p.far)p.far.sharedMaterials=FabricCoat18(p.distant,lit);
+            p.near.sharedMaterials=FabricCoat18(p.close,lit,p.television);
+            if(p.far)p.far.sharedMaterials=FabricCoat18(p.distant,lit,p.television);
         }
         // Once a frame: windows go on and off in a sweep, a few hundred pieces looked at each time, and the pieces of
         // unloaded cells go back to the pool a few at a time: some thousand at once would be a freeze.
@@ -465,7 +486,7 @@ namespace Amherst {
         void FabricDress(FabricPiece piece){
             // Without home schedules the batch and the shop slot choose which panes glow.
             bool lit=fabricShown==fabricMats&&(!homesOn||piece.rank>=0&&HomeHours.Lit((byte)piece.rank,homeShare));
-            piece.view.sharedMaterials=FabricCoat18(piece.batch,lit);
+            piece.view.sharedMaterials=FabricCoat18(piece.batch,lit,piece.television);
         }
         void FabricDress(GameObject go,int[] slots,int[] paints){
             var mats=new Material[slots.Length];
@@ -475,6 +496,14 @@ namespace Amherst {
         void FabricWindowLights(float night){
             var warm=new Color(1,.55f,.22f)*(homesOn?.47f*HomeDark:.55f*Mathf.Clamp01((night-.04f)*5));
             LitGlow.Shown(fabricKitLight,warm);
+            float hour=Valley.Hour<12?Valley.Hour+24:Valley.Hour;
+            float mix=NightRig.Ramp(17,18,hour)*(1-NightRig.Ramp(23.4f,25,hour));
+            for(int i=0;i<fabricTelevisions.Length;i++){
+                float roll=.48f*(i+.5f)/fabricTelevisions.Length;
+                float phase=RoadTime*(3.4f+4*roll)+roll*154;
+                float level=.77f+.14f*Mathf.Sin(phase)+.085f*Mathf.Sin(phase*2.37f);
+                LitGlow.Shown(fabricTelevisions[i],Color.Lerp(warm,new Color(.4f,.55f,1)*(.47f*HomeDark*level),mix));
+            }
             if(!homesOn){
                 if(fabricGlow){
                     if(fabricGlow.GetTexture("_EmissionMap"))fabricGlow.SetTexture("_EmissionMap",null);
@@ -514,6 +543,7 @@ namespace Amherst {
             FabricWearRelease();
             Shops12Release();
             Destroy(fabricPanes);Destroy(fabricMask);Destroy(fabricKitLight);Destroy(fabricDark);
+            foreach(var television in fabricTelevisions)Destroy(television);
             Destroy(fabricPalette);
             fabric=null;
         }
@@ -1264,9 +1294,9 @@ namespace Amherst {
         internal int[] slots,counts;
         internal bool roles;
     }
-    struct FabricPiece {internal int rank;internal MeshRenderer view;internal FabricBatch batch;}
+    struct FabricPiece {internal int rank,television;internal MeshRenderer view;internal FabricBatch batch;}
     // A small kit piece as objects (issue 118): the near shape, and the far one under it.
-    struct FabricSmall18 {internal FabricGroup group;internal int index,worn,pool;internal bool glazed;internal LODGroup reach;internal MeshRenderer near,far;internal FabricBatch close,distant;}
+    struct FabricSmall18 {internal FabricGroup group;internal int index,worn,pool,television;internal bool glazed;internal LODGroup reach;internal MeshRenderer near,far;internal FabricBatch close,distant;}
     // The small pieces of one near cell: the first "count" of "made" stand; "group" and "index" point at the next one.
     sealed class FabricCell18Kits {internal FabricGroup[] groups;internal Bounds bounds;internal FabricSmall18[] made;internal int count,group,index;}
     // One shape of a kit piece in one colour scheme, shared by every piece that shows it.
@@ -1275,6 +1305,7 @@ namespace Amherst {
         internal int[] slots,paints;
         internal bool lit;
         internal Material[] plain18,lit18;     // for the objects: by day or unlit, and lit
+        internal Material[][] televisions18;
         internal int stamp18;
     }
     sealed class FabricKit {

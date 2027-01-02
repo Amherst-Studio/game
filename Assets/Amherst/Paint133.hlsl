@@ -23,8 +23,6 @@ OutEmission = (lamp ? float3(1,1,1) : bulb) * EmissionColor.rgb;
 float3 normal = n;
 // Derivatives stay outside the branches: neighboring pixels may take different ones.
 float3 step201 = fwidth(p), turn201 = fwidth(n);
-// The moon uses the same directional light at a fraction of the sun's intensity.
-float day152 = saturate((_MainLightPosition.y - .15) * 2) * saturate(_MainLightColor.g - .2) * (1 - wet);
 
 if (painted)
 {
@@ -90,8 +88,7 @@ if (painted)
     enamel = lerp(enamel, color * float3(.78,.86,.95) + .006, panel);
     // Roll off pale finishes without clipping the baked shading between panels.
     float pale152 = saturate((luma - .44) / .56);
-    float dark152 = saturate(metal * 12) * (1 - smoothstep(.08,.20,luma)) * day152;
-    enamel *= (1 - .34 * pale152) * (1 - .30 * dark152) * (1 + flake * .66);
+    enamel *= (1 - .34 * pale152) * (1 + flake * .66);
     float side = saturate((abs(p.x)/width - .48) * 2.6);
     float rear = saturate((-p.z / halfLength - .62) * 3.6);
     float axle = p.z > Paint133Shape.z - 1.15 ? Paint133Shape.z : Paint133Shape.w;
@@ -108,9 +105,6 @@ if (painted)
     OutSmoothness = saturate(OutSmoothness + flake * .24 + wet * .12 - grime * .22);
     float coverage = personal ? ClearCoatMask : rally ? 1 : coat.x;
     float gloss = personal ? ClearCoatSmoothness : rally ? .94 : coat.y;
-    // Give the direct sun lobe enough width to survive a pixel on curved panels.
-    gloss = lerp(gloss,min(gloss,.865),day152);
-    OutSmoothness = lerp(OutSmoothness,.77,dark152 * (1-grime));
     OutCoatMask = lerp(coverage,1,wet*.32) * (1 - grime*.88) * (1 - faded*.43);
     OutCoatSmoothness = saturate(lerp(gloss,.985,wet) - faded*.18 - grime*.42 - panel*.025);
     // The flake scatters the highlight even in paint too dark to show a color change.
@@ -171,11 +165,3 @@ else if (mask.r < .1 && mask.a < .55)
     OutSmoothness = clamp(mask.a,.32,.46) + wet*.19;
 }
 OutNormalWS = TransformObjectToWorldNormal(normal);
-if (painted)
-{
-    // Occlude indirect light below the skyline without dimming the sun glint.
-    float reflected152 = reflect(-SafeNormalize(camDelta),OutNormalWS).y;
-    float ground152 = 1 - smoothstep(-.055,.085,reflected152);
-    OutOcclusion *= 1 - .64 * ground152 * day152;
-}
-

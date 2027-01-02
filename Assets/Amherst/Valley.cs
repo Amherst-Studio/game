@@ -404,7 +404,6 @@ namespace Amherst
         }
 
         // Global shader values pushed once a frame (not in classic mode). Declare them in a custom shader to use them.
-        internal static readonly int TimeId=Shader.PropertyToID("_ValleyTime"),WindId=Shader.PropertyToID("_ValleyWind"),
-            ClimateId=Shader.PropertyToID("_ValleyClimate"),SunId=Shader.PropertyToID("_ValleySun"),FogId=Shader.PropertyToID("_ValleyFog");
+        internal static readonly int TimeId=Shader.PropertyToID("_ValleyTime"),WindId=Shader.PropertyToID("_ValleyWind");
     }
 }

@@ -74,7 +74,7 @@ namespace Amherst
                 fieldMats[j+1]=mat;
             }
             fieldMats[5]=FieldWireMaterial();
-            fieldMats[6]=fleet.WindowMaterial;fieldMats[8]=fleet.ShadeMaterial;
+            fieldMats[6]=fleet.WindowMaterial;
             fieldMats[7]=Lit(Resources.Load<Texture2D>("SchoolLettering"),.34f);
             fieldMats[9]=Lit(swatches,.37f);
             FieldsWet(0);
@@ -91,6 +91,8 @@ namespace Amherst
                     var part=list[j];int slot=(int)part["tex"],n=(int)part["count"]*3;
                     bool walk=(bool)part["walk"];
                     var buffers=FieldSurface(input,n,!walk&&slot!=0&&slot!=9,"Playing field size");
+                    // Older field packs still include the former bus ground patch in slot 8.
+                    if(slot==8)continue;
                     if(walk){
                         var points=buffers.vertices;
                         for(int i=0;i<n;i+=3){
@@ -132,6 +134,7 @@ namespace Amherst
         }
         void FieldRange(Vector2 player){
             foreach(var f in fields){
+                if(!f.model)continue;
                 float d=f.range+(f.model.activeSelf?38:0);
                 bool show=(player-f.center).sqrMagnitude<d*d;
                 if(show!=f.model.activeSelf)f.model.SetActive(show);
@@ -152,7 +155,7 @@ namespace Amherst
         void ReleaseFields(){
             Destroy(fieldWireMask);
             if(fields!=null)foreach(var f in fields)Destroy(f.surface);
-            if(fieldMats!=null)for(int j=1;j<fieldMats.Length;j++)if(j!=6&&j!=8)Destroy(fieldMats[j]);
+            if(fieldMats!=null)for(int j=1;j<fieldMats.Length;j++)if(j!=6&&fieldMats[j])Destroy(fieldMats[j]);
         }
     }
 }

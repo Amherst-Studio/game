@@ -1,57 +1,207 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using UnityEngine;
-using Object=UnityEngine.Object;
+using UnityEngine.Rendering;
 
 namespace Amherst {
-    // Traffic car pictures.
     public sealed partial class Neighborhood {
-        public struct Car10Pose {
-            public Matrix4x4 objectToWorld,prevObjectToWorld;
-            public uint renderingLayerMask; // Unity reads this per instance, even in a mixed street/garage batch.
-        }
-        // The picture harness puts its own cars on the road in place of the traffic.
+        // The picture harness puts its own cars on the road in place of traffic.
         internal List<PassingCar> car10Feed;
         internal string Car10Stats=>FormattableString.Invariant(
-            $"submissions {fleet.car10Draws} triangles {fleet.car10Triangles} shown {fleet.near}/{fleet.middle}/{fleet.far} moving {fleet.rolling} match {fleet.car10Ticks*1000.0/System.Diagnostics.Stopwatch.Frequency:F3} ms");
+            $"mesh parts {fleet.car10Parts} estimated triangles {fleet.car10Triangles} shown {fleet.near}/{fleet.middle}/{fleet.far} moving {fleet.rolling} match {fleet.car10Ticks*1000.0/System.Diagnostics.Stopwatch.Frequency:F3} ms");
         sealed partial class StreetFleet {
-            // The probe can request one detail level.
-            public int car10Level=-1;
-            struct Car10Seen { public int shape,color;public float travel;public bool taken;public Matrix4x4 pose;public Motion18 motion; }
-            Car10Seen[] car10Was=new Car10Seen[192],car10Now=new Car10Seen[192];
-            int car10Before,car10Count,car10Frame=-1;
-            public int car10Draws,car10Triangles;
+            const int TrafficHistory18=192;
+            struct Car10Seen {
+                public int shape,color,id,lease;
+                public bool taken;
+                public Vector3 at;
+                public Motion18 motion;
+                public TrafficView18 view;
+            }
+            Car10Seen[] car10Was=new Car10Seen[TrafficHistory18],car10Now=new Car10Seen[TrafficHistory18];
+            int car10Before,car10Count,car10Frame=-1,trafficLeases18,trafficIdleCount18;
+            readonly List<TrafficView18> trafficViews18=new();
+            readonly Stack<TrafficView18>[] trafficIdle18=new Stack<TrafficView18>[Shapes];
+            public int car10Parts,car10Triangles;
             public long car10Ticks;
-            void Car10Count(Mesh mesh,int instances,int part=0){car10Draws++;car10Triangles+=(int)(mesh.GetIndexCount(part)/3)*instances;}
+
+            sealed class TrafficView18 {
+                public readonly Transform root,body;
+                public readonly LODGroup group;
+                public readonly LOD[] levels=new LOD[Levels];
+                public readonly MeshFilter[] forms=new MeshFilter[Levels];
+                public readonly MeshRenderer[] shells=new MeshRenderer[Levels],panes=new MeshRenderer[Levels];
+                readonly Transform[] hubs=new Transform[4],wheels=new Transform[4];
+                public readonly int shape;
+                public MeshRenderer cabin;
+                public int lease;
+                public float adjust=-1f;
+                public bool used,continuous,cabinShown;
+                public (int finish,int dent,bool open,bool wreck,bool shadows,bool aisle,bool continuous) appearance=(-1,0,false,false,false,false,false);
+
+                internal TrafficView18(StreetFleet fleet,int shape){
+                    this.shape=shape;
+                    root=Child(fleet.Home18,"Traffic car");
+                    root.gameObject.SetActive(false);
+                    body=Child(root,"Body");
+                    for(int k=0;k<hubs.Length;k++){
+                        hubs[k]=Child(root,"Hub");
+                        wheels[k]=Child(hubs[k],"Wheel");
+                    }
+                    for(int i=0;i<Levels;i++){
+                        var parts=fleet.parts[shape*Levels+i];
+                        var renderers=new List<Renderer>(6);
+                        var shell=shells[i]=Doors18.Stand(body,parts.shell,ShadowCastingMode.Off,
+                            fleet.FinishSlots18(parts.shell,fleet.colors[0],fleet.trims[0]));
+                        forms[i]=shell.GetComponent<MeshFilter>();
+                        renderers.Add(shell);
+                        if(parts.windows.vertexCount>1){
+                            panes[i]=Doors18.Stand(body,parts.windows,ShadowCastingMode.Off,fleet.glass);
+                            renderers.Add(panes[i]);
+                        }
+                        var alloy=parts.sheet?fleet.trims[0]:parts.alloy??fleet.paint165Alloy;
+                        foreach(var wheel in wheels)renderers.Add(Doors18.Stand(wheel,parts.tire,ShadowCastingMode.Off,alloy));
+                        levels[i]=new LOD(0,renderers.ToArray());
+                    }
+                    group=root.gameObject.AddComponent<LODGroup>();
+                    group.fadeMode=LODFadeMode.None;
+                }
+                static Transform Child(Transform parent,string name){
+                    var child=new GameObject(name).transform;
+                    child.SetParent(parent,false);
+                    return child;
+                }
+                public void Pose(in Matrix4x4 pose,in Matrix4x4 shell){
+                    root.SetPositionAndRotation(pose.GetPosition(),pose.rotation);
+                    var scale=pose.lossyScale;
+                    if(root.localScale!=scale)root.localScale=scale;
+                    body.SetPositionAndRotation(shell.GetPosition(),shell.rotation);
+                }
+                public void Wheel(int index,Vector3 center,Quaternion spin,Vector3 scale){
+                    var hub=hubs[index];
+                    if(hub.localPosition!=center)hub.localPosition=center;
+                    if(hub.localScale!=scale)hub.localScale=scale;
+                    wheels[index].localRotation=spin;
+                }
+            }
+
+            void Car10Count(Mesh mesh,int instances,int part=0){car10Parts+=instances;car10Triangles+=(int)(mesh.GetIndexCount(part)/3)*instances;}
             void Car10Turn(){
-                car10Draws=car10Triangles=0;car10Ticks=0;
+                car10Parts=car10Triangles=0;car10Ticks=0;
                 if(Time.frameCount!=car10Frame){
-                    // Cars unseen for a frame must not be matched with a stale pose.
+                    // A vehicle unseen for a frame has no continuous pose.
                     bool next=Time.frameCount==car10Frame+1;
-                    var spare=car10Was;car10Was=car10Now;car10Now=spare;car10Before=next?car10Count:0;
+                    (car10Was,car10Now)=(car10Now,car10Was);
+                    car10Before=next?car10Count:0;
                     car10Frame=Time.frameCount;
                 }
                 for(int i=0;i<car10Before;i++)car10Was[i].taken=false;
+                foreach(var view in trafficViews18){view.used=false;view.cabinShown=false;}
                 car10Count=0;
             }
-            // The fleet list carries no identity: the nearest car of the same body and colour a moment ago is the same car.
-            void Car10Previous(int shape,int color,Matrix4x4 pose,float travel,ref Matrix4x4 was,ref float rolled,ref Motion18 before,ref Motion18 motion,float? rack79){
+
+            // Known IDs follow their car through paint changes. Legacy and test feeds without an ID
+            // keep the nearest matching shape and paint, within the original three-metre reach.
+            Car10Seen FindTraffic18(int shape,int color,int id,Vector3 at){
                 long began=System.Diagnostics.Stopwatch.GetTimestamp();
-                int best=-1;float nearest=9;
+                int best=-1;float nearest=9f;
                 for(int i=0;i<car10Before;i++){
-                    if(car10Was[i].taken||car10Was[i].shape!=shape||car10Was[i].color!=color)continue;
-                    float x=car10Was[i].pose.m03-pose.m03,y=car10Was[i].pose.m13-pose.m13,z=car10Was[i].pose.m23-pose.m23;
-                    float d=x*x+y*y+z*z;
+                    ref var old=ref car10Was[i];
+                    if(old.taken||old.shape!=shape||old.id!=id||(id==0&&old.color!=color))continue;
+                    float d=(old.at-at).sqrMagnitude;
                     if(d<nearest){nearest=d;best=i;}
                 }
-                if(best>=0){car10Was[best].taken=true;was=car10Was[best].pose;rolled=car10Was[best].travel;before=motion=car10Was[best].motion;}
-                Motion18Now(shape,in pose,ref motion);
-                if(rack79.HasValue)motion.steer=rack79.Value*Mathf.Rad2Deg;
-                if(best<0)before=motion;
-                if(car10Count<car10Now.Length)car10Now[car10Count++]=new Car10Seen{shape=shape,color=color,pose=pose,travel=travel,motion=motion};
                 car10Ticks+=System.Diagnostics.Stopwatch.GetTimestamp()-began;
+                if(best<0)return default;
+                car10Was[best].taken=true;
+                return car10Was[best];
             }
+
+            TrafficView18 Traffic18(int shape,in Car10Seen prior){
+                var view=prior.view;
+                if(view!=null&&view.lease==prior.lease&&!view.used&&view.root&&view.root.gameObject.activeSelf){
+                    view.continuous=view.used=true;
+                    return view;
+                }
+                var idle=trafficIdle18[shape];
+                if(idle!=null&&idle.Count>0){
+                    view=idle.Pop();
+                    trafficIdleCount18--;
+                }else view=new TrafficView18(this,shape);
+                view.lease=++trafficLeases18;
+                view.used=true;
+                view.continuous=false;
+                trafficViews18.Add(view);
+                return view;
+            }
+
+            void RememberTraffic18(int shape,int color,int id,Vector3 at,in Motion18 motion,TrafficView18 view){
+                if(car10Count<car10Now.Length)
+                    car10Now[car10Count++]=new Car10Seen{shape=shape,color=color,id=id,at=at,motion=motion,view=view,lease=view?.lease??0};
+            }
+
+            void TrafficFinish18(TrafficView18 view,float adjust,int finish,int state,Mesh dent,bool open,bool wreck,bool shadows,bool aisle){
+                if(view.adjust!=adjust){
+                    view.adjust=adjust;
+                    view.levels[0].screenRelativeTransitionHeight=Solid18.Share(MovingNear+adjust);
+                    view.levels[1].screenRelativeTransitionHeight=Solid18.Share(MovingMiddle+adjust);
+                    view.levels[2].screenRelativeTransitionHeight=Solid18.Share(FleetReach);
+                    view.group.SetLODs(view.levels);
+                    // The same one-metre reference as the other streamed LODGroups.
+                    view.group.size=1f;
+                    view.group.localReferencePoint=Vector3.zero;
+                }
+                if(wreck)dent=null;
+                var appearance=(finish,dent?dent.GetInstanceID():0,open,wreck,shadows,aisle,view.continuous);
+                if(view.appearance==appearance)return;
+                view.appearance=appearance;
+                for(int i=0;i<Levels;i++){
+                    var shell=view.shells[i];
+                    var pane=view.panes[i];
+                    var form=view.forms[i];
+                    var mesh=dent?dent:parts[view.shape*Levels+i].shell;
+                    if(form.sharedMesh!=mesh)form.sharedMesh=mesh;
+                    shell.sharedMaterials=FinishSlots18(mesh,wreck?wreck31Char:colors[finish],wreck?wreck31Char:trims[state]);
+                    shell.enabled=!open;
+                    if(pane)pane.enabled=!open&&!wreck;
+                    foreach(var renderer in view.levels[i].renderers){
+                        bool casts=renderer!=pane&&(shadows||(renderer==shell&&dent));
+                        var shadowMode=casts?ShadowCastingMode.On:ShadowCastingMode.Off;
+                        if(renderer.shadowCastingMode!=shadowMode)renderer.shadowCastingMode=shadowMode;
+                        renderer.AisleLight(aisle);
+                        if(renderer!=pane)Doors18.Moves((MeshRenderer)renderer,view.continuous);
+                    }
+                }
+            }
+
+            void FinishTraffic18(){
+                // Return unseen views after matching so the first appearance never uses an unrelated previous pose.
+                int kept=0;
+                for(int i=0;i<trafficViews18.Count;i++){
+                    var view=trafficViews18[i];
+                    if(view.used){
+                        trafficViews18[kept++]=view;
+                        if(view.cabin&&view.cabin.enabled!=view.cabinShown)view.cabin.enabled=view.cabinShown;
+                        if(!view.root.gameObject.activeSelf)view.root.gameObject.SetActive(true);
+                        continue;
+                    }
+                    view.root.gameObject.SetActive(false);
+                    if(trafficIdleCount18>=TrafficHistory18){UnityEngine.Object.Destroy(view.root.gameObject);continue;}
+                    (trafficIdle18[view.shape]??=new Stack<TrafficView18>()).Push(view);
+                    trafficIdleCount18++;
+                }
+                trafficViews18.RemoveRange(kept,trafficViews18.Count-kept);
+            }
+
+            void CountTraffic18(Parts level,Mesh dent,bool open,bool wreck){
+                if(!open){
+                    var mesh=dent&&!wreck?dent:level.shell;
+                    for(int i=0;i<mesh.subMeshCount;i++)Car10Count(mesh,1,i);
+                    if(!wreck&&level.windows.vertexCount>1)Car10Count(level.windows,1);
+                }
+                Car10Count(level.tire,4);
+            }
+
             // The paint material ships with its motion vector pass switched off.
             void Car10Motion(){
                 foreach(var paint in colors)if(paint)paint.SetShaderPassEnabled("MOTIONVECTORS",true);
