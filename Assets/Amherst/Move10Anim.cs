@@ -10,7 +10,10 @@ namespace Amherst
         readonly Quaternion[] m10RestTurn=new Quaternion[4];
         readonly bool[] m10RestKnown=new bool[4];
         M10 m10Posed=M10.Ground;
-        float m10HandError,m10HandWorst,m10LandTime=9,m10LandWeight;
+        float m10LandTime=9,m10LandWeight;
+#if AMHERST_TESTS
+        float m10HandWorst;
+#endif
         bool m10Leapt;
 
         // A small hop or a rolled-out landing taken at speed: the stride carries on through it.
@@ -405,12 +408,11 @@ namespace Amherst
                 var side=i==0?rig.left:rig.right;
                 var goal=Move10GripAt(side,R,F,apart);
                 Move10Hand(rig,side,goal,weight,1);
-                if(weight>.98f&&(m10State!=M10.Mantle||m10Time>.25f*m10Length&&m10Time<.55f*m10Length))Move10Measure(Vector3.Distance(side.wrist.position,goal));
+#if AMHERST_TESTS
+                if(weight>.98f&&(m10State!=M10.Mantle||m10Time>.25f*m10Length&&m10Time<.55f*m10Length))
+                    m10HandWorst=Mathf.Max(m10HandWorst,Vector3.Distance(side.wrist.position,goal));
+#endif
             }
-        }
-        void Move10Measure(float error){
-            m10HandError=error;
-            if(error>m10HandWorst)m10HandWorst=error;
         }
         // Reach, pull, knee up, stand.
         void Move10Climbing(CastRig rig,Vector3 O,Vector3 F,Vector3 R,Vector3 U,float hip,float t){

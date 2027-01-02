@@ -314,11 +314,13 @@ namespace Amherst
                 var q=parts[id*Levels+lod];shell=q.shell;windows=q.windows;tire=q.tire;
             }
             public int Lots10Finish(int paint)=>paint%stock;
+#if AMHERST_TESTS
             public void Lots10Tris(int type,out int shell,out int glass,out int wheel){
                 var q=parts[type*Levels+2];
                 shell=(int)q.shell.GetIndexCount(0)/3;if(q.shell.subMeshCount>1)shell+=(int)q.shell.GetIndexCount(1)/3;
                 glass=(int)q.windows.GetIndexCount(0)/3;wheel=(int)q.tire.GetIndexCount(0)/3;
             }
+#endif
             public void Lots10Seat(int id,Matrix4x4 pose,out Matrix4x4[] wheels){
                 var size=sizes[id];
                 wheels=new Matrix4x4[4];
@@ -345,12 +347,14 @@ namespace Amherst
         Vector2 lots10From=new Vector2(1e9f,1e9f),lots10Seen=new Vector2(1e9f,1e9f);
         float lots10Share=-1,lots10Hour=-99,lots10Sweep;
         bool lots10Stale;
+        int lots10Wait;
+#if AMHERST_TESTS
         readonly Stopwatch lots10Watch=new Stopwatch();
         internal void Lots10Tris(int type,out int shell,out int glass,out int wheel)=>fleet.Lots10Tris(type,out shell,out glass,out wheel);
         internal double lots10JumpMs;
-        int lots10Wait;
         internal double lots10Sum,lots10Worst,lots10BuildWorst,lots10BuildSum,lots10GatherWorst,lots10SolidWorst;
         internal int lots10Frames,lots10Builds,lots10Far;
+#endif
 
         internal bool Coop29LotExists(Vector2 at,int id,out int paint){
             paint=0;var lots=Lots10Data();
@@ -468,7 +472,10 @@ namespace Amherst
             if(lots.built.TryGetValue(tile.key,out var old))Lots10Free(old);
             lots.built[tile.key]=tile;
             lots10Stale=true;
-            lots10Job=null;lots10Builds++;
+            lots10Job=null;
+#if AMHERST_TESTS
+            lots10Builds++;
+#endif
             return true;
         }
         // Full tiles round the eye first, then the far ones; a slice a frame, everything close at once after a jump.
@@ -492,9 +499,11 @@ namespace Amherst
                 }
                 if(!Lots10Step(jumped?1e9:1.2-Spent()))break;
             }
+#if AMHERST_TESTS
             double ms=Spent();
             if(jumped)lots10JumpMs=ms;
             else{lots10BuildSum+=ms;lots10BuildWorst=Math.Max(lots10BuildWorst,ms);}
+#endif
         }
         // One group for each distance at which something of the tile goes. The middle of a 48 m tile is up to 34 m
         // further away than its edge.
@@ -607,8 +616,11 @@ namespace Amherst
         }
         // Sort the cars round the eye into the near list (drawn one by one) and the ready batches.
         void Lots10Gather(Vector2 eye){
+#if AMHERST_TESTS
             long began=Stopwatch.GetTimestamp();
-            lots10Near.Clear();lots10Far=0;lots10FarCars.Clear();
+            lots10Far=0;
+#endif
+            lots10Near.Clear();lots10FarCars.Clear();
             foreach(var b in lots10Batches){foreach(var list in b.paint.Values)list.Clear();b.panes.Clear();b.wheels.Clear();}
             var centre=Lots10.At(eye);
             int reach=Mathf.CeilToInt(Lots10.CarFar/Lots10.Span);
@@ -619,7 +631,9 @@ namespace Amherst
                     float d=(car.map-eye).sqrMagnitude;
                     if(d>car.far*car.far)continue;
                     if(d<Lots10.CarNear*Lots10.CarNear){lots10Near.Add(car);continue;}
+#if AMHERST_TESTS
                     lots10Far++;
+#endif
                     // The far ones cast no shadow, so each frame draws only those in view (Lots10FarInView).
                     if(d>=Lots10.CarMiddle*Lots10.CarMiddle){lots10FarCars.Add(car);continue;}
                     var batch=lots10Batches[car.type*2];
@@ -630,16 +644,16 @@ namespace Amherst
                 }
             }
             lots10From=eye;lots10Stale=false;
+#if AMHERST_TESTS
             double ms=(Stopwatch.GetTimestamp()-began)*1000.0/Stopwatch.Frequency;
             lots10GatherWorst=Math.Max(lots10GatherWorst,ms);
+#endif
         }
         readonly List<Lots10.Car> lots10FarCars=new List<Lots10.Car>(1024);
-        int lots10Shown;
         void Lots10FarInView(Vector3 eye){
             for(int i=1;i<lots10Batches.Length;i+=2){
                 var b=lots10Batches[i];foreach(var list in b.paint.Values)list.Clear();b.panes.Clear();b.wheels.Clear();
             }
-            lots10Shown=0;
             for(int k=0;k<lots10FarCars.Count;k++){
                 var car=lots10FarCars[k];
                 float x=car.pose.m03,y=car.pose.m13+.8f,z=car.pose.m23;
@@ -649,7 +663,6 @@ namespace Amherst
                     if(n.x*x+n.y*y+n.z*z+planes[p].distance< -3.4f){seen=false;break;}
                 }
                 if(!seen)continue;
-                lots10Shown++;
                 var batch=lots10Batches[car.type*2+1];
                 int finish=fleet.Lots10Finish(car.paint);
                 if(!batch.paint.TryGetValue(finish,out var group))batch.paint[finish]=group=new List<Matrix4x4>(64);
@@ -662,7 +675,9 @@ namespace Amherst
             var lots=Lots10Data();
             if(stripeFinish!=null)FollowMarks18(eye);
             if(lots==null||stripeFinish==null)return;
+#if AMHERST_TESTS
             lots10Watch.Restart();
+#endif
             if(lots10Surface==null)Lots10Init();
             var at=new Vector2(eye.x,-eye.z);
             bool jumped=(at-lots10Seen).sqrMagnitude>60*60;
@@ -713,16 +728,20 @@ namespace Amherst
                 }
                 if(drop!=null){Lots10Free(drop);lots.built.Remove(drop.key);lots10Sweep=0;}
             }
+#if AMHERST_TESTS
             double ms=lots10Watch.Elapsed.TotalMilliseconds;
             lots10Sum+=ms;lots10Frames++;
             if(!jumped)lots10Worst=Math.Max(lots10Worst,ms);
+#endif
         }
 
         // Kerbs, poles, cart returns and cars stop the car and the walker like other street things.
         internal void Lots10Solid(Solid8World w,Vector2Int key,Solid8World.CellShapes into){
             var lots=Lots10Data();
             if(lots==null||!lots.cells.TryGetValue(key,out var list))return;
+#if AMHERST_TESTS
             long began=Stopwatch.GetTimestamp();
+#endif
             float share=lots10Share<0?Lots10Share(Valley.Hour):lots10Share;
             foreach(int id in list){
                 var r=lots.records[id];
@@ -746,7 +765,9 @@ namespace Amherst
                         Valley.CarLength[type]*.5f-.05f,g-.2f,g+1.5f,.24f);
                 }
             }
+#if AMHERST_TESTS
             lots10SolidWorst=Math.Max(lots10SolidWorst,(Stopwatch.GetTimestamp()-began)*1000.0/Stopwatch.Frequency);
+#endif
         }
         // A lamp on every lot pole.
         void Lots10Lamps(Vector2Int cell,List<NightRig.Lamp> into){

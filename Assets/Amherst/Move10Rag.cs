@@ -131,7 +131,7 @@ namespace Amherst
                     Move10Compile56((Action<Folk,float,bool>)Weight134PeopleStart);
                     Move10Compile56((Action<Folk>)Weight134WalkStep);
                     Move10Compile56((Action<Folk,CastRig,float>)Weight134PersonPose);
-                    Move10Compile56((Action<int,Folk,float>)FolkStep);
+                    Move10Compile56((Action<int,Folk,float,bool>)FolkStep);
                     break;
                 case 6:
                     var footprint=new Footprint{cos=1,half=Vector2.one,poly=Array.Empty<Vector2>()};
@@ -147,7 +147,6 @@ namespace Amherst
                     break;
                 case 7:
                     Move10Compile56((Move213Slide)Move10Slide);
-                    Move10Compile56((Move213Slide)Move10Push);
                     Move10Compile56((Func<Vector2,float,bool>)Move10Legal);
                     Move10Compile56((Func<Vector2,bool>)Move10People);
                     Move10Compile56((Move213People)FolkWalkBlocked);

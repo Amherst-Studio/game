@@ -71,37 +71,13 @@ namespace Amherst {
         };
         readonly Stack<byte[]> pixelPool=new Stack<byte[]>(Window);
         readonly Stack<List<Tree>> grovePool=new Stack<List<Tree>>(4);
-        public int ReusedPixels{get;private set;}
-        public int ReusedPackets{get;private set;}
-        public int ReusedGroves{get;private set;}
-        public int PaintReads{get;private set;}
-        public int PaintReused{get;private set;}
-        public long PaintAvoided{get;private set;}
-        ReadBuffers TakePacket(){
-            if(packets.Count==0)return new ReadBuffers();
-            ReusedPackets++;
-            return packets.Pop();
-        }
-        byte[] TakePixels(){
-            if(pixelPool.Count==0)return null;
-            ReusedPixels++;
-            return pixelPool.Pop();
-        }
-        List<Tree> TakeGrove(){
-            if(grovePool.Count==0)return new List<Tree>();
-            ReusedGroves++;
-            return grovePool.Pop();
-        }
+        ReadBuffers TakePacket()=>packets.Count==0?new ReadBuffers():packets.Pop();
+        byte[] TakePixels()=>pixelPool.Count==0?null:pixelPool.Pop();
+        List<Tree> TakeGrove()=>grovePool.Count==0?new List<Tree>():grovePool.Pop();
         // Only the main thread lends and accepts fields. They stay attached
         // through detail promotion, including while a cell is retiring.
         readonly Stack<byte[]> fieldPool=new Stack<byte[]>(18);
-        public int ReusedFields{get;private set;}
-        public int FieldAllocations{get;private set;}
-        public int WalkPages{get;private set;}
-        byte[] FieldPage(){
-            if(fieldPool.Count==0){FieldAllocations++;return null;}
-            ReusedFields++;return fieldPool.Pop();
-        }
+        byte[] FieldPage()=>fieldPool.Count==0?null:fieldPool.Pop();
         ReadBuffers ForCell(Vector2Int key){
             var packet=TakePacket();
             packet.mesh=packet.local;
@@ -109,12 +85,11 @@ namespace Amherst {
             if(bound>MeshStaging.Limit*24){
                 foreach(var slot in civic){
                     if(slot.busy||bound>slot.ceiling*24)continue;
-                    slot.busy=true;packet.mesh=slot;LargeLoans++;break;
+                    slot.busy=true;packet.mesh=slot;break;
                 }
-                if(packet.mesh==packet.local)LargeBypasses++;
             }
             if(Data.aprons.Has(key))packet.apronPage=FieldPage();
-            if(Data.walks.Has(key)){packet.walkPage=FieldPage();WalkPages++;}
+            if(Data.walks.Has(key))packet.walkPage=FieldPage();
             if(Data.groundwork!=null&&Data.groundwork.Has(key)){
                 packet.groundPage=FieldPage();
             }
@@ -131,15 +106,9 @@ namespace Amherst {
         void ReturnPacket(WorldData.Tile tile){
             var packet=tile.scratch;
             tile.scratch=null;
-            MeshRequests+=packet.mesh.requests;
-            MeshReused+=packet.mesh.reused;
-            MeshBytesSaved+=packet.mesh.avoided;
             packet.mesh.Reset();
             packet.mesh.busy=false;
             packet.mesh=null;
-            PaintReads+=packet.stripes.reads;PaintReused+=packet.stripes.hits;
-            PaintAvoided+=packet.stripes.avoided;
-            packet.stripes.reads=packet.stripes.hits=0;packet.stripes.avoided=0;
             packet.apronPage=packet.walkPage=packet.groundPage=null;
             packet.planted=false;
             packet.hitch131PitsReady=packet.hitch131FrontsReady=false;
@@ -152,8 +121,6 @@ namespace Amherst {
         }
         Vector2 samplePosition,velocityHint;
         public int StreamEvents{get;private set;}
-        public int SpeculativeHits{get;private set;}
-        public int SpeculativeReads{get;private set;}
 
         Homecoming hitch131Game;
         void InitStream(){
@@ -206,14 +173,21 @@ namespace Amherst {
         // the edge between two ground triangles head-on, a hand's breadth under its floor, and stops dead from 80 km/h.
         // Such a contact is level and not yet touching: it goes. Real banks are met when they are touched.
         internal static readonly HashSet<EntityId> groundIds=new HashSet<EntityId>();
+#if AMHERST_TESTS
         internal static int groundGhosts;
+#endif
         static bool groundFiltered;
         static void GroundFilter(PhysicsScene scene,Unity.Collections.NativeArray<ModifiableContactPair> pairs){
             for(int i=0;i<pairs.Length;i++){
                 var pair=pairs[i];
                 if(!groundIds.Contains(pair.colliderEntityId)&&!groundIds.Contains(pair.otherColliderEntityId))continue;
-                for(int k=0;k<pair.contactCount;k++)
-                    if(Mathf.Abs(pair.GetNormal(k).y)<.5f&&pair.GetSeparation(k)>.01f){pair.IgnoreContact(k);System.Threading.Interlocked.Increment(ref groundGhosts);}
+                for(int k=0;k<pair.contactCount;k++){
+                    if(!(Mathf.Abs(pair.GetNormal(k).y)<.5f&&pair.GetSeparation(k)>.01f))continue;
+                    pair.IgnoreContact(k);
+#if AMHERST_TESTS
+                    System.Threading.Interlocked.Increment(ref groundGhosts);
+#endif
+                }
             }
         }
         // Unity's default non-convex mesh cooking flags, shared by bake and assignment.
@@ -391,8 +365,6 @@ namespace Amherst {
         void ChangeRing(Vector2 player,Vector2Int center,bool jump){
             // Explicit destination changes need tyre contact before the next
             // physics tick. No tile read wait is allowed on an ordinary drive.
-            if(!jump)foreach(var item in jobs)
-                if(Distance(previous,item.Key)>NearCells&&Distance(center,item.Key)<=NearCells)SpeculativeHits++;
             previous=center;
             retiring.Clear();
             int filled=0;
@@ -454,7 +426,6 @@ namespace Amherst {
                 }
                 if(float.IsInfinity(best))break;
                 Request(next);
-                if(ahead)SpeculativeReads++;
             }
         }
         // The opening and save restore can yield before Place. Keep the same three

@@ -7,8 +7,10 @@ namespace Amherst {
     public sealed partial class Neighborhood {
         // The picture harness puts its own cars on the road in place of traffic.
         internal List<PassingCar> car10Feed;
+#if AMHERST_TESTS
         internal string Car10Stats=>FormattableString.Invariant(
             $"mesh parts {fleet.car10Parts} estimated triangles {fleet.car10Triangles} shown {fleet.near}/{fleet.middle}/{fleet.far} moving {fleet.rolling} match {fleet.car10Ticks*1000.0/System.Diagnostics.Stopwatch.Frequency:F3} ms");
+#endif
         sealed partial class StreetFleet {
             const int TrafficHistory18=192;
             struct Car10Seen {
@@ -22,8 +24,10 @@ namespace Amherst {
             int car10Before,car10Count,car10Frame=-1,trafficLeases18,trafficIdleCount18;
             readonly List<TrafficView18> trafficViews18=new();
             readonly Stack<TrafficView18>[] trafficIdle18=new Stack<TrafficView18>[Shapes];
+#if AMHERST_TESTS
             public int car10Parts,car10Triangles;
             public long car10Ticks;
+#endif
 
             sealed class TrafficView18 {
                 public readonly Transform root,body;
@@ -85,9 +89,13 @@ namespace Amherst {
                 }
             }
 
+#if AMHERST_TESTS
             void Car10Count(Mesh mesh,int instances,int part=0){car10Parts+=instances;car10Triangles+=(int)(mesh.GetIndexCount(part)/3)*instances;}
+#endif
             void Car10Turn(){
+#if AMHERST_TESTS
                 car10Parts=car10Triangles=0;car10Ticks=0;
+#endif
                 if(Time.frameCount!=car10Frame){
                     // A vehicle unseen for a frame has no continuous pose.
                     bool next=Time.frameCount==car10Frame+1;
@@ -103,7 +111,9 @@ namespace Amherst {
             // Known IDs follow their car through paint changes. Legacy and test feeds without an ID
             // keep the nearest matching shape and paint, within the original three-metre reach.
             Car10Seen FindTraffic18(int shape,int color,int id,Vector3 at){
+#if AMHERST_TESTS
                 long began=System.Diagnostics.Stopwatch.GetTimestamp();
+#endif
                 int best=-1;float nearest=9f;
                 for(int i=0;i<car10Before;i++){
                     ref var old=ref car10Was[i];
@@ -111,7 +121,9 @@ namespace Amherst {
                     float d=(old.at-at).sqrMagnitude;
                     if(d<nearest){nearest=d;best=i;}
                 }
+#if AMHERST_TESTS
                 car10Ticks+=System.Diagnostics.Stopwatch.GetTimestamp()-began;
+#endif
                 if(best<0)return default;
                 car10Was[best].taken=true;
                 return car10Was[best];
@@ -193,6 +205,7 @@ namespace Amherst {
                 trafficViews18.RemoveRange(kept,trafficViews18.Count-kept);
             }
 
+#if AMHERST_TESTS
             void CountTraffic18(Parts level,Mesh dent,bool open,bool wreck){
                 if(!open){
                     var mesh=dent&&!wreck?dent:level.shell;
@@ -201,6 +214,7 @@ namespace Amherst {
                 }
                 Car10Count(level.tire,4);
             }
+#endif
 
             // The paint material ships with its motion vector pass switched off.
             void Car10Motion(){

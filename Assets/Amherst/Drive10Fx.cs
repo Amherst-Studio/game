@@ -151,7 +151,7 @@ namespace Amherst
                 bool served=burnout20Mode!=0&&w.slideSpeed>=2.5f;
                 if(w.surface==Drive10Surface.Asphalt){
                     if(!served)SlideSmoke491(i,dt,at,thrown,w.right*(i%2==0?1:-1),SlideHeat491(in w),drive10Wetness);
-                    if(drive10Wetness>.3f&&v>7&&i>=2)
+                    if(!served&&drive10Wetness>.3f&&v>7&&i>=2)
                         Drive10Emit(2,i,Mathf.Min(34,v*1.4f),dt,at-w.forward*.35f,carried*.45f+Vector3.up*(.6f+v*.04f),.22f,.55f,.2f*drive10Wetness);
                 }else if(!served&&w.surface!=Drive10Surface.Mud){          // mud raises no dust (Rally21Drive throws clods)
                     float stir=Mathf.Clamp01((v-3)/15)+Mathf.Clamp01((w.slideSpeed-1)/5);

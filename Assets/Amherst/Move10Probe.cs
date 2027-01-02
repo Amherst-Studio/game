@@ -338,7 +338,7 @@ namespace Amherst
             move10GapWorst=0;
             foreach(var s in order){
                 if(s.area!=area){area=s.area;yield return Move10Visit(move10Areas[area]);}
-                m10HandError=0;m10HandWorst=0;
+                m10HandWorst=0;
                 yield return Move10Do(s,ok);
                 move10GapWorst=Mathf.Max(move10GapWorst,m10HandWorst);
                 if(ok[0])good++;
@@ -456,11 +456,11 @@ namespace Amherst
                 m10Near[i]=new Solid8Shape{source=Solid8Source.Car,c=new Vector2(i==0?-.98f:.98f,0),
                     axis=Vector2.right,hx=1,hz=2,y1=1.5f,walk=M10Radius};
             m10Count=2;
-            var slide=Move10Push(default,new Vector2(.01f,.04f),0,M10Step,out bool hit);
+            var slide=Move10Slide(default,new Vector2(.01f,.04f),0,M10Step,out bool hit);
             m10Count=1;
-            var away=Move10Push(default,new Vector2(.005f,0),0,M10Step,out _);
+            var away=Move10Slide(default,new Vector2(.005f,0),0,M10Step,out _);
             m10Near[0]=first;m10Near[1]=second;m10Count=count;
-            Move10Line(hit&&slide==new Vector2(0,.04f)&&away==new Vector2(.005f,0),
+            Move10Line(hit&&Mathf.Abs(slide.x)<.003f&&Mathf.Abs(slide.y-.04f)<.004f&&Vector2.Distance(away,new Vector2(.005f,0))<.002f,
                 $"slide between overlapping cars without moving deeper or snapping out, slide {slide:F4} away {away:F4}");
         }
         IEnumerator Move10Refusals(){

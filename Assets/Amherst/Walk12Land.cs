@@ -12,7 +12,6 @@ namespace Amherst
     {
         static readonly bool walk12Lands=!Valley.Has("-noland12");
         bool walk12Roll;
-        int walk12Runs,walk12Rolls,walk12Crouches;
 
         // True when this landing is ours; speed is what they came down with.
         bool Walk12Land(float fall,float speed){
@@ -23,7 +22,6 @@ namespace Amherst
                 // Deep on the heels; hardly any carry.
                 m10State=M10.Land;m10Impact=Mathf.Lerp(.75f,1.05f,Mathf.InverseLerp(1.15f,5,fall));
                 m10Length=Mathf.Lerp(.5f,.95f,Mathf.InverseLerp(1.15f,5,fall));m10Vel*=.2f;
-                walk12Crouches++;
                 return true;
             }
             // The way they were going, unless they have turned the stick right round.
@@ -33,11 +31,9 @@ namespace Amherst
             if(fall<=2.5f){
                 m10Vel=way*Mathf.Max(speed*.85f,M10WalkSpeed);
                 m10State=M10.Ground;
-                walk12Runs++;
             }else{
                 m10Vel=way*Mathf.Clamp(speed*.96f,3.2f,5.6f);
                 m10State=M10.Roll;m10Length=.8f;m10Impact=1;walk12Roll=true;
-                walk12Rolls++;
             }
             return true;
         }

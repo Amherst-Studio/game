@@ -62,6 +62,12 @@ namespace Amherst {
                 try{work(this);}catch(Exception e){fault=e;}
                 Volatile.Write(ref state,Idle);
             }
+            internal void ThrowIfFaulted(){
+                var error=fault;
+                if(error==null)return;
+                fault=null;
+                throw new InvalidOperationException("patch worker: "+error.Message,error);
+            }
             internal void Stop(){
                 if(Volatile.Read(ref state)==Idle)return;
                 Volatile.Write(ref stop,true);
@@ -127,8 +133,9 @@ namespace Amherst {
             foreach(var patch in yardReady21)
                 if(!yardPatches.ContainsKey(patch.key)&&active.TryGetValue(patch.cell,out var block)&&block.tile==patch.tile)yardPatches[patch.key]=patch;
             yardReady21.Clear();yardAsks21.Clear();
-            foreach(var crew in new[]{grassCrew21,underCrew21,yardCrew21})
-                if(crew?.fault!=null){var fault=crew.fault;crew.fault=null;throw new InvalidOperationException("patch worker: "+fault.Message,fault);}
+            grassCrew21?.ThrowIfFaulted();
+            underCrew21?.ThrowIfFaulted();
+            yardCrew21?.ThrowIfFaulted();
         }
         // For the probe: is what the workers laid out exactly what the main thread lays out at the same place?
         internal string Patches21Check(){
