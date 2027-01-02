@@ -98,10 +98,6 @@ namespace Amherst
         // Building footprints of a cell in map space: center, half extents, sin/cos of the yaw, optional outline polygon.
         // Null when the cell is not resident. The list belongs to the tile: read only.
         internal List<WorldData.Footprint> Houses(Vector2Int cell)=>active.TryGetValue(cell,out var block)?block.tile?.houses:null;
-        // The instanced model batches of a cell: model id -> world poses. In Draw, ids 24..39 are houses (sub-mesh 0 walls,
-        // 1 siding, 2 window glass), 40..43 shop fronts, 44..49 parked cars; other ids are trees, fences and street furniture.
-        // Read only, and only until the cell retires.
-        internal Dictionary<int,List<Matrix4x4>> Elements(Vector2Int cell)=>active.TryGetValue(cell,out var block)?block.elements:null;
         // The raised-sidewalk triangles of a cell: world-space vertices, three per triangle. Null when it has none.
         internal List<Vector3> WalkTriangles(Vector2Int cell)=>active.TryGetValue(cell,out var block)?block.walks:null;
         internal static Material NewLit(Texture texture,float smoothness)=>Lit(texture,smoothness);

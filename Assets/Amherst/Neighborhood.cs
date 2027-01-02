@@ -1286,7 +1286,6 @@ namespace Amherst
             DrawNorth(cam.transform.position);
             Load13.Next(Load13.DrawForest,ref t21);
             var eye=cam.transform.position;
-            FortReflection(eye);
             WaterUpdate(cam);
             StandHomes(eye);Load13.Next(Load13.DrawHomes,ref t21);
             if(!testHideDistance)DrawSkyline(eye);Load13.Next(Load13.DrawSkyline,ref t21);
@@ -1320,8 +1319,7 @@ namespace Amherst
             HomesBegin();
             DrawHooks(cam);
             t21=Load13.Begin();FabricDraw(cam);Load13.Next(Load13.DrawFabric,ref t21);
-            HomesDraw(cam);
-            WetDraw(cam);Load13.Next(Load13.DrawHomeLight,ref t21);
+            HomesDraw(cam);Load13.Next(Load13.DrawHomeLight,ref t21);
             LitMesh.Admit(cam.transform.position);Load13.Next(Load13.DrawBounce,ref t21);
             Flora13Draw();Load13.Next(Load13.DrawTrees,ref t21);
             Forest21Take();

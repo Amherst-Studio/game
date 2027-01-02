@@ -275,7 +275,7 @@ namespace Amherst
             if(fresh){
                 s.Clear48();s.gait.Reset48(speed,stride);
                 s.moving48=move;s.seat48=seat?1:0;
-            }else if(near)root.rotation=Quaternion.RotateTowards(s.facing48,root.rotation,450*dt);
+            }else if(near)root.rotation=Quaternion.RotateTowards(s.facing48,root.rotation,315*dt);
             s.at48=at;s.facing48=root.rotation;s.frame48=frame;s.visible48=near;
             var pose=folk9Blend;
             // Walking replaces the idle clip. Keep the speaker's hands without its leg motion.

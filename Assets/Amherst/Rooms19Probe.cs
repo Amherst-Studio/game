@@ -845,14 +845,6 @@ namespace Amherst
         }
     }
 
-    public sealed partial class Neighborhood
-    {
-        internal string Rooms19Who(Vector2 p){
-            foreach(var b in active.Values)foreach(var h in b.tile.houses)if(h.Contains(p,.24f))
-                return $"house at {h.center.x:F1},{h.center.y:F1} half {h.half.x:F1},{h.half.y:F1} corners {h.poly.Length} fabric {(fabric!=null&&fabric.Covers(h.center))}";
-            return "no house";
-        }
-    }
     public sealed partial class Homecoming
     {
         internal void Rooms19Put(Vector2 at){player=lastPose=at;}
@@ -866,7 +858,6 @@ namespace Amherst
         internal void Rooms19Give(int dollars)=>StreetPay(dollars,"rooms probe");
         internal bool Rooms19Offer=>missions13Offer>=0;
         internal string Rooms19State()=>$"[page {page} phone {up14} window {window16} walking {Rooms19Walking} free {Rooms19Free} offer {missions13Offer}]";
-        internal string Rooms19Front(Vector2 p)=>town.Rooms19Who(p)+$" blocked {town.Blocked(p,.24f)} building {town.InBuilding(p)} car {InParkedCar(p)} barred {WalkBarred(p)} grove {GroveLedge(p)} bridge {BridgeBarrier(p,.24f)}";
     }
 }
 #endif

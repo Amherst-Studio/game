@@ -89,7 +89,7 @@ namespace Amherst
                 Move277Look=true;
                 Move277TurnGoal=target;
             }else{
-                float step=Mathf.SmoothDampAngle(0,off*Mathf.Rad2Deg,ref anim124TurnRate,.15f,180,dt);
+                float step=Mathf.SmoothDampAngle(0,off*Mathf.Rad2Deg,ref anim124TurnRate,.21f,155,dt);
                 bodyAngle+=step*Mathf.Deg2Rad;
             }
             if(Mathf.Abs(off)<Mathf.Deg2Rad&&Mathf.Abs(move277Angular)<3){
