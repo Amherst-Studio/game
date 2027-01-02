@@ -413,7 +413,6 @@ namespace Amherst
         partial void ErrandsDraw(Camera cam){if(model14!=null)model14.Draw(cam,Frustum,fleet.WindowMaterial);}
         sealed partial class StreetFleet {
             // The dark patch under a car that is drawn elsewhere.
-            public void Under14(in Matrix4x4 pose,Body14 b)=>contact.Add(pose*Matrix4x4.TRS(new Vector3(0,.042f,0),Quaternion.identity,new Vector3(b.width*.5f,1,b.length*.5f)));
         }
     }
     public sealed partial class Homecoming

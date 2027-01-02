@@ -15,6 +15,9 @@
 // Glass18.cs sets both once a frame, for every pane in town.
 float4 _Glass18Room;     // x: strength of all the lamps behind glass (the one setting), y: 0 by day .. 1 at night
 float4 _Glass18Town;     // town windows. x: share that is lit, y: how bright
+float4 _Glass18Sash;     // ground/upper lit shares, emission strength, world clock
+TEXTURE2D(_Glass18SashMap);
+SAMPLER(sampler_Glass18SashMap);
 // NightTown.cs and NightLights.cs, as before.
 float4 _ValleyHomes;     // share of homes awake, share of their windows lit, -, on
 float4 _ValleyShops;     // hour on a 12..36 clock, on
@@ -26,6 +29,7 @@ float4 _ValleyShops;     // hour on a 12..36 clock, on
 #define GLASS18_HOUSE 3.
 #define GLASS18_CHERRY 4.
 #define GLASS18_TOWN 5.
+#define GLASS18_SASH 6.
 bool Glass18Is(float kind,float which){return abs(kind-which)<.5;}
 
 // ---------------------------------------------------------------------------------------------------------
@@ -533,6 +537,30 @@ float3 Glass18TownGlow(float3 site){
   return on*tone*(.55+.45*frac(grid.y))*(.55+.7*frac(other*5.3))*_Glass18Town.y;
 }
 
+float Glass18SashSeed(float4x4 pose){
+  return Glass18Pick(float2(pose._m00*613.7+pose._m11*71.3,pose._m20*419.9));
+}
+void Glass18Sash(float4 uv,out float3 paint,out float3 glow){
+  paint=SAMPLE_TEXTURE2D(_Glass18SashMap,sampler_Glass18SashMap,uv.xy).rgb;
+  glow=0.;
+  if(_Glass18Sash.z<=0.)return;
+  float house=Glass18SashSeed(GetObjectToWorldMatrix());
+  bool ground=uv.w<2.;
+  float share=ground?_Glass18Sash.x:_Glass18Sash.y;
+  if(frac(house*13.7)<.11||frac(uv.z+house)>share)return;
+  float alt=frac(uv.w+house*7.31);
+  float3 tone=alt>=.93?float3(.82,.90,1.):alt>.46?float3(1.,.75,.47):float3(1.,.64,.35);
+  float brightness=.7+.55*frac(alt*3.7);
+  if(ground&&frac(alt*5.3+house*3.1)>=.84){
+    tone=float3(.4,.55,1.);
+    float tick=floor(_Glass18Sash.w*(4.+5.*alt)+house*40.);
+    brightness*=.38+.62*Glass18Pick(float2(tick,house*91.+alt*17.));
+  }
+  float frame=paint.b<=paint.r*1.02?smoothstep(.45,.62,paint.r):0.;
+  float mask=min(1.25,(1.-frame)*(.42+2.4*dot(paint,float3(.3,.59,.11))));
+  glow=tone*mask*brightness*(1.6*_Glass18Sash.z);
+}
+
 // ---------------------------------------------------------------------------------------------------------
 // The two functions of Glass18.shadergraph.
 // ---------------------------------------------------------------------------------------------------------
@@ -544,7 +572,7 @@ void Glass18Depth_float(float3 PositionOS,float Kind,out float3 Biased)
     // Shop glass lies a few millimetres in front of the old wall colour and hand-made panes lie on it, so both
     // are drawn a touch nearer to the eye. Town windows are the wall itself and stay where they are.
     if(Glass18Is(Kind,GLASS18_SHOP))PaneDepth_float(PositionOS,Biased);
-    else if(Glass18Is(Kind,GLASS18_TOWN))Biased=PositionOS;
+    else if(Glass18Is(Kind,GLASS18_TOWN)||Glass18Is(Kind,GLASS18_SASH))Biased=PositionOS;
     else TownDepth_float(PositionOS,Biased);
 #endif
 }
@@ -559,6 +587,7 @@ void Glass18_float(float3 PositionWS,float3 NormalWS,float4 UV0,float4 UV1,float
     // The light on the sidewalk in front of a lit window is drawn by NightTown.cs and would count twice.
     return;
 #else
+    if(Glass18Is(Kind,GLASS18_SASH)){Glass18Sash(UV0,Paint,Glow);return;}
     if(Glass18Is(Kind,GLASS18_TOWN)){Glow=Glass18TownGlow(PositionWS);return;}
     if(Glass18Is(Kind,GLASS18_SHOP))Glass18Shop(PositionWS,NormalWS,UV0,UV1,Paint,Glow);
     else{

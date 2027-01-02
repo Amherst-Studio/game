@@ -24,8 +24,8 @@ namespace Amherst {
             ColliderGround=51,ColliderDeck=52,
             // The parts of draw-total, in the order of Neighborhood.Draw.
             DrawPlants=53,DrawForest=54,DrawHomes=55,DrawSkyline=56,DrawCars=57,DrawLots=58,DrawGrove=59,DrawWayside=60,DrawKit=61,DrawFleet=62,
-            DrawShadows=63,DrawNight=64,DrawFolk=65,DrawTraffic=66,DrawKerbside=67,DrawRoadwear=68,DrawNature=69,DrawErrands=70,
-            DrawFabric=71,DrawHomeLight=72,DrawBounce=73,DrawTrees=74,DrawBatches=75,PatchWait=76,
+            DrawGrovePublish=63,DrawNight=64,DrawFolk=65,DrawTraffic=66,DrawKerbside=67,DrawRoadwear=68,DrawNature=69,DrawErrands=70,
+            DrawFabric=71,DrawHomeLight=72,DrawTrees=74,DrawBatches=75,PatchWait=76,
             // The parts of attach, in the order of Neighborhood.Attach, and of a cell of SolidWorld.
             AttachGround=77,AttachShore=78,AttachRoads=79,AttachMesh=80,AttachThings=81,AttachTrees=82,AttachPages=83,AttachBlit=84,
             AttachStand=85,SolidCell=86,SolidPieces=87,SolidFaces=88,SolidFrame=89,
@@ -67,8 +67,8 @@ namespace Amherst {
             "late-light","late-night","late-folk","late-traffic","late-carfeel","late-audio","late-kerbside","late-roadwear","late-nature","late-play","late-errands","late-missions",
             "folk-raster","folk-crowd","folk-furnish","folk-anchors","folk-rag","folk-step","folk-publish","collider-ground","collider-deck",
             "draw-plants","draw-forest","draw-homes","draw-skyline","draw-cars","draw-lots","draw-grove","draw-wayside","draw-kit","draw-fleet",
-            "draw-shadows","draw-night","draw-folk","draw-traffic","draw-kerbside","draw-roadwear","draw-nature","draw-errands",
-            "draw-fabric","draw-homelight","draw-bounce","draw-trees","draw-batches","patch-wait",
+            "draw-grove-publish","draw-night","draw-folk","draw-traffic","draw-kerbside","draw-roadwear","draw-nature","draw-errands",
+            "draw-fabric","draw-homelight","reserved-73","draw-trees","draw-batches","patch-wait",
             "attach-ground","attach-shore","attach-roads","attach-mesh","attach-things","attach-trees","attach-pages","attach-blit",
             "attach-stand","solid-cell","solid-pieces","solid-faces","solid-frame","contact-all","contact-wait",
             "flight-start","flight-floor","flight-arrive","flight-reset","flight-repair",

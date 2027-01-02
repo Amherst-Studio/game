@@ -5,12 +5,6 @@ using UnityEngine;
 
 namespace Amherst
 {
-    public sealed partial class Neighborhood
-    {
-        // Factions28Probe runs on Homecoming. Keep the real grass predicate and block private.
-        internal bool Arms29GrassClear(Vector2Int cell,Vector2 p)=>Grass9Clear(active[cell],cell,p,false,.08f);
-    }
-
     public sealed partial class Homecoming
     {
         bool arms29ProbeChecked;

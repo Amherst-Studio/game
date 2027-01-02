@@ -10,10 +10,8 @@ namespace Amherst
     {
         const float Ao28Strength=.4f,Ao28Radius=.3f,Ao28Direct=.25f;          // SSAO on Low shadows, whose asset has none
         const float Ao28GtaoStrength=1,Ao28GtaoRadius=1,Ao28GtaoDirect=.25f;
-        internal static bool ao28On=true;      // the dark patch painted under cars is weaker with it (Fleet.cs)
 
         void Ao28Apply(Gfx15Options o){
-            ao28On=o.ao>0;
             var meet=gfx15Meet;
             // Every value of this component counts once it is active, so all that matter are set here.
             meet.active=o.ao!=1||o.shadow==0;

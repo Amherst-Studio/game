@@ -1,9 +1,7 @@
 #ifndef PATCH18_INCLUDED
 #define PATCH18_INCLUDED
-// One tuft or small plant of a patch, looked up by its instance number (Grass18.cs, Under18.cs).
-// Why a custom function: Shader Graph has the Instance ID node but no node that reads a buffer. This is the way
-// Unity documents for Graphics.RenderMeshPrimitives, whose instances have no matrix of their own.
-// Reading a buffer in the vertex stage needs shader model 4.5. Unity ignores pragmas in a file that is only #included,
+// PlantPatchMesh.cs packs the placement data into the ordinary mesh UV channels.
+#included,
 // so the file named in the graph's custom function must say it: see the first line of Grass18.hlsl.
 #include "Assets/Resources/GroundLayers/Grass9Turf.hlsl"
 
@@ -12,8 +10,7 @@ struct Tuft18
     float4 place;    // world position of the root, turn about the vertical in radians
     float4 shape;    // rise of the ground per metre along world x and z, height, own random number 0..1
 };
-StructuredBuffer<Tuft18> _Tufts18;
-float4 _Range18;     // first tuft of this draw, how many this kind has in the patch, grown 0..1, reach in metres
+float4 _Range18;     // unused, number of ranks for this kind, grown 0..1, reach in metres
 float4 _Plants18;    // share of the plants kept by the plants setting, share of the reach where all of them stand
 
 float4 _Grass9Feet;    // world position of the walker's feet, reach
@@ -21,18 +18,23 @@ float4 _Grass9Car;     // world x, z of the car, its forward x, z
 float4 _Grass9CarSize; // half length, half width, ground height, on
 float4 _PlantWind;     // world x, z, gust
 float4 _PatchFlow18;   // ripple displacement in world x, z metres and active seconds
-float4 _ValleySun;     // sun direction, hour (Valley)
 
 // The share of the plants still standing at a distance, x = distance / reach. Plants18.Keep in Grass18.cs is the same curve.
 float Keep18(float x)
 {
     return x<.2?1.:x<.43?lerp(1.,.5,(x-.2)/.23):x<.714?lerp(.5,.2,(x-.43)/.284):lerp(.2,0.,saturate((x-.714)/.286));
 }
-Tuft18 Read18(float instance){ return _Tufts18[(uint)(_Range18.x+instance+.5)]; }
-// The tufts lie in random order. The last of those still drawn are sunk into the ground, so none ever pops.
-float Alive18(float instance,float d)
+Tuft18 Read18(float4 uv0,float4 uv1,float4 uv2,float4 uv3)
 {
-    float rank=(instance+.5)/max(_Range18.y,1.);
+    Tuft18 tuft;
+    tuft.place=float4(uv3.xyz,uv2.z);
+    tuft.shape=float4(uv1.zw,uv2.w,uv0.w);
+    return tuft;
+}
+// The tufts lie in random order. The last of those still drawn are sunk into the ground, so none ever pops.
+float Alive18(float index,float d)
+{
+    float rank=(index+.5)/max(_Range18.y,1.);
     float x=d/max(_Range18.w,.1);
     float keep=Keep18(max(0.,x-_Plants18.y)/(1.-_Plants18.y))*_Plants18.x;
     return saturate((keep*1.12-rank)/.12)*_Range18.z;

@@ -183,7 +183,6 @@ namespace Amherst {
             shell.size=touring?new Vector3(1.93f,.76f,4.32f):new Vector3(1.98f,.74f,4.09f);
             shell.center=new Vector3(0,.64f,touring?.17f:.075f);
             if(FleetOwn78){
-                town.Contact=default;
                 var b=Cars18.Body(OwnShape78);
                 shell.size=new Vector3(b.width*2,.76f,b.length*2);
                 shell.center=new Vector3(0,.64f,0);

@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// Window light and sidewalk spill on the hand-built parts of town.
+// Opening hours and native fixture lights on the hand-built parts of town.
 namespace Amherst {
     public sealed partial class Neighborhood {
         static readonly int ValleyHomesId=Shader.PropertyToID("_ValleyHomes"),ValleyShopsId=Shader.PropertyToID("_ValleyShops");
@@ -32,26 +32,19 @@ namespace Amherst {
 
         void HandMadeHome(Vector3 eye,Vector3 focus,float dark){
             float far=Vector3.Distance(eye,HandDoor);
-            if(far>HomeSpillRange)return;
-            float fade=dark*(1-NightRig.Ramp(62,HomeSpillRange,far));
+            if(far>HomeFixtureReach)return;
+            float fade=dark*(1-NightRig.Ramp(62,HomeFixtureReach,far));
             // On with the first porches, off before midnight.
             float porch=fade*NightRig.Ramp(.36f,.46f,homeShare.z);
-            if(porch>0){
-                var at=HandDoor+Vector3.up*1.3f+HandOut*.3f;
-                HomePorch(at,HandOut,porch,1);
-                HomeNearest(new HomeLight{at=at,ahead=HandOut},focus);
-                // The two lanterns beside the door.
-                for(int side=-1;side<=1;side+=2){
-                    if(homeCoronaCount>=HomeSpills||nightRig==null)break;
-                    homeCoronaCount++;nightRig.porches.Night(HandDoor+HandAlong*(1.2f*side)+Vector3.up*.62f+HandOut*.22f,
-                        .13f,.2f,0,1.9f*porch,1.15f*porch,.48f*porch);
-                }
-                homePorchesLit++;
+            if(porch>0)for(int side=-1;side<=1;side+=2){
+                var at=HandDoor+HandAlong*(1.2f*side)+Vector3.up*.62f+HandOut*.22f;
+                HomePorch(new HomeLight{at=at,ahead=HandOut,kind=HomeLightKind.Porch},focus,porch);
             }
             if(.3f>=homeShare.x)return;
             foreach(var w in HandWindows){
                 if(Noise1(w.z+13)>homeShare.y*1.3f)continue;
-                HomeSpillAdd(new Vector3(w.x,-10.4f,w.y)+HandOut*.3f,HandOut,new Vector3(.06f,.031f,.009f)*fade,3.6f,.62f,3*fade);
+                var at=new Vector3(w.x,-10.4f,w.y);
+                HomeNearest(new HomeLight{at=at,ahead=HandOut,kind=HomeLightKind.Window},focus,.7f*fade);
                 homeWindowsLit++;
             }
         }
@@ -80,14 +73,13 @@ namespace Amherst {
             var list=new HomeLight[found.Count];
             int n=0;
             foreach(var f in found.Values)
-                list[n++]=new HomeLight{at=f.at/f.count,ahead=f.ahead.normalized,size=f.shop,kind=2};
+                list[n++]=new HomeLight{at=f.at/f.count,ahead=f.ahead.normalized,size=f.shop,kind=HomeLightKind.ShopWindow};
             return list;
         }
         // 0 by day, up from sunset with the lights inside.
         static float ShopDark=>Mathf.Max(NightRig.Ramp(.02f,.45f,Valley.Night),.6f*NightRig.Ramp(.7f,.95f,Valley.Dusk));
         const float ShopReach=44;
-        void ShopSpill(Vector3 eye,Vector3 focus){
-            Shops12Spill(eye);
+        void ShopLights(Vector3 eye,Vector3 focus){
             float dark=ShopDark,hour=ShopHour;
             if(dark<=0)return;
             foreach(var block in active.Values){
@@ -95,7 +87,7 @@ namespace Amherst {
                 foreach(var shop in block.shops){
                     float x=shop.at.x-eye.x,z=shop.at.z-eye.z,d2=x*x+z*z;
                     if(d2>ShopReach*ShopReach||hour>=ShopCloses((int)shop.size)&&hour<31)continue;
-                    HomeNearest(shop,focus);
+                    HomeNearest(shop,focus,dark);
                 }
             }
         }
@@ -103,6 +95,5 @@ namespace Amherst {
         void NightTownRelease(){
             Shader.SetGlobalVector(ValleyHomesId,Vector4.zero);Shader.SetGlobalVector(ValleyShopsId,Vector4.zero);
         }
-        void WetDraw(Camera cam)=>Wet18Frame(cam);
     }
 }

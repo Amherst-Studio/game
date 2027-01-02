@@ -85,12 +85,17 @@ namespace Amherst
             drive10LateTicks+=spent;drive10LateCount++;if(drive10LateCount>30&&spent>drive10LateWorst)drive10LateWorst=spent;
 #endif
         }
-        void SlideSmoke491(int slot,float dt,Vector3 at,Vector3 velocity,Vector3 outward,float rubber,float wet){
-            float heat=rubber*(1-wet);
-            if(heat<.04f)return;
-            // Stay low and peel away from the center of the chase view.
-            Drive10Emit(0,slot,8+32*heat,dt,at+outward*.12f,velocity+outward*(1.8f*heat)-Vector3.up*.65f,
-                .15f+.13f*heat,.65f+.70f*heat,.06f+.19f*heat);
+        // Rubber controls the trail. Local smoke also requires slip speed and dissipated power.
+        static float SlideHeat491(in Drive10Wheel w){
+            float heat=Mathf.InverseLerp(18000,54000,w.power)*Mathf.InverseLerp(3.5f,8f,w.slideSpeed);
+            return Mathf.Min(w.rubber491,heat);
+        }
+        void SlideSmoke491(int slot,float dt,Vector3 at,Vector3 velocity,Vector3 outward,float strength,float wet,bool guest=false){
+            float heat=strength*(1-wet);
+            if(heat<=0){drive10Owed[slot]=0;return;}
+            // Remote wheels carry a four-bit rubber level and have a lower emission budget.
+            Drive10Emit(0,slot,(guest?10:14)*heat,dt,at+outward*.12f,velocity+outward*(1.8f*heat)-Vector3.up*.65f,
+                guest?.28f:.18f+.14f*heat,guest?1f:.55f+.48f*heat,guest?.12f:.055f+.1f*heat);
         }
         void LiftGuest491(Coop16Guest g){
             if(!g.drawing491)return;
@@ -127,9 +132,9 @@ namespace Amherst
                 if(!OnSpray18)continue;
                 var outward=turn*Vector3.right*sign;
                 var velocity=forward*(g.speed*.12f)+Vector3.up*.5f;
-                if(level==15)Drive10Emit(0,slot,32,dt,at+outward*.25f+normal*.12f,
-                    outward*2.5f-forward*4-Vector3.up*.7f,.2f,1.6f,.16f);
-                else SlideSmoke491(slot,dt,at+normal*.18f,velocity,outward,level/14f,Valley.Wet);
+                if(level==15)Drive10Emit(0,slot,10,dt,at+outward*.25f+normal*.12f,
+                    outward*2.5f-forward*4-Vector3.up*.7f,.28f,1f,.12f);
+                else SlideSmoke491(slot,dt,at+normal*.18f,velocity,outward,level/14f,Valley.Wet,guest:true);
             }
         }
         void Drive10Sources(float dt){
@@ -145,13 +150,13 @@ namespace Amherst
                 // A wheel in a burnout has its smoke or dust from Burnout20.cs already.
                 bool served=burnout20Mode!=0&&w.slideSpeed>=2.5f;
                 if(w.surface==Drive10Surface.Asphalt){
-                    if(!served)SlideSmoke491(i,dt,at,thrown,w.right*(i%2==0?1:-1),w.rubber491,drive10Wetness);
+                    if(!served)SlideSmoke491(i,dt,at,thrown,w.right*(i%2==0?1:-1),SlideHeat491(in w),drive10Wetness);
                     if(drive10Wetness>.3f&&v>7&&i>=2)
                         Drive10Emit(2,i,Mathf.Min(34,v*1.4f),dt,at-w.forward*.35f,carried*.45f+Vector3.up*(.6f+v*.04f),.22f,.55f,.2f*drive10Wetness);
                 }else if(!served&&w.surface!=Drive10Surface.Mud){          // mud raises no dust (Rally21Drive throws clods)
                     float stir=Mathf.Clamp01((v-3)/15)+Mathf.Clamp01((w.slideSpeed-1)/5);
                     float dry=1-.85f*drive10Wetness;
-                    if(stir>.05f)Drive10Emit(1,i,(w.surface==Drive10Surface.Grass?5:16)*stir,dt,at,thrown+carried*.15f,.35f,1.2f,
+                    if(stir>.05f)Drive10Emit(1,i,(w.surface==Drive10Surface.Grass?3:10)*stir,dt,at,thrown+carried*.15f,.35f,1.2f,
                         (w.surface==Drive10Surface.Grass?.18f:.34f)*dry);
                 }
             }

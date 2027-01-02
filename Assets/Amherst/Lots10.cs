@@ -25,7 +25,7 @@ namespace Amherst
             public bool gone;
             public int id;
             public float far;           // its own cut-off, so a row never leaves all at once
-            public Matrix4x4 pose,contact;
+            public Matrix4x4 pose;
             public Matrix4x4[] wheels;
         }
         public sealed class Tile{
@@ -314,13 +314,12 @@ namespace Amherst
                 var q=parts[id*Levels+lod];shell=q.shell;windows=q.windows;tire=q.tire;
             }
             public int Lots10Finish(int paint)=>paint%stock;
-            public Mesh Lots10Ground=>ground;
             public void Lots10Tris(int type,out int shell,out int glass,out int wheel){
                 var q=parts[type*Levels+2];
                 shell=(int)q.shell.GetIndexCount(0)/3;if(q.shell.subMeshCount>1)shell+=(int)q.shell.GetIndexCount(1)/3;
                 glass=(int)q.windows.GetIndexCount(0)/3;wheel=(int)q.tire.GetIndexCount(0)/3;
             }
-            public void Lots10Seat(int id,Matrix4x4 pose,out Matrix4x4[] wheels,out Matrix4x4 contact){
+            public void Lots10Seat(int id,Matrix4x4 pose,out Matrix4x4[] wheels){
                 var size=sizes[id];
                 wheels=new Matrix4x4[4];
                 for(int w=0;w<4;w++){
@@ -328,7 +327,6 @@ namespace Amherst
                     var at=new Vector3(right?size.track:-size.track,size.radius,w<2?-size.front:-size.back);
                     wheels[w]=pose*Matrix4x4.TRS(at,right?Quaternion.identity:Quaternion.Euler(0,180,0),Vector3.one);
                 }
-                contact=pose*Matrix4x4.TRS(new Vector3(0,.042f,0),Quaternion.identity,new Vector3(size.width,1,size.length));
             }
             public void Lots10Render(List<Matrix4x4> batch,Material material,Mesh mesh,bool shadows,int part=0){if(batch.Count>0)Render(batch,material,mesh,shadows,part);}
         }
@@ -343,7 +341,6 @@ namespace Amherst
             public readonly List<Matrix4x4> panes=new List<Matrix4x4>(256),wheels=new List<Matrix4x4>(1024);
         }
         Lots10Batch[] lots10Batches;
-        readonly List<Matrix4x4> lots10Contact=new List<Matrix4x4>(256);
         internal readonly List<Lots10.Car> lots10Near=new List<Lots10.Car>(256);
         Vector2 lots10From=new Vector2(1e9f,1e9f),lots10Seen=new Vector2(1e9f,1e9f);
         float lots10Share=-1,lots10Hour=-99,lots10Sweep;
@@ -413,7 +410,7 @@ namespace Amherst
             car.far=320+140*Valley.Hash01(r.p.x,r.p.y,11);
             car.length=Valley.CarLength[car.type];car.width=Valley.CarWidth[car.type];
             car.pose=Matrix4x4.TRS(Data.World(r.p,.012f),Data.Orientation(r.p,WorldData.Heading(car.forward)),Vector3.one);
-            fleet.Lots10Seat(car.type,car.pose,out car.wheels,out car.contact);
+            fleet.Lots10Seat(car.type,car.pose,out car.wheels);
             return car;
         }
         sealed class Lots10Job{
@@ -611,7 +608,7 @@ namespace Amherst
         // Sort the cars round the eye into the near list (drawn one by one) and the ready batches.
         void Lots10Gather(Vector2 eye){
             long began=Stopwatch.GetTimestamp();
-            lots10Near.Clear();lots10Contact.Clear();lots10Far=0;lots10FarCars.Clear();
+            lots10Near.Clear();lots10Far=0;lots10FarCars.Clear();
             foreach(var b in lots10Batches){foreach(var list in b.paint.Values)list.Clear();b.panes.Clear();b.wheels.Clear();}
             var centre=Lots10.At(eye);
             int reach=Mathf.CeilToInt(Lots10.CarFar/Lots10.Span);
@@ -630,7 +627,6 @@ namespace Amherst
                     if(!batch.paint.TryGetValue(finish,out var group))batch.paint[finish]=group=new List<Matrix4x4>(64);
                     group.Add(car.pose);batch.panes.Add(car.pose);
                     batch.wheels.Add(car.wheels[0]);batch.wheels.Add(car.wheels[1]);batch.wheels.Add(car.wheels[2]);batch.wheels.Add(car.wheels[3]);
-                    lots10Contact.Add(car.contact);
                 }
             }
             lots10From=eye;lots10Stale=false;
@@ -707,7 +703,6 @@ namespace Amherst
                 fleet.Lots10Render(batch.wheels,fleet.Sheet18(i/2)?fleet.Trim18(0):alloy,tire,middle);
                 fleet.Lots10Render(batch.panes,fleet.WindowMaterial,windows,false);
             }
-            fleet.Lots10Render(lots10Contact,fleet.ShadeMaterial,fleet.Lots10Ground,false);
             // Let go of tiles left far behind.
             if((lots10Sweep-=Time.unscaledDeltaTime)<0){
                 lots10Sweep=2;
@@ -761,8 +756,8 @@ namespace Amherst
                 var r=lots.records[id];
                 if(r.kind!=Lots10.Kind.Pole||Lot30Broken(r.p))continue;
                 var lamp=NightLamp(Data.World(r.p,8.2f),2);
-                // A shop lot is lit several times brighter than a street, and the pools of its poles overlap.
-                lamp.reach=21;lamp.range=44;lamp.angle=162;lamp.power=2.6f;
+                // Shop lot poles use brighter, wider beams than street lamps.
+                lamp.range=44;lamp.angle=162;lamp.power=2.6f;
                 into.Add(lamp);
             }
         }

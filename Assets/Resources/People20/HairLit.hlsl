@@ -25,32 +25,16 @@ void HairSurface_float(float3 world, float3 normalWS, float3 bitangentWS, float4
     float grain = clamp(Luminance(strand.rgb) / max(tone.a, .0001), .35, 2);
     albedo = tone.rgb * lerp(1, grain, .58) * (1 - .24 * root);
     n = SafeNormalize(normalWS);
-    smoothness = 0;
-    specular = 0;
+    smoothness = .35;
+    specular = .04;
     occlusion = 1;
     sheen = 0;
     alpha = strand.a;
     cutoff = .35;
 #if !defined(SHADERGRAPH_PREVIEW) && (SHADERPASS != SHADERPASS_SHADOWCASTER) && (SHADERPASS != SHADERPASS_META)
-    // No noise in the cutoff: multisampling or the temporal filter softens the edge, noise only left dots on brows and hairlines.
-    float3 v = GetWorldSpaceNormalizeViewDir(world);
-    n *= dot(n, v) < 0 ? -1 : 1;
-    Light sun = GetMainLight(TransformWorldToShadowCoord(world));
-    float3 h = SafeNormalize(v + sun.direction);
-    float3 t = SafeNormalize(bitangentWS);
-    // Two shifted strand lobes. Neither the card nor its back mirrors the sky.
-    float th = dot(t, h), nh = saturate(dot(n, h));
-    float2 shift = th + float2(.10, -.18) * nh;
-    float2 lobes = exp2(-shift * shift * float2(115, 30));
-    float facing = saturate(dot(n, sun.direction));
-    float rim = saturate(-dot(v, sun.direction));
-    float3 light = sun.color * (sun.distanceAttenuation * sun.shadowAttenuation);
-    float3 glint = sqrt(albedo) * (.12 * lobes.x + .055 * lobes.y);
-    sheen = light * (glint * facing * nh * (1 - .6 * root)
-        + albedo * (.14 * rim * rim * (1 - strand.a)));
-    // The sky as a soft band across the strands: without it dark hair in the shade is a flat black shape.
-    float tv = dot(t, v) + .1;
-    sheen += max(0, SampleSH(n)) * (sqrt(albedo) * .1 + .008) * exp2(-tv * tv * 9);
+    // Orient both sides of the cards for the Lit graph.
+    float3 view = GetWorldSpaceNormalizeViewDir(world);
+    n *= dot(n, view) < 0 ? -1 : 1;
 #endif
 }
 #endif

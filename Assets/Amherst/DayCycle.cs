@@ -2,7 +2,6 @@ using System;
 using System.Collections;
 using System.IO;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 namespace Amherst
 {
@@ -17,36 +16,18 @@ namespace Amherst
         static readonly string[] DayStepNames={"Dawn","Noon","Golden hour","Dusk","Night"};
 
 #if AMHERST_TESTS
-        float haze32=1;
+        float haze32=1,sunElevation;
 #endif
         float dayHour=16.75f,dayRate,hourFrom,hourSpan,hourBlend=1;
         Vector4 skyMix=new Vector4(1,0,0,0);      // fair, overcast, rain, valley fog
-        float dayRainSeen,sunElevation,climateClock;
-        int townWeather=-1,starCount;
-        bool dayReady,daySnap=true,dayStarted,dayClearSeen,lampsOn,townLamps;
-        Vector3 townSun;
+        float dayRainSeen;
+        int townWeather=-1;
+        bool dayReady,daySnap=true,dayStarted,dayClearSeen,lampsOn;
 
         LightRig rig;
-        UnityEngine.Rendering.Universal.ShadowsMidtonesHighlights shade145Grade;
-#if AMHERST_TESTS
-        bool day155Reference;
-#endif
-        Material starMaterial,moonMaterial;
-        Texture townSky;
-        Mesh starMesh,moonMesh;
-        MeshRenderer starView,moonView;
-        static readonly int FadeId=Shader.PropertyToID("_Fade"),CycleId=Shader.PropertyToID("_ValleyCycle");
 
         partial void LightRig(){
-            var starShader=Resources.Load<Shader>("NightSky");
-            if(rig==null||starShader==null){Debug.LogError("AMHERST light: rig or stars missing");return;}
-            starMaterial=new Material(starShader);
-            moonMaterial=new Material(starShader);moonMaterial.SetFloat("_Moon",1);
-            starMesh=StarField(2600);
-            moonMesh=SkyQuads("Amherst moon",1);
-            MoonMesh();
-            starView=SkyObject("Night stars",starMesh,starMaterial);
-            moonView=SkyObject("Night moon",moonMesh,moonMaterial);
+            if(rig==null){Debug.LogError("AMHERST light: rig missing");return;}
             dayClearSeen=clearDay;
             dayRate=Valley.Testing?0:HoursPerSecond;
             Valley.ClockOwned=true;
@@ -55,7 +36,7 @@ namespace Amherst
         partial void LightStart(){
             if(!dayReady)return;
             dayStarted=true;dayClearSeen=clearDay;
-            Debug.Log(FormattableString.Invariant($"AMHERST light ready: stars {starCount}, sky {RenderSettings.skybox.shader.name}, hour {dayHour:F2}"));
+            Debug.Log(FormattableString.Invariant($"AMHERST light ready: sky {RenderSettings.skybox?.name ?? "none"}, hour {dayHour:F2}"));
         }
         partial void LightLoad(Valley.Store store){
             if(!dayReady)return;
@@ -84,19 +65,10 @@ namespace Amherst
             BoltwoodReceivers();
             if(!dayReady)return;
             DayStep(dt);
-            RainMailShade();
-            DrawNightSky();
         }
         partial void LightDispose(){
-            Shader.SetGlobalFloat(CycleId,0);
             Valley.ClockOwned=false;dayReady=false;
             if(rig!=null)Destroy(rig.gameObject);
-            if(starView!=null)Destroy(starView.gameObject);
-            if(moonView!=null)Destroy(moonView.gameObject);
-            if(starMaterial!=null)Destroy(starMaterial);
-            if(moonMaterial!=null)Destroy(moonMaterial);
-            if(starMesh!=null)Destroy(starMesh);
-            if(moonMesh!=null)Destroy(moonMesh);
         }
         void BlendHour(float goal){hourFrom=dayHour;hourSpan=Mathf.Repeat(goal-dayHour,24);hourBlend=0;}
 
@@ -111,7 +83,7 @@ namespace Amherst
         // A stylised near-full moon: highest half an hour after midnight.
         Vector3 MoonVector()=>SkyVector(dayHour-.5f,12*Mathf.Deg2Rad);
         // A hidden moon cannot cast shadows through rain.
-        float Night148Moon(float altitude){
+        float MoonVisibility(float altitude){
             float clear=skyMix.x*(1-Mathf.Clamp01(rain*3));
             return Mathf.Clamp01(clear+skyMix.y*.06f)*Ramp(-.01f,.05f,altitude);
         }
@@ -121,7 +93,8 @@ namespace Amherst
             if(Valley.TakeHour(out float wanted,out bool snap)){
                 if(snap){dayHour=wanted;hourBlend=1;daySnap=true;}else BlendHour(wanted);
             }
-            if(Mathf.Abs(rain-dayRainSeen)>.5f)daySnap=true;
+            float rainChange=Mathf.Abs(rain-dayRainSeen);
+            if(rainChange>.5f)daySnap=true;
             dayRainSeen=rain;
             if(hourBlend<1){
                 hourBlend=Mathf.Min(1,hourBlend+real/2.5f);
@@ -134,42 +107,18 @@ namespace Amherst
 
             var sunAt=SkyVector(dayHour-SolarNoon,Declination);
             float el=Mathf.Asin(Mathf.Clamp(sunAt.y,-1,1))*Mathf.Rad2Deg;
+#if AMHERST_TESTS
             sunElevation=el;
+#endif
             var moonAt=MoonVector();
             float night=1-Ramp(-10,1,el);
             float dusk=1-Ramp(0,10,Mathf.Abs(el-1));
 
             bool byDay=el>-2.5f;
-            rig.Set(sunAt,moonAt,el,grey,Mathf.Max(shower,mist),daySnap,gfx15.gi>0,Night148Moon(moonAt.y));
-
-            // Open brick already measures 1:6. Raising all GI would lift it and the sunlit side too.
-            float shade145Day=rooms19Room!=null?0:fair*(1-rain)*Ramp(13,24,el);
-            float noon=shade145Day*Ramp(24,35,el);
-#if AMHERST_TESTS
-            if(day155Reference)noon=0;
-#endif
-            if(shade145Day>0&&shade145Grade==null&&!Valley.Headless){
-                var profile=rig.Day.profile;
-                if(!profile.TryGet(out shade145Grade))
-                    shade145Grade=profile.Add<UnityEngine.Rendering.Universal.ShadowsMidtonesHighlights>();
-                shade145Grade.shadowsStart.Override(.025f);
-                shade145Grade.shadowsEnd.Override(.085f);
-                shade145Grade.shadows.overrideState=true;
-                // Start above asphalt and open shade. A sunlit gray card is near .50 before Neutral.
-                shade145Grade.highlightsStart.Override(.20f);
-                shade145Grade.highlightsEnd.Override(.50f);
-                shade145Grade.highlights.overrideState=true;
-            }
-            if(shade145Grade!=null){
-                shade145Grade.active=shade145Day>0;
-                shade145Grade.highlights.value=Vector4.Lerp(new Vector4(1,1,1,0),new Vector4(1,.995f,.982f,.035f),noon);
-                // The clear sky has 1.47 times as much blue as green. Lift the other channels more.
-                shade145Grade.shadows.value=Vector4.Lerp(new Vector4(1,1,1,0),new Vector4(1,.95f,.78f,.13f),shade145Day);
-            }
+            rig.Set(sunAt,moonAt,el,grey,Mathf.Max(shower,mist),MoonVisibility(moonAt.y));
 
             // Exponential fog; on a fair day hills a few miles off are still seen.
-            if(town!=null&&!Valley.Headless)town.Day155Road(noon);
-            float density=fair*.00028f+noon*.00004f+skyMix.y/1600+shower/450+mist/140;
+            float density=fair*.00028f+skyMix.y/1600+shower/450+mist/140;
 #if AMHERST_TESTS
             density*=haze32;
 #endif
@@ -184,87 +133,13 @@ namespace Amherst
             bool switched=lamps!=lampsOn;
             lampsOn=lamps;
             clearDay=!lamps;dayClearSeen=clearDay;
-            Shader.SetGlobalFloat(CycleId,1);
-            climateClock+=real;
-            var light=-sun.transform.forward;
-            if(town!=null&&(daySnap||townWeather!=weather||switched||townLamps!=lamps||townSky!=rig.Sky.texture||(climateClock>.5f&&Vector3.Dot(light,townSun)<.99999f))){
-                townWeather=weather;townLamps=lamps;townSun=light;climateClock=0;townSky=rig.Sky.texture;
-                town.Sky(townSky,clearDay,weather,light);
-                CabinSky();
+            if(town!=null&&(daySnap||townWeather!=weather||switched)){
+                townWeather=weather;
+                town.Sky(rig.Environment,clearDay,weather,-sun.transform.forward);
                 if(daySnap||switched)LightingChanged();
             }
+            if(rainChange>0)CabinSky();
             daySnap=false;
-        }
-
-        // ---- stars and moon ----
-        const float SkyRadius=5200;
-        static Mesh SkyQuads(string name,int count){
-            var mesh=new Mesh{name=name};
-            if(count*4>65000)mesh.indexFormat=IndexFormat.UInt32;
-            return mesh;
-        }
-        Mesh StarField(int count){
-            var mesh=SkyQuads("Amherst stars",count);
-            var p=new Vector3[count*4];var uv=new Vector2[count*4];var size=new Vector2[count*4];
-            var col=new Color[count*4];var index=new int[count*6];
-            for(int i=0;i<count;i++){
-                float y=Valley.Hash01(i,101)*2-1,a=Valley.Hash01(i,102)*Mathf.PI*2,r=Mathf.Sqrt(1-y*y);
-                var dir=new Vector3(r*Mathf.Cos(a),y,r*Mathf.Sin(a));
-                // Many faint, few bright.
-                float m=Mathf.Pow(Valley.Hash01(i,103),7);
-                float warmth=Valley.Hash01(i,104);
-                var c=Color.Lerp(new Color(.72f,.82f,1),new Color(1,.86f,.66f),warmth)*(.09f+1.25f*m);
-                c.a=1;
-                float px=1.15f+1.3f*m;
-                for(int k=0;k<4;k++){
-                    int v=i*4+k;
-                    p[v]=dir*SkyRadius;col[v]=c;size[v]=new Vector2(px,0);
-                    uv[v]=new Vector2((k==1||k==2)?1:-1,k>=2?1:-1);
-                }
-                int t=i*6,b=i*4;
-                index[t]=b;index[t+1]=b+1;index[t+2]=b+2;index[t+3]=b;index[t+4]=b+2;index[t+5]=b+3;
-            }
-            mesh.vertices=p;mesh.uv=uv;mesh.uv2=size;mesh.colors=col;mesh.triangles=index;
-            mesh.bounds=new Bounds(Vector3.zero,Vector3.one*SkyRadius*2.1f);
-            mesh.UploadMeshData(true);
-            starCount=count;
-            return mesh;
-        }
-        void MoonMesh(){
-            var p=new Vector3[4];var uv=new Vector2[4];var size=new Vector2[4];var col=new Color[4];
-            for(int k=0;k<4;k++){
-                uv[k]=new Vector2((k==1||k==2)?1:-1,k>=2?1:-1);
-                col[k]=new Color(1.05f,1.02f,.93f,1);size[k]=new Vector2(12*3.2f,0);
-            }
-            moonMesh.vertices=p;moonMesh.uv=uv;moonMesh.uv2=size;moonMesh.colors=col;
-            moonMesh.triangles=new[]{0,1,2,0,2,3};
-            moonMesh.bounds=new Bounds(Vector3.zero,Vector3.one*400);          // the moon's card hangs about its object's own place
-        }
-        // Seen only by the player's eye: the reflection probes end at 220 m, the sky hangs 5200 m out.
-        MeshRenderer SkyObject(string title,Mesh mesh,Material material){
-            var view=Solid18.Stand(transform,title,mesh,material,Matrix4x4.identity,ShadowCastingMode.Off);
-            view.receiveShadows=false;view.enabled=false;
-            return view;
-        }
-        void DrawNightSky(){
-            if(lens==null||starView==null)return;
-            float clear=skyMix.x*(1-Mathf.Clamp01(rain*3));
-            float stars=Ramp(-5,-12,sunElevation)*clear;
-            var eye=lens.transform.position;
-            if(starView.enabled!=stars>.002f)starView.enabled=stars>.002f;
-            if(stars>.002f){
-                starMaterial.SetFloat(FadeId,stars);
-                // The sky turns about the pole, due north at the latitude's height.
-                var pole=new Vector3(0,Mathf.Sin(Latitude),Mathf.Cos(Latitude));
-                starView.transform.SetPositionAndRotation(eye,Quaternion.AngleAxis(-dayHour*15.04f,pole));
-            }
-            var moonAt=MoonVector();
-            float moon=Ramp(1,-5,sunElevation)*Night148Moon(moonAt.y);
-            if(moonView.enabled!=moon>.002f)moonView.enabled=moon>.002f;
-            if(moon>.002f){
-                moonMaterial.SetFloat(FadeId,moon);
-                moonView.transform.position=eye+moonAt*SkyRadius;
-            }
         }
 
 #if AMHERST_TESTS
@@ -331,22 +206,20 @@ namespace Amherst
                 if(skyMix.y>.999f)full=played;
             }
             Debug.Log(FormattableString.Invariant($"AMHERST light probe weather blend fair to overcast: half {half:F2} s full {full:F2} s"));
-            // Where the sun sets, the moon and the stars: fixed cameras looking up from the street.
+            // Record clear and rainy skies above fixed street views.
             ChangeWeather(0);
             yield return SkyView("dusk-west",18.4f,0,SkyVector(18.15f-SolarNoon,Declination));
             yield return SkyView("dusk-late-west",18.75f,0,SkyVector(18.15f-SolarNoon,Declination));
             yield return SkyView("dawn-east",6.8f,0,SkyVector(7.1f-SolarNoon,Declination));
-            yield return SkyView("moon",22,0,Vector3.zero);
-            yield return SkyView("stars-north",23,0,new Vector3(0,.5f,.86f));
-            yield return SkyView("rain-moon",22,2,Vector3.zero);
+            var nightView=new Vector3(0,.5f,.86f);
+            yield return SkyView("night-north",23,0,nightView);
+            yield return SkyView("rain-night-north",23,2,nightView);
             ReleaseCamera();
             Debug.Log("AMHERST light probe passed");
         }
-        // A zero direction means "look at the moon".
         IEnumerator SkyView(string name,float hour,int sky,Vector3 toward){
             Valley.RequestHour(hour,true);Valley.RequestWeather(sky,true);
             yield return Settle(10);
-            if(toward==Vector3.zero)toward=MoonVector();
             // Keep trees in the lower part of the frame.
             var view=new Vector3(toward.x,Mathf.Clamp(toward.y+.02f,.22f,.8f),toward.z).normalized;
             var eye=lens.transform.position+Vector3.up*6;
@@ -355,7 +228,7 @@ namespace Amherst
             while(Time.unscaledTime-start<2.5f)yield return null;
             ProbeLine(name,0);
             yield return new WaitForEndOfFrame();
-            // Not Shot(): an overcast night sky is legitimately one flat colour.
+            // CaptureView also records very dark or even-toned skies.
             var image=CaptureView();
             File.WriteAllBytes(Path.Combine(TestFolder,"sky-"+name+".png"),image.EncodeToPNG());
             Destroy(image);

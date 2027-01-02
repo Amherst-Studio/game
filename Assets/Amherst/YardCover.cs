@@ -273,7 +273,7 @@ namespace Amherst {
         }
         // Hard surfaces drawn into the ground: roads, drives, walks, lots.
         bool YardPaved(WorldData.Tile tile,Vector2 p,Vector2 local,float margin,bool road){
-            if(ConteClear(p))return true;
+            if(ConteClear(p)||CrossingAt(p,margin+.35f,out _,out _)!=null)return true;
             if(RuralGround.IsLoose(tile,local,margin)||YardWalk(p,margin)||HandPaved(p,margin))return true;
             var page=tile.ground;
             bool owned=Groundwork.Owns(page,local,out _);
@@ -589,7 +589,11 @@ namespace Amherst {
 
         partial void NatureDraw(Camera cam){
             try{UpdateYardCover(cam);}
-            catch{yardStore?.Show(false);throw;}
+            catch{
+                yardStore?.Show(false);
+                grass18?.Hide();under18?.Hide();
+                throw;
+            }
         }
         void UpdateYardCover(Camera cam){
             if(!yardReady)YardInit();

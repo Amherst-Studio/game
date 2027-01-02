@@ -40,6 +40,7 @@ namespace Amherst
         }
 
         IEnumerator ConteProbe(){
+            if(Valley.Has("-crossings")){yield return CrossingWalkProbe();yield break;}
             if(Valley.Has("-groff")){yield return GroffWalk();yield break;}
             Require(town.conteTrail!=null,"no Conte trail");
             int faults=0,checks=0;

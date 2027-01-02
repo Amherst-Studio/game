@@ -116,6 +116,11 @@ namespace Amherst
             rpm=Mathf.Lerp(rpm,target,1-Mathf.Exp(-step*9));
             return true;
         }
+        // Seen from behind, the plume stands between the driver and their own car: thinner there.
+        float Burnout20See(in Vector3 forward){
+            var from=lens.transform.position-chassis.position;from.y=0;
+            return Mathf.Lerp(1,.28f,Mathf.Clamp01((-Vector3.Dot(from.normalized,forward)-.4f)*2));
+        }
         // Once a frame: thick smoke (spray in the wet, dirt off the road) from each spinning wheel.
         void Burnout20Smoke(float dt){
             if(!Upgrades20.On||Valley.Headless){Burnout20Squeal=0;return;}
@@ -142,7 +147,7 @@ namespace Amherst
                     float dry=1-.75f*drive10Wetness;
                     // The brake lamps are on: after dark they colour what rises behind the car.
                     if(i>=2)Spray18.Burnout20Tint=Color.Lerp(Color.white,new Color(1,.42f,.36f),Valley.Night);
-                    Drive10Emit(0,i,(12+22*heat)*grown*dry,dt,at+outward*.25f-Vector3.up*.1f,drift,.12f+.08f*grown,1+.6f*grown,(.07f+.09f*grown)*dry*(1-.55f*Valley.Night));
+                    Drive10Emit(0,i,(6+14*heat)*grown*dry,dt,at+outward*.25f-Vector3.up*.1f,drift,.12f+.08f*grown, .78f+.42f*grown,(.05f+.075f*grown)*dry*(1-.55f*Valley.Night)*Burnout20See(w.forward));
                     Spray18.Burnout20Tint=Color.white;
                     if(drive10Wetness>.3f)Drive10Emit(2,i,26*heat,dt,at-w.forward*.2f,-w.forward*3*heat+Vector3.up*1.6f,.24f,.6f,.3f*drive10Wetness);
                 }
