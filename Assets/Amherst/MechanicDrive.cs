@@ -48,15 +48,35 @@ namespace Amherst
             if(bay.Dealer)p.y=town.Floor78;
             return p+Vector3.up*y;
         }
+        // In an illuminated service lane, fade the automatic driving beam to
+        // parking-light level. Leave the lenses on, and keep manual controls.
+        float ServiceBeam(){
+            if(bay==null||lampMode!=LampAuto)return 1;
+            var local=bay.Local(player);
+            if(local.y<=0||local.y>=bay.depth)return 1;
+            float into=Vector2.Dot(WorldData.Direction(heading),bay.In);
+            float aligned=Mathf.InverseLerp(.65f,.9f,into);
+            float lane=1-Mathf.InverseLerp(.95f,bay.width*.5f,Mathf.Abs(local.x));
+            float inside=Mathf.InverseLerp(0,bay.Stop-1.4f,local.y);
+            return Mathf.SmoothStep(1,.01f,inside*lane*aligned);
+        }
+
         void MechanicBuild(){
             mechanicRoom=new GameObject(bay.shop+" • Service").transform;
             mechanicRoom.position=MechanicPoint(0,0,5);
-            foreach(var x in new[]{-2.15f,1.7f}){
+            // The workshop has strips above the lane at 3.85 and 6.52 m.
+            // Keep the two real lights below the fixtures, scaled with the packed bay.
+            // The front row lights the side of the mechanic facing the driver.
+            float zScale=(bay.depth+1f)/10.62f;
+            float height=bay.height*(3.1f/3.54f);
+            ServiceLight(0,3.85f,8.5f);
+            ServiceLight(bay.ReverseView?-1.25f:1.25f,6.52f,3.4f);
+            void ServiceLight(float x,float z,float intensity){
                 var fixture=Node78(mechanicRoom,"Service light",Vector3.zero);
-                fixture.position=MechanicPoint(x,3.1f,6.4f);
+                fixture.position=MechanicPoint(x,height,z*zScale);
                 var bulb=fixture.gameObject.AddComponent<Light>().TownLight();
-                bulb.type=LightType.Point;bulb.range=6.6f;bulb.intensity=3.4f;
-                bulb.color=new Color(1,.94f,.81f);bulb.shadows=LightShadows.None;
+                bulb.type=LightType.Point;bulb.range=6.6f;bulb.intensity=intensity;
+                bulb.color=new Color(1,.97f,.91f);bulb.shadows=LightShadows.None;
             }
         }
         void MechanicStaff(){

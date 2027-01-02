@@ -99,7 +99,7 @@ namespace Amherst
                     if(physical){
                         // Distance selects the start pose. The supporting shoe selects the loop sample.
                         float progress=b.Steps-Weight134First+b.Phase;
-                        into=Move10Ease(.54f,fast?1.42f:1.78f,progress);
+                        into=Move10Ease(.38f,fast?1.48f:1.86f,progress);
                         step20Phase=Mathf.Max(step20Phase,own);
                         feet=b.Cycle;
                         folk9Gait.Anim128Phase(feet);
@@ -163,7 +163,10 @@ namespace Amherst
             long began134=System.Diagnostics.Stopwatch.GetTimestamp();
 #endif
             anim124Weight.Apply(rig,walker,actual,folk9Clock,folk9Dt,ref folk9Left,ref folk9Right,0);
-            float seconds=step20==Step20.Rest?.32f:step20==Step20.Start?.18f:.21f;
+            // Give the torso time to settle across short frames and direction reversals.
+            // The stance and foot contacts still follow actual distance.
+            float seconds=step20==Step20.Rest?.38f:step20==Step20.Start?(fast?.21f:.26f):
+                step20==Step20.Stop?.28f:.21f;
             bool step131Settle=step131From!=step20&&(step131From==Step20.Rest||step131From==Step20.Stop||step20==Step20.Rest);
             folk9Gait.contact=anim128Player.Apply(body,100+step20Count,seconds,folk9Dt,folk9Gait.contact,step131Settle);
             Folk9Turn(folk9Dt);
@@ -254,7 +257,7 @@ namespace Amherst
                 Weight134Look=true;
                 Weight134TurnGoal=target;
             }else{
-                float step=Mathf.SmoothDampAngle(0,off*Mathf.Rad2Deg,ref anim124TurnRate,.15f,180,dt);
+                float step=Mathf.SmoothDampAngle(0,off*Mathf.Rad2Deg,ref anim124TurnRate,.21f,155,dt);
                 bodyAngle+=step*Mathf.Deg2Rad;
             }
             if(Mathf.Abs(off)<Mathf.Deg2Rad&&(!Weight134OnFoot||Mathf.Abs(Weight134Motion.YawRate)<.05f)){
