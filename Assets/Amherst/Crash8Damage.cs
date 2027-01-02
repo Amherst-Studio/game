@@ -189,13 +189,17 @@ namespace Amherst
                 &&!dent177Hit.dent193Warm&&!Dent187Current(crash8Busy.gt?0:1))dent177Discard=true;
             if(dent177Scheduled){
                 if(!dent177Job.IsCompleted)return;
+#if AMHERST_TESTS
                 long dent184Start=Stopwatch.GetTimestamp();
+#endif
                 dent177Job.Complete();dent177Scheduled=false;
                 if(dent177Discard){Dent187Drop();return;}
                 crash8Busy.dent177.steel.bend=crash8Busy.dent177.solver.result[0];
                 crash8Busy.dent177.solver.offsets.CopyTo(crash8Busy.dent177.travel);
                 Dent177Worker(crash8Busy,dent177Hit);
+#if AMHERST_TESTS
                 Dent184Time(6,dent184Start);
+#endif
                 return;
             }
             if(crash8Task!=null){
@@ -236,7 +240,15 @@ namespace Amherst
                 dent177Cursor=0;
                 dent177Hit=blow;
                 if(blow.scrape)Dent177Worker(body,blow);
-                else {long start=Stopwatch.GetTimestamp();Dent177Schedule(body,blow);Dent184Time(5,start);}
+                else{
+#if AMHERST_TESTS
+                    long start=Stopwatch.GetTimestamp();
+#endif
+                    Dent177Schedule(body,blow);
+#if AMHERST_TESTS
+                    Dent184Time(5,start);
+#endif
+                }
             }
         }
         bool Dent187Current(int which)=>!FleetOwn78&&!street13Other&&!missions13Lent&&which==(touring?1:0);
@@ -291,19 +303,27 @@ namespace Amherst
                 if(!Dent177Upload(part)){crash8Upload--;return false;}
                 if(part.split){
                     var mesh=part.dent177Back;
+#if AMHERST_TESTS
                     long start=Stopwatch.GetTimestamp();
+#endif
                     mesh.subMeshCount=2;
                     mesh.SetTriangles(part.whole,0,false);mesh.SetTriangles(part.dead,1,false);
+#if AMHERST_TESTS
                     Dent184Time(4,start);
+#endif
                 }
                 return false;
             }
             while(crash8Upload<body.parts.Count+2){
                 var layer=crash8Upload++==body.parts.Count?body.screen:body.lamp;
                 if(!layer.dirty||layer.indices.Count==0)continue;
+#if AMHERST_TESTS
                 long cracks=Stopwatch.GetTimestamp();
+#endif
                 Dent187Fill(layer,layer.dent187Back);
+#if AMHERST_TESTS
                 Dent184Time(7,cracks);
+#endif
                 return false;
             }
             Dent187Publish(body);
@@ -312,7 +332,9 @@ namespace Amherst
         }
         void Dent187Publish(Crash8Shape_ body){
             // No budget break between welded panels.
+#if AMHERST_TESTS
             long swap=Stopwatch.GetTimestamp();
+#endif
             foreach(var part in body.parts){
                 if(!part.dirty)continue;
                 part.dirty=false;
@@ -336,7 +358,9 @@ namespace Amherst
                 if(depth>((coop29Dents[which]>>shift)&255))coop29Dents[which]=(coop29Dents[which]&~(255u<<shift))|(depth<<shift);
             }
             Crash8Lay(body.screen);Crash8Lay(body.lamp);
+#if AMHERST_TESTS
             Dent184Time(3,swap);
+#endif
         }
         static void Crash8Lay(Crash8Layer layer){
             if(!layer.dirty)return;
