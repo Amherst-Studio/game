@@ -1,61 +1,9 @@
 using UnityEngine;
-using UnityEngine.Rendering;
 
 namespace Amherst
 {
     public sealed partial class Neighborhood
     {
-        // Capture the near canopy from the waterline, one face at a time.
-        // A single probe follows the nearest reach only while it is in view.
-        ReflectionProbe fortSky;
-        int fortShot=-1;
-        float fortNext,fortHour;
-        int fortWeather;
-        void FortReflection(Vector3 eye){
-            if(fortShot>=0&&fortSky){
-                if(!fortSky.IsFinishedRendering(fortShot))return;
-                fortShot=-1;
-                fortSky.size=new Vector3(66,10,66);
-            }
-            if(Time.unscaledTime<fortNext)return;
-            fortNext=Time.unscaledTime+.55f;
-            var p=new Vector2(eye.x,-eye.z);
-            float closest=24*24;
-            FortPlant at=default;
-            if(fortPlants.TryGetValue(WorldData.Cell(p),out var nearby))
-                foreach(var candidate in nearby){
-                    float gap=(candidate.at-p).sqrMagnitude;
-                    if(gap>=closest||Mathf.Abs(eye.y-candidate.y)>17)continue;
-                    at=candidate;closest=gap;
-                }
-            if(closest>=24*24){
-                if(fortSky)fortSky.enabled=false;
-                return;
-            }
-            var anchor=FortPoint(at.at,at.y+.43f);
-            if(fortSky&&fortSky.enabled&&(fortSky.transform.position-anchor).sqrMagnitude<144&&
-               Mathf.Abs(fortHour-Valley.Hour)<.6f&&fortWeather==Valley.Weather)return;
-            if(!fortSky){
-                var go=new GameObject("Fort River canopy");
-                go.transform.SetParent(transform,false);
-                fortSky=go.AddComponent<ReflectionProbe>();
-                fortSky.mode=ReflectionProbeMode.Realtime;
-                fortSky.refreshMode=ReflectionProbeRefreshMode.ViaScripting;
-                fortSky.timeSlicingMode=ReflectionProbeTimeSlicingMode.IndividualFaces;
-                fortSky.resolution=128;fortSky.hdr=true;
-                fortSky.cullingMask=~(1<<8);
-                fortSky.clearFlags=ReflectionProbeClearFlags.Skybox;
-                fortSky.boxProjection=true;fortSky.importance=8;
-                fortSky.nearClipPlane=.25f;fortSky.farClipPlane=70;
-            }
-            fortSky.enabled=true;
-            fortSky.size=Vector3.one*.01f;
-            fortSky.transform.position=anchor;
-            fortHour=Valley.Hour;fortWeather=Valley.Weather;
-            fortShot=fortSky.RenderProbe();
-            fortNext=Time.unscaledTime+1.6f;
-        }
-
         static void FortFinish(Mesh mesh, MeshRenderer view)
         {
             if (!mesh || !view) return;

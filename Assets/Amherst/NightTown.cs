@@ -103,6 +103,5 @@ namespace Amherst {
         void NightTownRelease(){
             Shader.SetGlobalVector(ValleyHomesId,Vector4.zero);Shader.SetGlobalVector(ValleyShopsId,Vector4.zero);
         }
-        void WetDraw(Camera cam)=>Wet18Frame(cam);
     }
 }

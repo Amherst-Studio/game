@@ -25,13 +25,10 @@ namespace Amherst
         public readonly List<Light> lamps=new List<Light>();
         public readonly List<Rooms19Guest> guests=new List<Rooms19Guest>();
         public readonly List<int> seats=new List<int>();     // the spots that are to be filled
-        public ReflectionProbe probe;
-        public Vector3 probeSize;
         public Material glow;
         public int step;                                     // how far the putting up has got
         public bool ready,failed;
-        public float floorY,shotNight=99;
-        public int shot=-1,shotAge;
+        public float floorY,glowNight=99;
         public Vector3 World(float x,float y,float z=0)=>root.TransformPoint(x,z,y);
     }
 
@@ -148,9 +145,9 @@ namespace Amherst
                 Lamp(live,live.room.lights[live.step-live.parts.Length]);
                 did="lamp";
             }else{
-                Probe(live);
+                if(!Valley.Headless)PlaceInteriorVolume(live);
                 live.ready=true;
-                did="probe";
+                did="volume";
             }
             live.step++;
             Note(clock,did);
@@ -207,52 +204,19 @@ namespace Amherst
             light.renderMode=LightRenderMode.ForcePixel;
             live.lamps.Add(light);
         }
-        static void Probe(Rooms19Live live){
+        static void PlaceInteriorVolume(Rooms19Live live){
             var room=live.room;
             float x0=1e9f,x1=-1e9f,y0=1e9f,y1=-1e9f;
             for(int i=0;i<room.outline.Length;i+=2){
                 x0=Mathf.Min(x0,room.outline[i]);x1=Mathf.Max(x1,room.outline[i]);
                 y0=Mathf.Min(y0,room.outline[i+1]);y1=Mathf.Max(y1,room.outline[i+1]);
             }
-            if(!Valley.Headless)InteriorVolume.Room(live,x0,x1,y0,y1);
-            var go=new GameObject("Probe");
-            go.transform.SetParent(live.shell,false);
-            float eye=Mathf.Min(1.5f,room.height*.55f);
-            var middle=new Vector3((x0+x1)*.5f,eye,(y0+y1)*.5f);
-            go.transform.localPosition=middle;
-            var probe=go.AddComponent<ReflectionProbe>();
-            probe.mode=ReflectionProbeMode.Realtime;
-            probe.refreshMode=ReflectionProbeRefreshMode.ViaScripting;
-            probe.timeSlicingMode=ReflectionProbeTimeSlicingMode.IndividualFaces;
-            probe.resolution=128;probe.hdr=true;
-            probe.clearFlags=ReflectionProbeClearFlags.Skybox;
-            probe.cullingMask=~(1<<8);
-            probe.nearClipPlane=.05f;probe.farClipPlane=40;
-            probe.boxProjection=true;
-            probe.importance=20;
-            probe.center=Vector3.zero;
-            // The box is in world axes, so it is the room's size turned with it.
-            float a=room.heading*Mathf.Deg2Rad,c=Mathf.Abs(Mathf.Cos(a)),s=Mathf.Abs(Mathf.Sin(a)),w=x1-x0+.2f,d=y1-y0+.2f;
-            probe.size=Vector3.one*.01f;                  // too small to touch anything until it has its picture
-            live.probe=probe;
-            live.probeSize=new Vector3(w*c+d*s,room.height+.4f,w*s+d*c);
+            InteriorVolume.Room(live,x0,x1,y0,y1);
         }
 
-        // While inside, once a frame.
+        // While inside or when a room is open to the street.
         public static void Tend(Rooms19Live live){
-            float night=Valley.Night;
-            if(live.glow)live.glow.SetColor("_BaseColor",Linear(Mathf.Lerp(1.15f,1.55f,night)));
-            var probe=live.probe;
-            if(!probe)return;
-            if(live.shot>=0){
-                if(probe.IsFinishedRendering(live.shot)){
-                    probe.size=live.probeSize;
-                    live.shot=-1;
-                }else if(++live.shotAge>300)live.shot=-1;
-            }else if(Mathf.Abs(night-live.shotNight)>.25f){
-                live.shotNight=night;live.shotAge=0;
-                live.shot=probe.RenderProbe();
-            }
+            if(live.glow)live.glow.SetColor("_BaseColor",Linear(Mathf.Lerp(1.15f,1.55f,Valley.Night)));
         }
 
         // A mesh without a room, seen from the street (Store30's front): a part a call.
@@ -269,9 +233,10 @@ namespace Amherst
             live.ready=true;
         }
         public static void Lit(Rooms19Live live){
-            if(!live.glow||Mathf.Abs(Valley.Night-live.shotNight)<.05f)return;
-            live.shotNight=Valley.Night;
-            live.glow.SetColor("_BaseColor",Linear(Mathf.Lerp(.9f,1.6f,live.shotNight)));
+            float night=Valley.Night;
+            if(!live.glow||Mathf.Abs(night-live.glowNight)<.05f)return;
+            live.glowNight=night;
+            live.glow.SetColor("_BaseColor",Linear(Mathf.Lerp(.9f,1.6f,night)));
         }
 
         public static void Drop(Rooms19Live live){
