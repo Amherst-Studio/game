@@ -295,7 +295,7 @@ namespace Amherst
             if(m10State!=was){
                 m10Leapt=m10State==M10.Air&&m10Vy>1;
                 // Release ground history without discarding the fade into the landing.
-                anim124Floor.Clear();anim124Weight=default;anim124LookTime=0;
+                anim124Floor.Clear();anim124Weight=default;
                 folk9Turning=false;folk9TurnWait=anim124TurnRate=0;
             }else if(m10State==M10.Air&&m10Time<=dt&&m10Vy>1)m10Leapt=true;
             m10Posed=m10State;
