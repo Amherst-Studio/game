@@ -26,7 +26,15 @@ namespace Amherst {
         ViewRig67 current67,limp67,room67,roomEyes67,interior67,aim67,ride67,inspectCar67,inspectFoot67;
         int cameraStep67,override67=-1,aimOverride67=-1;
         bool hideNear67,doorSubmitted67;
-        float view19Speed,sprint67,weight67;
+        float view19Speed,weight67;
+        const float ShoulderPivot536=1.28f;
+        float stance536;
+        ViewRig67 roadside536;
+        CinemachineCamera shot536;
+        int shotOverride536=-1;
+#if AMHERST_TESTS
+        int cut536;
+#endif
 
         Transform CameraNode67(string label){
             var node=new GameObject(label).transform;
@@ -45,6 +53,11 @@ namespace Amherst {
                 chase67[i]=MakeView67("Drive "+driveViews[i],Rig67.Drive);
                 walk67[i]=MakeView67("Walk "+footViews[i],i==3?Rig67.Eyes:Rig67.Walk);
             }
+            shot536=CameraNode67("Directed shot").gameObject.AddComponent<CinemachineCamera>();
+            shot536.OutputChannel=brain67.ChannelMask;
+            shot536.StandbyUpdate=CinemachineVirtualCameraBase.StandbyUpdateMode.Never;
+            shot536.Priority=-1;
+            roadside536=MakeView67("Roadside",Rig67.Drive,roadside:true);
             limp67=MakeView67("Limp",Rig67.Limp);
             roomMix67=CameraNode67("Room views").gameObject.AddComponent<CinemachineMixingCamera>();
             roomMix67.OutputChannel=brain67.ChannelMask;
@@ -66,7 +79,7 @@ namespace Amherst {
         const int VehicleMask67=Physics.IgnoreRaycastLayer|(1<<Solid8Layer);
         const int Outside67=VehicleMask67|Ground67;
 
-        ViewRig67 MakeView67(string label,Rig67 kind,Transform parent=null){
+        ViewRig67 MakeView67(string label,Rig67 kind,Transform parent=null,bool roadside=false){
             var node=CameraNode67(label).gameObject;
             if(parent)node.transform.SetParent(parent,false);
             var cam=node.AddComponent<CinemachineCamera>();
@@ -76,29 +89,40 @@ namespace Amherst {
             bool limp=kind==Rig67.Limp;
             // The outgoing shot must keep its hips target while the walking camera takes over.
             cam.Follow=limp?CameraNode67("Limp target"):kind==Rig67.Aim?aimTarget67:subject67;
+            if(roadside){
+                node.AddComponent<CinemachineHardLookAt>().LookAtOffset=Vector3.up*.75f;
+                cam.BlendHint=CinemachineCore.BlendHints.CylindricalPosition;
+                Obstacles67(node,VehicleMask67,.75f,false);
+                return v;
+            }
             bool foot=limp||kind==Rig67.Walk||kind==Rig67.Room||kind==Rig67.InspectFoot;
             bool inspect=kind==Rig67.InspectCar||kind==Rig67.InspectFoot;
             bool fixedView=inspect||kind==Rig67.Eyes||kind==Rig67.Aim;
             var tracking=TrackerSettings.Default;
             tracking.BindingMode=BindingMode.LockToTargetWithWorldUp;
             tracking.PositionDamping=fixedView?Vector3.zero:foot?new Vector3(.06f,.23f,.08f):new Vector3(.09f,.28f,.05f);
+            // The capsule crosses each stair nose in one step. Keep the stick response immediate.
+            if(kind==Rig67.Eyes)tracking.PositionDamping.y=.46f;
+            if(kind==Rig67.Walk)tracking.PositionDamping=new Vector3(0,.46f,0);
             tracking.RotationDamping=Vector3.up*(fixedView?0:foot?.19f:.54f);
             if(kind==Rig67.Drive){
                 // Take out short suspension jolts without letting the car outrun the camera.
                 tracking.PositionDamping=new Vector3(.16f,.55f,.075f);
                 tracking.RotationDamping=Vector3.up*.76f;
             }
-            if(kind==Rig67.Walk)tracking.PositionDamping=new Vector3(.07f,.34f,.08f);
-            if(kind==Rig67.Room||kind==Rig67.Aim){
+            if(kind is Rig67.Room or Rig67.Walk or Rig67.Aim){
                 var body=v.shoulder=node.AddComponent<CinemachineThirdPersonFollow>();
                 body.CameraSide=1;
                 body.VerticalArmLength=0;
                 body.CameraDistance=1.9f;
                 body.Damping=tracking.PositionDamping;
                 body.AvoidObstacles.Enabled=true;
-                body.AvoidObstacles.CollisionFilter=Surfaces67;
+                bool outside=kind==Rig67.Walk;
+                body.AvoidObstacles.CollisionFilter=outside?Outside67:Surfaces67;
+                // Cinemachine widens the shoulder sweep by 5%. Keep it inside the 20 cm wall gap.
                 body.AvoidObstacles.CameraRadius=.16f;
-                body.AvoidObstacles.DampingFromCollision=.3f;
+                body.AvoidObstacles.DampingIntoCollision=0;
+                body.AvoidObstacles.DampingFromCollision=outside?.64f:.3f;
             }else if(inspect){
                 v.orbit=node.AddComponent<CinemachineOrbitalFollow>();
                 v.orbit.TrackerSettings=tracking;
@@ -124,8 +148,7 @@ namespace Amherst {
                 composer.Composition.DeadZone.Size=new Vector2(.055f,.085f);
             }
             if(limp)cam.BlendHint=CinemachineCore.BlendHints.CylindricalPosition|CinemachineCore.BlendHints.FreezeWhenBlendingOut;
-            if(kind!=Rig67.Room)Obstacles67(node,foot?Outside67:VehicleMask67,
-                inspect||limp?0:foot?1.28f:1.65f,limp||kind==Rig67.Walk);
+            if(!v.shoulder)Obstacles67(node,foot?Outside67:VehicleMask67,inspect||limp?0:1.65f,limp);
             return v;
         }
 
@@ -193,6 +216,9 @@ namespace Amherst {
             if(cut){
                 SuspendCamera67();
                 brain67.ResetState();
+#if AMHERST_TESTS
+                cut536++;
+#endif
                 CutHistory();
             }
             if(next!=current67){
@@ -205,7 +231,24 @@ namespace Amherst {
             weight67=0; // a door request is valid for one Pose only
             return cut;
         }
+        // A directed shot already has timing. Submit its pose without advancing the chase a second time.
+        void DirectedShot536(Vector3 eye,Quaternion turn,float fov){
+            if(Time.inFixedTimeStep)return;
+            if(!brain67)BuildCamera67();
+            shot536.transform.SetPositionAndRotation(eye,turn);
+            shot536.Lens=LensSettings.FromCamera(lens);
+            shot536.Lens.FieldOfView=fov;
+            shot536.StandbyUpdate=CinemachineVirtualCameraBase.StandbyUpdateMode.Always;
+            shotOverride536=brain67.SetCameraOverride(shotOverride536,2,null,shot536,1,0);
+            brain67.ControlledObject=lens.gameObject;
+            brain67.ManualUpdate(++cameraStep67,0);
+        }
         void ApplyCamera67(float dt){
+            // Keep the stack slot for boarding and dialogue blends that sample both views each frame.
+            if(shotOverride536>=0&&shot536.StandbyUpdate==CinemachineVirtualCameraBase.StandbyUpdateMode.Always){
+                brain67.SetCameraOverride(shotOverride536,2,null,null,0,dt);
+                shot536.StandbyUpdate=CinemachineVirtualCameraBase.StandbyUpdateMode.Never;
+            }
             if(weight67<=0)ReleaseInterior67();
             else{
                 // Reverse in place if clearance changes again during the blend.
@@ -222,6 +265,14 @@ namespace Amherst {
             // The synchronous sweep and placement calls can run several poses per Unity frame.
             brain67.ControlledObject=current67==ride67?null:lens.gameObject;
             brain67.ManualUpdate(++cameraStep67,dt);
+        }
+
+        void Roadside536(float dt,float fov){
+            if(!brain67)BuildCamera67();
+            SelectCamera67(roadside536,car.position,dt,yaw);
+            roadside536.camera.transform.position=cinemaAt;
+            roadside536.camera.Lens.FieldOfView=fov;
+            ApplyCamera67(dt);
         }
 
         void ChaseCamera67(float dt,bool back,bool feel){
@@ -256,9 +307,9 @@ namespace Amherst {
             HoldCamera(pose.eye,pose.aim,fov);
         }
 
-        void SetEyes67(ViewRig67 v,float height,float fov){
+        void SetEyes67(ViewRig67 v,float height,float fov,float top=float.PositiveInfinity){
             if(shelter28Near&&shelter28Doing==Shelter28Job.Sit)height-=.45f;
-            var offset=Vector3.up*(height-Weight134Eye);
+            var offset=Vector3.up*Mathf.Min(top,height+stance536);
             if(arms29Held>0)
                 offset+=(arms29Held>8?new Vector3(.15f,0,.095f):Vector3.forward*.16f)*PlayerSize;
             v.follow.FollowOffset=offset;
@@ -266,8 +317,8 @@ namespace Amherst {
             v.camera.Lens.FieldOfView=fov;
         }
 
-        // Rooms19Pose and ThresholdView supply a feet transform with independent yaw,
-        // and the clear height in metres above it. They never tick the Brain.
+        // Rooms19Pose and ThresholdView supply a tracking target with independent yaw,
+        // and the ceiling height above the floor. They never tick the Brain.
         private void SetInteriorCamera67(Transform target,float ceilingHeight,bool firstPerson,float weight){
             if(current67==null||current67==ride67||current67==limp67||!walking)return;
             doorSubmitted67=true;
@@ -282,15 +333,15 @@ namespace Amherst {
             roomEyes67.camera.Follow=room67.camera.LookAt=target;
             roomEyes67.camera.Lens=room67.camera.Lens=LensSettings.FromCamera(lens);
             float top=Mathf.Max(.2f,ceilingHeight-.2f);
-            float head=Mathf.Min(top,1.62f*PlayerSize);
-            SetEyes67(roomEyes67,head,70);
+            float head=Mathf.Min(top,1.62f+stance536);
+            SetEyes67(roomEyes67,1.62f,70,top);
 
             // Start the collision sweep at the upper back, inside the body radius.
             // A sill or leaf touching the feet must not fold the arm to ground level.
             room67.camera.Follow.SetPositionAndRotation(target.position+Vector3.up*head-target.forward*RoomBack67,target.rotation);
             room67.camera.Lens.FieldOfView=66;
-            room67.shoulder.ShoulderOffset=Vector3.up*(Mathf.Clamp(1.82f+pitch*.28f,.2f,top)-head);
-            room67.composer.TargetOffset=new Vector3(0,Mathf.Min(top,1.12f),1.1f);
+            room67.shoulder.ShoulderOffset=Vector3.up*(Mathf.Clamp(1.82f+pitch*.28f+stance536,.2f,top)-head);
+            room67.composer.TargetOffset=new Vector3(0,Mathf.Min(top,1.12f+stance536),1.1f);
 
             // Tight requests eyes before the lens reaches the head. Let FinishWalkCamera
             // apply the actual clearance, and let scoped aim keep its own visibility.
@@ -319,27 +370,32 @@ namespace Amherst {
             }
             var v=walk67[eyes?3:stroll33];
             bool cut=SelectCamera67(v,walker.position,dt,yaw);
-            if(eyes)SetEyes67(v,1.648f*PlayerSize-.009f,62);
+            // Use the motor's stance, never a bone. A doorway can clear crouch in a single step.
+            float level=1.648f*(PlayerSize-1)-(Move277OnFoot?.46f*PlayerSize*Move277Lower:0);
+            stance536=cut?level:Mathf.MoveTowards(stance536,level,Mathf.Min(.025f,1.5f*dt));
+            if(eyes)SetEyes67(v,1.648f-.009f,62);
             else{
-                bool sprint=m10Speed>(M10JogSpeed+M10SprintSpeed)*.5f&&!guns27Aiming&&guns27AimW<=0
-                    &&!Swim21Swimming&&!Lake27Mounted&&!Coop16Riding&&rooms19Room==null;
-                float run=sprint?1:0;
-                sprint67=cut?run:sprint67+Damper.Damp(run-sprint67,sprint?.5f:.8f,dt);
-                float range=3.12f*StrollRange33+.35f*sprint67;
+                // Keep the arm independent of acceleration and let Cinemachine retract it at walls.
+                v.shoulder.CameraDistance=3.12f*StrollRange33;
                 float shoulder=stroll33==ViewClose?.34f:stroll33==ViewFar?.5f:.42f;
-                float height=Mathf.Max(1.53f*PlayerSize,StrollLift33*PlayerSize+pitch);
-                v.follow.FollowOffset=new Vector3(shoulder,height,-range);
-                v.composer.TargetOffset=new Vector3(shoulder,StrollAim33*PlayerSize+Mathf.Max(0,-pitch-.9f)*1.64f,2.34f);
-                v.camera.Lens.FieldOfView=53+4*sprint67-(event81!=null?5*Mathf.Clamp01(elapsed81*4):0);
+                float height=Mathf.Max(1.53f,StrollLift33+pitch);
+                v.shoulder.ShoulderOffset=new Vector3(shoulder,height-ShoulderPivot536,0);
+                v.composer.TargetOffset=new Vector3(shoulder,StrollAim33-ShoulderPivot536+Mathf.Max(0,-pitch-.9f)*1.64f,2.34f);
+                v.camera.Lens.FieldOfView=53-(event81!=null?5*Mathf.Clamp01(elapsed81*4):0);
             }
             return true;
+        }
+        // Start the shoulder sweep above the floor, even when crouching.
+        Vector3 WalkTarget536(bool eyes){
+            var feet=walker.position;
+            if(Swim21Swimming)feet.y=m10CamY;
+            if(!eyes)feet.y+=ShoulderPivot536+stance536;
+            return feet;
         }
         void EndWalkCamera67(float dt){
             if(current67==limp67){ApplyCamera67(dt);return;}
             // Room posing can move the walker after the normal view was selected.
-            var feet=walker.position;
-            if(Swim21Swimming)feet.y=m10CamY;
-            subject67.position=feet;
+            subject67.position=WalkTarget536(current67.eyes);
             AimCamera67(dt);
             ApplyCamera67(dt);
             if(!current67.eyes)FinishWalkCamera();
@@ -358,9 +414,9 @@ namespace Amherst {
             var view=weight67>0?interior67:current67;
             bool fromEyes=scoped||view.eyes;
             var target=view==room67?view.camera.LookAt:view.camera.Follow;
-            var at=target.position+Vector3.up*(Guns27CamUp*PlayerSize);
+            var at=target.position+Vector3.up*(Guns27CamUp+(view==room67?stance536:-ShoulderPivot536));
             if(scoped){
-                at=walker.position+Vector3.up*(1.6f*PlayerSize)+walker.forward*.12f;
+                at=walker.position+Vector3.up*(1.6f+stance536)+target.forward*.12f;
                 walker.gameObject.SetActive(false);
             }else if(fromEyes)at=target.position+target.rotation*view.follow.FollowOffset;
             aimTarget67.SetPositionAndRotation(at,target.rotation*Quaternion.Euler(-elevation,0,0));
@@ -418,7 +474,7 @@ namespace Amherst {
             bool indoors=rooms19Room!=null&&rooms19Room.room.Local(player).sqrMagnitude>1.9f*1.9f;
             float clearance=indoors?lens.nearClipPlane+.24f*PlayerSize:1.2f;
             float reveal=weight67>0&&!indoors?.4f:.15f;
-            hideNear67=(delta-Vector3.up*(1.62f*PlayerSize)).magnitude<clearance+(hideNear67?reveal:0);
+            hideNear67=(delta-Vector3.up*((1.62f-(Move277OnFoot?.46f*Move277Lower:0))*PlayerSize)).magnitude<clearance+(hideNear67?reveal:0);
             if(hideNear67)walker.gameObject.SetActive(false);
             if(walker.gameObject.activeSelf){
                 var chest=walker.position+Vector3.up*1.15f;

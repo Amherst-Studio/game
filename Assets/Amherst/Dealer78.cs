@@ -310,8 +310,7 @@ namespace Amherst
         void DealerCamera78(){
 #if AMHERST_TESTS
             if(frame78){
-                lens.transform.SetPositionAndRotation(eye78,Quaternion.LookRotation(aim78-eye78));
-                lens.fieldOfView=58;return;
+                DirectedShot536(eye78,Quaternion.LookRotation(aim78-eye78),58);return;
             }
 #endif
             int model=DealerUp78?choice78:inspecting&&DealerOpen78?near78:-1;
@@ -325,16 +324,14 @@ namespace Amherst
                     var shell=Cars18.Body(Id124(model)-100);
                     seat=shell.Seat;seat.y=Mathf.Min(seat.y+.64f,shell.roofInside-.12f);
                 }
-                lens.transform.SetPositionAndRotation(body.TransformPoint(seat),body.rotation);
-                lens.fieldOfView=68;
+                DirectedShot536(body.TransformPoint(seat),body.rotation,68);
                 return;
             }
             Vector3 eye=DealerUp78?aim+body.rotation*new Vector3(model==1?1.95f:2.35f,1.25f,Original124(model)?4.5f:5.4f):
                 aim+Quaternion.Euler(-tilt*Mathf.Rad2Deg,orbit*Mathf.Rad2Deg,0)*Vector3.forward*Mathf.Lerp(4.4f,1.65f,detail);
             var rotation=Quaternion.LookRotation(aim-eye);
             if(DealerUp78)rotation*=Quaternion.Euler(0,-17,0);
-            lens.transform.SetPositionAndRotation(eye,rotation);
-            lens.fieldOfView=DealerUp78?56:52;
+            DirectedShot536(eye,rotation,DealerUp78?56:52);
         }
     }
 }

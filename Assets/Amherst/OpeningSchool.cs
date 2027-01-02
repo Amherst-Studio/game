@@ -132,8 +132,7 @@ namespace Amherst
             float blend=SchoolEase(13,SchoolLength-.12f,t);
             var cam=lens.transform;
             var rotation=Quaternion.Slerp(Quaternion.LookRotation(aim-eye),cam.rotation,blend);
-            cam.SetPositionAndRotation(Vector3.Lerp(eye,cam.position,blend),rotation);
-            lens.fieldOfView=Mathf.Lerp(fov,lens.fieldOfView,blend);
+            DirectedShot536(Vector3.Lerp(eye,cam.position,blend),rotation,Mathf.Lerp(fov,lens.fieldOfView,blend));
         }
 
         // Ease to a halt, wait until the player has cleared the door, follow the

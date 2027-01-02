@@ -31,7 +31,7 @@ namespace Amherst {
                 if(!onFootView)stroll33=Mathf.Clamp(view,0,2);
                 return;
             }
-            bool cut=hood||cockpit||cinemaOn||view>=ViewBonnet;
+            bool cut=hood||cockpit||view==ViewBonnet||view==ViewSeat;
             hood=view==ViewBonnet;cockpit=view==ViewSeat;
             if(cockpit)seatFresh=true;
             if(!hood&&!cockpit)chase33=view==ViewCinema?view:Mathf.Clamp(view,0,ViewLow);
@@ -63,12 +63,10 @@ namespace Amherst {
                 if(cinemaRest>0)return false;
                 bool was=cinemaOn;
                 cinemaOn=FindCinema33(here,v);
-                if(cinemaOn||was)CutCamera();
+                if(cinemaOn&&was)CutCamera();
                 if(!cinemaOn){cinemaRest=.6f;return false;}
             }
-            SuspendCamera67();
-            lens.transform.SetPositionAndRotation(cinemaAt,Quaternion.LookRotation(body-cinemaAt));
-            lens.fieldOfView=Mathf.Clamp(2*Mathf.Atan(3.6f/Mathf.Max(1,Vector3.Distance(cinemaAt,body)))*Mathf.Rad2Deg,15,56);
+            Roadside536(dt,Mathf.Clamp(2*Mathf.Atan(3.6f/Mathf.Max(1,Vector3.Distance(cinemaAt,body)))*Mathf.Rad2Deg,15,56));
             return true;
         }
         bool FindCinema33(Vector2 here,float v){

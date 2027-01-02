@@ -216,13 +216,6 @@ namespace Amherst
             BuildGarage();
             yield return null;
             CreateTravelers((People20Library)people.asset);
-            // Prepare one rig per frame before the player can switch.
-            if(Move10On){
-                foreach(var rig in travelers){
-                    yield return null;
-                    Handoff236(rig);
-                }
-            }
             if(!coop16ServerOn&&U4Save.Get(AppearanceKey)!=null){
                 var style=JsonUtility.FromJson<Appearance>(U4Save.Get(AppearanceKey));
                 if(style!=null){
@@ -540,7 +533,7 @@ namespace Amherst
         // Keep the 5 cm school-route sampler in lockstep with normal movement.
         static float FootSpeed(bool running)=>running?3.95f:1.63f;
         void Walk(float dt,float forward,float strafe){
-            if(ThresholdWalk(dt,forward,strafe))return;
+            if(ThresholdWalk(dt,forward,strafe)){Move277ClearOrder();return;}
             if(rooms19Room!=null){Rooms19Walk(dt,forward,strafe);return;}
             if(Move10On){Move10Walk(dt,forward,strafe);return;}
             Vector2 dir=Direction(heading)*forward+Direction(heading+Mathf.PI/2)*strafe;
@@ -605,11 +598,8 @@ namespace Amherst
             Wheels(dt);
             bool eyes=walking&&!inspecting&&!Move10Limp&&onFootView;
             yaw=heading+gaze;
-            if(walking&&!inspecting){
-                // Held shots still advance weapon and carry state, without moving the lens.
-                Weight134Eyes(dt);
+            if(walking&&!inspecting)
                 guns27AimW=Mathf.MoveTowards(guns27AimW,guns27Aiming?1:0,Mathf.Max(0,dt)*Guns27AimBlend);
-            }
             if(rooms19Room!=null){
                 bool selected=BeginWalkCamera67(dt,eyes);
                 if(Rooms19Pose(dt)){
@@ -785,7 +775,13 @@ namespace Amherst
                 if(Bike29Riding)Bike29Input(gas,turn,dt);
                 else if(walking){
                     if(event81==null&&!inspecting&&!wheelOpen70)heading+=dt*2*((I1Held(Cmd.Interact)&&!Swim21Swimming?1:0)-(I1Held(Cmd.LookBack)?1:0));
-                    if(!aboard14&&!Coop16Riding)Walk(dt,gas,turn);
+                    if(!aboard14&&!Coop16Riding){
+                        bool limp278=m10Doll!=null;
+                        float bearing278=heading,tilt278=pitch;
+                        Walk(dt,gas,turn);
+                        // Getting up can turn the body all the way around.
+                        if(limp278&&m10Doll==null){heading=yaw=bearing278;pitch=tilt278;}
+                    }
                 }else if(!crash8Scripted&&GameOwnsInput){
                     bool stop=I1Held(Cmd.JumpBrake)||handbrakeInput;
                     bool handTap=!stop&&I1Tap(Cmd.JumpBrake);

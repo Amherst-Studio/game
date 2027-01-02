@@ -60,6 +60,10 @@ namespace Amherst
             public Folk9Body skeleton;
             public float yaw;
             public bool faceUp;
+            internal bool remote489;
+#if AMHERST_TESTS
+            internal Folk9Clip crouch489,idle489;
+#endif
             public Transform head,leftHand,rightHand;
         }
         readonly Rag10Body[] rag10=new Rag10Body[Rag10Live];
@@ -249,7 +253,7 @@ namespace Amherst
                 bool over=Physics.ComputePenetration(a,d.body[i].position,d.body[i].rotation,b,d.body[k].position,d.body[k].rotation,out _,out _);
                 Physics.IgnoreCollision(a,b,over||(i>=4&&k>=4&&i<10&&k<10&&(i&1)==(k&1)));
             }
-            r.doll=d;r.used=r.loose=true;r.rising=r.risen=r.frozen=r.thumped=r.landed76=false;r.female=female;
+            r.doll=d;r.used=r.loose=true;r.rising=r.risen=r.frozen=r.thumped=r.landed76=r.remote489=false;r.female=female;
             r.age=r.still=r.down=r.rise=r.restedAt=0;r.from=d.now[0];r.thrown=0;
             r.head=d.bone[3];
             r.leftHand=d.end[12];r.rightHand=d.end[13];
@@ -462,29 +466,33 @@ namespace Amherst
             r.at[key]=d.hips.position;r.turn[key]=d.hips.rotation;
         }
         // Face up: sit up, gather the legs, stand. Face down: onto hands and knees first.
-        void Rag10Rise(Rag10Body r){
+        void Rag10Rise(Rag10Body r,bool? back489=null,float yaw489=0,Vector3 spot489=default){
             if(r==null||!r.used||r.rising)return;
-            if(r.loose){r.age=99;Rag10Settle(0);}
+            r.remote489=back489.HasValue;
+            if(!r.remote489&&r.loose){r.age=99;Rag10Settle(0);}
             var d=r.doll;
             Rag10Park(r);                      // the bodies are not needed while they get up
-            d.hips.SetPositionAndRotation(d.now[0],d.nowTurn[0]*d.rest[0]);
+            // The watcher starts at the last visible pose, even if its physics is still catching up.
+            if(!r.remote489)d.hips.SetPositionAndRotation(d.now[0],d.nowTurn[0]*d.rest[0]);
             Rag10KeepKey(r,0);
             var chest=d.nowTurn[2]*Vector3.forward;
-            r.faceUp=chest.y>0;
+            r.faceUp=back489??(chest.y>0);
             var along=r.head.position-d.now[0];along.y=0;
             if(along.sqrMagnitude<.04f)along=d.root.forward;
             along.Normalize();
-            var forward=r.faceUp?-along:along;
+            var forward=r.remote489?Quaternion.Euler(0,yaw489,0)*Vector3.forward:r.faceUp?-along:along;
             var side=Vector3.Cross(Vector3.up,forward);
             r.yaw=Mathf.Atan2(forward.x,forward.z)*Mathf.Rad2Deg;
-            var spot=d.now[0];
+            var spot=r.remote489?spot489:d.now[0];
             float ground=Rag10Ground(spot);
             var turn=Quaternion.Euler(0,r.yaw,0);
-            var set=folk9Library.sets[r.female];
+            bool playable=r.remote489||d.root==activePerson?.body;
+            var set=playable?folk9Library.players[r.female]:folk9Library.sets[r.female];
+            var idle=set[playable?"own_idle":"idle_neutral_01"];
             var pose=folk9Blend;
             // key 1
             d.root.SetPositionAndRotation(new Vector3(spot.x,ground,spot.z),turn);
-            pose.Begin();pose.Add(set["idle_neutral_01"],.1f,1);pose.Apply(r.skeleton);
+            pose.Begin();pose.Add(idle,.1f,1);pose.Apply(r.skeleton);
             var up=Vector3.up;
             if(r.faceUp){
                 d.hips.position=new Vector3(spot.x,ground+.14f,spot.z);
@@ -499,8 +507,11 @@ namespace Amherst
             // key 2: down on the haunches. key 3: standing.
             for(int key=2;key<4;key++){
                 d.root.SetPositionAndRotation(new Vector3(spot.x,ground,spot.z),turn);
-                pose.Begin();pose.Add(set[key==2?"crouch_idle":"idle_neutral_01"],key==2?0:.1f,1);pose.Apply(r.skeleton);
-                if(key==2&&!set.clips.ContainsKey("crouch_idle")){
+                pose.Begin();pose.Add(key==2?set[playable?"own_crouch_idle":"crouch_idle"]:idle,key==2?0:.1f,1);pose.Apply(r.skeleton);
+#if AMHERST_TESTS
+                if(key==2)r.crouch489=pose.layers[0].clip;else r.idle489=pose.layers[0].clip;
+#endif
+                if(!playable&&key==2&&!set.clips.ContainsKey("crouch_idle")){
                     d.hips.position+=Vector3.down*.42f;
                     Rag10Limbs(r,up+forward*.5f,up+forward*.2f,forward+up*.1f,-up-forward*.3f,-up+forward*.3f,-up+forward,side,.14f);
                 }

@@ -5,9 +5,6 @@ using UnityEngine;
 namespace Amherst {
     // Carfeel: look back, the driver's seat view and the gear readout.
     public sealed partial class Homecoming {
-#if ENABLE_MONO
-        delegate void Hitch226Foot(BodySide side,FootTarget target,Quaternion facing,ref Folk9Foot foot,float rise,float dt);
-#endif
         // Prepare both sides of the door without changing vehicles or generating input.
         internal System.Collections.IEnumerator Hitch131Door(){
             if(coop16ServerOn||Valley.Headless||activePerson==null||!folk9On||folk9Library==null)yield break;
@@ -19,6 +16,10 @@ namespace Amherst {
                 Move10Compile56((Func<Rooms19Live,Rooms19Spot,int,Rooms19Guest>)Rooms19MakeGuest);
                 Move10Compile56((Action<Rooms19Guest,float>)Rooms19PoseGuest);
                 yield return null;
+            }
+            if(Move10On){
+                var prepare=Move277Warm();
+                while(prepare.MoveNext())yield return prepare.Current;
             }
 #endif
             if(walking)yield break;
@@ -33,10 +34,6 @@ namespace Amherst {
             Move10Compile56((System.Action<float>)Folk9Turn);
             yield return null;
             // Mono compiles the foot solver's callees separately on the first exit.
-            typeof(FootTarget).GetConstructor(new[]{typeof(Homecoming),typeof(BodySide),typeof(CastRig),
-                typeof(float),typeof(Anim128Motion),typeof(Weight134View)})
-                ?.MethodHandle.GetFunctionPointer();
-            Move10Compile56((Hitch226Foot)SetFoot);
             Move10Compile56((Action<CastRig>)FootHooks);
             Move10Compile56((Action<CastRig>)SkipGesture);
             Move10Compile56((Action<CastRig,float>)Hold14);
@@ -139,9 +136,9 @@ namespace Amherst {
                 eye=aim=default;
                 SeatCamera(dt,Mathf.Abs(speed),turning,ref eye,ref aim,ref fov);
             }
-            lens.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(aim-eye));
-            lens.fieldOfView=fov;
-            if(hood&&!back)Cabin21(dt);
+            var turn=Quaternion.LookRotation(aim-eye);
+            if(hood&&!back)Cabin21(dt,ref eye,ref turn);
+            DirectedShot536(eye,turn,fov);
         }
         void SeatCamera(float dt,float v,float turning,ref Vector3 eye,ref Vector3 aim,ref float fov){
             var head=activePerson.head;

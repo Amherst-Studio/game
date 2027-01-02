@@ -328,8 +328,8 @@ namespace Amherst
             var now=lens.transform;
             // Around the car, not through it: the distance and the direction are blended apart.
             Vector3 centre=board18At+Vector3.up*1.2f,a=board18Eye-centre,b=now.position-centre;
-            now.SetPositionAndRotation(centre+Vector3.Slerp(a,b,k),Quaternion.Slerp(board18Look,now.rotation,k));
-            lens.fieldOfView=Mathf.Lerp(board18Fov,lens.fieldOfView,k);
+            DirectedShot536(centre+Vector3.Slerp(a,b,k),Quaternion.Slerp(board18Look,now.rotation,k),
+                Mathf.Lerp(board18Fov,lens.fieldOfView,k));
         }
     }
 }

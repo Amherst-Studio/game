@@ -510,7 +510,7 @@ namespace Amherst
         }
         // Homecoming.Update, every frame, after the play block and before streaming and drawing.
         void LateHooks(float dt){
-            if(shotCamera&&lens!=null){lens.transform.SetPositionAndRotation(shotEye,shotRotation);lens.fieldOfView=shotFov;}
+            if(shotCamera&&lens!=null)DirectedShot536(shotEye,shotRotation,shotFov);
             FillPlayer();
             Shader.SetGlobalVector(Valley.TimeId,new Vector4(Valley.Time,Valley.Dt,Time.unscaledTime,Valley.Quality));
             Shader.SetGlobalVector(Valley.WindId,new Vector4(Valley.Wind.x,Valley.Wind.y,Valley.Wind.z,Valley.Gust));
@@ -717,9 +717,10 @@ namespace Amherst
             var gaze3=aim-eye;
             if(gaze3.sqrMagnitude<1e-6f||float.IsNaN(gaze3.x+gaze3.y+gaze3.z+eye.x+eye.y+eye.z))return;
             // A graphics FOV adjustment leaves the Brain's orientation alone.
-            if(eye!=view.position||aim!=eye+view.forward*10)
-                view.SetPositionAndRotation(eye,Quaternion.LookRotation(gaze3));
-            if(fov>1&&fov<170)lens.fieldOfView=fov;
+            bool posed=eye!=view.position||aim!=eye+view.forward*10;
+            if(!(fov>1&&fov<170))fov=lens.fieldOfView;
+            if(posed||fov!=lens.fieldOfView)
+                DirectedShot536(eye,posed?Quaternion.LookRotation(gaze3):view.rotation,fov);
         }
 
         // ---- characters ----

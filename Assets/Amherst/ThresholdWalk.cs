@@ -22,14 +22,14 @@ namespace Amherst
         // preserve the analog demand for a slow approach to a handle or a narrow aisle.
         float ThresholdSpeed(bool run){
             if(!Move10On)return FootSpeed(run);
-            float speed=Pad16.Jog?M10JogSpeed:!run?M10WalkSpeed:
-                m10RunHeld>Move33.RunDelay?M10SprintSpeed*Skills16.SprintBoost:M10JogSpeed;
+            float radius=0;
             if(Pad16.On&&Pad16.Host.Switch30Stick.sqrMagnitude>=.02f*.02f
                 &&!I1Held(Cmd.Forward)&&!I1Held(Cmd.Up)&&!I1Held(Cmd.ReverseDrop)&&!I1Held(Cmd.Down)
                 &&!I1Held(Cmd.Left)&&!I1Held(Cmd.Previous)&&!I1Held(Cmd.Right)&&!I1Held(Cmd.Next)){
-                float radius=Mathf.Clamp01(Actions.Vector(Pad16.Host.pad16Southpaw?Cmd.Look:Cmd.Move).magnitude);
-                if(radius>0)speed=Move33.Demand(speed,radius);
+                radius=Mathf.Clamp01(Actions.Vector(Pad16.Host.pad16Southpaw?Cmd.Look:Cmd.Move).magnitude);
             }
+            // Match the walk outside even when a doorway consumes the step before Move10Walk.
+            float speed=Demand536(run,Pad16.Jog,radius>0,radius,Skills16.SprintBoost);
             return guns27Aiming?Mathf.Min(speed,M10WalkSpeed):speed;
         }
 
@@ -112,11 +112,12 @@ namespace Amherst
                 rooms19Target67=new GameObject("Room tracking target").transform;
                 rooms19Target67.SetParent(transform,false);
             }
-            rooms19Target67.SetPositionAndRotation(walker.position,Quaternion.Euler(0,yaw*Mathf.Rad2Deg,0));
 
             // Only choose the view here. Third Person Follow handles the actual
             // distance, collision response and recovery using the same obstacles.
             bool eyes=onFootView||obstacles.Tight(walker.position,back);
+            // Both room views run during a blend. Keep their shared target at the feet.
+            rooms19Target67.SetPositionAndRotation(WalkTarget536(eyes:true),Quaternion.Euler(0,yaw*Mathf.Rad2Deg,0));
             if(weight>.9f)
                 walker.gameObject.SetActive(!eyes||onFootView&&BodyVisible77||ShoulderVisible36);
             SetInteriorCamera67(rooms19Target67,live.room.height,eyes,weight);

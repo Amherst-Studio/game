@@ -492,8 +492,7 @@ namespace Amherst
             if(exitTalk32>=easeTalk32&&lastTalk32.eye==live.eye&&Quaternion.Angle(lastTalk32.turn,live.turn)<.1f&&Mathf.Abs(lastTalk32.fov-live.fov)<.001f){
                 KeyOff36();returningTalk32=false;speakerTalk32=null;return;
             }
-            lens.transform.SetPositionAndRotation(lastTalk32.eye,lastTalk32.turn);
-            lens.fieldOfView=lastTalk32.fov;
+            DirectedShot536(lastTalk32.eye,lastTalk32.turn,lastTalk32.fov);
         }
 
         void FrameTalk32(float dt){

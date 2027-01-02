@@ -278,6 +278,7 @@ namespace Amherst {
             return false;
         }
 
+        bool lensAim536;
         IEnumerator PlayerLensProbe(){
             string[] args=Environment.GetCommandLineArgs();
             int index=Array.IndexOf(args,"-lensProbe");
@@ -418,9 +419,9 @@ namespace Amherst {
                     yield return study.Observe("draw",.8f);
                     float wide=lens.fieldOfView;
                     study.Expect("aim",0);
-                    Weight134Sight=true;
+                    lensAim536=true;
                     yield return study.Observe("aim",.65f);
-                    Weight134Sight=false;
+                    lensAim536=false;
                     study.Check(Guns27Out&&guns27Aiming&&arms29Held==7&&guns27AimW>.99f&&
                         Mathf.Abs(lens.fieldOfView-Arms29.Rows[7].fov)<1&&lens.fieldOfView<wide-3,"shoulder zoom");
                     study.Picture("aim");

@@ -692,9 +692,11 @@ namespace Amherst
         public bool Blocked(Vector2 p,float margin){
             if(DealerLot78.Blocked78(p,margin,leaving78)&&DealerFound78)return true;
             if(Campus10.Blocked(Data,p,margin))return true;
+            Move277Split(2);
             if(YardBarrier(p,margin)||TransitBlocked(p,margin)||Winsor.Barrier(p,margin)||RiverBlocked(p,margin)&&!(swim21Pass&&Swim21Riverside(p))||NorthBlocked(p,margin)||FieldBlocked(p,margin)||ShoreObstacle(p,margin))return true;
             if(Data.controls.Button(p) is Streets.Station post && (p-post.pos).sqrMagnitude<(margin+.17f)*(margin+.17f))return true;
             if(p.x< -10245||p.x>20995||p.y>13095||Lake27Out(p,margin)||Lake27Deep(p))return true;
+            Move277Split(3);
             var tile=Tile(p);if(tile==null)return true;
             if(RiverRailHit(p,margin))return true;
             if(FortBarrier(p,margin,out bool blocked))return blocked;
@@ -711,6 +713,7 @@ namespace Amherst
                 }
                 if(!Reservoirs.AtIslets(p.x,p.y)&&shore<=-12.6f&&c.b>c.r*1.7f&&c.a!=9&&c.a!=10)return true;
             }else if(c.b>c.r*1.7f&&!(swim21Pass&&Swim21Pondside(p)))return true;
+            Move277Split(4);
             return Footprints50(p,margin,false);
         }
         static readonly int RainSmoothness=Shader.PropertyToID("_Smoothness");

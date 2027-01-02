@@ -79,9 +79,9 @@ namespace Amherst
             if(Lake27Mounted)return;
             if(m10State==M10.Land||m10State==M10.Roll||m10State==M10.Stagger)return;
             if(Swim21Swimming)return;
-            if(Swim21Immersion()>.08f){StepSound76(Valley.Ground.Water,position,pace>.5f,.72f*Weight134Noise);return;}
-            if(Surface80(ground,position,pace>.5f,.8f*Weight134Noise))return;
-            townAudio.Footfall(side,ground,pace,canopy>.45f||ground==Valley.Ground.Forest,Weight134Noise);
+            if(Swim21Immersion()>.08f){StepSound76(Valley.Ground.Water,position,pace>.5f,.72f*Move277Noise);return;}
+            if(Surface80(ground,position,pace>.5f,.8f*Move277Noise))return;
+            townAudio.Footfall(side,ground,pace,canopy>.45f||ground==Valley.Ground.Forest,Move277Noise);
         }
         partial void AudioLate(float dt){
             World80(dt);

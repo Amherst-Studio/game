@@ -160,8 +160,11 @@ namespace Amherst
             }
         }
         // Solve reach from the actual bone lengths so short arms never lock straight.
-        static float Reach64(BodySide arm,float flex)=>Weight134Stance.Length(
-            Vector3.Distance(arm.upper.position,arm.lower.position),Vector3.Distance(arm.lower.position,arm.wrist.position),flex);
+        static float Reach64(BodySide arm,float flex){
+            float a=Vector3.Distance(arm.upper.position,arm.lower.position);
+            float b=Vector3.Distance(arm.lower.position,arm.wrist.position);
+            return Mathf.Sqrt(a*a+b*b+2*a*b*Mathf.Cos(flex*Mathf.Deg2Rad));
+        }
         static void Palm64(BodySide arm,Vector3 fingers,Vector3 normal){
             arm.wrist.GetPositionAndRotation(out var wrist,out var turn);
             var along=Life21Knuckle(arm)-wrist;

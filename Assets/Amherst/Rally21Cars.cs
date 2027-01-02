@@ -193,12 +193,12 @@ namespace Amherst
 
         // ---- the view from inside: the driver's eyes, moving with the body
         Quaternion cabinTurn21=Quaternion.identity;
-        void Cabin21(float dt){
+        void Cabin21(float dt,ref Vector3 eye,ref Quaternion turn){
             if(!Rally21.CarsReady||!Rally21.Is(Body21)||car==null)return;
             var body=Cars18.Body(street13Type);
             cabinTurn21=Quaternion.Angle(cabinTurn21,car.rotation)>40?car.rotation:Quaternion.Slerp(cabinTurn21,car.rotation,1-Mathf.Exp(-dt*20));
-            lens.transform.SetPositionAndRotation(car.TransformPoint(new Vector3(body.seat[0],Mathf.Min(body.seat[1]+.7f,body.roofInside-.16f),body.seat[2]+.14f)),
-                cabinTurn21*Quaternion.Euler(3-pitch*20,Angle(heading,yaw)*Mathf.Rad2Deg,0));
+            eye=car.TransformPoint(new Vector3(body.seat[0],Mathf.Min(body.seat[1]+.7f,body.roofInside-.16f),body.seat[2]+.14f));
+            turn=cabinTurn21*Quaternion.Euler(3-pitch*20,Angle(heading,yaw)*Mathf.Rad2Deg,0);
         }
 
         // ---- the car on loan

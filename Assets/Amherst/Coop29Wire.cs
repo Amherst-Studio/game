@@ -33,12 +33,21 @@ namespace Amherst
         }
         struct Coop29Pose {
             public int pose,phase,held,aim,lamps,carsClear,menClear;
+            internal bool crouch511;
+            internal byte reset536;
+            internal bool CanCrouch536=>pose is 0 or 5 or 6 or 7;
             public bool Gun=>held==2||held>=36&&held<=41;
             public void Write(Net16Writer w){
-                w.Byte(pose);w.Byte(phase);w.Byte(held);w.Byte(Math.Clamp(aim,0,180));w.Byte(lamps&15);w.Byte(carsClear);w.Byte(menClear);
+                w.Byte(pose);w.Byte(phase);w.Byte(held);w.Byte(Math.Clamp(aim,0,180));
+                w.Byte((lamps&15)|(crouch511?16:0)|(reset536<<5));w.Byte(carsClear);w.Byte(menClear);
             }
             public bool Read(Net16Reader r,bool player85=false){
                 pose=r.Byte();phase=r.Byte();held=r.Byte();aim=r.Byte();lamps=r.Byte();carsClear=r.Byte();menClear=r.Byte();
+                reset536=(byte)(lamps>>5);
+                if(player85)lamps&=31;
+                // Leave the full weapon phase, aim and stride available.
+                crouch511=CanCrouch536&&(lamps&16)!=0;
+                if(crouch511)lamps&=~16;
                 // Future poses and held items are legal. Draw unknown ones as empty.
                 return r.Ok=r.Ok&&aim<=180&&lamps<16&&(player85||r.Left==0);
             }
@@ -76,6 +85,12 @@ namespace Amherst
             public float x,y,z,mapX,mapY,yaw,pitch,roll,speed,steer,parkX,parkY,parkYaw;
             public Coop29Pose pose;
             internal int cars128Id;
+            internal Vector2 palm511;
+            internal bool ExplicitPalm511=>pose.pose==10&&pose.aim==Palm536;
+            // The walker can reach a ledge while the empty car still rolls.
+            internal float coastSpeed536,coastDoor536;
+            internal int Coast536=>(flags&(F16Walking|F16Riding|F16Indoors|F16Triumph))==F16Walking&&
+                ((flags&F16Parked)!=0||loan>0)?ride&48:0;
             public void Write(Net16Writer w){
                 w.Byte(seat);w.I32(stamp);w.U16(flags);w.Byte(person);w.Byte(finish);w.Byte(type);w.Byte(paint);
                 w.Byte(loan);w.Byte(ride);
@@ -83,6 +98,10 @@ namespace Amherst
                 w.Fixed16(Coop29Yaw(yaw),10000);w.Fixed16(pitch,100);w.Fixed16(roll,100);w.Fixed16(speed,200);w.Fixed16(steer,100);
                 w.Byte(pace);w.Byte(run);w.Byte(stride);w.Fixed32(parkX,200);w.Fixed32(parkY,200);w.Fixed16(parkYaw,10000);
                 w.Byte(lean);w.Byte(race);w.Byte(gate);Coop29LocalSight();pose.Write(w);
+                if(ExplicitPalm511){
+                    w.Byte(128+Mathf.RoundToInt(palm511.x*100));w.Byte(128+Mathf.RoundToInt(palm511.y*100));
+                }
+                if(Coast536!=0){w.Fixed16(coastSpeed536,100);w.Byte(Coop29Phase(coastDoor536));}
                 if(cars128Id!=0){w.Byte(128);w.I32(cars128Id);}
                 if(!echo85&&count85==0)return;
                 w.Byte(85);w.Byte(count85|(echo85?8:0));
@@ -104,6 +123,13 @@ namespace Amherst
                 parkYaw=Coop29Angle(r);lean=r.Byte();race=r.Byte();gate=r.Byte();
                 pose=default;echo85=false;count85=0;
                 if(r.Left>0&&!pose.Read(r,true))return false;
+                palm511=default;
+                if(ExplicitPalm511){
+                    palm511=new Vector2(r.Byte()-128,r.Byte()-128)*.01f;
+                    if(palm511.x<-.19f||palm511.x>.43f||palm511.y< -1||palm511.y>.61f)return r.Ok=false;
+                }
+                coastSpeed536=coastDoor536=0;
+                if(Coast536!=0){coastSpeed536=r.Fixed16(100);coastDoor536=r.Byte()/255f;}
                 cars128Id=0;
                 if(r.Left>0&&r.Data[r.At]==128){r.Byte();cars128Id=r.I32();}
                 if(r.Left>0){

@@ -162,7 +162,7 @@ namespace Amherst
             if(!street13On||aboard14){Factions28Late(dt);knife20Props.Finish();guns27Props.Finish();arms29Props.Finish();return;}
             Street13HideOwnCar();
             // Recoil comes before the weapon grip.
-            if(hit132Mine!=null&&Weight134OnFoot&&walker&&walker.gameObject.activeSelf)
+            if(hit132Mine!=null&&Move10Active&&m10State==M10.Ground&&walker&&walker.gameObject.activeSelf)
                 Hit132Pose(hit132Mine,activePerson,stride/(Mathf.PI*2));
             Street13FightLate(dt);
             Knife20Late(dt);
@@ -248,7 +248,7 @@ namespace Amherst
             if(street13Health<before&&!coop16ServerOn)
                 Coop29Felt(new Coop29Hurt{amount=amount,yaw=bearing,by=255,seat=Coop16Me,how=how76});
         }
-        bool Street13Hit36=>Move10Active&&hit132Mine!=null&&hit132Mine.age<.26f&&hit132Mine.Weight134Wound;
+        bool Street13Hit36=>Move10Active&&hit132Mine!=null&&hit132Mine.age<.26f&&hit132Mine.Move277Wound;
         void Street13Damage(float dt){
             // Hard crashes, at the wheel.
             if(Crash8On){
@@ -371,14 +371,14 @@ namespace Amherst
             }
             if(best==0)return;
             HoldCamera(eye,center,Mathf.Clamp(2*Mathf.Atan(1.12f/Mathf.Max(1,best-.25f))*Mathf.Rad2Deg,37,88));
-            lens.transform.SetPositionAndRotation(shotEye,shotRotation);
-            lens.fieldOfView=shotFov;
+            DirectedShot536(shotEye,shotRotation,shotFov);
         }
         void Street13Scene32(float dt){
             if(street13Outcome==0||street13Moved)return;
             if(street13Outcome==1){
                 // Keep the existing ragdoll tracking shot.
-                if(!shotCamera)lens.fieldOfView=Mathf.SmoothStep(58,46,street13OutcomeClock/Street13FadeStart32);
+                if(!shotCamera)DirectedShot536(lens.transform.position,lens.transform.rotation,
+                    Mathf.SmoothStep(58,46,street13OutcomeClock/Street13FadeStart32));
                 return;
             }
             if(!arrestShot32||dt<=0||activePerson==null)return;
@@ -460,6 +460,7 @@ namespace Amherst
                     StreetPay(-lost,"clinic");
                     if(m10Doll!=null)Restore80(m10Doll);
                     Street13Wake(Street13Nearest(street13Clinics));
+                    Move277Reset(respawn:true);
                     street13Health=Street13MaxHealth;
                 }else{
                     StreetPay(-Heat21Fine(Street13ArrestPerStar*Mathf.Max(1,street13Stars)),"fine");

@@ -243,6 +243,7 @@ namespace Amherst
             return road.type<=1&&road.distance<=road.width+1.15f&&
                 game.TownView.Paving(p)!=2&&!Footpath(tile.At(p))?Drive:Walk;
         }
+        internal bool TryLift321(Vector2 p,out float height)=>Sample(p,out _,out height);
         public float Lift(Vector2 p)=>Sample(p,out _,out float lift)?lift:0;
         internal bool RoutesReady=>instance.valid&&!stale;
         internal bool TryPath(Vector2 from,Vector2 to,NavMeshPath path){

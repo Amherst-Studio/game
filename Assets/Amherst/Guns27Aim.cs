@@ -40,7 +40,7 @@ namespace Amherst
         // Keys and buttons as bound. A test that does not ask for them gets none.
         bool Guns27Input(Cmd key,Cmd pad,bool tap){
 #if AMHERST_TESTS
-            if(Weight134Sight&&key==Cmd.Aim&&!tap)return true;
+            if(lensAim536&&key==Cmd.Aim&&!tap)return true;
 #endif
             if(!GameOwnsInput||testing&&!guns27Raw)return false;
             return tap?Actions.Tap(key)||Actions.Tap(pad):Actions.Held(key)||Actions.Held(pad);

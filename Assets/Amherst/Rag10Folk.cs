@@ -387,7 +387,7 @@ namespace Amherst
             f.rag=null;f.hurt=true;f.speed=.78f;f.jogger=false;f.pace=0;f.spared=Valley.Time+1.5f;
             f.gawkAt=player;f.gawk=1.2f;f.gawkWait=0;f.backing=false;
             var s=folk9States[f.near];s.Clear48();s.gait.Reset48(0,0);
-            if(!coop16ServerOn)(s.move221Rise??=new Weight134Transfer(folkPool[f.near])).Move221Rise(r.skeleton);
+            if(!coop16ServerOn)(s.move221Rise??=new Move277Transfer(folkPool[f.near])).Move221Rise(r.skeleton);
             Rag10End(r);
             if(coop16ServerOn)FolkRelease(f.near);
             rag10Recovered++;
@@ -398,7 +398,7 @@ namespace Amherst
             if(!Rag10On)return;
             for(int i=0;i<Rag10Live;i++){
                 var r=rag10[i];
-                if(r.used&&r.folk==null){if(r.rising)Rag10Rising(r,Valley.Dt);else P1DrawDoll(r);}
+                if(r.used&&r.folk==null&&!r.remote489){if(r.rising)Rag10Rising(r,Valley.Dt);else P1DrawDoll(r);}
             }
             rag10Ticks+=rag10FrameTicks;rag10Frames++;
             if(rag10FrameTicks>rag10Worst&&Rag10Count()>0)rag10Worst=rag10FrameTicks;
@@ -467,15 +467,12 @@ namespace Amherst
                     return true;
                 }
             }
-            Weight134PeopleStart(f,dt);
             return false;
         }
         void Rag10Walk(Folk f,Vector2 move,float dt,bool backwards){
-            if(!backwards&&f.flee>0)Weight134PeopleStart(f,dt,true);
             var before=f.map;
             var next=before+move*dt;
             if(move!=default&&!town.InBuilding(next))f.map=next;
-            if(f.Weight134Walk.elapsed>0)Weight134WalkStep(f);
             f.vel=(f.map-before)/dt;
             float moved=(f.map-before).magnitude;
             f.pace=f.speed>.1f?f.vel.magnitude/f.speed:0;
