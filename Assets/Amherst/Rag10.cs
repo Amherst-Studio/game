@@ -41,7 +41,7 @@ namespace Amherst
             public readonly Quaternion[] wasTurn=new Quaternion[Rag10Parts],nowTurn=new Quaternion[Rag10Parts];
             // bone positions at the last drawn frame, for the limbs' own speed
             public readonly Vector3[] seen=new Vector3[Rag10Parts];
-            public float seenAt=-9,seenStep;
+            public float seenAt=-9;
             public readonly Vector3[] swing=new Vector3[Rag10Parts];
             public GameObject holder;
         }
@@ -65,7 +65,6 @@ namespace Amherst
         readonly Rag10Body[] rag10=new Rag10Body[Rag10Live];
         readonly Dictionary<CastRig,Rag10Doll> rag10Dolls=new Dictionary<CastRig,Rag10Doll>(32);
         PhysicsMaterial rag10Skin;
-        float rag10Banked,rag10Alpha=1;
         // Unity's angular X limits turn the opposite way to AngleAxis about the joint axis
         // (the probe's knee and elbow numbers hold this).
         const int rag10JointSign=-1;
@@ -322,7 +321,7 @@ namespace Amherst
             var axis=c.direction==0?Vector3.right:c.direction==1?Vector3.up:Vector3.forward;
             return (at+q*c.center).y-Mathf.Abs((q*axis).y)*Mathf.Max(0,c.height*.5f-c.radius)-c.radius;
         }
-        // Before a step: keep where everything was, for drawing between steps.
+        // Keep the previous simulated pose for the moving windshield sweep.
         void Rag10Keep(){
             for(int k=0;k<Rag10Live;k++){
                 var r=rag10[k];
@@ -422,15 +421,15 @@ namespace Amherst
             for(int i=0;i<d.count;i++){d.body[i].isKinematic=false;d.body[i].linearDamping=.05f;d.body[i].angularDamping=.6f;d.body[i].WakeUp();}
             r.loose=true;r.frozen=false;r.age=1;r.still=0;
         }
-        // Between two physics steps, onto the skeleton.
-        void Rag10Pose(Rag10Body r){
+        // Draw Unity's interpolated transforms while loose and the settled physics pose at rest.
+        void P1DrawDoll(Rag10Body r){
             var d=r.doll;
-            float a=r.loose?rag10Alpha:1;
-            var hips=Vector3.LerpUnclamped(d.was[0],d.now[0],a);
+            var hips=r.loose?d.body[0].transform.position:d.now[0];
             d.root.position=new Vector3(hips.x,Mathf.Min(hips.y-.1f,Rag10Ground(hips)),hips.z);
             for(int k=0;k<d.count;k++){
                 int i=d.order[k];
-                d.bone[i].rotation=Quaternion.SlerpUnclamped(d.wasTurn[i],d.nowTurn[i],a)*d.rest[i];
+                var turn=r.loose?d.body[i].transform.rotation:d.nowTurn[i];
+                d.bone[i].rotation=turn*d.rest[i];
                 if(i==0)d.hips.position=hips;
             }
         }

@@ -206,14 +206,21 @@ namespace Amherst {
         // the edge between two ground triangles head-on, a hand's breadth under its floor, and stops dead from 80 km/h.
         // Such a contact is level and not yet touching: it goes. Real banks are met when they are touched.
         internal static readonly HashSet<EntityId> groundIds=new HashSet<EntityId>();
+#if AMHERST_TESTS
         internal static int groundGhosts;
+#endif
         static bool groundFiltered;
         static void GroundFilter(PhysicsScene scene,Unity.Collections.NativeArray<ModifiableContactPair> pairs){
             for(int i=0;i<pairs.Length;i++){
                 var pair=pairs[i];
                 if(!groundIds.Contains(pair.colliderEntityId)&&!groundIds.Contains(pair.otherColliderEntityId))continue;
-                for(int k=0;k<pair.contactCount;k++)
-                    if(Mathf.Abs(pair.GetNormal(k).y)<.5f&&pair.GetSeparation(k)>.01f){pair.IgnoreContact(k);System.Threading.Interlocked.Increment(ref groundGhosts);}
+                for(int k=0;k<pair.contactCount;k++){
+                    if(!(Mathf.Abs(pair.GetNormal(k).y)<.5f&&pair.GetSeparation(k)>.01f))continue;
+                    pair.IgnoreContact(k);
+#if AMHERST_TESTS
+                    System.Threading.Interlocked.Increment(ref groundGhosts);
+#endif
+                }
             }
         }
         // Unity's default non-convex mesh cooking flags, shared by bake and assignment.

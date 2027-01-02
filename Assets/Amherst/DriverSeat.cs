@@ -6,7 +6,7 @@ namespace Amherst {
     // Carfeel: look back, the driver's seat view and the gear readout.
     public sealed partial class Homecoming {
 #if ENABLE_MONO
-        delegate void Hitch226Foot(BodySide side,FootTarget target,Quaternion facing,ref Folk9Foot foot,float rise,float dt);
+        delegate void Hitch226Foot(People20Rig person,BodySide side,FootTarget target,Quaternion facing,ref Folk9Foot foot,float rise,float dt);
 #endif
         // Prepare both sides of the door without changing vehicles or generating input.
         internal System.Collections.IEnumerator Hitch131Door(){
