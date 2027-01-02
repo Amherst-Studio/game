@@ -107,7 +107,9 @@ namespace Amherst
         readonly MeshRenderer view;
         int count;
         Bounds bounds;
+#if AMHERST_TESTS
         internal int Triangles=>count/2;
+#endif
 
         internal Cars128Kit(Transform parent,List<Object> owned){
             using var input=new BinaryReader(File.OpenRead(Path.Combine(Application.streamingAssetsPath,"Cars18/cars128.bytes")));

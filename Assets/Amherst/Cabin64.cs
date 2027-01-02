@@ -360,7 +360,9 @@ namespace Amherst
                     car.cabin.AisleLight(aisle);
                     Doors18.Moves(car.cabin,continuous);
                     car.cabinShown=true;
+#if AMHERST_TESTS
                     Car10Count(mesh,1);
+#endif
                 }
 #if AMHERST_TESTS
                 ticks64+=System.Diagnostics.Stopwatch.GetTimestamp()-begin64;

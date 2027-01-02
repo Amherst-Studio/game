@@ -289,7 +289,9 @@ namespace Amherst {
                     view.Pose(pose,body);
                     TrafficFinish18(view,adjust,finish,state,dent,open,wreck,shadows,aisle);
                     RememberTraffic18(id,color,cars128Id,pos,now,view);
+#if AMHERST_TESTS
                     CountTraffic18(q,dent,open,wreck);
+#endif
                 }
                 if(closedCabin)ClosedCabin64(view,id,fabric128,body,open52==Player18,aisle);
 
@@ -323,7 +325,9 @@ namespace Amherst {
                 const int limit=511;
                 for(int at=0;at<batch.Count;at+=limit){
                     int count=Math.Min(limit,batch.Count-at);
+#if AMHERST_TESTS
                     if(countCars)Car10Count(mesh,count,part);
+#endif
                     Graphics.RenderMeshInstanced(rp,mesh,part,batch,count,at);
                 }
             }
@@ -353,15 +357,19 @@ namespace Amherst {
                 }
                 car.part.view.AisleLight(aisle??Homecoming.BoltwoodAisle(pose.GetPosition()));
                 shown18.Add(key,(car.part,paint,trim));
+#if AMHERST_TESTS
                 Car10Count(mesh,1);
                 if(!dent&&trim!=null&&mesh.subMeshCount>1)Car10Count(mesh,1,1);
+#endif
             }
             public void Draw(){
                 Homecoming.Game?.EndBodies78();
                 if(cars128Kit!=null){
                     Homecoming.Game?.Cars128Garage(cars128Kit);
                     cars128Kit.Flush();
+#if AMHERST_TESTS
                     if(cars128Kit.Triangles>0){car10Parts++;car10Triangles+=cars128Kit.Triangles;}
+#endif
                 }
                 Homecoming.Game?.Paint165Seats(paint165Bodies,paint165Count);
                 FinishTraffic18();

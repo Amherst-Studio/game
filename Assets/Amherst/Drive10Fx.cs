@@ -106,7 +106,7 @@ namespace Amherst
                     float heat=served?0:Mathf.InverseLerp(18000,54000,w.power)*Mathf.InverseLerp(3.5f,8f,w.slideSpeed)*(1-drive10Wetness);
                     if(heat>0)Drive10Emit(0,i,14*heat,dt,at,thrown,.18f+.14f*heat,.55f+.48f*heat,.055f+.1f*heat);
                     else if(!served)drive10Owed[i]=0; // Burnout20 accumulates in the same wheel slot.
-                    if(drive10Wetness>.3f&&v>7&&i>=2)
+                    if(!served&&drive10Wetness>.3f&&v>7&&i>=2)
                         Drive10Emit(2,i,Mathf.Min(34,v*1.4f),dt,at-w.forward*.35f,carried*.45f+Vector3.up*(.6f+v*.04f),.22f,.55f,.2f*drive10Wetness);
                 }else if(!served&&w.surface!=Drive10Surface.Mud){          // mud raises no dust (Rally21Drive throws clods)
                     float stir=Mathf.Clamp01((v-3)/15)+Mathf.Clamp01((w.slideSpeed-1)/5);
