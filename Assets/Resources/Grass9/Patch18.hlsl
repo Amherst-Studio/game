@@ -1,8 +1,6 @@
 #ifndef PATCH18_INCLUDED
 #define PATCH18_INCLUDED
 // PlantPatchMesh.cs packs the placement data into the ordinary mesh UV channels.
-#included,
-// so the file named in the graph's custom function must say it: see the first line of Grass18.hlsl.
 #include "Assets/Resources/GroundLayers/Grass9Turf.hlsl"
 
 struct Tuft18

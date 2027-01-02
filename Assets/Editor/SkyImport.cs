@@ -8,7 +8,9 @@ sealed class SkyImport:AssetPostprocessor{
         var t=(TextureImporter)assetImporter;
         t.textureType=TextureImporterType.Default;t.textureShape=TextureImporterShape.TextureCube;
         t.generateCubemap=TextureImporterGenerateCubemap.Cylindrical;
-        t.sRGBTexture=false;t.alphaSource=TextureImporterAlphaSource.None;t.mipmapEnabled=false;
+        t.sRGBTexture=false;t.alphaSource=TextureImporterAlphaSource.None;
+        // LightRig also uses each sky as its specular reflection. Convolution needs the full mip chain.
+        t.mipmapEnabled=true;
         t.filterMode=FilterMode.Bilinear;t.wrapMode=TextureWrapMode.Clamp;t.isReadable=false;
         t.maxTextureSize=4096;t.textureCompression=TextureImporterCompression.CompressedHQ;
     }
