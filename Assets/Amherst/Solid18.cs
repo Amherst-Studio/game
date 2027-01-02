@@ -66,21 +66,6 @@ namespace Amherst
             }
         }
 
-        // The parts of one kind by their 144 m cell. Those that went with their cell are let go when the next one loads.
-        public sealed class Cells
-        {
-            readonly Dictionary<Vector2Int,Part> parts=new Dictionary<Vector2Int,Part>(64);
-            readonly List<Vector2Int> gone=new List<Vector2Int>();
-            // Null when the cell stands the old way.
-            public Part this[Vector2Int cell]=>parts.TryGetValue(cell,out var part)&&part.Alive?part:null;
-            public void Set(Vector2Int cell,Part part){
-                foreach(var item in parts)if(!item.Value.Alive)gone.Add(item.Key);
-                foreach(var key in gone)parts.Remove(key);
-                gone.Clear();
-                if(part!=null)parts[cell]=part;else parts.Remove(cell);
-            }
-        }
-
         // With no parent the caller releases the part itself.
         public static Part Load(Transform parent,string title,int count,Maker maker){
             if(!crew)crew=new GameObject("Solid parts").AddComponent<Solid18>();

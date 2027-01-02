@@ -387,16 +387,15 @@ namespace Amherst
                 }
             }
 
-            // Smooth ellipsoid / dome with continuous smooth normals.
-            public void Ball(Vector3 c, float rx, float ry, float rz, Swatch sw, int sides, int rings, bool upperOnly = false)
+            // Smooth ellipsoid with continuous smooth normals.
+            public void Ball(Vector3 c, float rx, float ry, float rz, Swatch sw, int sides, int rings)
             {
                 sides = Sides(sides);
                 rings = far ? Mathf.Max(2, rings / 2) : rings;
-                float from = upperOnly ? 0f : -Mathf.PI * .5f;
                 int start = v.Count;
                 for (int j = 0; j <= rings; j++)
                 {
-                    float lat = Mathf.Lerp(from, Mathf.PI * .5f, j / (float)rings);
+                    float lat = Mathf.Lerp(-Mathf.PI * .5f, Mathf.PI * .5f, j / (float)rings);
                     float cl = Mathf.Cos(lat), sl = Mathf.Sin(lat);
                     for (int i = 0; i <= sides; i++)
                     {
@@ -416,43 +415,8 @@ namespace Amherst
                         int b = a + 1;
                         int d = a + stride;
                         int e = d + 1;
-                        if (j > 0 || upperOnly) Wind(a, b, e);
+                        if (j > 0) Wind(a, b, e);
                         if (j < rings - 1) Wind(a, e, d);
-                    }
-                }
-            }
-
-            // Smooth torus ring (for wreaths and spoked wheel rims).
-            public void Torus(Vector3 c, Vector3 right, Vector3 up, float majorR, float minorR, Swatch sw, int majorSegs, int minorSegs)
-            {
-                majorSegs = far ? Mathf.Max(8, majorSegs / 2) : majorSegs;
-                minorSegs = far ? Mathf.Max(4, minorSegs / 2) : minorSegs;
-                var fwd = Vector3.Cross(right, up).normalized;
-                int start = v.Count;
-                for (int i = 0; i <= majorSegs; i++)
-                {
-                    float a = i * Mathf.PI * 2f / majorSegs;
-                    Vector3 radial = right * Mathf.Cos(a) + up * Mathf.Sin(a);
-                    Vector3 ringCenter = c + radial * majorR;
-                    for (int j = 0; j <= minorSegs; j++)
-                    {
-                        float b = j * Mathf.PI * 2f / minorSegs;
-                        Vector3 norm = (radial * Mathf.Cos(b) + fwd * Mathf.Sin(b)).normalized;
-                        Vector3 pos = ringCenter + norm * minorR;
-                        Put(pos, norm, SwatchUV(sw, i / (float)majorSegs * 2f, j / (float)minorSegs));
-                    }
-                }
-                int stride = minorSegs + 1;
-                for (int i = 0; i < majorSegs; i++)
-                {
-                    for (int j = 0; j < minorSegs; j++)
-                    {
-                        int a = start + i * stride + j;
-                        int b = a + 1;
-                        int d = a + stride;
-                        int e = d + 1;
-                        Wind(a, b, e);
-                        Wind(a, e, d);
                     }
                 }
             }
