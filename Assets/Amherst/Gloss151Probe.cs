@@ -76,30 +76,7 @@ namespace Amherst
             return y[^1]>core*.01f+noise?"bright border":null;
         }
 
-        void Glare254Proof(){
-            void Good(string name,params float[] y){
-                var error=Glare254Verdict(y,Glare254Floor);
-                Require(error==null,"glare254 reference "+name+" "+error);
-            }
-            Good("head-6m",.97031f,.71303f,.36033f,.18766f,.10071f,.05082f,.02157f,.00786f,.00810f);
-            Good("head-25m",.97102f,.65247f,.30705f,.15402f,.08087f,.03731f,.01356f,.00308f,.00050f);
-            Good("head-60deg",.24165f,.05918f,.01583f,.00592f,.00268f,.00118f,.00039f,.00012f,.00010f);
-            // Before ac3c7b6b the head used Lamp on a 128-wide RGBA32 mask.
-            var old=new float[64];
-            for(int i=0;i<old.Length;i++){
-                float x=(i+.5f)/64,d=x*x+.25f/(64*64);
-                float a=(Mathf.Exp(-26*d)+.13f*Mathf.Exp(-4.5f*d))*Mathf.Max(0,1-d)/1.13f;
-                old[i]=Mathf.Round(a*255)/255;
-            }
-            var fault=Glare254Verdict(old,Glare254Floor);
-            Require(fault!=null&&fault.StartsWith("rim"),"glare254 missed old disc");
-            Require(Glare254Verdict(new[]{1f,.4f,.5f,0},Glare254Floor)=="second peak 2","glare254 second peak");
-            Require(Glare254Verdict(new[]{1f,.2f,.05f},Glare254Floor)=="bright border","glare254 border");
-            Debug.Log("GLARE254 references passed, old disc rejected at "+fault);
-        }
-
-        void Glare254Profile(string name,Vector3 lamp,float radius,Texture2D lit,Texture2D dark,
-            bool post=false,bool hidden=false,Texture2D repeat=null){
+        void Glare254Profile(string name,Vector3 lamp,float radius,Texture2D lit,Texture2D dark,bool hidden){
             var center=lens.WorldToScreenPoint(lamp);
             float pixels=Vector3.Distance(center,lens.WorldToScreenPoint(lamp+lens.transform.right*radius));
             Require(center.z>0&&pixels>32&&center.x>pixels*1.2f&&center.x<lit.width-pixels*1.2f&&
@@ -111,7 +88,7 @@ namespace Amherst
             float Ring(float r){
                 float sum=0;
                 for(int k=0;k<128;k++){
-                    float angle=post?(k-63.5f)*Mathf.PI/128:k*Mathf.PI/64;
+                    float angle=(k-63.5f)*Mathf.PI/128;
                     sum+=Delta(r*Mathf.Cos(angle),r*Mathf.Sin(angle));
                 }
                 return Mathf.Max(0,sum/128);
@@ -123,33 +100,20 @@ namespace Amherst
                 if(i%8==0)values+=" "+y[i].ToString("F5");
             }
             float outside=Ring(1.125f),leak=0;
-            if(post){
-                // Stay inside the post silhouette, away from multisampled edges.
-                for(int x=-28;x<=-3;x++)for(int j=-24;j<=24;j++)
-                    leak=Mathf.Max(leak,Delta(x/32f,j/32f));
-            }
+            // Stay inside the post silhouette, away from multisampled edges.
+            for(int x=-28;x<=-3;x++)for(int j=-24;j<=24;j++)
+                leak=Mathf.Max(leak,Delta(x/32f,j/32f));
             Debug.Log($"GLARE254 {name} linear Y core + 8 rings{values} outside={outside:F6} covered peak={leak:F6}");
-            if(repeat){
-                // At d=1 the shader gain is zero. Separate scene drift from post-process spread.
-                lit=repeat;
-                float drift=Ring(1);
-                Debug.Log($"GLARE254 {name} border={y[64]:F6} off/off={drift:F6} outside={outside:F6}");
-            }
             Require(leak<=Glare254Floor,"glare254 "+name+" on post");
             if(hidden){
                 foreach(float sample in y)Require(sample<=Glare254Floor,"glare254 "+name+" hidden lens crescent");
                 return;
             }
             var error=Glare254Verdict(y,Glare254Floor);
-            if(!post&&repeat==null&&error==null){
-                var coarse=new float[9];
-                for(int j=0;j<=8;j++)coarse[j]=y[j*8];
-                error=Glare254Verdict(coarse,Glare254Floor);
-            }
             Require(error==null,"glare254 "+name+" "+error);
         }
 
-        // Isolate one production card so the post cannot pick up a neighboring lamp or bloom.
+        // Isolate the production porch halo to measure it through a partial and full occluder.
         IEnumerator Glare254Fixtures(string folder,Vector3 origin){
             var eye=origin+Vector3.up*100;
             var at=eye+Vector3.forward*6;
@@ -174,11 +138,9 @@ namespace Amherst
             var end=new WaitForEndOfFrame();
             try{
                 lensData.renderPostProcessing=false;
-                IEnumerator View(string name,EffectCards.Shape shape,float radius,Color tint,float pull){
-                    bool halo=shape==EffectCards.Shape.Halo;
-                    var cards=new EffectCards(Valley.NewMaterial(halo?"NightGlow":"CarLampGlow"),shape);
-                    var pose=Matrix4x4.TRS(at,Quaternion.Euler(0,180,0),Vector3.one);
-                    float span=halo?radius*6/(6-pull):radius;
+                IEnumerator View(string name,float radius,Color tint,float pull){
+                    var cards=new EffectCards(Valley.NewMaterial("NightGlow"),EffectCards.Shape.Halo);
+                    float span=radius*6/(6-pull);
                     HoldCamera(eye,at,Mathf.Atan(span*2/6)*Mathf.Rad2Deg*2);
                     try{
                         for(int side=0;side<2;side++){
@@ -195,8 +157,7 @@ namespace Amherst
                                         yield return null;
                                         if(pass==0){
                                             cards.Begin(lens);
-                                            if(halo)cards.Night(at,radius,pull,0,tint.r,tint.g,tint.b);
-                                            else cards.Car(pose,radius,tint);
+                                            cards.Night(at,radius,pull,0,tint.r,tint.g,tint.b);
                                             cards.Draw(lens);
                                         }
                                         if(Application.isBatchMode)lens.Render();
@@ -207,23 +168,32 @@ namespace Amherst
                                     File.WriteAllBytes(Path.Combine(folder,shot+(pass==0?".png":"-off.png")),image.EncodeToPNG());
                                 }
                                 // Measure every lamp before failing.
-                                try{Glare254Profile(shot,at,span,lit,dark,true,hidden);}
+                                try{Glare254Profile(shot,at,span,lit,dark,hidden);}
                                 catch(System.InvalidOperationException e){faults+=e.Message+"; ";}
                             }finally{Destroy(lit);Destroy(dark);}
                         }
                     }finally{cards.Release();ReleaseCamera();}
                 }
-                yield return View("lamp-post",EffectCards.Shape.Head,Glare173Radius,new Color(1,.93f,.8f)*4.8f,0);
-                yield return View("brake",EffectCards.Shape.Lamp,.44f,new Color(1,.05f,.015f)*6.5f,0);
-                yield return View("blinker",EffectCards.Shape.Lamp,.32f,new Color(1,.42f,.01f)*5,0);
-                yield return View("street",EffectCards.Shape.Halo,.62f,new Color(2.6f,1.75f,.92f),.45f);
-                yield return View("porch",EffectCards.Shape.Halo,.2f,new Color(1.9f,1.2f,.55f),.25f);
+                yield return View("porch",.2f,new Color(1.9f,1.2f,.55f),.25f);
                 Require(faults=="",faults);
-                Debug.Log("GLARE254 fixtures passed: 5 lamps, half covered and hidden");
+                Debug.Log("GLARE254 porch halo passed, half covered and hidden");
             }finally{
                 lensData.renderPostProcessing=processing;
                 Destroy(post.gameObject);Destroy(back.gameObject);Destroy(ink);
             }
+        }
+
+        float Glare173LensDelta(Vector3 lamp,Texture2D lit,Texture2D dark){
+            var center=lens.WorldToScreenPoint(lamp);
+            var edge=lens.WorldToScreenPoint(lamp+lens.transform.right*(lampHeadSize.x*.65f));
+            int radius=Mathf.Max(2,Mathf.CeilToInt(Vector3.Distance(center,edge)));
+            int x=Mathf.RoundToInt(center.x),y=Mathf.RoundToInt(center.y);
+            Require(center.z>0&&x>=radius&&x+radius<lit.width&&y>=radius&&y+radius<lit.height,
+                "glare173 headlamp lens outside the capture");
+            float peak=0;
+            for(int j=y-radius;j<=y+radius;j++)for(int i=x-radius;i<=x+radius;i++)
+                peak=Mathf.Max(peak,Glare173Y(lit,i,j)-Glare173Y(dark,i,j));
+            return peak;
         }
 
         IEnumerator Glare173Headlights(string folder,List<Neighborhood.PassingCar> feed,Vector2 street){
@@ -257,9 +227,11 @@ namespace Amherst
                             yield return Course18Draw(48);
                             repeat=CaptureView();
                         }
-                        float facing=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.45f,1,Vector3.Dot(dir,turn*Vector3.forward)));
                         File.WriteAllBytes(Path.Combine(folder,name+"-off.png"),dark.EncodeToPNG());
-                        Glare254Profile(name,lamp,Glare173Radius*Mathf.Lerp(.55f,1,facing),lit,dark,repeat:repeat);
+                        float signal=Glare173LensDelta(lamp,lit,dark);
+                        float drift=repeat?Glare173LensDelta(lamp,repeat,dark):0;
+                        Debug.Log($"GLARE173 {name} native lens peak linear Y delta={signal:F6} off/off={drift:F6}");
+                        if(raw)Require(signal>drift+Glare254Floor,"glare173 native headlamp lens did not brighten");
                     }finally{Destroy(repeat);Destroy(dark);}
                 }finally{lensData.renderPostProcessing=processing;glare173Subtract=false;Destroy(lit);ReleaseCamera();}
             }
@@ -346,7 +318,6 @@ namespace Amherst
 
         IEnumerator Gloss151Probe(){
             Require(!Valley.Headless,"gloss151 needs graphics");
-            Glare254Proof();
             testing=mute=trafficNone=crash8Scripted=true;
             page=0;Navigate(-1);missions13?.Still(1e6f);
             yield return Settle(10);

@@ -761,8 +761,8 @@ namespace Amherst
                 var r=lots.records[id];
                 if(r.kind!=Lots10.Kind.Pole||Lot30Broken(r.p))continue;
                 var lamp=NightLamp(Data.World(r.p,8.2f),2);
-                // A shop lot is lit several times brighter than a street, and the pools of its poles overlap.
-                lamp.reach=21;lamp.range=44;lamp.angle=162;lamp.power=2.6f;
+                // Shop lot poles use brighter, wider beams than street lamps.
+                lamp.range=44;lamp.angle=162;lamp.power=2.6f;
                 into.Add(lamp);
             }
         }

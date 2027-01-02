@@ -275,13 +275,9 @@ namespace Amherst
             var c=rideCar14;
             if(c==null||c.crash8!=0||(c.lane-player).sqrMagnitude>250*250)return;
             if(!Blink14(out bool right,out bool left))return;
-            var pose=CarPose14(c);var turn=pose.rotation;
-            for(int s=-1;s<=1;s+=2){
-                if(s>0?!right:!left)continue;
-                var f=body14.turnFront;var r=body14.turnRear;
-                lampGlowAmber.Add(Matrix4x4.TRS(pose.MultiplyPoint3x4(new Vector3(f.x*s,f.y,f.z)),turn*Quaternion.Euler(0,35*s,0),Vector3.one));
-                lampGlowAmber.Add(Matrix4x4.TRS(pose.MultiplyPoint3x4(new Vector3(r.x*s,r.y,r.z)),turn*Quaternion.Euler(0,180-35*s,0),Vector3.one));
-            }
+            var pose=CarPose14(c);
+            if(left)LampSignals(pose,body14.turnFront,body14.turnRear,-1);
+            if(right)LampSignals(pose,body14.turnFront,body14.turnRear,1);
         }
 
         // ------------------------------------------------------------ at the wheel
