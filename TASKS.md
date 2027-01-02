@@ -19,6 +19,8 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 | More weapons to find around the map (#162) | Claude-Code | — | In progress |
 | Rally: course on the minimap, faster dirt (rally wishes, #149) | Claude-Code | `Assets/Amherst/Dirt29*.cs`, `Assets/Amherst/Live23*.cs` | In progress |
 | Bicycle for the locked mission (workspace#149) | Claude-Code | `Assets/Amherst/Bike29*.cs`, `Assets/Editor/Bike29Build.cs`, `Assets/Resources/Bike29/*`, `tools/bike29/*` | In progress |
+| Sky light, night lamps and daytime shade | Claude-Code | `Assets/Amherst/LightRig.cs`, `Assets/Amherst/DayCycle.cs`, `Assets/Amherst/NightHomes.cs`, `Assets/Amherst/NightLights.cs`, `Assets/Editor/SkyImport.cs`, `Assets/Resources/TownLight/*` | In progress |
+| Steering response and chase camera turn | Claude-Code | `Assets/Amherst/Handling.cs`, `Assets/Amherst/Drive10.cs`, `Assets/Amherst/CameraSlide.cs` | In progress |
 
 ## Codex
 
