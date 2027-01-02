@@ -19206,41 +19206,6 @@
         {
             "first": {
                 "serializedVersion": "2",
-                "Hash": "2c77dd673e54a7618a3b2454234bd533"
-            },
-            "second": {
-                "shaderName": "Amherst/RoadMultiply",
-                "shaderAssetGUID": "17ddc8b5564dcfc4d876d1c288c4f5bc",
-                "shaderAssetLocalIdentifierInFile": 4800000,
-                "keywordNames": "",
-                "subShaderIndex": 0,
-                "passIndex": 0,
-                "graphicsStateInfoSet": [
-                    {
-                        "vertexLayout": 1178411232534206369,
-                        "renderPass": 15586507617110516412,
-                        "renderState": 5624571950016124592,
-                        "subPassIndex": -1,
-                        "topology": 0,
-                        "forceCullMode": -1,
-                        "shadingRateCombinerPrimitive": 0,
-                        "shadingRateCombinerFragment": 0,
-                        "baseShadingRate": 0,
-                        "depthBias": 0.0,
-                        "slopeDepthBias": 0.0,
-                        "userBackface": false,
-                        "appBackface": false,
-                        "wireframe": false,
-                        "invertProjectionMatrix": true,
-                        "unfilterableTextureBindings": 0,
-                        "nonfilteringSamplerBindings": 0
-                    }
-                ]
-            }
-        },
-        {
-            "first": {
-                "serializedVersion": "2",
                 "Hash": "2a372a03405904aa2ee66c212e6f37c5"
             },
             "second": {
