@@ -115,10 +115,10 @@ namespace Amherst
             foreach(var slot in street13Left)if((slot.map-l.at).sqrMagnitude<.01f){made.heading=Heading(slot.forward);made.cars128Id=slot.cars128Id;}
             Upgrades20Cars.Add(made);return made;
         }
-        internal VehicleTable Upgrades20Stock(Car20 c,int type){
-            if(c!=null&&c.own>=0)return c.own==0?VehicleTables.Coupe:c.own==1?VehicleTables.Roadster:
-                Tune18Row(ShapeOf78(ModelOfSlot124(c.own)));
-            return type==-1?VehicleTables.Coupe:type==-2?VehicleTables.Roadster:Tune18Row(type);
+        internal VehicleTable Upgrades20Stock(Car20 c,int type,int paint=0){
+            int slot=c!=null&&c.own>=0?c.own:type<0?-1-type:RareModel78(type,c?.paint??paint);
+            return slot==0?VehicleTables.Coupe:slot==1?VehicleTables.Roadster:
+                Tune18Row(slot>=0?ShapeOf78(ModelOfSlot124(slot)):type);
         }
         internal static string Upgrades20Title(in Listed20 l){
             if(l.type<0)return NameOf78(ModelOfSlot124(-1-l.type));

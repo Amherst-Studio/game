@@ -60,7 +60,7 @@ namespace Amherst
             var root=i3Shop.Root;
             var listed=upgrades20Cars[upgrades20Car];
             var c=listed.car;
-            root.Q<Label>("tune-car").text=Homecoming.Upgrades20Title(listed);
+            root.Q<Label>("tune-car").text=Homecoming.Upgrades20Title(listed)+"   /   "+shops15Game.Upgrades20Stock(c,listed.type,listed.paint).DriveLabel;
             root.Q<Label>("tune-count").text=(upgrades20Car+1)+" / "+upgrades20Cars.Count;
             bool sold=listed.type>=0&&Manual20.Trim(listed.type,listed.paint);
             for(int part=0;part<Upgrades20.Parts;part++){
@@ -134,7 +134,7 @@ namespace Amherst
         void Upgrades20Count(){
             var listed=upgrades20Cars[upgrades20Car];
             var c=listed.car??new Car20{type=listed.type,paint=listed.paint};
-            var stock=shops15Game.Upgrades20Stock(listed.car,listed.type);
+            var stock=shops15Game.Upgrades20Stock(listed.car,listed.type,listed.paint);
             Upgrades20Write(0,shops15Game.Upgrades20Figures(stock,c));
             if(upgrades20Part<0)return;
             var tried=JsonUtility.FromJson<Car20>(JsonUtility.ToJson(c));

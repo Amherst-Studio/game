@@ -55,7 +55,7 @@ namespace Amherst
         readonly List<Square> standing=new List<Square>(),pending=new List<Square>();
         readonly Stack<DecalProjector> spare=new Stack<DecalProjector>();
         readonly Skid[] skids=new Skid[Ring];
-        readonly Wheel[] wheels=new Wheel[4];
+        readonly Wheel[] wheels=new Wheel[4*(1+Net16.Net16Session.MaxPeers)];
         int nextSkid,sweep,made;
         bool shown;
         Vector3 seen=new Vector3(1e9f,0,0);
@@ -83,6 +83,8 @@ namespace Amherst
                 // first skid mark. All layers have the same shader and state.
                 marks.first=marks.Take();
                 marks.Put(marks.first,Oil,Vector3.zero,Vector3.forward,Vector3.up,1,1,Depth,0,1000);
+                // A long slide must never build projectors on the driving thread.
+                for(int i=0;i<Ring;i++)marks.skids[i].decal=marks.Take(true);
                 live=marks;
                 Debug.Log($"AMHERST marks18 ready: {own} marks of downtown and the schools, {ours} of the parking lots");
             }catch(Exception e){Debug.LogError("AMHERST marks18 disabled: "+e.Message);}
@@ -190,7 +192,7 @@ namespace Amherst
                 if(square.at>=square.marks.Count)pending.RemoveAt(pending.Count-1);
             }
             // A few spare ones, so that a crowded street does not have to make them.
-            if(pending.Count==0&&made<384)spare.Push(Take(true));
+            if(pending.Count==0&&made<384+Ring)spare.Push(Take(true));
         }
         void Scan(Vector2 eye){
             float Away(Square s){
@@ -270,8 +272,11 @@ namespace Amherst
         // ---------------------------------------------------------------- skid marks
         // Called at the physics rate for a sliding wheel. The newest piece grows with the wheel; a new one begins when
         // the wheel turns off, or slides harder, or the piece is long enough. kind: 0 asphalt, 1 grass, 2 other ground.
-        internal static void Slide(int wheel,Vector3 at,Vector3 normal,float half,int kind,float strength)=>
+        internal static bool Slide(int wheel,Vector3 at,Vector3 normal,float half,int kind,float strength){
+            int before=live.nextSkid;
             live.Lay(ref live.wheels[wheel],at,normal,half,kind,Mathf.Clamp01(strength));
+            return before!=live.nextSkid;
+        }
         internal static void Lift(int wheel){if(live)live.wheels[wheel].live=false;}
         void Lay(ref Wheel w,Vector3 at,Vector3 normal,float half,int kind,float strength){
             var step=at-w.last;
@@ -288,7 +293,6 @@ namespace Amherst
                 w.slot=nextSkid;nextSkid=(nextSkid+1)%Ring;
                 w.kind=kind;w.half=half;w.strength=strength;
                 ref var skid=ref skids[w.slot];
-                if(!skid.decal)skid.decal=Take();
                 skid.strength=strength;skid.born=Valley.Time;
                 int tile=Tyre+kind;
                 Put(skid.decal,tile,middle,w.along,normal,half*2,length+.02f,Depth,strength,tiles[tile].far);

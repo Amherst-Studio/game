@@ -246,6 +246,8 @@ namespace Amherst
             "-steer79Probe",
             "-start72Probe",
             "-drive83Probe",
+            "-drive491Film",
+            "-drive491Probe",
             "-sound75Probe",
             "-bike29Probe",
             "-board52Probe", "-cabin64Probe",
@@ -535,6 +537,14 @@ namespace Amherst
                 Directory.CreateDirectory(TestFolder);
                 yield return RunAir73();
                 Application.Quit(heliFails73==0?0:3);yield break;
+            }
+            if(Valley.Has("-drive491Film")){
+                yield return ShotGuard(DriveFilm491());
+                Application.Quit(passed491?0:3);yield break;
+            }
+            if(Valley.Has("-drive491Probe")){
+                yield return ShotGuard(Drive491Probe());
+                Application.Quit(passed491?0:3);yield break;
             }
             if(Valley.Has("-drive83Probe")){
                 var run83=ShotGuard(DriveProbe83());

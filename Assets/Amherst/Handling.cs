@@ -123,9 +123,9 @@ namespace Amherst
             tires[0].ConfigureVehicleSubsteps(6,active?6:3,active?3:1);
             serviceSteps=active;
         }
-        static float ServiceTorque(WheelCollider tire,in WheelHit hit,WheelFrictionCurve grip,float demand){
-            // Reuse this wheel's contact. The slip sign reverses when braking in reverse.
-            float slip=Mathf.Abs(hit.forwardSlip);
+        float ServiceTorque(WheelCollider tire,in WheelHit hit,WheelFrictionCurve grip,float demand){
+            // ABS must let the brakes slow a spinning tire in either direction.
+            float slip=hit.forwardSlip*p1Along>0?Mathf.Abs(hit.forwardSlip):0;
 
             // Brake bias follows the actual suspension load. The wheel's own
             // inertia (solid cylinder) also needs torque as it spins down.

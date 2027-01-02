@@ -59,9 +59,9 @@ namespace Amherst
         // ---- engine: wheelspin, turbo, centre differential on the handbrake ----
         // Road speed as the driven wheels have it: for the power limit, the revs and the gear.
         float DrivenDrive21(float v){
-            if(!RallyDrive21||!motoring)return v;
+            if(!motoring||(!RallyDrive21&&burnout20Mode==0))return v;
             var row=tune18;float sum=0,share=0;
-            for(int i=0;i<4;i++){float d=row.Drive[i>>1];sum+=Mathf.Abs(drive10Wheels[i].omega)*row.Radius[i>>1]*d;share+=d;}
+            for(int i=0;i<4;i++){float d=AxleShare571(i>>1);sum+=Mathf.Abs(drive10Wheels[i].omega)*row.Radius[i>>1]*d;share+=d;}
             return share>0?sum/share:v;
         }
         // Some wheelspin raises the revs, no more: a box that took spinning wheels for road speed went up into fourth at
@@ -113,15 +113,17 @@ namespace Amherst
         // How far the car is in a slide, for the centre differential that opens to the rear.
         float SlidingDrive21=>tune18.SlideFront>0?Mathf.Clamp01((Mathf.Abs(Drive10Slide())-4)/8):0;
         float ShareDrive21(int axle){
-            var row=tune18;float share=row.Drive[axle];
+            var row=tune18;float share=AxleShare571(axle);
             if(!RallyDrive21||row.SlideFront<=0)return share;
             return Mathf.Lerp(share,axle==0?row.SlideFront:row.Drive[0]+row.Drive[1]-row.SlideFront,SlidingDrive21);
         }
         // Limited slip in both axles and between them: torque from the faster side to the slower.
         void DiffsDrive21(float torque,bool handbrake){
             for(int i=0;i<4;i++)diffDrive21[i]=0;
-            if(!RallyDrive21)return;
-            var row=tune18;float radius=row.Radius[0];
+            var row=tune18;
+            // Road differentials lock only under power. Leave both wheels free on the brakes.
+            if(!RallyDrive21&&(row.LockPull[1]<=0||braking||torque==0))return;
+            float radius=row.Radius[0];
             for(int d=0;d<3;d++){
                 if(d<2&&row.LockPre[d]+row.LockPull[d]+row.LockCoast[d]<=0)continue;
                 if(d==2&&(row.LockPre[2]<=0||handbrake))continue;
@@ -129,7 +131,7 @@ namespace Amherst
                 float diff,inertia=.5f*row.WheelMass[a]*row.Radius[a]*row.Radius[a]+row.AxleInertia[a];
                 if(d<2)diff=drive10Wheels[2*d].omega-drive10Wheels[2*d+1].omega;
                 else diff=.5f*(drive10Wheels[0].omega+drive10Wheels[1].omega-(drive10Wheels[2].omega+drive10Wheels[3].omega)*row.Radius[1]/radius);
-                float through=d<2?Mathf.Abs(torque)*row.Drive[d]*2:Mathf.Abs(torque)*4;
+                float through=d<2?Mathf.Abs(torque)*AxleShare571(d)*2:Mathf.Abs(torque)*4;
                 float cap=row.LockPre[d]+(throttle>.05f?row.LockPull[d]:row.LockCoast[d])*through;
                 if(d==2)cap=Mathf.Lerp(cap,20,SlidingDrive21);
                 float m=Mathf.Clamp(diff*.4f*inertia/Step,-cap*.5f,cap*.5f);
@@ -138,8 +140,8 @@ namespace Amherst
             }
         }
         void WheelDrive21(int i,ref float drive,ref float demand){
-            if(!RallyDrive21)return;
             drive+=diffDrive21[i];
+            if(!RallyDrive21)return;
             demand+=footDrive21*easeDrive21*tune18.Brake*tune18.BrakeShare[i>>1];
         }
         // Freeze horizontal travel once on the grid. Suspension can still settle.

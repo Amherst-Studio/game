@@ -163,7 +163,7 @@ namespace Amherst
             else HoldCamera(MechanicPoint(-3.7f,1.51f,bay.Stop-.04f),MechanicPoint(0,1.32f,bay.Stop+1.3f),58);
             var root=mechanicMenu.Root;
             root.Q<Label>("shop").text=bay.shop.ToUpperInvariant()+"   /   SERVICE";
-            root.Q<Label>("vehicle").text=street13Other?StreetName124(street13Type):OwnName78;
+            root.Q<Label>("vehicle").text=(street13Other?StreetName124(street13Type):OwnName78)+"   /   "+upgrades20From.DriveLabel;
             for(int i=0;i<Upgrades20.Parts;i++){
                 int part=i;
                 var button=mechanicMenu.Bind("part"+i,()=>MechanicPick(part));

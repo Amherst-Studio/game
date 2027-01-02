@@ -63,7 +63,11 @@ namespace Amherst
                 Row14(row,y,58,focus==row);
                 Block14(20,y+10,38,38,10,id==OwnModel78?AppColor14[4]:new Color(.27f,.32f,.40f),Icons14.Shade);
                 Mark14(find?Icons14.Pin:Icons14.Car,28,y+18,22,Color.white);
-                Word14(find?"Find my car":NameOf78(id),68,y+9,150,21,14,White14,true,ellipsis:true);
+                Word14(find?"Find my car":NameOf78(id),68,y+9,find?150:116,21,14,White14,true,ellipsis:true);
+                if(!find){
+                    var stock=id==0?VehicleTables.Coupe:id==1?VehicleTables.Roadster:tune18Kind[ShapeOf78(id)];
+                    Word14(stock.DriveLabel,185,y+9,33,21,11.5f,Dim14,true,TextAnchor.MiddleRight);
+                }
                 string action=find?"Show on map":summon124Active&&id==summon124Model?
                     (summon128Pending>=0?"Confirming delivery":"Cancel delivery"):
                     Summon124Wreck(id)?Summon124Price:"Deliver to me";

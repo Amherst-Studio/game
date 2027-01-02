@@ -10,16 +10,14 @@ namespace Amherst
     {
         const float Burnout20Wait=.15f,Burnout20Slow=4.2f,Burnout20Fast=19.4f;    // s, m/s (15 and 70 km/h)
         const int Burnout20Stand=1,Burnout20Slide=2;
-        const int Burnout20Rear=0,Burnout20Front=1,Burnout20All=2;
 
         float burnout20Go,burnout20Stop,burnout20Both,burnout20Age,burnout20Spin;
-        int burnout20Mode,burnout20Drive;
+        int burnout20Mode;
         bool burnout20BrakeWins,burnout20Weak,burnout20Dead,burnout20Cheered,burnout20Cheer;
         internal int burnout20Puffs;
         internal static float Burnout20Squeal;
 
         internal float Burnout20Buzz=>burnout20Mode==0?0:Mathf.Clamp01((burnout20Spin-1)/9);
-        internal bool Burnout20Smoking=>burnout20Mode!=0&&burnout20Spin>2.5f;
         // Somebody near may say something about it (Talk16.cs), once for each long one.
         internal bool Burnout20TakeCheer(){bool say=burnout20Cheer;burnout20Cheer=false;return say;}
         bool Burnout20Wanted=>Upgrades20.On&&!RallyDrive21&&burnout20Go>.35f&&burnout20Stop>.15f;
@@ -28,7 +26,7 @@ namespace Amherst
         void Burnout20Input(){
             float go=I1Held(Cmd.Forward)||I1Held(Cmd.Up)?1:0,stop=I1Held(Cmd.ReverseDrop)||I1Held(Cmd.Down)?1:0;
             if(Pad16.On&&(!testing||Pad16.Testing)){go=Mathf.Max(go,Actions.Axis(Cmd.Gas));stop=Mathf.Max(stop,Actions.Axis(Cmd.Brake));}
-            if(coop16Menu||walking||page!=0){go=stop=0;}
+            if(!GameOwnsInput||walking){go=stop=0;}
             burnout20Go=go;burnout20Stop=stop;
             if(walking||!motoring)Burnout20Reset();
         }
@@ -44,7 +42,7 @@ namespace Amherst
         }
         float Burnout20Pedals(float gas,float u,bool handbrake){
             float v=Mathf.Abs(u);
-            bool both=Burnout20Wanted&&!handbrake&&gear>0&&!manual20Stalled&&u>-1;
+            bool both=Burnout20Wanted&&!handbrake&&p1MenuBrake==0&&gear>0&&!manual20Stalled&&u>-1;
             if(!both){
                 burnout20Both=0;burnout20BrakeWins=false;
                 if(burnout20Mode!=0)Burnout20Ended();
@@ -53,7 +51,7 @@ namespace Amherst
             }
             burnout20Both+=Step;
             // Both held never reverses.
-            if(burnout20Both<Burnout20Wait)return v<.5f&&gas<0?0:gas;
+            if(burnout20Mode==0&&v>=DrivePedals.Stopped&&burnout20Both<Burnout20Wait)return gas;
             if(burnout20Mode==0&&v>Burnout20Fast)burnout20BrakeWins=true;
             if(burnout20BrakeWins||v>Burnout20Fast+2){
                 if(burnout20Mode!=0)Burnout20Ended();
@@ -65,6 +63,8 @@ namespace Amherst
                 Burnout20Car();
             }else if(burnout20Mode==Burnout20Slide&&v<Burnout20Slow-1)burnout20Mode=Burnout20Stand;
             else if(burnout20Mode==Burnout20Stand&&v>Burnout20Slow+2)burnout20Mode=Burnout20Slide;
+            if(chassis.IsSleeping())chassis.WakeUp();
+            if(burnout20Mode==Burnout20Stand&&!Manual20Mode)gear=1;
             burnout20Age+=Step;
             if(burnout20Age>=5&&!burnout20Cheered){burnout20Cheered=true;burnout20Cheer=true;}
             // A weak engine against the brakes: a manual dies of it.
@@ -78,26 +78,39 @@ namespace Amherst
         // What this car can do, as built and on what it stands on.
         void Burnout20Car(){
             var row=tune18;
-            float rear=row.Drive[1]/Mathf.Max(.01f,row.Drive[0]+row.Drive[1]);
-            burnout20Drive=rear>=.8f?Burnout20Rear:rear<=.1f?Burnout20Front:Burnout20All;
             // Power against weight (your own two have no power figure: strong). Sticky tires ask for more.
             float power=row.Power>0?row.Power/row.Mass:150*row.Torque/1070;
             float grip=Upgrades20Grip(Drive10Surface.Asphalt);
             power/=grip*grip*grip*grip*(1-.25f*drive10Wetness);
-            burnout20Weak=burnout20Drive!=Burnout20All&&power<50;
-            burnout20Dead=burnout20Drive==Burnout20All&&power<75;
+            burnout20Weak=row.Layout!=AxleDrive.AWD&&power<50;
+            burnout20Dead=row.Layout==AxleDrive.AWD&&power<75;
         }
-        bool Burnout20Driven(int wheel)=>burnout20Drive==Burnout20All||(wheel<2)==(burnout20Drive==Burnout20Front);
+        // Open the front clutch during a standing AWD burnout so the front brakes can hold.
+        float AxleShare571(int axle){
+            var drive=tune18.Drive;
+            if(burnout20Mode==Burnout20Stand&&tune18.Layout==AxleDrive.AWD)
+                return axle==0?0:drive[0]+drive[1];
+            return drive[axle];
+        }
+        bool Burnout20Driven(int wheel)=>AxleShare571(wheel>>1)>0;
         float Burnout20Brake(int i,float demand){
-            // All-wheel drive has no free axle. Keep normal brake bias on all four.
-            if(burnout20Drive!=Burnout20All&&Burnout20Driven(i))return demand;
+            if(braking||Wreck31Current?.Dead==true)return demand;
+            if(Burnout20Driven(i)&&(burnout20Mode==Burnout20Stand||tune18.Layout!=AxleDrive.AWD))return 0;
             return Mathf.Max(demand,tune18.Brake*tune18.BrakeShare[i>>1]*Mathf.Clamp01(burnout20Stop));
+        }
+        // The clutch can transmit full engine torque until the wheels catch the flywheel.
+        float Clutch491(GearSet set){
+            float first=set.top[0];
+            float flywheel=first*rpm/set.redline;
+            float slip=flywheel-DrivenDrive21(0);
+            return Curve(set,rpm)*Mathf.Clamp01(slip/(first*.15f));
         }
         // The engine against the limiter. True when it did the gearbox's work.
         bool Burnout20Revs(float step){
             if(burnout20Mode!=Burnout20Stand&&burnout20Mode!=Burnout20Slide)return false;
             var set=Manual20Mode?Manual20Gears:Gears;
             gear=Mathf.Max(1,gear);shiftCut=0;shiftAge+=step;
+            manual20Rev=manual20Launch=0;
             float target=burnout20Dead?set.redline*.45f:burnout20Weak?set.redline*(.6f+.04f*Mathf.Sin(Valley.Time*23))
                 :set.redline-120-320*Mathf.Abs(Mathf.Sin(Valley.Time*34));
             rpm=Mathf.Lerp(rpm,target,1-Mathf.Exp(-step*9));

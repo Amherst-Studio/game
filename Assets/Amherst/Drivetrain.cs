@@ -88,7 +88,10 @@ namespace Amherst {
             if(!feelReady)return;
             var set=Gears;
             float v=Mathf.Abs(forwardSpeed);
-            if(Manual20Torque(v,ref torque)){}
+            // Once rolling, the driven wheels can outrun the launch clutch.
+            if(burnout20Mode==Burnout20Stand&&gear==1&&torque>0)
+                torque*=Clutch491(Manual20Mode?Manual20Gears:set);
+            else if(Manual20Torque(v,ref torque)){}
             else if(torque>0&&gear>0){
                 float pull=Curve(set,rpm);
                 pull*=Mathf.Lerp(set.launch,1,Mathf.Clamp01(v/7));
