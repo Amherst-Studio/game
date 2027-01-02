@@ -266,6 +266,7 @@ namespace Amherst
             "-scene31Probe",
             "-events16Probe",
             "-events20Probe",
+            "-face315Probe",
             "-fight30Probe",
             "-factions28Probe",
             "-front22Probe","-houses68Probe",
@@ -477,6 +478,11 @@ namespace Amherst
                 Directory.CreateDirectory(TestFolder);
                 yield return ShotGuard(Name132Probe());
                 Application.Quit(name132Finished&&coop16Fails==0?0:3);yield break;
+            }
+            if(Valley.Has("-face315Probe")){
+                Directory.CreateDirectory(TestFolder);
+                yield return ShotGuard(Face315Probe());
+                Application.Quit(Face315Passed?0:3);yield break;
             }
             if(Valley.Has("-face127Probe")){
                 Directory.CreateDirectory(TestFolder);

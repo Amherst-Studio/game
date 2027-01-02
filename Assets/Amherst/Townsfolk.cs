@@ -256,7 +256,7 @@ namespace Amherst
             f.dogOwner22=0;f.grow22=1;
             if(wildDogs22!=null)for(int j=0;j<wildDogs22.Length;j++)
                 if(wildDogs22[j].owner==i)wildDogs22[j].id=-1;
-            if(memory22!=null){TalkForget22(i);f.glanceUntil22=f.glanceYaw22=f.gestureUntil22=0;}
+            if(memory22!=null){TalkForget22(i);f.gestureUntil22=0;}
             if(f.rag!=null){Rag10End(f.rag);f.rag=null;}
             if(f.near>=0)FolkRelease(f.near);
             if(f.partner>=0&&folks[f.partner].partner==i)folks[f.partner].partner=-1;

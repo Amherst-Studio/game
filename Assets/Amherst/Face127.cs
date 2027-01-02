@@ -21,7 +21,7 @@ namespace Amherst
         const int Face127Limit=8;
         static readonly List<Face127Actor> face127Live=new List<Face127Actor>(128);
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void Face127Clear()=>face127Live.Clear();
+        static void Face127Clear(){face127Live.Clear();Face315Rigs.Clear();}
 
         // These two rigs have weighted upper eyelids with pivots at the eye centers.
         readonly struct Face127Lid
@@ -229,6 +229,7 @@ namespace Amherst
             Face127Prepare();
             Face127Refresh();
             Rooms19Host.Live?.Rooms128Caption();
+            Face315Tick();
             int count=0,speakers=0;
             var eye=Valley.CamPos;
             for(int i=0;i<face127Live.Count;i++){

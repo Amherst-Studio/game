@@ -168,8 +168,7 @@ namespace Amherst
                 if(p.rig==null||(p.at-g.player).sqrMagnitude>10000)return;
                 p.talked=g.Organizer30Open?1:0;
                 bool close=(p.at-g.player).sqrMagnitude<64;
-                float face=close||g.Organizer30Open?WorldData.Heading(g.player-p.at):p.face;
-                p.yaw=Mathf.MoveTowardsAngle(p.yaw*Mathf.Rad2Deg,face*Mathf.Rad2Deg,dt*160)*Mathf.Deg2Rad;
+                if(g.Organizer30Open)g.Face315Address(p.rig,g.Coop16Me);
                 Put(p,dt);
                 if(!close)wave31=0;
                 else if(!g.Organizer30Open)Wave31(p.rig,wave31+=dt);

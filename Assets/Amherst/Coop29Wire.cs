@@ -488,11 +488,16 @@ namespace Amherst
         }
         struct Coop29Say {
             public int speaker,index,tenths;
+            // The keeper or dispatcher knows who asked. Zero means no assigned listener.
+            internal int Face315Audience;
             public string text;
-            public void Write(Net16Writer w){w.Byte(speaker);w.U16(index);w.Byte(tenths);w.Text(text,120);}
+            public void Write(Net16Writer w){w.Byte(speaker|(Face315Audience<<2));w.U16(index);w.Byte(tenths);w.Text(text,120);}
             public bool Read(Net16Reader r){
-                speaker=r.Byte();index=r.U16();tenths=r.Byte();text=r.Text(120);
-                return Coop29Done(r,speaker<=3&&Coop29Target(speaker==3?5:speaker,index));
+                speaker=r.Byte();Face315Audience=speaker>>2;speaker&=3;
+                index=r.U16();tenths=r.Byte();text=r.Text(120);
+                bool valid=Face315Audience==0||speaker==1&&Face315Audience<=Net16Session.MaxPeers+1||
+                    speaker==2&&Face315Audience<=Net16Session.MaxPeers;
+                return Coop29Done(r,valid&&Coop29Target(speaker==3?5:speaker,index));
             }
         }
         // Scene numbers and part lengths are common. Part 1 uses the same 14-byte

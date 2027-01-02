@@ -140,7 +140,9 @@ namespace Amherst
             at=player;
             if(seat==Coop16Me)return !coop16ServerOn;
             if(!Coop29PlayerSeat(seat))return false;
-            var g=coop16Guests[seat];at=g.map;return g.here&&g.heard;
+            // A line can outlive the player it was said to.
+            var g=coop16Guests[seat];if(g==null)return false;
+            at=g.map;return g.here&&g.heard;
         }
         internal bool Scene124LeaderNear(int seat,int kind,Vector2 origin){
             int radius=Events16Host.Scene128Radius(kind);

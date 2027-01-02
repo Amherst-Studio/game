@@ -101,33 +101,6 @@ namespace Amherst
             return true;
         }
 
-        // Gently turns the speaker's head toward the player using the existing CastRig.head bone.
-        // Compensates for the glance Folk9Near / FolkPose already applies within 5 m on foot.
-        internal bool Talk16TurnHead(int slot, int folkId, float blend)
-        {
-            if (blend <= 0.01f || !folkReady || folks == null || folkPool == null || slot < 0 || slot >= folks.Length) return false;
-            var f = folks[slot];
-            if (!f.alive || f.id != folkId || f.near < 0 || f.near >= folkPool.Length || f.rag != null) return false;
-            if (f.life21 != 0) return false;
-            if (f.state == FolkState.Waiting || f.act == Doing.Phone) return false;
-            var rig = folkPool[f.near];
-            if (rig == null || rig.head == null) return false;
-            Vector2 toPlayer = player - f.map;
-            if (toPlayer.sqrMagnitude < 0.01f) return false;
-            float toDeg = Angle(f.heading, Heading(toPlayer)) * Mathf.Rad2Deg;
-            float wantDeg = Mathf.Clamp(toDeg, -55f, 55f) * blend;
-            float alreadyDeg = 0f;
-            if (walking && toPlayer.sqrMagnitude < 25f && f.state != FolkState.Sitting)
-            {
-                if (Mathf.Abs(toDeg) < 70f) alreadyDeg = toDeg * 0.7f;
-
-            }
-            if (Life21On) alreadyDeg = f.life21Yaw;
-            float extra = wantDeg - alreadyDeg;
-            if (Mathf.Abs(extra) > 0.5f)
-                rig.head.rotation = Quaternion.AngleAxis(extra, Vector3.up) * rig.head.rotation;
-            return true;
-        }
     }
 
     [DefaultExecutionOrder(85)]
@@ -212,7 +185,6 @@ namespace Amherst
         Vector3 talk16HeadWorld;
         int talk16BubbleSerial;
         int talk16TotalSpoken;
-        int talk16HeadTurnFrame = -1;
 
         // Cached picture and sizes (zero per-frame allocations).
         Texture2D talk16TailTex;
@@ -323,11 +295,6 @@ namespace Amherst
                     return;
                 }
                 talk16HeadWorld = head;
-                if (!Valley.Headless && Valley.Frame != talk16HeadTurnFrame)
-                {
-                    talk16HeadTurnFrame = Valley.Frame;
-                    talk16Game.Talk16TurnHead(talk16SpeakerSlot, talk16SpeakerId, talk16Alpha);
-                }
             }
             catch (Exception e)
             {
@@ -879,13 +846,13 @@ namespace Amherst
         }
 
         // A line of someone who is not of the town crowd (the circuit's drivers), above a head that stands still.
-        internal bool Talk23(Vector3 head, string text,int voice76)
+        internal bool Talk23(Vector3 head, string text,int voice76,Transform Face315Head=null,int Face315Seat=-1)
         {
             if (talk16Failed || !talk16Ready || talk16Game == null || Talk16TooFast(talk16Game) || Talk16Suppressed(talk16Game)) return false;
             Talk16BeginBubble(-1, -1, text);
             talk16ActiveWrapped = Talk16Wrap(text, Talk16MaxLineChars);
             talk16Elapsed = talk16Alpha = 0f;
-            talk16Duration = Homecoming.Named76(voice76,text,4.5f,head);
+            talk16Duration = Homecoming.Named76(voice76,text,4.5f,head,face127Head:Face315Head,Face315Seat:Face315Seat);
             Talk16PublishBubble(head);
             return true;
         }

@@ -182,6 +182,7 @@ namespace Amherst
             while(missions13.Take(out var happened)){
                 Cine132Tag(ref happened,cine132Start);
                 if(happened.Kind==A13.EventKind.Say){
+                    happened.C=1+(cine132Start?coop29Starter:Face315MissionSeat);
                     string words=Heist29Words(happened.Text);
                     if(words!=happened.Text){
                         happened.Text=words;
@@ -439,7 +440,7 @@ namespace Amherst
             Missions13GiveBack();
             if(!missions13.Start(i)){Tell("Not just now");return false;}
             missions13RouteDirty=true;
-            coop29Starter=missions13HotGuest=by;
+            Face315MissionSeat=coop29Starter=missions13HotGuest=by;
             heist29Taken=false;
             missions13Offer=missions13Later=-1;missions13Tracked=-1;missions13LastDone=-1;missions13SkyAsked=-1;
             System.Array.Clear(coop16Drove,0,coop16Drove.Length);
@@ -464,7 +465,7 @@ namespace Amherst
                     // Guest packets can arrive before this frame's hand actions.
                     if(!coop16Client)Calls125Update();
                     break;
-                case A13.EventKind.Say:Missions13Said(e.Who,e.Text,e.Seconds);break;
+                case A13.EventKind.Say:Face315MissionSeat=e.C-1;Missions13Said(e.Who,e.Text,e.Seconds);break;
                 case A13.EventKind.Goal:Missions13GoalChanged();QuestCue76(e.A==0?"quest":"step");missions13RouteDirty=true;break;
                 case A13.EventKind.Clock:{
                     float to=(float)(e.Clock-Math.Floor(e.Clock/24)*24);

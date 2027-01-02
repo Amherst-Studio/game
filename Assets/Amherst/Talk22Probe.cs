@@ -217,6 +217,7 @@ namespace Amherst
             ambientAt22=now;
             TalkScan22(now,.16f);
             test.Check(current22.scene?.kind==Kind.pair && current22.b>=0,"visible pair discovered");
+            var posed315=new WaitForEndOfFrame();
             bool turned=false,clips=false,swapped=false,shown=false; int photo=-1;
             float deadline=Time.realtimeSinceStartup+20;
             while (current22.scene?.kind==Kind.pair && Time.realtimeSinceStartup<deadline)
@@ -225,15 +226,17 @@ namespace Amherst
                 {
                     var a=folk9States[folks[current22.a].near].idle;
                     var b=folk9States[folks[current22.b].near].idle;
-                    turned|=left.glanceYaw22>3 && right.glanceYaw22< -3 &&
-                        Vector3.Dot(folkPool[left.near].head.forward,folkPool[right.near].head.forward)<.8f;
+                    var l=folkPool[left.near].person.face127;
+                    var r=folkPool[right.near].person.face127;
+                    var across315=(r.head.position-l.head.position).normalized;
+                    turned|=Vector3.Dot(l.Forward,across315)>.7f&&Vector3.Dot(r.Forward,-across315)>.7f;
                     clips|=a!=null && b!=null && a.name.Contains("gestic_talk") && b.name.Contains("gestic_listen");
                     swapped|=a!=null && b!=null && b.name.Contains("gestic_talk") && a.name.Contains("gestic_listen");
                 }
                 shown|=TalkBubble22(out _,out _,out float alpha) && alpha>.5f;
                 if (current22.line!=photo && current22.elapsed>.7f && current22.pause<=0) { photo=current22.line; yield return TalkPhoto22("pair-line"+photo); }
                 if (current22.line==1 && current22.elapsed>.85f) break;
-                yield return null;
+                yield return posed315;
             }
             test.Check(turned && clips && swapped && shown,"pair turns heads, swaps talk/listen clips and shows a line");
             if (current22.scene?.kind==Kind.pair)
@@ -299,7 +302,7 @@ namespace Amherst
             while (Time.realtimeSinceStartup<deadline)
             {
                 var p=memory22.people[0];
-                looked|=p.step==1 && left.glanceUntil22>Valley.Time;
+                looked|=p.step==1 && left.life21LookFor>0 && left.life21Attention.focus==Life21Focus.Player;
                 remark|=p.step==2 && current22.scene?.kind==Kind.react;
                 warning|=p.step==3 && current22.scene?.kind==Kind.react;
                 if (warning) { for (int i=0;i<25;i++) yield return null; yield return TalkPhoto22("stare-warning"); break; }

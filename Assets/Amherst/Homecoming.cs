@@ -641,6 +641,7 @@ namespace Amherst
         }
         double lastUpdate,updateStart;
         void Update(){
+            Face315Restore();
             // On a variable-refresh Mac display, Unity can report 8.33 ms
             // for minutes even when actual frames are 17–25 ms apart.
             // Sample while paused too, so a menu never accumulates travel.

@@ -60,7 +60,7 @@ namespace Amherst
                     face132Goal=new Vector2((RandomGap()-.5f)*1.55f,(RandomGap()-.5f)*.86f);
                 }
                 face132Gaze=Vector2.MoveTowards(face132Gaze,face132Goal,dt*19);
-                Vector2 turn=face132Gaze*(strength*(1-blink));
+                Vector2 turn=(face132Gaze*strength+Vector2.right*Face315Eyes)*(1-blink);
                 if(face132Count==10){
                     Face132Weight(8,turn.x);Face132Weight(9,turn.y);
                 }else{

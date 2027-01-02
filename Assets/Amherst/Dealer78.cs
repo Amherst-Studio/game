@@ -42,7 +42,7 @@ namespace Amherst
             var head=dealer124==0?new Vector3(Desk78.x,town.Floor78+1.66f,-2741.65f):data.World(Shop124.Desk,1.66f);
             string words=Line124(line);
             if(DealerUp78)counter78.Root.Q<Label>("said78").text=words;
-            else if(Talk16Host.Instance?.Talk23(head,words,-1)!=true)Tell(words,4.5f);
+            else if(Talk16Host.Instance?.Talk23(head,words,-1,Face315Dealer(dealer124),Coop16Me)!=true)Tell(words,4.5f);
         }
 
         bool DealerLock78(){

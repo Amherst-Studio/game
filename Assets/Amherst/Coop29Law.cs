@@ -259,10 +259,11 @@ namespace Amherst
         }
         Coop29Say coop29Line;
         double coop29LineUntil,coop29LineAt;
-        bool Coop29Speak(int speaker,int index,Vector2 at,string text,float seconds,bool conversation76=false){
+        bool Coop29Speak(int speaker,int index,Vector2 at,string text,float seconds,bool conversation76=false,bool Face315Partner=false){
             if(!coop16On||Coop16Now<coop29LineAt)return false;
             coop29LineAt=Coop16Now+.5;
             var say=new Coop29Say{speaker=speaker,index=index&65535,text=text,tenths=Mathf.RoundToInt(seconds*10)};
+            if(speaker==1)say.Face315Audience=Face315Partner?coop16Guests.Length+1:Face315Audience(index,at,conversation76);
             if(coop16Client){
                 if(coop29Keeper!=Coop16Me)return false;
                 var w=Coop16Begin16(C29Say);say.Write(w);Coop16Send(w);
@@ -288,11 +289,12 @@ namespace Amherst
             int slot=say.speaker==1?Coop29FolkSlot(say.index):-1;
             if(slot<0)return;
             var line=Voice76.Find76(say.text,Cast76(folks[slot]));
-            float duration=Speak76(slot,line);
+            int listener=say.Face315Audience==coop16Guests.Length+1?-2:say.Face315Audience-1;
+            float duration=Speak76(slot,line,listener);
             if(duration>0){
                 coop29LineUntil=0;
                 if(!conversation76)RememberBubble76(slot,line,duration);
-            }else Face127Say(~folks[slot].id,null,default,say.text,line?.group,duration:say.tenths*.1f);
+            }else Face127Say(~folks[slot].id,null,default,say.text,line?.group,duration:say.tenths*.1f,Face315Seat:listener);
         }
         internal bool Coop29Bubble(out Vector3 head,out string words,out float fade){
             head=default;words=coop29Line.text;fade=0;
