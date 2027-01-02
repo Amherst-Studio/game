@@ -24,6 +24,8 @@ namespace Amherst
             [NonSerialized] public string path;
             [NonSerialized] public float last=-999;
             [NonSerialized] internal Line76 reply76;
+            // Non-null until Unity has finished loading this later mission take.
+            [NonSerialized] internal LinkedListNode<Line76> pending76;
         }
         [Serializable] internal sealed class Pack76 { public Line76[] lines; }
         sealed class Mouth76 {
@@ -42,21 +44,39 @@ namespace Amherst
             return count;
         }
 
-        const int Mouths=24,Loads=12;
+        const int Mouths=24,Loads=6;
         static Voice76 live76;
         static readonly Dictionary<string,List<Line76>> groups76=new Dictionary<string,List<Line76>>();
         static readonly Dictionary<string,Line76> texts76=new Dictionary<string,Line76>();
         static uint draw76=77;
         readonly Mouth76[] mouths76=new Mouth76[Mouths];
         readonly Queue<Line76> waiting76=new Queue<Line76>();
+        readonly LinkedList<Line76> later76=new LinkedList<Line76>();
         readonly List<(Line76 line,UnityWebRequest request)> loading76=new List<(Line76,UnityWebRequest)>(Loads);
+        int opening76;
+        bool background76;
+        Line76 requested76;
+        float nextLoad76;
 
         internal static int Lines76 {get;private set;}
         internal static int Loaded76 {get;private set;}
         internal static int Failed76 {get;private set;}
         internal static int Spoken76 {get;private set;}
         internal static string Last76 {get;private set;}="";
-        internal static bool Loading76=>live76&&!Ready76;
+        internal static bool OpeningLoading76=>live76&&live76.opening76>0;
+        internal static void BeginBackground76(){if(live76)live76.background76=true;}
+
+        // A node detached from the queue is already in flight. Never request it twice.
+        internal static Line76 Request76(string words,int voice){
+            var line=Find76(words,voice);
+            var node=line?.pending76;
+            if(node!=null)live76.requested76=line;
+            if(node?.List is {} queue){
+                queue.Remove(node);
+                queue.AddFirst(node);
+            }
+            return line;
+        }
         internal static bool Ready76=>live76&&Loaded76+Failed76==Lines76;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -82,6 +102,7 @@ namespace Amherst
             Homecoming.Face127LoadSpeech();
             var folders=Directory.GetDirectories(root);
             Array.Sort(folders,StringComparer.Ordinal);
+            var immediate=new Queue<Line76>();
             foreach(string folder in folders){
                 string list=Path.Combine(folder,"pack.json");
                 if(!File.Exists(list))continue;
@@ -103,12 +124,24 @@ namespace Amherst
                         heard76[line.text]=-999;
                     }
                     if(!line.loop80&&line.world80&&line.voice==500)Homecoming.Register80(line.group);
-                    waiting76.Enqueue(line);Lines76++;
+                    // First31 calls Hattie (overdue), then Dob (slice). Keep shared
+                    // cast, street reactions, police and sample-timed effects immediate.
+                    if(line.group=="mission.hattie"||line.group=="mission.dob")waiting76.Enqueue(line);
+                    else if(line.group.StartsWith("mission.",StringComparison.Ordinal)&&line.voice>=1400)
+                        line.pending76=later76.AddLast(line);
+                    else immediate.Enqueue(line);
+                    Lines76++;
                 }
             }
+            foreach(var line in immediate)waiting76.Enqueue(line);
+            opening76=waiting76.Count;
         }
         void OnDestroy(){
-            foreach(var l in loading76)l.request.Dispose();
+            if(live76==this)live76=null;
+            foreach(var l in loading76){
+                if(!l.request.isDone)l.request.Abort();
+                l.request.Dispose();
+            }
             loading76.Clear();
         }
 #if AMHERST_TESTS
@@ -157,7 +190,10 @@ namespace Amherst
 #endif
         }
         void Load76(){
-            for(int i=loading76.Count-1;i>=0;i--){
+            // After a slow frame, leave room for the scene. Still make progress
+            // at low frame rates. A caller waiting for a take never waits for slack.
+            if(background76&&requested76==null&&Time.unscaledDeltaTime>1f/40&&Time.unscaledTime<nextLoad76)return;
+            for(int i=0;i<loading76.Count;i++){
                 var (line,request)=loading76[i];
                 if(!request.isDone)continue;
                 if(request.result==UnityWebRequest.Result.Success){
@@ -168,10 +204,23 @@ namespace Amherst
                 }
                 if(line.clip){if(line.world80)line.clip.name=line.file;Loaded76++;}
                 else{Failed76++;Debug.LogError("AMHERST voice missing: "+line.group+" "+line.file);}
-                request.Dispose();loading76.RemoveAt(i);
+                if(line.pending76==null)opening76--;
+                else line.pending76=null;
+                request.Dispose();loading76.RemoveAt(i--);
+                if(background76){
+                    if(requested76==line)requested76=null;
+                    nextLoad76=Time.unscaledTime+.075f;
+                    break;
+                }
             }
-            while(loading76.Count<Loads&&waiting76.Count>0){
-                var line=waiting76.Dequeue();
+            while(loading76.Count<(background76?1:Loads)){
+                Line76 line;
+                if(waiting76.Count>0)line=waiting76.Dequeue();
+                else{
+                    if(!background76||later76.Count==0)break;
+                    line=later76.First.Value;
+                    later76.RemoveFirst();
+                }
                 var request=UnityWebRequestMultimedia.GetAudioClip(new Uri(line.path).AbsoluteUri,AudioType.OGGVORBIS);
                 // Decode the short impact takes up front. Long recordings stay compressed in memory.
                 ((DownloadHandlerAudioClip)request.downloadHandler).compressed=line.voice!=820&&line.voice!=821;

@@ -19,6 +19,8 @@ namespace Amherst
         Vector2 missions13RouteTo;
         float missions13SaidLeft,missions13SignLeft,missions13CardLeft,missions13FadeLeft,missions13DistanceClock;
         string missions13Said1="",missions13Speaker="",missions13Heading1="",missions13SignText="";
+        Voice76.Line76 waitingMission76;
+        bool MissionCaption76=>missions13SaidLeft>0&&waitingMission76==null;
         // Cached so that the screen allocates only when a number changes.
         string missions13Distance="",missions13Clocked="",missions13Counted="",missions13Kicker="";
         int missions13DistanceWas=-1,missions13SecondsWas=-1,missions13CountWas=-1;
@@ -84,11 +86,19 @@ namespace Amherst
             }
             if(missions13SaidLeft>0)Face127Stop(missions13Said1);
             missions13Speaker=who;missions13Said1=text;
-            missions13SaidLeft=Voice133Line(who,text,Mathf.Max(seconds,A13.Engine.Reading(text)));
-            voice133Duration=missions13SaidLeft;
-            face127MissionPending=!Valley.Headless&&!coop16ServerOn;
+            missions13SaidLeft=Mathf.Max(seconds,A13.Engine.Reading(text));
+            var take=Voice76.Request76(text,Caller76(who));
+            waitingMission76=take?.pending76!=null?take:null;
+            if(waitingMission76!=null)Voice76.Hush76(Voice133Channel);
+            else StartMissionVoice76();
             string shown=who=="Candido Vega"&&Missions13PlayerIsCandido()?"Stunt Candido":who;
             missions13Heading1=near?shown:shown+"   /   on the phone";
+        }
+        void StartMissionVoice76(){
+            waitingMission76=null;
+            missions13SaidLeft=Voice133Line(missions13Speaker,missions13Said1,missions13SaidLeft);
+            voice133Duration=missions13SaidLeft;
+            face127MissionPending=true;
         }
         bool Missions13Speaking(string name)=>missions13SaidLeft>0&&missions13Speaker==name;
         bool Missions13OnJob=>missions13!=null&&missions13.State!=A13.State.Idle;
@@ -129,8 +139,13 @@ namespace Amherst
                 if(job>=0)stepUntil74=Time.unscaledTime+3;
                 priorJob74=job;priorStep74=step;
             }
-            missions13SaidLeft-=dt;missions13SignLeft-=dt;missions13FadeLeft-=dt;
-            if(face127MissionPending)Face127MissionLine();
+            // Keep the channel reserved, but start sound, caption and speech
+            // track together. A skip or a replacement cancels the old take.
+            if(missions13SaidLeft<=0)waitingMission76=null;
+            if(waitingMission76==null)missions13SaidLeft-=dt;
+            else if(waitingMission76.pending76==null)StartMissionVoice76();
+            if(face127MissionPending&&waitingMission76==null)Face127MissionLine();
+            missions13SignLeft-=dt;missions13FadeLeft-=dt;
             if(missions13DoneUp&&!Cine132Active){missions13CardLeft-=dt;if(missions13CardLeft<=0)missions13DoneUp=false;}
             CandidoLate(dt);
             if(Cine132Active)Cine132Pose(dt);
@@ -237,7 +252,7 @@ namespace Amherst
                 Center(missions13SignText,left,top,wide,32,15,Gold,bold);
             }
             var street278=StreetCount278>0?Events16Host.Live:null;
-            if(missions13SaidLeft>0||street278?.Words278!=null){
+            if(MissionCaption76||street278?.Words278!=null){
                 float base278=Answers278?Top278(Count278)-40:low-56;
                 Fill(W*.5f-290,base278-110,580,110,missions13Shade);
                 Text(street278?.Who278??missions13Heading1,W*.5f-274,base278-106,548,22,13,Mint,bold);
