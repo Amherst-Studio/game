@@ -41,6 +41,7 @@ namespace Amherst
 
         void ReadFort(){
             ConteInit();
+            CrossingGrades();
             using var f=new BinaryReader(File.OpenRead(Path.Combine(Application.streamingAssetsPath,"FortFlow.bytes")));
             if(f.ReadUInt32()!=0x31545246)throw new InvalidDataException("Fort River header");
             int nodes=f.ReadInt32(),plants=f.ReadInt32(),decks=f.ReadInt32();
@@ -51,8 +52,13 @@ namespace Amherst
                 var n=new FortNode{bed=f.ReadSingle(),level=f.ReadSingle(),uv=RiverPair(f),flags=f.ReadByte()};
                 if(Mathf.Abs(p.x)>1000||p.y<200||p.y>2100||!float.IsFinite(n.bed+n.level+n.uv.x+n.uv.y))
                     throw new InvalidDataException("Fort River vertex");
-                fortGrid.Add(p,n);
                 Vector2 at=(Vector2)p*3;
+                // The river survey cuts into the grist mill (TOA 16149).
+                // Protect the foundation and interpolation margin on both
+                // the collision grid and the separately rendered bed.
+                if((at-new Vector2(-462.55f,3842.34f)).sqrMagnitude<17*17&&
+                   FabricOccupies(WorldData.Cell(at),at,2.2f))n.bed=Mathf.Max(n.bed,-48.50f);
+                fortGrid.Add(p,n);
                 if((n.flags&2)==0)Data.FortGradeNode(p.x,p.y,n.bed);
                 else for(int k=0;k<4;k++)fortCuts.Add(WorldData.Cell(at-new Vector2(k&1,k>>1)));
                 if((n.flags&1)==0)continue;
@@ -90,6 +96,10 @@ namespace Amherst
         internal bool FortWater(Vector2 p,out float level)=>FortSample(p,out level,out _);
         internal float FortGround(Vector2 p)=>FortSample(p,out _,out float bed)?bed:Data.Height(p);
         internal bool FortBelow(Vector2 p,float y,out float bed){
+            var span=CrossingAt(p,.25f,out float t,out _);
+            if(span!=null&&!span.OnGrade&&Mathf.Abs(t)<span.end-.3f&&y<span.level+t*span.slope-1.4f){
+                bed=FortGround(p);return true;
+            }
             if(FortUnder(p,y)){bed=FortGround(p);return true;}
             bed=0;
             return fortCuts.Contains(WorldData.Cell(p))&&FortSample(p,out float level,out bed)
