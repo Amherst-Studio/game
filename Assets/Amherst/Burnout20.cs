@@ -134,7 +134,7 @@ namespace Amherst
                     float dry=1-.75f*drive10Wetness;
                     // The brake lamps are on: after dark they colour what rises behind the car.
                     if(i>=2)Spray18.Burnout20Tint=Color.Lerp(Color.white,new Color(1,.42f,.36f),Valley.Night);
-                    Drive10Emit(0,i,(12+22*heat)*grown*dry,dt,at+outward*.25f-Vector3.up*.1f,drift,.12f+.08f*grown,1+.6f*grown,(.07f+.09f*grown)*dry*(1-.55f*Valley.Night)*Burnout20See(w.forward));
+                    Drive10Emit(0,i,(6+14*heat)*grown*dry,dt,at+outward*.25f-Vector3.up*.1f,drift,.12f+.08f*grown, .78f+.42f*grown,(.05f+.075f*grown)*dry*(1-.55f*Valley.Night)*Burnout20See(w.forward));
                     Spray18.Burnout20Tint=Color.white;
                     if(drive10Wetness>.3f)Drive10Emit(2,i,26*heat,dt,at-w.forward*.2f,-w.forward*3*heat+Vector3.up*1.6f,.24f,.6f,.3f*drive10Wetness);
                 }

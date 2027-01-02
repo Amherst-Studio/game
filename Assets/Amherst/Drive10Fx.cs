@@ -71,7 +71,7 @@ namespace Amherst
                 if(live&&dt>0)Drive10Sources(dt);
                 if(coop16On&&dt>0)foreach(var g in coop16Guests){
                     if(!g.heard||(g.flags&(F16Smoke1|F16Smoke2))==0||(g.map-player).sqrMagnitude>100*100)continue;
-                    g.coop29Smoke+=dt*22;
+                    g.coop29Smoke+=dt*10;
                     if(g.coop29Smoke<1)continue;
                     g.coop29Smoke%=1;
                     var turn=Quaternion.Euler(g.pitch,g.yaw*Mathf.Rad2Deg,g.roll);
@@ -79,7 +79,7 @@ namespace Amherst
                     for(int k=0;k<4;k++){
                         if((g.flags&(k<2?F16Smoke2:F16Smoke1))==0)continue;
                         var at=g.at+turn*new Vector3(k%2==0?-.79f:.79f,.18f-lift,k<2?1.35f:-1.25f);
-                        kitSpray18.Tyre(0,at,turn*Vector3.forward*(g.speed*.12f)+Vector3.up*.5f,.4f,1.6f,.26f);
+                        kitSpray18.Tyre(0,at,turn*Vector3.forward*(g.speed*.12f)+Vector3.up*.5f,.28f,1f,.12f);
                     }
                 }
                 TyreFrameSpray18(dt);
@@ -102,14 +102,16 @@ namespace Amherst
                 // A wheel in a burnout has its smoke or dust from Burnout20.cs already.
                 bool served=burnout20Mode!=0&&w.slideSpeed>=2.5f;
                 if(w.surface==Drive10Surface.Asphalt){
-                    float heat=served?0:Mathf.Clamp01((w.power-9000)/30000)*(1-drive10Wetness);
-                    if(heat>0)Drive10Emit(0,i,12+30*heat,dt,at,thrown,.3f+.2f*heat,1.1f+heat,.16f+.2f*heat);
+                    // Do not make a smoke cloud from a loaded tyre during ordinary cornering.
+                    float heat=served?0:Mathf.InverseLerp(18000,54000,w.power)*Mathf.InverseLerp(3.5f,8f,w.slideSpeed)*(1-drive10Wetness);
+                    if(heat>0)Drive10Emit(0,i,14*heat,dt,at,thrown,.18f+.14f*heat,.55f+.48f*heat,.055f+.1f*heat);
+                    else if(!served)drive10Owed[i]=0; // Burnout20 accumulates in the same wheel slot.
                     if(drive10Wetness>.3f&&v>7&&i>=2)
                         Drive10Emit(2,i,Mathf.Min(34,v*1.4f),dt,at-w.forward*.35f,carried*.45f+Vector3.up*(.6f+v*.04f),.22f,.55f,.2f*drive10Wetness);
                 }else if(!served&&w.surface!=Drive10Surface.Mud){          // mud raises no dust (Rally21Drive throws clods)
                     float stir=Mathf.Clamp01((v-3)/15)+Mathf.Clamp01((w.slideSpeed-1)/5);
                     float dry=1-.85f*drive10Wetness;
-                    if(stir>.05f)Drive10Emit(1,i,(w.surface==Drive10Surface.Grass?5:16)*stir,dt,at,thrown+carried*.15f,.35f,1.2f,
+                    if(stir>.05f)Drive10Emit(1,i,(w.surface==Drive10Surface.Grass?3:10)*stir,dt,at,thrown+carried*.15f,.35f,1.2f,
                         (w.surface==Drive10Surface.Grass?.18f:.34f)*dry);
                 }
             }
