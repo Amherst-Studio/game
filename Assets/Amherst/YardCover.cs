@@ -34,8 +34,11 @@ namespace Amherst {
         // nearHouses, nearFloors, nearWalks, nearTrunks and nearBeds: one set for each thread, in Patches21.cs.
         readonly System.Diagnostics.Stopwatch yardClock=new System.Diagnostics.Stopwatch();
         Vector2 yardEye=new Vector2(1e9f,0);
-        int yardHurry,yardFrames,yardBuilt,yardDrawn;
+        int yardHurry;
+#if AMHERST_TESTS
+        int yardFrames,yardBuilt,yardDrawn;
         double yardMs,yardBuildMs;
+#endif
 
         // Draw and startup share these resources. Keep the same failure boundary as DrawHooks:
         // a failure turns the plants off, is logged once, and loading goes on.
@@ -578,7 +581,9 @@ namespace Amherst {
                     }
                 }
             }
+#if AMHERST_TESTS
             yardBuilt++;
+#endif
             return new YardPatch{key=key,cell=cell,tile=tile,litter=litterMade.ToArray()};
         }
 
@@ -623,7 +628,9 @@ namespace Amherst {
             under18?.Draw(cam);
             Load13.Hitch130End(Load13.Hitch130Under);
             if(yardFailed)return;
+#if AMHERST_TESTS
             long began=System.Diagnostics.Stopwatch.GetTimestamp();
+#endif
             var eye=cam.transform.position;
             var look=cam.transform.forward;
             var flat=new Vector2(look.x,-look.z);
@@ -692,13 +699,13 @@ namespace Amherst {
                     if(scale>0)YardPiece(patch,n,yardLots[item.mesh],item.m,scale);
                 }
             }
-            yardBuildMs+=yardClock.Elapsed.TotalMilliseconds;
 #if AMHERST_TESTS
+            yardBuildMs+=yardClock.Elapsed.TotalMilliseconds;
             Load13.Next(Load13.Flight301Litter,ref litter301);
 #endif
             FinishYard(eye);
-            yardDrawn+=yardLast.Count;
 #if AMHERST_TESTS
+            yardDrawn+=yardLast.Count;
             Load13.End(Load13.Flight301Cover,litter301);
 #endif
             if(yardPatches.Count>420){
@@ -709,11 +716,13 @@ namespace Amherst {
                 foreach(var c in trunkGrids.Keys)if(!active.ContainsKey(c))yardGone.Add(c);
                 foreach(var c in yardGone)trunkGrids.Remove(c);
             }
+#if AMHERST_TESTS
             yardMs+=(System.Diagnostics.Stopwatch.GetTimestamp()-began)*1000.0/System.Diagnostics.Stopwatch.Frequency;
             if(Valley.Testing&&++yardFrames==240){
                 if(!Load13.Hitch130Active)Debug.Log(FormattableString.Invariant($"AMHERST yardcover cpu {yardMs/yardFrames:F3} ms (build {yardBuildMs/yardFrames:F3}) patches {yardPatches.Count} made {yardBuilt} renderers {yardDrawn/yardFrames}"));
                 yardFrames=yardBuilt=yardDrawn=0;yardMs=yardBuildMs=0;
             }
+#endif
         }
         void YardPiece(object owner,int slot,in FarLot18 lot,in Matrix4x4 pose,float scale=1){
             var key=(owner,slot);

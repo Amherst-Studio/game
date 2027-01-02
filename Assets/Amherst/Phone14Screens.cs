@@ -17,21 +17,27 @@ namespace Amherst
         static readonly Color[] AppColor14={new Color(.20f,.66f,.42f),new Color(.24f,.50f,.92f),new Color(.93f,.60f,.17f),new Color(.40f,.43f,.50f),new Color(.62f,.17f,.24f),new Color(.36f,.40f,.62f),new Color(.18f,.42f,.34f),new Color(.10f,.53f,.52f),new Color(.42f,.22f,.64f),new Color(.20f,.28f,.38f)};
         static readonly string[] RingName14={"Single","Double","Triple"};
         Rect glass14;
+#if AMHERST_TESTS
         double hudCost14;long hudHeap14;int hudRuns14;
+#endif
 
         const float GlassCorner14=27;
 
         // Seat prompts and pocket notifications are part of the display during play.
         partial void ErrandsHud(){
             if(!live14)return;
+#if AMHERST_TESTS
             long began=System.Diagnostics.Stopwatch.GetTimestamp(),bytes=testing?GC.GetAllocatedBytesForCurrentThread():0;
+#endif
             SeatHud14();
             ReadSlip88();
             Market15BannerTick();
             if(lift14<=0){Banner14();Market15DrawBanner();}
             else if(i5bApp!=null)i4Layer.Block(i5bDisplay.x/scale,i5bDisplay.y/scale,i5bDisplay.width/scale,i5bDisplay.height/scale,0,Color.white,i5bTexture);
+#if AMHERST_TESTS
             if(testing){hudHeap14=i5bBytes+GC.GetAllocatedBytesForCurrentThread()-bytes;hudRuns14++;}
             hudCost14=i5bTime+(System.Diagnostics.Stopwatch.GetTimestamp()-began)*1000.0/System.Diagnostics.Stopwatch.Frequency;
+#endif
         }
         void Phone14(){
             i5bSheet.Begin();

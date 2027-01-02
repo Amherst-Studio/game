@@ -423,10 +423,14 @@ namespace Amherst
         }
 
         // ------------------------------------------------------------ once a frame
+#if AMHERST_TESTS
         double cost14;long heap14;      // milliseconds and bytes of the last tick, read by the probe
+#endif
         partial void ErrandsTick(float dt){
             if(!live14)return;
+#if AMHERST_TESTS
             long began=System.Diagnostics.Stopwatch.GetTimestamp(),bytes=testing?GC.GetAllocatedBytesForCurrentThread():0;
+#endif
             if(voice14!=null)voice14.master=Valley.Muted?0:.9f;
             lift14=Mathf.MoveTowards(lift14,up14?1:0,dt*4.2f);
             if(!QuestOn84&&!HoldNotices36){
@@ -448,8 +452,10 @@ namespace Amherst
             }
             Bus30Tick(dt);
             if(bus30Seat==null)Aboard14(dt);
+#if AMHERST_TESTS
             if(testing)heap14=GC.GetAllocatedBytesForCurrentThread()-bytes;
             cost14=(System.Diagnostics.Stopwatch.GetTimestamp()-began)*1000.0/System.Diagnostics.Stopwatch.Frequency;
+#endif
         }
         void Event14(Ride14Event e){
             switch(e){

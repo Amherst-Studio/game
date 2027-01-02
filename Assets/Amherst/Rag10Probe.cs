@@ -290,7 +290,7 @@ namespace Amherst
             speed=0;Engage();motoring=true;folkCheck=0;anchorClock=0;folkPrefill=2;
             yield return Settle(20);
             int hits=rag10Hits,bumps=rag10Bumps,fled=rag10Fled;
-            rag10Ticks=0;rag10Frames=0;rag10Worst=0;
+            rag10Ticks=0;rag10Frames=0;
             float until=Valley.Time+60;int people=0,samples=0,cars=0;
             while(Valley.Time<until){
                 yield return null;
