@@ -36,15 +36,21 @@ namespace Amherst
             walker.position=data.spans.Position(player,floor,m10Y-surface+.015f);
             if(!walker.gameObject.activeSelf)walker.gameObject.SetActive(true);
             var turn=rig.body.localRotation;
+#if AMHERST_TESTS
             // Probe only: what the scene still owed the physics world (streamed cells),
             // timed apart from making the body limp.
             long owed=System.Diagnostics.Stopwatch.GetTimestamp();
+#endif
             if(move10Scripted)Physics.SyncTransforms();
+#if AMHERST_TESTS
             long began=System.Diagnostics.Stopwatch.GetTimestamp();
             int collected=GC.CollectionCount(0);
+#endif
             var doll=Rag10Start(rig,traveler==1?1:0,velocity,impulse,at);
             if(doll==null)return false;
+#if AMHERST_TESTS
             if(move10Scripted)Debug.Log(FormattableString.Invariant($"AMHERST move10 cost go limp {Move10Ms(System.Diagnostics.Stopwatch.GetTimestamp()-began):F2} ms, pending scene sync {Move10Ms(began-owed):F2} ms, collections {GC.CollectionCount(0)-collected}"));
+#endif
             m10Doll=doll;m10DollRig=rig;m10RigTurn=turn;
             m10State=M10.Limp;m10Time=0;m10Vel=default;m10Vy=0;m10Speed=0;pace=0;runWeight=0;
             m10Down=m10LimpTime=0;m10Buffer=0;m10Last=player;
@@ -315,7 +321,9 @@ namespace Amherst
         void Move10GetUp(){
             var r=m10Doll;var d=r.doll;
             var at=Move10Map(d.now[0]);
+#if AMHERST_TESTS
             long began=System.Diagnostics.Stopwatch.GetTimestamp();
+#endif
             Move10Landing(at,out m10RiseAt,out m10RiseY);
             var shift=new Vector3(m10RiseAt.x-at.x,0,at.y-m10RiseAt.y);
             m10SpotShift=shift.magnitude;
@@ -323,10 +331,14 @@ namespace Amherst
                 m10Moved++;
                 for(int i=0;i<d.count;i++){d.now[i]+=shift;d.was[i]+=shift;}
             }
+#if AMHERST_TESTS
             long found=System.Diagnostics.Stopwatch.GetTimestamp();
+#endif
             Walk12HitEnd();
             Rag10Rise(r);
+#if AMHERST_TESTS
             if(move10Scripted)Debug.Log(FormattableString.Invariant($"AMHERST move10 cost get up: spot {Move10Ms(found-began):F2} ms, rise keys {Move10Ms(System.Diagnostics.Stopwatch.GetTimestamp()-found):F2} ms"));
+#endif
         }
         Weight134Transfer Handoff236(CastRig rig){
             if(rig.steps48.move221Rise!=null)return rig.steps48.move221Rise;

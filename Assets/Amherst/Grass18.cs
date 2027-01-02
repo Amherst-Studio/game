@@ -62,10 +62,11 @@ namespace Amherst {
             readonly System.Diagnostics.Stopwatch clock=new System.Diagnostics.Stopwatch();
             Patch now;                                    // the one being made
             Vector2 eyeMap=new Vector2(1e9f,0);
-            int hurry,frames,built,calls;
+            int hurry;
+#if AMHERST_TESTS
+            int frames,built,calls;
             long sent,weightSum;
             double msSum,worst,buildWorst;
-#if AMHERST_TESTS
             internal int plants145Frames,plants145Calls,plants147Lawn;
             internal long plants145Instances,plants145Parts;
             internal long woods156Ferns,woods156Saplings,woods156Branches,woods156Triangles;
@@ -160,7 +161,9 @@ namespace Amherst {
             }
 
             internal void Draw(Camera cam){
+#if AMHERST_TESTS
                 long began=System.Diagnostics.Stopwatch.GetTimestamp();
+#endif
                 // Placement changes with plant quality as well as draw range.
                 bool full=Full171;
                 if(lush!=full){Clear();lush=full;}
@@ -211,12 +214,20 @@ namespace Amherst {
                         missingMeshes++;late=Mathf.Min(late,gap);
                     }
                 }
-                double build;
+#if AMHERST_TESTS
+                double build=0;
+#endif
                 var crew=this==town.grass18?town.grassCrew21:town.underCrew21;
                 if(patches21&&(lush||hurry==0&&(crew==null||crew.missed<3))){
                     if(now!=null){Drop(now);now=null;}
-                    planned=true;build=0;waiting=wanted.Count;
-                }else{inHand=default;build=Build(eye);}
+                    planned=true;waiting=wanted.Count;
+                }else{
+                    inHand=default;
+                    Build(eye);
+#if AMHERST_TESTS
+                    build=clock.Elapsed.TotalMilliseconds;
+#endif
+                }
                 if(patches.Count>Mathf.Min(keepers,Capacity(limit))){
                     gone.Clear();
                     foreach(var p in patches)if(Gap(p.Key,eyeMap)>limit+12)gone.Add(p.Key);
@@ -224,22 +235,22 @@ namespace Amherst {
                 }
                 waiting+=missingMeshes;
                 EndSurfaces();
-                double ms=(System.Diagnostics.Stopwatch.GetTimestamp()-began)*1000.0/System.Diagnostics.Stopwatch.Frequency;
 #if AMHERST_TESTS
+                double ms=(System.Diagnostics.Stopwatch.GetTimestamp()-began)*1000.0/System.Diagnostics.Stopwatch.Frequency;
                 plants145Frames++;
                 plants145Ms+=ms;
-#endif
                 msSum+=ms;
-                // The first frames after a jump build in a hurry behind a settling picture; report the rest.
-                if(hurry>0)hurry--;
-                else{worst=Math.Max(worst,ms);buildWorst=Math.Max(buildWorst,build);}
+                // Omit the frames immediately after a jump from the peak.
+                if(hurry==0){worst=Math.Max(worst,ms);buildWorst=Math.Max(buildWorst,build);}
                 if(Valley.Testing&&++frames==240){
                     if(!Load13.Hitch130Active)Debug.Log(FormattableString.Invariant($"AMHERST {name} cpu mean {msSum/frames:F3} ms worst {worst:F2} ms (build {buildWorst:F2}) patches {patches.Count} made {built} waiting {waiting} plants {sent/frames} parts {weightSum/frames} calls {calls/frames}"));
                     frames=built=calls=0;sent=weightSum=0;msSum=worst=buildWorst=0;
                 }
+#endif
+                if(hurry>0)hurry--;
             }
             // A few squares a frame, nearest patch first: at least one, then more while there is time.
-            double Build(Vector3 eye){
+            void Build(Vector3 eye){
                 clock.Restart();
                 double time=lush?(this==town.under18?.08:budget):hurry>0?6:budget;
                 int next=0;bool any=false;
@@ -260,7 +271,6 @@ namespace Amherst {
                 }
                 waiting=0;
                 foreach(var key in wanted)if(!patches.ContainsKey(key))waiting++;
-                return clock.Elapsed.TotalMilliseconds;
             }
             // ------------------------------------------------ by a worker (Patches21.cs)
             sealed class Packet {
@@ -380,7 +390,9 @@ namespace Amherst {
                 }
                 patch.born=hurry>0&&!lush?-10:Time.time;
                 patches[patch.key]=patch;
+#if AMHERST_TESTS
                 built++;
+#endif
             }
             bool Show(Patch patch,float gap,float woodsScale){
                 if(this==town.under18&&gap>=52&&patch.count[Woods156Fern]+patch.count[Woods156Sapling]+patch.count[Woods156Branch]==0)return true;
@@ -439,10 +451,12 @@ namespace Amherst {
                             // Keep the previous LOD during the asynchronous replacement.
                             int previous=id^1;
                             drawn=Surface(patch,previous,n,all,false);
-                            if(drawn>0)id=previous;
-                        }
-                        if(drawn==0)continue;
 #if AMHERST_TESTS
+                            if(drawn>0)id=previous;
+#endif
+                        }
+#if AMHERST_TESTS
+                        if(drawn==0)continue;
                         if(lawn&&gap<12)plants147Lawn+=drawn;
                         if(forest){
                             if(gap>limit*.95f)view171Outer=Mathf.Max(view171Outer,drawn/(float)all);
@@ -454,8 +468,8 @@ namespace Amherst {
                         plants145Calls++;
                         plants145Instances+=drawn;
                         plants145Parts+=(long)drawn*weight[id];
-#endif
                         calls++;sent+=drawn;weightSum+=(long)drawn*weight[id];
+#endif
                     }
                 }
                 return ready;

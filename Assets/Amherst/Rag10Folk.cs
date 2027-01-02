@@ -1,4 +1,6 @@
+#if AMHERST_TESTS
 using System.Diagnostics;
+#endif
 using UnityEngine;
 using static Amherst.WorldData;
 
@@ -27,13 +29,17 @@ namespace Amherst
         float rag10Notice,rag10HornWait,rag10Hurry=1;
         bool rag10Calm;                  // probe: nobody gets out of the way
         int rag10Fled,rag10Watched,rag10Thumps;
-        long rag10Ticks,rag10FrameTicks,rag10Worst;int rag10Frames;
+#if AMHERST_TESTS
+        long rag10Ticks,rag10FrameTicks;int rag10Frames;
         static readonly float Rag10Ms=1000f/Stopwatch.Frequency;
+#endif
 
         // ---------------------------------------------------------- each step
         void Rag10PreStep(){
             if(!Rag10On)return;
+#if AMHERST_TESTS
             long began=Stopwatch.GetTimestamp();
+#endif
             Rag10Detect();
             if(motoring&&live80&&Valley.Time<until80){
                 glassFrom80=chassis.position;glassTurn80=chassis.rotation;
@@ -47,17 +53,23 @@ namespace Amherst
                 if(d.body[0].interpolation==RigidbodyInterpolation.Interpolate)continue;
                 for(int i=0;i<d.count;i++)d.body[i].interpolation=RigidbodyInterpolation.Interpolate;
             }
+#if AMHERST_TESTS
             rag10FrameTicks+=Stopwatch.GetTimestamp()-began;
+#endif
         }
         void Rag10PostStep(){
             if(!Rag10On)return;
+#if AMHERST_TESTS
             long began=Stopwatch.GetTimestamp();
+#endif
             Rag10Settle(Step);
 #if AMHERST_TESTS
             if(glassVictim98!=null)MeasureGlass98();
 #endif
             if(live80&&motoring&&Valley.Time<until80)GlassContact80();
+#if AMHERST_TESTS
             rag10FrameTicks+=Stopwatch.GetTimestamp()-began;
+#endif
             if(rag10Probing)Rag10Measure();
         }
         // True for contacts with a person: they thump, they do not crumple the car.
@@ -293,7 +305,9 @@ namespace Amherst
         // ---------------------------------------------------------- each frame
         partial void Rag10Tick(float dt){
             if(!Rag10On)return;
+#if AMHERST_TESTS
             long began=Stopwatch.GetTimestamp();
+#endif
             rag10HornWait-=dt;
             if(!walking&&!inspecting&&rag10HornWait<=0&&Tap(UnityEngine.InputSystem.Key.E)){rag10HornWait=.35f;Rag10Horn();}
             rag10Notice-=dt;
@@ -313,7 +327,9 @@ namespace Amherst
                 }
             }
             Rag10Life(dt);
+#if AMHERST_TESTS
             rag10FrameTicks+=Stopwatch.GetTimestamp()-began;
+#endif
         }
         void Rag10Life(float dt){
             for(int i=0;i<Rag10Live;i++){
@@ -385,9 +401,10 @@ namespace Amherst
                 var r=rag10[i];
                 if(r.used&&r.folk==null){if(r.rising)Rag10Rising(r,Valley.Dt);else P1DrawDoll(r);}
             }
+#if AMHERST_TESTS
             rag10Ticks+=rag10FrameTicks;rag10Frames++;
-            if(rag10FrameTicks>rag10Worst&&Rag10Count()>0)rag10Worst=rag10FrameTicks;
             rag10FrameTicks=0;
+#endif
         }
         int Rag10Count(){int n=0;for(int i=0;i<Rag10Live;i++)if(rag10[i]!=null&&rag10[i].used)n++;return n;}
         // Takes over one person's step. False: the ordinary walk goes on.

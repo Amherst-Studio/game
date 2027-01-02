@@ -20,8 +20,10 @@ namespace Amherst
         Label i5bClock,i5bSilent;
         Rect i5bDisplay;
         bool i5bMissing;
+#if AMHERST_TESTS
         double i5bTime;
         long i5bBytes;
+#endif
 
         bool I5bOpen(){
             if(i5bMissing)return false;
@@ -66,7 +68,9 @@ namespace Amherst
             i5bApp=i5bThread=i5bBack=i5bBar=null;i5bSheet=null;
             i5bClock=i5bSilent=null;
             glass14=i5bDisplay=default;
+#if AMHERST_TESTS
             i5bTime=0;i5bBytes=0;
+#endif
         }
 
         void I5bDispose(){
@@ -84,7 +88,9 @@ namespace Amherst
                 I5bClose();
                 return;
             }
+#if AMHERST_TESTS
             long began=System.Diagnostics.Stopwatch.GetTimestamp(),bytes=testing?GC.GetAllocatedBytesForCurrentThread():0;
+#endif
             if(!I5bOpen())return;
 
             float unit=Mathf.Min(Screen.width/1280f,Screen.height/720f)*(Showing14==Screen14.Talk132&&talk132Video!=0?1.25f:1.06f);
@@ -100,8 +106,10 @@ namespace Amherst
             }
             glassPaper14=paper14;
             Phone14();
+#if AMHERST_TESTS
             if(testing)i5bBytes=GC.GetAllocatedBytesForCurrentThread()-bytes;
             i5bTime=(System.Diagnostics.Stopwatch.GetTimestamp()-began)*1000.0/System.Diagnostics.Stopwatch.Frequency;
+#endif
         }
 
         // Only the Actions pointer can submit a choice. Use Toolkit picking so that

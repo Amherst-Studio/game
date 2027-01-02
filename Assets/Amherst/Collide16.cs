@@ -1,5 +1,7 @@
 using System;
+#if AMHERST_TESTS
 using Stopwatch=System.Diagnostics.Stopwatch;
+#endif
 using UnityEngine;
 using A13=Amherst.Activities;
 using static Amherst.WorldData;
@@ -44,12 +46,14 @@ namespace Amherst
         }
         int collide16Count,collide16Stamp=-1;
         float collide16RivalHit=-99;
-        long collide16Spent;
 
         bool Collide16On=>!Valley.Failed("collide16");
         bool Collide16Live=>Collide16On&&!coop16Client;
         bool collide16NoAvoid;                       // probe: police and rivals drive straight on
+#if AMHERST_TESTS
+        long collide16Spent;
         double collide16CostSum,collide16CostWorst;int collide16CostFrames,collide16CostOver;
+#endif
         int collide16Crashes;
         internal bool Collide16RivalStruck=>Collide16On&&Time.time-collide16RivalHit<1.5f;
 
@@ -173,7 +177,9 @@ namespace Amherst
                 ref float want,ref Vector2 target){
             // A blocker ahead cannot prevent backing away. Contact checks still cover the rear.
             if(collide16NoAvoid||m<6&&street13Cops[m].steer79.phase79==2)return;
+#if AMHERST_TESTS
             long began=Stopwatch.GetTimestamp();
+#endif
             Collide16Build();
             var dir=target-map;
             dir=dir.sqrMagnitude>1?dir.normalized:forward;
@@ -196,7 +202,13 @@ namespace Amherst
                 if(along-reach>look+Mathf.Max(0,-speedAlong)*1.5f||!passing&&speedAlong>Mathf.Max(pace,want)+1)continue;
                 if(along<nearest){nearest=along;blocker=collide16Found[k];atSide=side;need=room;gapAt=along-reach;lead=Mathf.Max(0,speedAlong);}
             }
-            if(blocker<0){collide16PassKey[m]=0;collide16Spent+=Stopwatch.GetTimestamp()-began;return;}
+            if(blocker<0){
+                collide16PassKey[m]=0;
+#if AMHERST_TESTS
+                collide16Spent+=Stopwatch.GetTimestamp()-began;
+#endif
+                return;
+            }
             int key=collide16List[blocker].key;
 #if AMHERST_TESTS
             if(m<6){street13Cops[m].blocker101=key;street13Cops[m].wait101="traffic";}
@@ -225,7 +237,9 @@ namespace Amherst
             }
             if((m<6||m==Collide16Movers)&&gapAt<1.6f&&want<.1f&&Mathf.Abs(pace)<.5f&&collide16List[blocker].velocity.sqrMagnitude<.25f)
                 stopped79[m]=Time.frameCount;
+#if AMHERST_TESTS
             collide16Spent+=Stopwatch.GetTimestamp()-began;
+#endif
         }
         readonly int[] stopped79=new int[Collide16Movers+1];
         // Whom the police are after: this player, or in a session the guest they are chasing now.
@@ -256,7 +270,9 @@ namespace Amherst
         readonly float[] collide16Lane=new float[Collide16Movers];
         void Collide16Weave(int m,Vector2 map,float pace,float length,float width,ref float want,ref Vector2 target){
             if(collide16NoAvoid)return;
+#if AMHERST_TESTS
             long began=Stopwatch.GetTimestamp();
+#endif
             Collide16Build();
             var way=collide16Way[m];var right=new Vector2(-way.y,way.x);
             float here=Vector2.Dot(map-collide16Course[m],right),look=10+pace*1.7f;
@@ -308,13 +324,17 @@ namespace Amherst
                 var aim=collide16AimWay[m];
                 target=collide16Aim[m]+new Vector2(-aim.y,aim.x)*lane;
             }
+#if AMHERST_TESTS
             collide16Spent+=Stopwatch.GetTimestamp()-began;
+#endif
         }
 
         // ------------------------------------------------------------ then collide
         // A police car's or opponent's step. False: it has gone loose and the body has it now.
         bool Collide16Move(int m,Vector2 map,ref Vector2 next,Vector2 forward,ref float pace,float length,float width){
+#if AMHERST_TESTS
             long began=Stopwatch.GetTimestamp();
+#endif
             Collide16Build();
             float dt=Valley.Dt;
             int n=Collide16Near(next,9);
@@ -346,7 +366,9 @@ namespace Amherst
             if(m<6&&collide16Jam[m]>1.2f){collide16Jam[m]=0;collide16Back[m]=.8f;}
             // The list shows where it went, for whoever moves next.
             if(whole)for(int i=0;i<collide16Count;i++)if(collide16List[i].key==10+m){collide16List[i].map=next;collide16List[i].velocity=forward*pace;break;}
+#if AMHERST_TESTS
             collide16Spent+=Stopwatch.GetTimestamp()-began;
+#endif
             return whole;
         }
         // Two that meet hard: whatever can move goes loose with its own speed, and the solver shares it.
@@ -625,16 +647,22 @@ namespace Amherst
         internal void Collide16Frame(float dt){
             if(car==null||data==null)return;
             if(Collide16Live&&dt>0){
+#if AMHERST_TESTS
                 long began=Stopwatch.GetTimestamp();
+#endif
                 Collide16Recover(dt);
                 Collide16Part(dt);
+#if AMHERST_TESTS
                 collide16Spent+=Stopwatch.GetTimestamp()-began;
                 double ms=collide16Spent*1000.0/Stopwatch.Frequency;
                 collide16CostSum+=ms;collide16CostFrames++;
                 if(ms>collide16CostWorst)collide16CostWorst=ms;
                 if(ms>.4)collide16CostOver++;
+#endif
             }
+#if AMHERST_TESTS
             collide16Spent=0;
+#endif
         }
         void Collide16Reset(){
             for(int m=0;m<Collide16Movers;m++){
@@ -652,7 +680,9 @@ namespace Amherst
         internal void Collide16RivalMakeWay(int n){
             var at=collide16At[6+n];var way=collide16Way[6+n];
             if(way==default)return;
+#if AMHERST_TESTS
             long began=Stopwatch.GetTimestamp();
+#endif
             for(int i=0;i<traffic.Count;i++){
                 var c=traffic[i];
                 if(c.crash8!=0||c.deck!=null||c.ride14||Mathf.Abs(Vector2.Dot(c.forward,way))<.6f)continue;
@@ -667,7 +697,9 @@ namespace Amherst
                 }
                 c.collide16For=n+1;
             }
+#if AMHERST_TESTS
             collide16Spent+=Stopwatch.GetTimestamp()-began;
+#endif
         }
         // Still there: the nearest car in its way that has room behind backs up 12 m.
         internal bool Collide16RivalGiveUp(int n){
@@ -768,7 +800,9 @@ namespace Amherst
                 else following=Mathf.Min(following,2);
             }
             if(!Collide16Live||level!=null)return;
+#if AMHERST_TESTS
             long began=Stopwatch.GetTimestamp();
+#endif
             Collide16Build();
             for(int i=0;i<collide16Count;i++){
                 ref var e=ref collide16List[i];
@@ -784,7 +818,9 @@ namespace Amherst
                 following=Mathf.Min(following,QueueSpeed(ahead,lead));
                 if(ahead<9&&lead<1){wait=true;self.waitReason62="police or opponent";self.waitUid62=0;}
             }
+#if AMHERST_TESTS
             collide16Spent+=Stopwatch.GetTimestamp()-began;
+#endif
         }
         // A traffic car's step into one of them: stop short, or if it comes too fast, hit.
         bool Collide16Blocks(Neighbor self,Vector2 next,Vector2 dir){
