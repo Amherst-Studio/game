@@ -136,7 +136,7 @@ namespace Amherst
             missions13RouteDirty=true;frame31=journalFrame31=-1;
             if(missions13Tracked>=0)missions13Declined.Remove(missions13Tracked);
             stepUntil74=Time.unscaledTime+3;
-            if(HasQuest74){tourOff46=true;focus14[0]=9;}
+            if(HasQuest74){tourOff46=true;focus14[0]=QuestApp14;}
         }
         void Track47(int i){
             Collect31();

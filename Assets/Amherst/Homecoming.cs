@@ -162,7 +162,8 @@ namespace Amherst
                 Application.quitting+=SaveRouteStates;
             }
 #endif
-            PrepareUI();
+            bool renderTown=!(coop16ServerOn&&Valley.Headless);
+            if(renderTown)PrepareUI();
             SetLighting();
             use72=!coop16ServerOn&&!Valley.Headless&&(!testing||Valley.Has("-start72Probe"));
             if(use72)Cover72();
@@ -188,7 +189,7 @@ namespace Amherst
             // Resources assets while the map is being decoded.
             double requests31=Time.realtimeSinceStartupAsDouble;
             var buildings=Neighborhood.ReadFabric31(root);
-            var distant=Resources.LoadAsync<Texture2D>("DistantStreets");
+            var distant=renderTown?Resources.LoadAsync<Texture2D>("DistantStreets"):null;
             var people=Resources.LoadAsync<People20Library>("People20/library");
             while(!loader.IsCompleted)yield return null;
             if(loader.IsFaulted){
@@ -199,11 +200,11 @@ namespace Amherst
             data=loader.Result;Shader.SetGlobalFloat("_Campus10",Campus10.On?1:0); // the loader runs off the main thread
             status="Opening Cherry Lane";
             double wait31=Time.realtimeSinceStartupAsDouble;
-            while(!buildings.IsCompleted||!distant.isDone||!people.isDone)yield return null;
+            while(!buildings.IsCompleted||(renderTown&&!distant.isDone)||!people.isDone)yield return null;
             if(testing)Debug.Log($"AMHERST assets31 wall={(Time.realtimeSinceStartupAsDouble-requests31)*1000:F0}ms afterMap={(Time.realtimeSinceStartupAsDouble-wait31)*1000:F0}ms");
             yield return null;
             town=gameObject.AddComponent<Neighborhood>();
-            yield return Load13.Slices31("town",town.Initialize(data,buildings,(Texture2D)distant.asset));
+            yield return Load13.Slices31("town",town.Initialize(data,buildings,renderTown?(Texture2D)distant.asset:null));
             // No streaming, lamps or clearance queries until the complete directory is published.
             yield return town.Street20Finish();
             if(!coop16ServerOn&&!Valley.Headless){
@@ -247,7 +248,7 @@ namespace Amherst
             // and weather are resident. Keep driving and saving disabled
             // until the Metal jobs have completed behind the opening card.
             // Resources/Warmup holds what real rides asked of the card, recorded with -traceAmherst.
-            if(!Array.Exists(Environment.GetCommandLineArgs(),a=>a=="-traceAmherst")){
+            if(renderTown&&!Array.Exists(Environment.GetCommandLineArgs(),a=>a=="-traceAmherst")){
                 double began=Time.realtimeSinceStartupAsDouble;
                 foreach(var collection in Resources.LoadAll<UnityEngine.Rendering.GraphicsStateCollection>("Warmup")){
                     if(collection.graphicsDeviceType!=SystemInfo.graphicsDeviceType||collection.runtimePlatform!=Application.platform)continue;

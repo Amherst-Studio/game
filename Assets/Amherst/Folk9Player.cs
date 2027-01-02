@@ -18,9 +18,9 @@ namespace Amherst
         readonly Folk9Fade folk9Fade=new Folk9Fade();
         Anim124Weight anim124Weight;
         Folk9Soles anim124Floor;
-        float anim124TurnRate,anim124LookWait,anim124LookTime;
-        int anim124Passer=-1,anim124Idle;
-        float anim124IdleTime,anim124LookYaw;
+        float anim124TurnRate;
+        int anim124Idle;
+        float anim124IdleTime;
         enum Step20{Rest,Start,Move,Stop}
         Step20 step20;
         Folk9Clip step20Clip;
@@ -64,7 +64,7 @@ namespace Amherst
             if(snap){
                 Weight134Release();
                 folk9Traveler=traveler;folk9Metres=0;anim128Player.Reset();folk9Fade.Reset();
-                anim124Weight=default;anim124Floor.Clear();anim124TurnRate=anim124LookTime=folk9TurnWait=0;
+                anim124Weight=default;anim124Floor.Clear();anim124TurnRate=folk9TurnWait=0;
                 folk9Gait.Reset48(pace>0?FootSpeed(runWeight>.5f):0,0);folk9Gait.move=pace;folk9Turning=false;
                 Step20Go(pace>.5f?Step20.Move:Step20.Rest,null);
             }
@@ -167,7 +167,6 @@ namespace Amherst
             bool step131Settle=step131From!=step20&&(step131From==Step20.Rest||step131From==Step20.Stop||step20==Step20.Rest);
             folk9Gait.contact=anim128Player.Apply(body,100+step20Count,seconds,folk9Dt,folk9Gait.contact,step131Settle);
             Folk9Turn(folk9Dt);
-            Anim124Look(folk9Dt);
 #if AMHERST_TESTS
             Weight134ActionCost+=System.Diagnostics.Stopwatch.GetTimestamp()-began134;
             Weight134ActionSamples++;
@@ -220,24 +219,6 @@ namespace Amherst
                 var chest=Quaternion.AngleAxis(lean,r)*Quaternion.AngleAxis(-twist*.65f,f);
                 rig.spine.rotation=chest*Quaternion.AngleAxis(-twist*.8f,Vector3.up)*rig.spine.rotation;
                 rig.head.rotation=Quaternion.Slerp(Quaternion.identity,Quaternion.Inverse(chest),.72f)*rig.head.rotation;
-            }
-        }
-        // Only scan occupied near slots, and leave a pause between people.
-        void Anim124Look(float dt){
-            anim124LookTime-=dt;anim124LookWait-=dt;
-            if(step20!=Step20.Rest||inspecting||Anim125Directed||anim125Talking||folkPoolUser==null){anim124LookTime=0;return;}
-            if(anim124LookWait>0)return;
-            anim124LookWait=.32f;
-            float best=20;int last=anim124Passer;
-            for(int i=0;i<folkPoolUser.Length;i++){
-                int slot=folkPoolUser[i];
-                if(slot<0)continue;
-                var f=folks[slot];var offset=f.map-player;
-                if(!f.alive||f.id==last||f.vel.sqrMagnitude<.25f||offset.sqrMagnitude>=best||f.rag!=null)continue;
-                float angle=Angle(bodyAngle,Heading(offset))*Mathf.Rad2Deg;
-                if(Mathf.Abs(angle)>64)continue;
-                best=offset.sqrMagnitude;anim124Passer=f.id;anim124LookYaw=angle*.56f;
-                anim124LookTime=.85f;anim124LookWait=3.4f;
             }
         }
         // Keep running until the stop clip can cover the remaining distance.

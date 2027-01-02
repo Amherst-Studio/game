@@ -303,12 +303,15 @@ namespace Amherst {
                 if(!item.started||(!item.urgent&&(taken>1||!item.job.IsCompleted)))continue;
                 if(!item.urgent)taken++;
                 long start=Load13.Begin();
+#if AMHERST_TESTS
                 if(Load13.On&&!item.job.IsCompleted){
                     // By the clock: a waiting thread does not work.
                     long wait=System.Diagnostics.Stopwatch.GetTimestamp();
                     item.job.Complete();
                     Load13.Ms[Load13.ContactWait]+=(System.Diagnostics.Stopwatch.GetTimestamp()-wait)*1000.0/System.Diagnostics.Stopwatch.Frequency;
-                }else item.job.Complete();
+                }else
+#endif
+                    item.job.Complete();
                 Collider collider;
                 if(item.mesh!=null){
                     var mesh=item.surface.AddComponent<MeshCollider>();
