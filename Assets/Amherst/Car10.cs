@@ -37,7 +37,7 @@ namespace Amherst {
                 public int lease;
                 public float adjust=-1f;
                 public bool used,continuous,cabinShown;
-                public (int finish,int dent,bool open,bool wreck,bool shadows,bool aisle,bool continuous) appearance=(-1,0,false,false,false,false,false);
+                public (int finish,EntityId dent,bool open,bool wreck,bool shadows,bool aisle,bool continuous) appearance=(-1,default,false,false,false,false,false);
 
                 internal TrafficView18(StreetFleet fleet,int shape){
                     this.shape=shape;
@@ -152,7 +152,7 @@ namespace Amherst {
                     view.group.localReferencePoint=Vector3.zero;
                 }
                 if(wreck)dent=null;
-                var appearance=(finish,dent?dent.GetInstanceID():0,open,wreck,shadows,aisle,view.continuous);
+                var appearance=(finish,dent?dent.GetEntityId():default,open,wreck,shadows,aisle,view.continuous);
                 if(view.appearance==appearance)return;
                 view.appearance=appearance;
                 for(int i=0;i<Levels;i++){

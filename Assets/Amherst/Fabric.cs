@@ -679,8 +679,8 @@ namespace Amherst {
                     for(int color=0;color<colors;color++){
                         for(int light=0;light<2;light++){
                             var batch=kit.Batch(color,light!=0,lod)??FabricMake(kit,color,light!=0,lod);
-                            FabricCoat18(batch,false);
-                            if(FabricGlazed18(batch))FabricCoat18(batch,true);
+                            FabricCoat18(batch,false,0);
+                            if(FabricGlazed18(batch))FabricCoat18(batch,true,0);
                         }
                         if(Time.realtimeSinceStartupAsDouble-start<.002)continue;
                         yield return null;
