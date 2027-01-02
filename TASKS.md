@@ -17,6 +17,7 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 
 | Task | Assigned Agent | Locked Files | Status |
 | --- | --- | --- | --- |
+| #422 Parking lot probe timing | Codex | `Assets/Amherst/Lots10.cs` | In progress |
 | #414 Native physics and movement | Codex | `Assets/Amherst/Crash8.cs`, `Assets/Amherst/Handling.cs`, `Assets/Amherst/Hooks.cs`, `Assets/Amherst/TrafficSolid.cs`, `Assets/Resources/PlayerCar.prefab`, `Assets/Resources/PlayerCar.prefab.meta`, `scripts/rules.json` | Blocked |
 | #398 Retire broken traffic and HDRP maintenance paths | Codex | `tools/stuck86.py`, `Notes/exposure-shader-edits.py`, `LIGHTING.md` | Review |
 | #396 Remove orphaned inspection helpers | Codex | `Assets/Amherst/Arms29Probe.cs`, `Assets/Amherst/Rooms19Probe.cs`, `Assets/Amherst/NeighborhoodHooks.cs`, `Assets/Editor/ShapeRefine.cs`, `Assets/Editor/ShapeRefine.cs.meta` | Review |
