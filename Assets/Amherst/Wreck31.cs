@@ -243,6 +243,7 @@ namespace Amherst
             if(coop16Client||amount<=0||c.key==0||c.length<=0||c.width<=0)return;
             var p=Quaternion.Inverse(c.turn)*(point-c.at);
             var zone=Damage31.Locate(p.x*2/c.width,p.z*2/c.length,p.y,out int corner);
+            if(!shot&&amount>=Damage31.Energy(9))SirenCall505(c.Map,false);
             Wreck31Apply(c,zone,corner,amount,responsible,shot);
         }
         void Wreck31Apply(Wreck31Car c,Damage31.Zone zone,int corner,float amount,int responsible,bool shot=false){
@@ -253,7 +254,7 @@ namespace Amherst
             r.damage.Impact(zone,corner,amount,shot);
             if(old!=r.damage.Flats)Wreck31Flat(r);
             if(responsible>=0)r.cause=responsible;
-            if(r.damage.Burning)r.warned=false;
+            if(r.damage.Burning){r.warned=false;SirenCall505(c.Map,true);}
             Wreck31Send(r);
         }
         void Wreck31Flat(Wreck31Record r){

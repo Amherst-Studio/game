@@ -19,7 +19,7 @@ namespace Amherst
         static float Skin22(float[] measured,int type,float lamp)=>type<measured.Length?measured[type]:lamp;
 
         partial void ClearManners22(){
-            MannersEmpty22();
+            MannersEmpty22(coop16On&&!coop16Client);
             System.Array.Clear(nearby22,0,nearby22.Length);
             if(Valley.Headless || coop16ServerOn)return;
             if(vehicles22!=null)return;
@@ -132,8 +132,8 @@ namespace Amherst
                 if(c.duty22!=Duty22.None && c.duty22!=Duty22.Mail || !m.Special && !m.Priority && m.blink==0 && m.flash<=0 && m.arm<=0)continue;
                 Vector3 world=c.pose22.GetColumn(3);
                 float d=(world-Valley.CamPos).sqrMagnitude;
-                if(m.Priority&&c.crash8==0&&d<62500&&service83<14)
-                    townAudio?.Director23?.SignalAt83(service83++,world.x,-world.z,(int)m.job,c.curving||c.planned&&ToNode(c)<16,1);
+                if(m.Siren505&&c.crash8==0&&d<62500&&service83<14)
+                    townAudio?.Director23?.SignalAt83(service83++,world.x,-world.z,(int)m.job,SirenYelp505(c),1);
                 if(d>=225*225 || !Valley.Visible(world+Vector3.up,4.5f))continue;
                 // The through-stream can spawn at 230 m in open sight.
                 float scale=d<175*175?1:Mathf.SmoothStep(1,0,Mathf.InverseLerp(175,225,Mathf.Sqrt(d)));

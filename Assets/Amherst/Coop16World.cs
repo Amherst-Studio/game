@@ -14,7 +14,7 @@ namespace Amherst
         const float Coop16CarReach=350,Coop16FolkReach=120,Coop16Shared=150;
         const int Coop16CarsMost=52,Coop16FolkMost=44;
 
-        struct Coop16Car { public int uid,type,color,road,flags,duty;public Vector3 at;public float yaw,speed;public Quaternion turn; }
+        struct Coop16Car { public int uid,type,color,road,flags,duty;internal Service505 service505;internal bool yelp505;public Vector3 at;public float yaw,speed;public Quaternion turn; }
         readonly Coop16Car[] coop16Cars=new Coop16Car[Coop16CarsMost];
         int coop16CarCount,coop16CarStamp;bool coop16CarsHeard;
         readonly Dictionary<int,Coop16Track> coop16CarTracks=new Dictionary<int,Coop16Track>(128);
@@ -22,7 +22,7 @@ namespace Amherst
         readonly List<int> coop16Gone=new List<int>(128);
         readonly bool[] coop16Used=new bool[PoolCars];
 
-        struct Coop16Person { public bool on,dead,held,drawn;public int id,rig,look,state,act,flags,wear,coat,trim;public float heading,pace,phase,scale,wide,lift;public Vector2 map; }
+        struct Coop16Person { public bool on,dead,held,drawn;public int id,rig,look,state,act,flags,wear,coat,trim;internal int aid505,damage505;public float heading,pace,phase,scale,wide,lift;public Vector2 map; }
         readonly Coop16Person[] coop16Folk=new Coop16Person[FolkCapacity];
         readonly Coop16Track[] coop16FolkTracks=new Coop16Track[FolkCapacity];
         readonly int[] coop16Reported=new int[FolkCapacity];
@@ -43,7 +43,15 @@ namespace Amherst
             // Two disjoint snapshots plus the 24 tracks kept for brief dropouts.
             Array.Clear(stops94,0,stops94.Length);
             if(coop16Client)while(coop16Spare.Count+coop16CarTracks.Count<2*Coop16CarsMost+24)coop16Spare.Push(new Coop16Track());
-            if(coop16Client&&bus30Seat!=null)Bus30Leave(false);
+            if(coop16Client){
+                // Local calls cannot follow a pooled car ID into the host's world.
+                foreach(var call in sirenCalls505)SirenEnd505(call,ById22(call.uid));
+                MannersEmpty22();
+                // A reused crowd slot must not keep a solo NavMesh agent in the shop.
+                if(folkReady)foreach(var f in folks)if(f.shop71!=null)EndShopVisit71(f);
+                Array.Clear(sirenNextBlock505,0,sirenNextBlock505.Length);
+                if(bus30Seat!=null)Bus30Leave(false);
+            }
             pursuer440=-1;quarry440=0;
             coop16CarCount=0;coop16CarsHeard=coop16FolkHeard=false;coop16FolkLocal=true;coop16PoliceFor=-1;
             heat132Caller=heat132Other=-1;     // the next session can give their numbers to someone else
@@ -76,6 +84,10 @@ namespace Amherst
             foreach(var t in coop16CarTracks.Values){t.Clear();coop16Spare.Push(t);}
             coop16CarTracks.Clear();
             if(!guest)return;
+            coop16CarCount=0;coop16CarsHeard=coop16FolkHeard=false;
+            foreach(var track in coop16FolkTracks)track.Clear();
+            foreach(var track in coop29CarsTrack)track.Clear();
+            Array.Clear(coop16Folk,0,coop16Folk.Length);
             // The sky and the hour were the host's: our own come back, and are what gets saved.
             ShowStock85(privateStock85);
             Valley.RequestHour(coop28Hour,true);weather=coop28Weather;clearDay=coop28Day;rain=coop28Rain;LightingPreset();
@@ -140,10 +152,13 @@ namespace Amherst
             // Keep close interactions at 10 Hz. Rotate the remaining slots inside one datagram.
             Array.Clear(crowdSent71,0,crowdSent71.Length);
             int start=crowdCursor71[id];
-            for(int ring=0;ring<2&&!local;ring++)for(int j71=0;j71<folks.Length&&m.n<Coop29FolkLimit;j71++){
-                int i=ring==0?j71:(start+j71)%folks.Length;
+            bool rescue=SirenVisit505(Job22.Ambulance).uid!=0||SirenVisit505(Job22.Fire).uid!=0;
+            for(int ring=rescue?-1:0;ring<2&&!local;ring++)for(int j71=0;j71<folks.Length&&m.n<Coop29FolkLimit;j71++){
+                int i=ring<=0?j71:(start+j71)%folks.Length;
                 var f=folks[i];
                 if(!f.alive||Factions28Member(f)||crowdSent71[i])continue;
+                // Keep the crew and their patient together even on a crowded sidewalk.
+                if(ring<0&&!SirenActor505(i,f))continue;
                 float d=(f.map-map).sqrMagnitude;
                 if(coop16Client)for(int j=1;j<coop16Guests.Length;j++)
                     if(j!=Coop16Me&&Coop29InGroup(j)&&Coop29Present(j))d=Mathf.Min(d,(f.map-coop16Guests[j].map).sqrMagnitude);
@@ -151,11 +166,13 @@ namespace Amherst
                 if(ring==0){
                     if(m.n>=14)break;
                     if(d>=25*25&&f.park100?.role!=0&&f.rag==null&&!Coop29Held(i)&&!Rage27Pursuer(f.id))continue;
-                }else crowdCursor71[id]=(i+1)%folks.Length;
+                }else if(ring>0)crowdCursor71[id]=(i+1)%folks.Length;
                 crowdSent71[i]=true;
                 m.people[m.n++]=new Coop29Person{
                     slot=i,id=f.id&65535,rig=f.rig,look=f.look,state=(int)f.state|(Rage27Pursuer(f.id)?Rage27Remote:0)|(Guns27Dead(f)?8:0)|
                         (guns27Shooter.slot==i&&guns27Shooter.id==f.id&&guns27Shooter.state>=2?16:0)|(Coop29Held(i)?32:0),
+                    aid505=f.hurt?64:f.treated505?128:0,
+                    damage505=f.guns27HurtId==f.id?Mathf.Clamp(Mathf.RoundToInt(f.guns27Hurt*2),0,255):0,
                     act=(int)f.act,flags=(f.jogger?1:0)|(f.rag!=null||f.coop29Down>0?2:0)|Rage27Pose(f.id,Life21Bits(f)),
                     x=f.map.x,y=f.map.y,yaw=Coop16Wrap(f.heading),pace=f.rag!=null||f.coop29Down>0?f.impact80:(int)(Mathf.Clamp01(f.pace)*255),
                     phase=f.park100?.stamp??(int)(Mathf.Repeat(f.phase,1)*255),scale=Mathf.Clamp(Mathf.RoundToInt(f.scale*100),0,255),
@@ -169,12 +186,13 @@ namespace Amherst
             ref var m=ref coop29Police;
             int seat=id;
             var record=seat==0?Coop29SaveRecord():coop29Records[seat];
-            m.stamp=Coop16Stamp;m.stars=Coop29Stars(seat);m.mask=m.men=0;m.heat=Coop29HeatOf(record);
+            m.stamp=Coop16Stamp;m.stars=Coop29Stars(seat);m.mask=m.men=m.blocks505=0;m.heat=Coop29HeatOf(record);
             for(int i=0;i<Street13CopCount;i++){
                 var c=street13Cops[i];
                 if(c==null||!c.on||(c.map-map).sqrMagnitude>=300*300)continue;
                 if(c.who==seat)m.heat.own|=1<<i;
-                m.mask|=1<<i;m.cars[i]=new Coop29Unit{x=c.map.x,y=c.map.y,yaw=Coop16Wrap(Heading(c.forward))};
+                if(c.block505>0&&!Collide16Wrecked(i)&&!Wreck31Dead(Wreck31Police(i)))m.blocks505|=1<<i;
+                m.mask|=1<<i;m.cars[i]=new Coop29Unit{cop=c.who,x=c.map.x,y=c.map.y,yaw=Coop16Wrap(Heading(c.forward))};
             }
             for(int i=0;i<Street13OfficerCount;i++){
                 var o=street13Officers[i];
@@ -238,7 +256,7 @@ namespace Amherst
             if(!Coop29AcceptCrowd(m)||Coop16Overtaken(ref coop16FolkStamp,m.stamp))return;
             int pursuer=-1;
             double now=Coop16Now;
-            // At least 24 rotating records per tick, even with 14 close interactions.
+            // Let rotating records survive until the next pass.
             double expiry=m.keeper==255?1.4:2.2;
             for(int i=0;i<FolkCapacity;i++){
                 if(!rotating||now-crowdHeard71[i]>expiry)coop16Folk[i].on=false;
@@ -249,7 +267,7 @@ namespace Amherst
                 crowdHeard71[q.slot]=now;
                 if(coop16Folk[q.slot].on&&coop16Folk[q.slot].id==pursuer)pursuer=-1;
                 if((q.state&Rage27Remote)!=0)pursuer=q.id;
-                var p=new Coop16Person{on=true,id=q.id,rig=q.rig,look=q.look,state=q.state&7,act=q.act,flags=q.flags,dead=(q.state&8)!=0,held=(q.state&32)!=0,drawn=(q.state&16)!=0,
+                var p=new Coop16Person{on=true,id=q.id,rig=q.rig,look=q.look,state=q.state&7,act=q.act,aid505=q.aid505,damage505=q.damage505,flags=q.flags,dead=(q.state&8)!=0,held=(q.state&32)!=0,drawn=(q.state&16)!=0,
                     map=new Vector2(q.x,q.y),heading=q.yaw,pace=q.pace/255f,phase=q.phase/255f,scale=q.scale*.01f,
                     wide=q.wide*.01f,lift=q.lift,wear=q.wear,coat=q.coat,trim=q.trim};
                 coop16Folk[q.slot]=p;
@@ -271,7 +289,7 @@ namespace Amherst
                 if(!f.alive){
                     // Only the receiving camera knows which side of a guest's street is visible.
                     // A courier steps out of the van the guest is looking at. A caller must show, or nobody can talk them out of it.
-                    if(!s.dead&&!s.held&&!s.drawn&&(s.flags&~1)==0&&(s.wear&Worker22)==0&&s.id!=rage27Mirror&&s.id!=heat132Caller&&s.id!=heat132Other&&folkAlive>=20&&CrowdSeen99(s.map)){
+                    if(s.aid505==0&&!s.dead&&!s.held&&!s.drawn&&(s.flags&~1)==0&&(s.wear&Worker22)==0&&s.id!=rage27Mirror&&s.id!=heat132Caller&&s.id!=heat132Other&&folkAlive>=20&&CrowdSeen99(s.map)){
                         if(crowdHeldId101[i]!=s.id){crowdHeldId101[i]=s.id;crowdHeld101[i]=Coop16Now;}
                         // A street the guest keeps watching fills from its far end.
                         if(Coop16Now-crowdHeld101[i]<4||(s.map-FolkEye).sqrMagnitude<60*60)continue;
@@ -282,6 +300,11 @@ namespace Amherst
                 folkSerial=Mathf.Max(folkSerial,f.id);
                 f.look2+=dt;
                 f.jogger=(s.flags&1)!=0;f.speed=f.jogger?2.8f:1.35f;f.scale=s.scale;f.wide=s.wide;f.wear=s.wear;f.coat=s.coat;f.trim=s.trim;
+                f.hurt=s.aid505==64;f.treated505=s.aid505==128;
+                if(s.aid505!=0){
+                    f.speed=f.hurt?.78f:1.3f;
+                    f.guns27HurtId=f.id;f.guns27Hurt=s.damage505*.5f;
+                }
                 Life21Hear(f,s.flags,dt,i);
                 if(f.park100!=null&&(s.dead||(s.flags&2)!=0))Park100Release(f,true);
                 if(s.dead&&!Guns27Dead(f)){
@@ -346,9 +369,11 @@ namespace Amherst
             double now=Coop16Now;
             for(int i=0;i<Street13CopCount;i++){
                 var c=street13Cops[i];var t=coop29CarsTrack[i];
+                bool block=(m.blocks505>>i&1)!=0;
+                c.block505=block?1:0;
                 if((m.mask>>i&1)==0){t.Clear();if(c.on){c.on=false;c.go.SetActive(false);}continue;}
                 var q=m.cars[i];
-                c.who=(m.heat.own>>i&1)!=0?Coop16Me:-1;
+                c.who=block?q.cop:(m.heat.own>>i&1)!=0?Coop16Me:-1;
                 t.Add(m.stamp,now,new Vector3(q.x,0,q.y),q.yaw,arc79:1);
             }
             Array.Clear(stops94,0,stops94.Length);

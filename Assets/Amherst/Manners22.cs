@@ -29,7 +29,13 @@ namespace Amherst
             public int laneSignal71;
             public float yield89,stop89;
             public float headway71, throttle71, brake71, acceleration71, impatient71, coast71;
-            public bool Priority => job>=Job22.Police && job<=Job22.Fire;
+            internal Call505 call505;
+            internal Service505 service505;
+            internal int heard505;
+            internal float notice505;
+            internal bool yelp505;
+            public bool Priority => job==Job22.Police || RescueRole505(job)&&service505!=Service505.Quiet;
+            internal bool Siren505 => Priority&&service505!=Service505.Scene;
             public bool Special => job==Job22.Bus || job==Job22.Fire || job==Job22.Tractor;
         }
         partial class Neighbor { public Intent22 manners22; }
@@ -144,7 +150,7 @@ namespace Amherst
                 if((other.lane-c.lane).sqrMagnitude>460*460)continue;
                 ref var o=ref other.manners22;
                 if(o.job==Job22.Delivery)vans++;
-                call|=o.Priority;tractor|=o.job==Job22.Tractor;
+                call|=o.Priority||RescueRole505(o.job);tractor|=o.job==Job22.Tractor;
             }
             float job=Valley.Hash01(m.seed,975);
             // A fleet census requests an exact body from the picker.
@@ -154,6 +160,7 @@ namespace Amherst
                 }else if(!call && c.road.type>=2 && (job<.016f || c.type==Cars18.Ambulance)){
                     m.job=c.type==Cars18.Ambulance?Job22.Ambulance:
                         Valley.Hash01(m.seed,95)<.5f?Job22.Police:Job22.Fire;
+                    if(RescueRole505(m.job))m.service505=Service505.Quiet;
                     c.type=m.job==Job22.Police?Cars18.Police:m.job==Job22.Fire?Cars18.BoxTruck:Cars18.Ambulance;
                 }else if(vans<2 && Valley.Hour>=7 && Valley.Hour<20 && (c.type==Cars18.Van || job>.966f)){
                     m.job=Job22.Delivery;c.type=Cars18.Van;
@@ -304,7 +311,7 @@ namespace Amherst
             float rate=m.move==Move22.Lane?3.4f:m.move==Move22.Pass?4:3.6f;
             // Roadside stops already use distance. Ramping that cap again
             // before Accelerate71 makes the brakes weaker at higher frame rates.
-            bool stopping=m.move==Move22.Approach||m.offer>0;
+            bool stopping=m.move==Move22.Approach||m.move==Move22.GiveWay||m.offer>0;
             desired=Mathf.Min(desired,stopping?m.cap:Mathf.Max(m.cap,c.speed-dt*rate));
             if(m.yield89>0){
                 m.yield89-=dt;

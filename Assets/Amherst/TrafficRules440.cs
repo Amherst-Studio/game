@@ -104,7 +104,8 @@ namespace Amherst
         }
         float Signal440(Neighbor c,Streets.Approach bar,float dt,float half,float width){
             var d=c.driver;
-            bool risk=bar!=null&&Break440(c,bar);
+            bool yielding505=c.manners22.move==Move22.GiveWay||c.manners22.heard505!=0;
+            bool risk=!yielding505&&bar!=null&&Break440(c,bar);
             // Check the exit once before committing to a roll or skip. A distant queue
             // rules out the shortcut but doesn't block a normal turn after stopping.
             if(risk&&bar.kind==1)
@@ -121,11 +122,16 @@ namespace Amherst
             if(risk&&bar.kind==3&&bar.Aspect(town.RoadTime)==0)
                 risk=c.speed>1&&bar.RedAge440(town.RoadTime)<1.65f&&RedClear440(c);
             bool near=bar!=null&&(bar.point-c.lane).sqrMagnitude<24*24;
-            bool right=near&&bar.kind==3&&c.planned&&c.planNode>=0&&c.turnKind==2&&(c.exit!=null||c.ride14)&&
+            bool right=!yielding505&&near&&bar.kind==3&&c.planned&&c.planNode>=0&&c.turnKind==2&&(c.exit!=null||c.ride14)&&
                 c.shift71<.45f&&c.exitBlock99==0&&d.stopped440&&
                 (c.nodePoint-bar.point).sqrMagnitude<22*22&&ClearTurn440(c,true);
+            bool occupied=near&&Crossing440(bar,c);
             float cap=d.Limit440(bar,c.lane,c.Facing,half,width,c.speed,town.RoadTime,dt,
-                near&&Crossing440(bar,c),right,risk&&!d.rolls71);
+                occupied,right,risk&&!d.rolls71);
+            // Use only the last foot of the normal buffer. The bumper clamp still applies.
+            if(c.manners22.move==Move22.GiveWay&&d.held440&&!occupied&&bar?.kind==3&&
+               bar.Aspect(town.RoadTime)==0&&d.gap440>.29f&&c.manners22.target>c.manners22.shift+.08f)
+                cap=Mathf.Max(cap,Mathf.Min(.55f,(d.gap440-.28f)*2));
             c.limit440=d.held440?Mathf.Max(0,d.gap440-.25f):float.PositiveInfinity;
             c.held=d.held440&&c.planned&&!c.curving&&d.gap440<ToNode(c)+1;
             if(c.holding>=0&&c.holding==c.planNode&&(c.held||c.exitBlock99!=0&&d.waiting!=null))

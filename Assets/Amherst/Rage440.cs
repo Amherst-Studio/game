@@ -95,6 +95,7 @@ namespace Amherst
 
         void NpcHit440(Neighbor a,Neighbor b,Vector2 va,Vector2 vb,Vector2 normal){
             if(a==null||b==null||Vector2.Dot(va-vb,normal)<Rage27Impact)return;
+            SirenCall505((a.lane+b.lane)*.5f,false);
             bool hitA=Vector2.Dot(va,normal)<Vector2.Dot(vb,-normal);
             var victim=hitA?a:b;var other=hitA?b:a;
             Offense440(victim,other,0,other.uid^victim.planNode^44031,true);

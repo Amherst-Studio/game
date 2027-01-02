@@ -235,7 +235,8 @@ namespace Amherst
         }
         partial void Life21PoseBody(Folk f,CastRig rig,float dt){
             if(!Life21On||f.near<0||f.rag!=null||f.state==FolkState.Sitting)return;
-            if(f.life21==0&&f.life21Motion.id==0)return;
+            // The medic uses the shuttle walk while tending, outside a Life21 scene.
+            if(f.life21==0&&f.life21Motion.id==0&&!(f.life21Pose==Life21Pose.Crouch&&Assigned22(f)))return;
             bool claimed=Coop29OwnCrowd&&f.life21!=0&&Life21Claimed(folkPoolUser[f.near],f.id);
             Life21Upper59(f,rig,dt,claimed);
         }

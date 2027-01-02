@@ -264,6 +264,7 @@ namespace Amherst
                 if(other.key==c.key||distance>=12||distance<.25f)continue;
                 if(wreck31.TryGetValue(other.key,out var previous)&&(previous.damage.Burning||previous.damage.exploded))continue;
                 var r=Wreck31Get(other);r.cause=seat;r.damage.Blast(distance);Wreck31Send(r);
+                if(r.damage.Burning)SirenCall505(other.Map,true);
             }
             int stars=c.type==Street13PoliceType?3:1;
             if(folkReady)for(int i=0;i<folks.Length;i++){

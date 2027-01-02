@@ -209,20 +209,23 @@ namespace Amherst
                 if(target440!=null)w.U16(targetId440);
             }
             int countAt=w.Length,n=0;w.Byte(0);
-            // Append duties after the original records so either peer can opt out.
+            // The duty tail also carries the empty seat and door, even without rounds.
             bool roles=RoutineOn22;
-            // Keep buses and both nearby chase participants ahead of ordinary traffic.
+            // Reserve the duty tail and the largest record (27 bytes loose, 19 responding).
+            // 1059 + 27 + 1 fits the 1100-byte unreliable payload.
             for(int pass=0;pass<2;pass++)
             for(int i=0;i<traffic.Count&&n<Coop16CarsMost&&w.Length+n<1060;i++){
                 var car=traffic[i];
-                bool priority=car.bus30Leg>=0||chase&&(car==rage27Car||car==target440);
+                bool priority=car.bus30Leg>=0||car.manners22.Priority||RescueRole505(car.manners22.job)||
+                    car.manners22.move==Move22.GiveWay||car.manners22.relief>0||chase&&(car==rage27Car||car==target440);
                 if(priority!=(pass==0))continue;
                 if(car.ride14&&(aboard14||summon124Active))continue;
                 if((car.lane-map).sqrMagnitude>Coop16CarReach*Coop16CarReach)continue;
                 bool thrown=car.crash8!=0&&!Life21Rests(car);
                 int paint=car.color<0?3:car.color%12;      // a friend's car has a paint of its own, which the wire cannot say
                 int look=Cars124Code(car.type,paint);
-                w.U16(car.uid&0xffff);w.Byte((look>>4)|((look&15)<<4));w.Byte((car.braking?1:0)|(thrown?2:0)|Flags22(car));
+                int flags=(car.braking?1:0)|(thrown?2:0)|Flags22(car);
+                w.U16(car.uid&0xffff);w.Byte((look>>4)|((look&15)<<4));w.Byte(flags);
                 // After the records: the round (bits 0-3), the horn, an empty seat and the moving door.
                 float swing=Swing38(car);
                 carRoles22[n]=(byte)((roles?(int)car.duty22|(car.flash22?8:0):0)|(car.horn23.Active23(Valley.Time)?16:0)|(DriverOut23(car)?32:0)|(swing<0?64:swing>0?128:0));
@@ -236,6 +239,8 @@ namespace Amherst
                     w.Fixed16(Coop16Wrap(Heading(car.Facing)),10000);
                     w.Byte(Mathf.Clamp(Mathf.RoundToInt(Mathf.Abs(car.speed)*10),0,255));
                 }
+                if(!thrown&&RescueRole505((Job22)((flags>>4)&7)))
+                    w.Byte((int)car.manners22.service505|(car.manners22.Siren505&&SirenYelp505(car)?4:0));
                 n++;
             }
             w.Data[countAt]=(byte)n;
@@ -265,13 +270,19 @@ namespace Amherst
                 }else{
                     float x=r.Fixed32(100,Coop16Edge),y=r.Fixed32(100,Coop16Edge);
                     c.at=new Vector3(x,0,y);c.yaw=r.Fixed16(10000);c.speed=r.Byte()*.1f;
+                    if(RescueRole505((Job22)((c.flags>>4)&7))){
+                        int service=r.Byte();
+                        c.yelp505=(service&4)!=0;
+                        c.service505=(Service505)r.Index(service&~4,(int)Service505.Quiet+1);
+                        if(c.yelp505&&c.service505!=Service505.Responding)r.Ok=false;
+                    }
                 }
                 if(!r.Ok||c.type>=Cars18.Loaded||c.color>=12||c.road>=data.roads.Length||data.roads[c.road].points.Length<2){r.Ok=false;return;}
                 if((c.flags&2)==0&&!coop16CarTracks.ContainsKey(c.uid))needed++;
                 traffic128Scratch[i]=c;
             }
-            if(needed>coop16Spare.Count||r.Left!=0&&r.Left!=n){r.Ok=false;return;}
-            if(r.Left==n)for(int i=0;i<n;i++)traffic128Scratch[i].duty=r.Byte();
+            if(needed>coop16Spare.Count||r.Left!=n){r.Ok=false;return;}
+            for(int i=0;i<n;i++)traffic128Scratch[i].duty=r.Byte();
 
             double now=Coop16Now;
             for(int i=0;i<n;i++){
@@ -332,6 +343,7 @@ namespace Amherst
                 car.deck=data.spans.ForRoad(car.lane,car.road.id);
                 car.speed=car.startSpeed=car.backing79?-s.speed:s.speed;car.traveled+=roll;car.braking=(s.flags&1)!=0;
                 if(RoutineOn22)MirrorCar22(car,s.duty,fresh);
+                car.manners22.service505=s.service505;car.manners22.yelp505=s.yelp505;
                 Mirror22(car,s.flags,dt);
                 if(car.crash8!=0)Crash8Release(car.crash8-1);      // a blow to it is not ours to play out
                 if(((s.duty&192)!=0||s.uid==guestUid38&&previous!=0&&guestDoor38==0)&&!Wreck31Dead(Wreck31Traffic(car))){

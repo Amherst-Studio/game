@@ -12,13 +12,18 @@ namespace Amherst
             public float heard,elapsed;
             public Vector2 door,right,inside,step,walk;
             public bool boarding,atStep,insideCabin;
+            internal bool rescue505,tending505;
+            internal float tended505;
+            internal int patientSlot505,patientId505;
+            internal Vector2 scene505;
         }
-        readonly BusVisit22[] mannersVisits22=new BusVisit22[4];
+        readonly BusVisit22[] mannersVisits22=new BusVisit22[6];
         readonly Solid8Shape[] mannersFootHits22=new Solid8Shape[64];
         int mannersBoarded22,mannersAlighted22;
 
-        void MannersEmpty22(){
-            System.Array.Clear(mannersVisits22,0,mannersVisits22.Length);
+        void MannersEmpty22(bool keepRescue505=false){
+            // A host camera cut can leave the crew working beside another player.
+            System.Array.Clear(mannersVisits22,0,mannersVisits22.Length-(keepRescue505?2:0));
             System.Array.Clear(mannersFootHits22,0,mannersFootHits22.Length);
         }
 
@@ -27,7 +32,7 @@ namespace Amherst
             var right=new Vector2(-facing.y,facing.x);
             var door=lane+facing*1.30f+right*1.05f;
             int pick=-1;
-            for(int i=0;i<mannersVisits22.Length;i++){
+            for(int i=0;i<mannersVisits22.Length-2;i++){
                 ref var old=ref mannersVisits22[i];
                 if(old.uid==uid){pick=i;break;}
                 if(old.uid==0||Valley.Time-old.heard>1)pick=i;
@@ -78,6 +83,7 @@ namespace Amherst
         void MannersStartStep22(ref BusVisit22 v,int slot){
             var f=folks[slot];
             v.person=f.id;v.slot=slot;v.atStep=false;
+            f.walkCorner=null;
             f.act=Doing.Bus;f.state=FolkState.Crossing;f.from=f.map;f.goal=v.walk;
             f.speed=1.48f;f.pace=0;f.vel=default;f.clock=0;
         }
@@ -98,7 +104,7 @@ namespace Amherst
         // Sample just the short walk from the stair to the footpath, once per exchange.
         bool MannersAisle22(in BusVisit22 v,Vector2 end,int except){
             float distance=Vector2.Distance(v.step,end);
-            if(distance<.1f||distance>4.65f)return false;
+            if(distance<.1f||distance>(v.rescue505?11:4.65f))return false;
             var mid=(v.step+end)*.5f;
             int count=solid8==null?0:solid8.Query(mid,distance*.5f+.32f,mannersFootHits22);
             if(count==mannersFootHits22.Length)return false;
@@ -147,11 +153,18 @@ namespace Amherst
             for(int i=0;i<mannersVisits22.Length;i++){
                 ref var v=ref mannersVisits22[i];
                 if(v.uid==0||v.slot!=index||v.person!=f.id)continue;
-                if(Valley.Time-v.heard>.25f||!v.insideCabin&&v.elapsed>10.85f||!town.Resident(Cell(v.walk))){
+                if(Valley.Time-v.heard>.25f||!v.rescue505&&!v.insideCabin&&v.elapsed>10.85f||!town.Resident(Cell(v.walk))){
                     // A collision or a retired bus must never take a visible passenger with it.
+                    if(v.rescue505)SirenRelease505(f);
                     v.slot=-1;f.act=Doing.None;f.goal=v.walk;return false;
                 }
                 if(v.elapsed<.8f||v.insideCabin)return true;
+                if(v.tending505){
+                    f.heading=f.want=FolkTurn(f.heading,Heading(v.scene505-f.map),dt*4);
+                    if((v.tended505+=dt)<5)return true;
+                    if(v.patientId505!=0)SirenAid505(in v,f);
+                    v.tending505=v.atStep=false;v.boarding=true;f.life21Pose=Life21Pose.None;
+                }
                 var to=(v.atStep?v.boarding?v.inside:v.walk:v.step)-f.map;
                 float left=to.magnitude;
                 f.heading=f.want=FolkTurn(f.heading,Heading(to),6*dt);
@@ -171,6 +184,11 @@ namespace Amherst
                 if(!v.atStep){v.atStep=true;return true;}
                 // Stay in view until the doors have closed around the passenger.
                 if(v.boarding){v.insideCabin=true;f.pace=0;f.vel=default;return true;}
+                if(v.rescue505){
+                    v.tending505=true;f.vel=default;f.pace=0;
+                    f.life21Pose=Life21Pose.Crouch;f.life21PoseIn=0;
+                    return true;
+                }
                 v.slot=-1;
                 f.act=Doing.None;f.state=FolkState.Walking;f.think=0;f.clock=0;
                 mannersAlighted22++;

@@ -12,11 +12,12 @@ namespace Amherst
         partial class Folk {
             public Rag10Body rag;
             public float coop29Down;
+            internal bool treated505;
             public bool hurt,pinned,backing,sprinted,wasJogger;
             public float flinch,bump,fleeWait,flee,gawkWait,gawk,spared;
             public Vector2 bumpWay,fleeWay,gawkAt;
             public void Rag10Fresh(){
-                impact80=0;coop29Down=0;rag=null;hurt=pinned=backing=sprinted=false;
+                impact80=0;coop29Down=0;rag=null;treated505=hurt=pinned=backing=sprinted=false;
                 flinch=bump=fleeWait=flee=gawkWait=gawk=spared=0;
                 faction28=0;
                 guns27HurtId=guns27DeadId=0;guns27Hurt=0;
@@ -152,13 +153,13 @@ namespace Amherst
                 if(speedIn>Rag10HitSpeed&&f.spared<=Valley.Time){
                     // A member's harm is counted by Factions28, which may put them down itself.
                     if(f.faction28!=0){Factions28Car(i,car,speedIn);
-                        if(!f.alive||f.rag!=null){if(f.alive)FolkHit80(f,speedIn,near,car==chassis,at.y+middle.y-ground>1.1f);continue;}}
+                        if(!f.alive||f.rag!=null){if(f.alive)SirenImpact505(f,speedIn,near,car==chassis,at.y+middle.y-ground>1.1f);continue;}}
                     if(car==chassis&&Coop29ReportFolk(f,4,Direction(bailRoll70?parkedHeading:heading),speedIn)){
                         f.spared=Valley.Time+.5f;
                         continue;
                     }
                     if(Rag10Hit(i,default,speedIn)){
-                        FolkHit80(f,speedIn,near,car==chassis,at.y+middle.y-ground>1.1f);
+                        SirenImpact505(f,speedIn,near,car==chassis,at.y+middle.y-ground>1.1f);
                         if(f.faction28==0||speedIn>21&&car!=chassis)Guns27RunDown(i,car,speedIn);
                         continue;
                     }
@@ -219,7 +220,7 @@ namespace Amherst
                 if(coop16ServerOn){
                     // No usable rig or free doll. Keep the same id and place in message 6.
                     if(f.near>=0)FolkRelease(f.near);
-                    f.coop29Down=6;f.vel=default;f.pace=0;f.hurt=false;Rag10Free(f);
+                    f.coop29Down=6;f.vel=default;f.pace=0;f.treated505=f.hurt=false;Rag10Free(f);
                     f.bump=f.flee=f.gawk=f.flinch=0;
                     Rag10Alarm(index,f.map,speedIn);
                     return true;
@@ -230,7 +231,7 @@ namespace Amherst
             r.folk=f;r.folkId=f.id;r.hitSpeed=speedIn;r.hard=speedIn>=Rag10Hard;
             r.skeleton=folk9States[f.near].body;
             Rag10Free(f);
-            f.bump=f.flee=f.gawk=f.flinch=0;f.hurt=false;
+            f.bump=f.flee=f.gawk=f.flinch=0;f.treated505=f.hurt=false;
             var walk=new Vector3(f.vel.x,0,-f.vel.y);
             Rag10Activate(r,d,folk9Female[f.rig],Vector3.ClampMagnitude(walk,5)+push,rig.WorldSize);
             f.rag=r;f.vel=default;f.pace=0;
