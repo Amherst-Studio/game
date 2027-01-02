@@ -214,7 +214,7 @@ namespace Amherst {
 
             bool shine=drawn&&lampHeadOn&&Valley.Night>.02f;
             lampPlayerBeam.enabled=shine;
-            if(shine)lampPlayerBeam.intensity=lampBeamIntensity*Mathf.Lerp(.35f,1,night)*Crash8BeamShare;
+            if(shine)lampPlayerBeam.intensity=lampBeamIntensity*Mathf.Lerp(.35f,1,night)*Crash8BeamShare*ServiceBeam();
 
             bool rearSpill=drawn&&(lampReverseOn||lampBrakeOn||lampTailOn)&&night>.01f;
             lampPlayerRear.enabled=rearSpill;
