@@ -46,7 +46,6 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 | #201 churchill201 | Codex | `Assets/Amherst/TreePits.cs` | In progress |
 | #201 frame201 | Codex | `Assets/Amherst/BlockUpload.cs` | In progress |
 | #125 arrival199 | Codex | `Assets/Amherst/Journeys.cs` | In progress |
-| #429–#431 Runtime diagnostics opt-in | Codex | `Assets/Amherst/Dent177.cs`, `Assets/Amherst/Crash8Damage.cs`, `Assets/Amherst/AudioSystem.cs`, `Assets/Amherst/MixBus.cs`, `Assets/Amherst/Ride18.cs`, `Assets/Amherst/Homecoming.cs` | In progress |
 
 ## Grok-Build
 
