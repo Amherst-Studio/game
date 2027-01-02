@@ -49,6 +49,7 @@ namespace Amherst
             life21Cast[free]=new Life21Actor{scene=scene,id=f.id,slot=slot,goal=f.map};
             f.life21=scene;f.life21First=first;f.speed=Mathf.Max(1,f.speed);
             f.gawk=f.gawkWait=0;f.state=FolkState.Walking;
+            f.walkCorner=null;f.rainUntil501=0;
             return free;
         }
         int Life21Make(Vector2 at,float heading,byte scene,float first,float lift=0){

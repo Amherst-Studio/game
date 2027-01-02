@@ -649,7 +649,7 @@ namespace Amherst
             float signal=back?float.PositiveInfinity:Signal440(car,slot,dt);
             var road=data.roads[track14.legs[leg].road];
             int mph=data.controls.Speed(road.id,lane,dir);
-            float free=(mph>0?Mathf.Min(mph>=35?17.5f:13.4f,mph*.44704f):road.type>=2?10:7)*car.factor*(Valley.Rain>.4f?.9f:1);
+            float free=(mph>0?Mathf.Min(mph>=35?17.5f:13.4f,mph*.44704f):road.type>=2?10:7)*car.factor*RainPace501(Valley.Rain);
             following=Mathf.Min(following,GiveWay14(car,level,dt));
             float pace=Mathf.Min(following,track14.Cap(s14));
             pace=Mathf.Min(pace,Junction(car,slot,dt));

@@ -1338,7 +1338,7 @@ namespace Amherst
             if(wildRoads22>0)WildBrake22(car,at,ref following,ref wait);   // Wild22Dash.cs
             float signal=car.signal440;
             int mph=data.controls.Speed(car.road.id,lane,dir);
-            float free=StreamPace(car,Cruise71(car,mph));
+            float free=StreamPace(car,Cruise71(car,mph))*RainPace501(Valley.Rain);
             Guns27Rush(car,dt,ref free);    // shots nearby (Guns27Aim.cs)
             float desired=Mathf.Min(signal,free);
             if(car.crash8Past>0)desired=Mathf.Min(desired,PassSpeed89);

@@ -9,7 +9,7 @@ namespace Amherst
     // dozen colours, each a pooled renderer that is moved to its wearer every frame. No files.
     internal sealed class StreetKit
     {
-        public enum Item {Backpack,Shoulder,Tote,Beanie,Hood,Scarf,Umbrella,Phone,Straps,Coffee,Lid,Count}
+        public enum Item {Backpack,Shoulder,Tote,Beanie,Hood,Scarf,Umbrella,Phone,Straps,Coffee,Lid,Canopy,Count}
         // Linear albedo. Autumn cloth first, then the dark ones used for phones.
         static readonly Color[] palette={
             new Color(.012f,.012f,.015f),new Color(.015f,.04f,.13f),new Color(.19f,.02f,.025f),new Color(.02f,.075f,.035f),
@@ -17,9 +17,10 @@ namespace Amherst
             new Color(.14f,.085f,.04f),new Color(.012f,.11f,.13f)};
         public static int Colours=>palette.Length;
         const int Batch=96;
+        internal static readonly Vector3 RainHub501=new Vector3(-.17f,.86f,-.11f);
         readonly Mesh[] meshes=new Mesh[(int)Item.Count];
         readonly Material[] cloth=new Material[palette.Length];
-        // One pool for each mesh and colour, so a renderer never changes what it shows.
+        // Rain gear shares a pool across colors. Other clothes keep one per color.
         readonly List<MeshRenderer>[] pools=new List<MeshRenderer>[(int)Item.Count*palette.Length];
         readonly int[] used=new int[(int)Item.Count*palette.Length],shown=new int[(int)Item.Count*palette.Length];
         Transform root;
@@ -66,6 +67,13 @@ namespace Amherst
                 var mesh=new Mesh{name="Street "+item,vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
                 mesh.SetVertices(v);mesh.SetTriangles(t,0);mesh.RecalculateNormals();
                 mesh.UploadMeshData(true);meshes[(int)item]=mesh;v.Clear();t.Clear();
+            }
+            // Separate back vertices keep opposite normals from canceling at the seams.
+            void RainCloth501(Item item){
+                int front=v.Count;
+                for(int i=0;i<front;i++)v.Add(v[i]);
+                for(int i=t.Count-1;i>=0;i--)t.Add(front+t[i]);
+                Make(item);
             }
             // Backpack: anchored on the skin of the back at shoulder height, hanging down from there.
             Box(new Vector3(0,-.255f,-.075f),new Vector3(.29f,.45f,.15f),.55f);
@@ -118,9 +126,8 @@ namespace Amherst
                 for(int j=0;j<rings;j++)for(int i=0;i<around;i++){
                     int a0=j*(around+1)+i,a1=a0+around+1;
                     t.Add(a0);t.Add(a1+1);t.Add(a1);t.Add(a0);t.Add(a0+1);t.Add(a1+1);
-                    t.Add(a0);t.Add(a1);t.Add(a1+1);t.Add(a0);t.Add(a1+1);t.Add(a0+1);
                 }
-                Make(Item.Hood);
+                RainCloth501(Item.Hood);
             }
             // Scarf: a roll round the neck and one end down the front.
             Ball(new Vector3(0,.005f,.008f),new Vector3(.082f,.04f,.086f),14,4);
@@ -128,21 +135,21 @@ namespace Amherst
             // Umbrella: anchored at the hand, canopy over the head.
             {
                 const int around=8;
-                float cx=-.17f,cz=-.11f,top=.86f;
-                int hub=v.Count;v.Add(new Vector3(cx,top,cz));
+                var tip=RainHub501;
+                int hub=v.Count;v.Add(Vector3.zero);
                 for(int ring=1;ring<=2;ring++)for(int i=0;i<around;i++){
-                    float a=i*Mathf.PI*2/around,r=ring==1?.31f:.56f,y=ring==1?top-.07f:top-.22f;
-                    v.Add(new Vector3(cx+Mathf.Sin(a)*r,y,cz+Mathf.Cos(a)*r));
+                    float a=i*Mathf.PI*2/around,r=ring==1?.31f:.56f,y=ring==1?-.07f:-.22f;
+                    v.Add(new Vector3(Mathf.Sin(a)*r,y,Mathf.Cos(a)*r));
                 }
                 for(int i=0;i<around;i++){
                     int n=(i+1)%around,a=hub+1+i,b=hub+1+n,c=a+around,d=b+around;
                     foreach(var tri in new[]{(hub,a,b),(a,c,d),(a,d,b)}){
                         t.Add(tri.Item1);t.Add(tri.Item2);t.Add(tri.Item3);
-                        t.Add(tri.Item1);t.Add(tri.Item3);t.Add(tri.Item2);
                     }
                 }
-                // The shaft, leaning from the hand to the hub.
-                Vector3 low=new Vector3(0,-.04f,0),high=new Vector3(cx,top,cz);
+                RainCloth501(Item.Canopy);
+                // Keep the shaft fixed in the grip as the fabric unfolds.
+                Vector3 low=new Vector3(0,-.04f,0),high=tip;
                 int first=v.Count;
                 for(int j=0;j<2;j++)for(int i=0;i<=5;i++){
                     float a=i*Mathf.PI*2/5;
@@ -178,15 +185,23 @@ namespace Amherst
             }
             Cup(.032f,.045f,-.062f,.076f,Item.Coffee,7);
             Cup(.048f,.046f,.073f,.088f,Item.Lid,0);
+            // Rain can dress a whole block. Reserve the renderers before the first shower.
+            foreach(var item in new[]{Item.Hood,Item.Umbrella,Item.Canopy}){
+                int key=(int)item*palette.Length;
+                var pool=pools[key]=new List<MeshRenderer>(Batch);
+                for(int i=0;i<Batch;i++)this.Make(key,pool);
+            }
             return true;
         }
         public void Begin(){System.Array.Clear(used,0,used.Length);drawn=0;}
         public void Add(Item item,int colour,in Matrix4x4 pose){
-            int k=(int)item*palette.Length+colour%palette.Length;
+            bool rain=item is Item.Umbrella or Item.Canopy or Item.Hood;
+            int k=(int)item*palette.Length+(rain?0:colour%palette.Length);
             var pool=pools[k]??=new List<MeshRenderer>(Batch);
             int n=used[k];
             if(n>=Batch)return;
             var view=n<pool.Count?pool[n]:Make(k,pool);
+            if(rain&&view.sharedMaterial!=cloth[colour%palette.Length])view.sharedMaterial=cloth[colour%palette.Length];
             var t=view.transform;
             t.SetPositionAndRotation(pose.GetColumn(3),pose.rotation);t.localScale=pose.lossyScale;
             if(!view.enabled)view.enabled=true;

@@ -259,7 +259,6 @@ namespace Amherst
             if(life21Listening&&crash8Impacts>life21ImpactCount&&crash8LastDv>4)
                 Life21Noise(player,Life21Sound.PlayerCrash);
             life21Listening=true;life21ImpactCount=crash8Impacts;
-            int weather=Valley.Rain>.15f?1:Valley.Rain<.08f?-1:0;
             bool fast=!walking&&!aboard14&&Mathf.Abs(speed)>6;
             for(int i=0;i<folks.Length;i++){
                 var f=folks[i];if(!f.alive)continue;
@@ -275,18 +274,6 @@ namespace Amherst
                     f.flinch=Mathf.Max(f.flinch,.6f);n.shake=.85f;n.passRest=5;
                     n.sound=player;n.delay=.15f;n.noise=1.25f;
                 }
-                if(weather!=0&&n.weather!=weather){
-                    n.weather=weather;n.rainDue=3+37*Valley.Hash01(f.id,weather>0?254:255);
-                }
-                if(n.weather==0||n.rainDue<0)continue;
-                if(n.rainDue>0){n.rainDue=Mathf.Max(0,n.rainDue-dt);continue;}
-                bool open=n.weather>0&&Valley.Hash01(f.id,27)<.55f;
-                if(Has(f,StreetKit.Item.Umbrella)==open){n.rainDue=-1;continue;}
-                if(open&&(f.jogger||f.state==FolkState.Sitting||f.act==Doing.Phone||f.flee>0))continue;
-                if((f.map-FolkEye).sqrMagnitude<=100&&!Life21Hidden(f.map))continue;
-                int mask=1<<(int)StreetKit.Item.Umbrella;
-                if(open)f.wear|=mask;else f.wear&=~mask;
-                n.rainDue=-1;
             }
         }
         partial void Life21CrowdTick(float dt){

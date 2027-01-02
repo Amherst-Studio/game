@@ -111,6 +111,8 @@ namespace Amherst
             float period=season22.low?.39f:.19f;
             if(!coop16ServerOn&&season22.Pulse(period,Valley.Hash01(id,21)))
                 season22.Wake(at-travel*half,travel,side,v,Valley.Hash01(id,(int)(town.RoadTime*7)));
+            if(type!=-1&&!distant&&!coop16ServerOn&&OnSpray18)
+                RainSpray501(at,forward,travel,side,v,type,id);
             if(season22.water<.06f||!season22.NearWater(at,distant))return;
             var body=type>=0?Cars18.Body(type):null;
             for(int j=0;j<4;j++){
@@ -150,10 +152,9 @@ namespace Amherst
             internal Vector2 seasonAway22;
         }
         void SeasonSoak22(Vector3 hit,Vector3 outward,float v,float depth){
-            if(!folkReady)return;
+            if(!folkReady||TalkMirrored22)return;
             float reach=Season22.Reach(v,depth);
             var p=Season22.Map(hit);var side=Season22.Map(outward);
-            bool mirrored=TalkMirrored22;
             foreach(int i in NearPeople22(p,reach)){
                 var f=folks[i];
                 if(!f.alive||f.rag!=null||f.pinned||f.state==FolkState.Sitting)continue;
@@ -164,7 +165,7 @@ namespace Amherst
                 if(town.InBuilding(p+gap*.5f)||Mathf.Abs(data.Height(f.map)+f.lift-hit.y)>.58f)continue;
                 // The first drops reach the walker ahead of the main sheet.
                 f.seasonOwner22=f.id;f.seasonWet22=Valley.Time+3.6f+.46f*Mathf.Sqrt(d)/reach;seasonSoaked22++;
-                if(mirrored||Interrupted22(f)||Assigned22(f)||Talking22(i,f)||f.act==Doing.Phone||
+                if(Interrupted22(f)||Assigned22(f)||Talking22(i,f)||f.act==Doing.Phone||
                     f.state==FolkState.Waiting||f.state==FolkState.Crossing)continue;
                 var away=gap.normalized;
                 var dest=f.map+away*.46f;

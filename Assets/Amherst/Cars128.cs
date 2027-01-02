@@ -16,7 +16,7 @@ namespace Amherst
         // Garage copies use the original plate mounts, including the coupe's rake.
         internal void Cars128Garage(Cars128Kit kit){
             if(!street13Other&&!missions13Lent&&!FleetOwn78&&car&&car.gameObject.activeInHierarchy)
-                kit.Garage(touring?coupe:concept,touring?0:1,Coop16Me);
+                kit.Garage(touring?coupe:concept,touring?0:1,Coop16Me,!walking);
             for(int i=0;i<2;i++){
                 kit.Garage(show78[i],i,10);
                 kit.Garage(stored78[i],i,11);
@@ -38,7 +38,7 @@ namespace Amherst
             }
             Side15Host.Cars128Rivals(kit);
             if(coop16Guests!=null)foreach(var g in coop16Guests)
-                if(g!=null&&g.shell)kit.Garage(g.shell.GetChild(0),g.shellCoupe?0:1,g.coop29Id);
+                if(g!=null&&g.shell)kit.Garage(g.shell.GetChild(0),g.shellCoupe?0:1,g.coop29Id,(g.flags&F16Walking)==0);
             if(summon124Peers!=null)foreach(var peer in summon124Peers)
                 if(peer?.view!=null&&peer.view.shell)
                     kit.Garage(peer.view.shell.GetChild(0),peer.view.shellCoupe?0:1,peer.view.coop29Id);
@@ -83,7 +83,7 @@ namespace Amherst
     }
 
     // One cutout mesh for the visible fleet. All measurements are local to the shipped shells.
-    internal sealed class Cars128Kit
+    internal sealed partial class Cars128Kit
     {
         const int Capacity=4096,SideSamples=13;
         struct Vertex {
@@ -122,6 +122,8 @@ namespace Amherst
             var atlas=new Texture2D(512,512,TextureFormat.RGBA32,true){name="Car details",wrapMode=TextureWrapMode.Clamp};
             owned.Add(atlas);
             atlas.SetPixelData(input.ReadBytes(512*512*4),0);
+            // Reserve one corner of the cutout sheet for black wiper rubber.
+            atlas.SetPixel(511,511,new Color(.06f,.06f,.07f,1));
             atlas.Apply(true,true);
             var finish=Valley.NewMaterial("LitCutout");
             owned.Add(finish);
@@ -154,7 +156,7 @@ namespace Amherst
             mesh.subMeshCount=1;
         }
         Vector3 eye;
-        internal void Begin(Vector3 camera){count=0;eye=camera;}
+        internal void Begin(Vector3 camera){count=0;eye=camera;rainClock501=Homecoming.Game?.RainClock501??0;}
         internal float Visibility(Vector3 at)=>Mathf.Clamp01((48-Vector3.Distance(at,eye))*.1f);
         internal void Phone(in Matrix4x4 pose,Bounds mount,int side,uint style){
             if(mount.size.x<.08f)return;
@@ -207,10 +209,13 @@ namespace Amherst
                 a+=step;edge+=step;
             }
         }
-        internal void Garage(Transform body,int model,int seat){
+        internal void Garage(Transform body,int model,int seat,bool driving=false){
             if(!body||!body.gameObject.activeInHierarchy)return;
             float show=Visibility(body.position);
-            if(show>0)Sport(body.localToWorldMatrix,model,Style(3000+seat*2+model),show);
+            if(show<=0)return;
+            var style=Style(3000+seat*2+model);
+            Sport(body.localToWorldMatrix,model,style,show);
+            if(driving)Homecoming.Game.RainGarageWipers501(this,body.localToWorldMatrix,model,style,show);
         }
         internal void Sport(in Matrix4x4 pose,int model,uint style,float show){
             bool coupe=model==0;

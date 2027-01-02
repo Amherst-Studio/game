@@ -348,7 +348,8 @@ namespace Amherst
         // 2.19 m between the largest 5.06 m fleet envelopes at rest.
         const float QueueStand92=7.25f;
         static float QueueSpeed(float gap,float lead){
-            const float deceleration=3.4f,lag=.45f*deceleration;
+            const float deceleration=3.4f;
+            float lag=(.45f+.42f*Mathf.Clamp01(Valley.Rain))*deceleration;
             float headroom=lead*lead+2*deceleration*(gap-QueueStand92);
             float speed=Mathf.Sqrt(lag*lag+Mathf.Max(0,headroom))-lag;
             // Settle once below walking pace instead of creeping forever.

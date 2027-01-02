@@ -11,8 +11,7 @@ namespace Amherst
             public Vector2 sound,watchAt;
             public int target,roll;
             public float delay,noise,wait,next,rest,wave,waveRest,shake,passRest;
-            public float rainDue,firstHorn,secondHorn,kerbRest;
-            public int weather;
+            public float firstHorn,secondHorn,kerbRest;
             public bool watching,event49;
         }
         partial class Folk {

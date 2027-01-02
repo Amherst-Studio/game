@@ -77,6 +77,7 @@ namespace Amherst {
         }
 
         Material CarSurface(Mesh mesh,int assembly,int key,bool gt,Material source){
+            if(assembly==0&&source==windshield)rainGarage501[gt?1:0].Fit501(mesh);
             CarSkin skin;
             if(assembly>=1&&assembly<=4){
                 if(key==(gt?17:18))skin=CarSkin.Brake;

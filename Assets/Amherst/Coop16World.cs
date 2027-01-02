@@ -278,10 +278,12 @@ namespace Amherst
                     }
                     f.alive=true;folkAlive++;f.Rag10Fresh();f.id=s.id;f.speed=1.35f;f.clock=f.think=0;f.hidden=0;f.rig=s.rig;f.look=s.look;f.near=-1;f.partner=-1;
                     f.lead=-1;f.leadId=0;f.group=0;f.beside=0;f.vel=default;coop16Reported[i]=-1;
+                    RainArrive501(f,s.wear);
                 }
                 folkSerial=Mathf.Max(folkSerial,f.id);
                 f.look2+=dt;
                 f.jogger=(s.flags&1)!=0;f.speed=f.jogger?2.8f:1.35f;f.scale=s.scale;f.wide=s.wide;f.wear=s.wear;f.coat=s.coat;f.trim=s.trim;
+                RainMirror501(f);
                 Life21Hear(f,s.flags,dt,i);
                 if(f.park100!=null&&(s.dead||(s.flags&2)!=0))Park100Release(f,true);
                 if(s.dead&&!Guns27Dead(f)){
@@ -308,6 +310,7 @@ namespace Amherst
                     continue;
                 }
                 f.state=(FolkState)s.state;f.act=(Doing)s.act;
+                RainFold501(f,dt);
                 if(f.park100!=null||f.act==Doing.Park)Park100Mirror(i,f,s);
                 if(coop16FolkTracks[i].Sample(now,out var p,out float yaw)){
                     var map=new Vector2(p.x,p.z);

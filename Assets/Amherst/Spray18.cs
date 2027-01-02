@@ -55,7 +55,7 @@ namespace Amherst
             crash[3]=Puffs("Radiator steam","Steam",48,1.65f,.7f,.6f,3.2f,.25f,CrashFade);
             tyre[0]=Puffs("Tyre smoke","TyreSmoke",520,1.6f,2.2f,1.8f,4.2f,.25f,TyreFade);
             tyre[1]=Puffs("Tyre dust","TyreDust",160,1.2f,2.2f,.5f,4.2f,.15f,TyreFade);
-            tyre[2]=Puffs("Tyre spray","TyreSpray",96,.55f,1.2f,-5,2.6f,0,TyreFade);
+            tyre[2]=Puffs("Tyre spray","TyreSpray",320,.55f,1.2f,-5,2.6f,0,TyreFade);
         }
         internal void Dispose(){
             if(root)Object.Destroy(root);
@@ -211,6 +211,13 @@ namespace Amherst
         ParticleSystem Puffs(string name,string material,int room,float usualLife,float drag,float rise,float grow,float curl,Func<ParticleSystem.MinMaxGradient> fade){
             var ps=New(name,material,room,out var look,out var ink);
             softInks.Add(ink);
+            if(material=="TyreSpray"){
+                // URP's particle shader instances mesh particles. Keep the view-facing cloud sheet.
+                look.renderMode=ParticleSystemRenderMode.Mesh;
+                look.mesh=Resources.GetBuiltinResource<Mesh>("Quad.fbx");
+                ink.enableInstancing=true;
+                look.enableGPUInstancing=true;
+            }
             var main=ps.main;
             main.startRotation=Between(0,Mathf.PI*2);main.flipRotation=.5f;main.gravityModifier=-rise/9.81f;
             // Air drag. The speed is scaled over the life, and never to nothing, so smoke keeps drifting up.
