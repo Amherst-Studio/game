@@ -1283,6 +1283,9 @@ namespace Amherst
                 if(OwnCourier22(car,walker))continue;
                 var person=Valley.Walkers[w].map;
                 if((person-lane).sqrMagnitude>(crossing?30*30:13*13))continue;
+                if(car.speed<.4f&&WalkersFront497(car,person)){
+                    wait=true;car.limit440=0;car.walker100=w;car.waitReason62="walker";car.waitUid62=0;
+                }
                 for(int k=0;k<8;k++){
                     var rel=person-pathPoint[at+k];
                     var tangent=pathDir[at+k];
@@ -1290,7 +1293,7 @@ namespace Amherst
                     if(along<(k==0?rear100:0)||along>PathStep)continue;
                     var normal=new Vector2(-tangent.y,tangent.x);
                     float side=Vector2.Dot(normal,rel);
-                    if(Mathf.Abs(side)>2.4f)continue;
+                    if(Mathf.Abs(side)>2.4f&&(!crossing||!WalkersEntering497(side,normal,Valley.Walkers[w].vel)))continue;
                     float gap=k*PathStep+along;
                     bool inside=Mathf.Abs(side)<=width100;
                     if(gap<0&&inside)break;
@@ -1310,7 +1313,7 @@ namespace Amherst
                             turn.still=0;
                             if(gap<7&&car.speed<.4f)turn.edge+=dt;
                             bool giveWay=passing100||turn.edge>=3;
-                            if((giveWay||car.speed>.05f)&&Mathf.Abs(side)<width100+.4f){
+                            if(!crossing&&(giveWay||car.speed>.05f)&&Mathf.Abs(side)<width100+.4f){
                                 var outward=normal*Mathf.Sign(side);
                                 if(walker.guard100==default)walker.guard100=outward;
                                 else walker.otherGuard100=outward;

@@ -473,6 +473,7 @@ namespace Amherst
             f.alive=true;folkAlive++;f.Rag10Fresh();
             f.id=++folkSerial;
             f.curb100=f.guard100=f.otherGuard100=default;f.slot100=slot;f.walkCorner=null;f.cine132Wait=false;
+            f.crossing497=null;f.startledUntil497=0;
 #if AMHERST_TESTS
             Hitch36.Current?.Person(f.id);
 #endif
@@ -737,12 +738,7 @@ namespace Amherst
                 }
                 case FolkState.Waiting:{
                     wanted=0;
-                    f.heading=FolkTurn(f.heading,Heading(f.goal-f.map),4*dt);
-                    if(f.think<=0){
-                        f.think=.25f;
-                        if(f.clock<=0&&folkWalks.CanEnter(f.map,f.goal)){f.state=FolkState.Crossing;f.from=f.map;f.clock=0;folkCrossings++;}
-                        else if(f.clock<-25){f.state=FolkState.Walking;f.want=f.heading+Mathf.PI;f.think=.5f;}
-                    }
+                    WalkersWait497(f,dt);
                     break;
                 }
                 case FolkState.Crossing:{
@@ -897,7 +893,7 @@ namespace Amherst
                 }
                 return;
             }
-            if(FolkSeekCrossing(f))return;
+            if(WalkersNear497(p)&&FolkSeekCrossing(f))return;
             if(f.walkCorner is Vector2 next&&(next-p).sqrMagnitude>.36f&&folkWalks.WalkLine(p,next)){
                 f.want=Heading(next-p);
                 return;
@@ -931,28 +927,8 @@ namespace Amherst
                 if(other.state==FolkState.Waiting&&(other.map-f.map).sqrMagnitude<9&&++waiting>=2)return false;
             }
             cycle.Call(town.RoadTime);
-            f.walkCorner=null;f.goal=landing;f.state=FolkState.Waiting;f.from=f.map;
-            f.clock=.5f+Valley.Hash01(f.id,(int)(Valley.Time*3))*1.1f;f.think=.2f;
+            WalkersCurb497(f,landing,cycle);
             return true;
-        }
-        // Looking first: nothing on its way towards the crossing within 30 m.
-        bool FolkRoadClear(Vector2 from,Vector2 to){
-            Vector2 mid=(from+to)*.5f;
-            for(int i=0;i<Valley.CarCount&&i<Valley.Cars.Length;i++){
-                var car=Valley.Cars[i];
-                Vector2 d=mid-car.map;
-                if(d.sqrMagnitude>30*30)continue;
-                if(d.sqrMagnitude<5*5||(car.speed>.4f&&Vector2.Dot(Direction(car.heading),d.normalized)>.45f))return false;
-            }
-            if(!coop16ServerOn&&!walking&&Approaching(mid-player,heading,speed))return false;
-            if(coop16On)for(int i=0;i<coop16Guests.Length;i++){
-                if(i==Coop16Me||!Coop29Present(i))continue;
-                var g=coop16Guests[i];
-                if((g.flags&(F16Walking|F16Riding|F16Indoors))==0&&Approaching(mid-g.map,g.heading,g.speed))return false;
-            }
-            static bool Approaching(Vector2 d,float yaw,float pace)=>d.sqrMagnitude<30*30&&
-                (d.sqrMagnitude<6*6||Vector2.Dot(Direction(yaw)*pace,d.normalized)>1);
-            return !FolkCarAcross(from,to);
         }
         readonly Folk[] published100=new Folk[FolkCapacity+1];
         void FolkPublish(){
@@ -962,7 +938,7 @@ namespace Amherst
                 if(!f.alive)continue;
                 published100[n]=f;
                 Valley.Walkers[n++]=new Valley.Walker{pos=data.World(f.map,f.lift),map=f.map,vel=f.vel,
-                    crossing=f.rag!=null||f.life21Road||f.state==FolkState.Crossing&&folkWalks.Kind(f.map)!=FolkWalks.Walk};
+                    crossing=f.rag!=null||f.life21Road||f.state==FolkState.Crossing};
             }
             if(probeWalks&&n<Valley.Walkers.Length){published100[n]=null;Valley.Walkers[n++]=probeWalker;}
             Valley.WalkerCount=n;

@@ -92,7 +92,7 @@ namespace Amherst
             }
         }
         // Only marked, connected kerbs are candidates. A request can be
-        // made while the link is closed, but entry requires a live WALK.
+        // made while the link is closed. Most people wait for WALK.
         internal TrafficControls.Cycle CrossingAt(Vector2 from,Vector2 forward,out Vector2 goal){
             goal=from;
             foreach(var c in linked){
@@ -105,18 +105,24 @@ namespace Amherst
             }
             return null;
         }
-        internal bool CanEnter(Vector2 from,Vector2 goal){
+        internal bool CanEnter(Vector2 from,Vector2 goal,int? risk497=null){
+            if(!RoutesReady)return false;
             foreach(var c in linked){
                 var a=Map(c.start);var b=Map(c.end);
                 if(goal==a)(a,b)=(b,a);
-                if(goal!=b||(from-a).sqrMagnitude>9||!NavMesh.IsLinkActive(c.link)||
-                    c.cycle.At(game.TownView.RoadTime)!=TrafficControls.Indication.Walk)continue;
-                return WalkLine(from,a)&&ClearCrossing(from,b)&&game.FolkLinkClear(from,b)&&TryPath(a,b,route);
+                if(goal!=b||(from-a).sqrMagnitude>9||!NavMesh.IsLinkValid(c.link))continue;
+                bool active=NavMesh.IsLinkActive(c.link);
+                if(!risk497.HasValue&&(!active||c.cycle.At(game.TownView.RoadTime)!=TrafficControls.Indication.Walk))continue;
+                if(!WalkLine(from,a)||!ClearCrossing(from,b)||!game.FolkLinkClear(from,b,risk497))continue;
+                if(active)return TryPath(a,b,route);
+                // A jaywalker still needs this exact link. Keep it closed to other routes.
+                NavMesh.SetLinkActive(c.link,true);
+                try{return TryPath(a,b,route);}
+                finally{NavMesh.SetLinkActive(c.link,false);}
             }
             return false;
         }
-        // WALK admits new traversals only. Existing walkers retain the
-        // game's Crossing state, car avoidance, velocity and animation.
+        // Changing the signal never stops a walker already crossing.
         void Signals(){
             float clock=game.TownView.RoadTime;
             foreach(var c in linked){
@@ -125,6 +131,25 @@ namespace Amherst
                 if(NavMesh.IsLinkActive(c.link)!=allow)NavMesh.SetLinkActive(c.link,allow);
             }
         }
+#if AMHERST_TESTS
+        internal void ProbePhase497(TrafficControls.Cycle cycle,float start){
+            cycle.start=start;
+            Signals();
+        }
+        internal bool ProbeLink497(Vector2 near,out Vector2 curb,out Vector2 goal,out TrafficControls.Cycle cycle){
+            curb=goal=default;cycle=null;
+            if(!RoutesReady)return false;
+            foreach(var c in linked){
+                var a=Map(c.start);var b=Map(c.end);
+                if((a-near).sqrMagnitude>40*40||!game.FolkLinkClear(a,b))continue;
+                cycle=CrossingAt(a,(b-a).normalized,out goal);
+                if(cycle==null)continue;
+                curb=a;
+                return true;
+            }
+            return false;
+        }
+#endif
         void RemoveCrossings(){
             while(linked.Count!=0)Unlink(linked[linked.Count-1]);
         }
@@ -132,8 +157,8 @@ namespace Amherst
 
     public sealed partial class Homecoming
     {
-        internal bool FolkLinkClear(Vector2 from,Vector2 to){
-            if(!FolkRoadClear(from,to))return false;
+        internal bool FolkLinkClear(Vector2 from,Vector2 to,int? risk497=null){
+            if(!WalkersClear497(from,to,risk497))return false;
             if(StreetLife)for(int i=0;i<=20;i++)
                 if(ParkedAt(Vector2.Lerp(from,to,i*.05f),.3f))return false;
             return true;

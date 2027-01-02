@@ -102,6 +102,7 @@ namespace Amherst
 
         // Compare the two moving paths, not just the distance to a signal post.
         void CutOff440(Neighbor target,int peer,Vector2 p,Vector2 velocity,Streets.Approach bar){
+            if(bar.kind==3)WalkersStartle497(p,velocity);
             foreach(var c in traffic){
                 if(c==target||c.crash8!=0||c.deck!=(target!=null?target.deck:peer==0?floor:null)||Rage27Driving(c)||c.annoyed440>Valley.Time)continue;
                 var d=p-c.lane;

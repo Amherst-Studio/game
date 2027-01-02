@@ -312,8 +312,10 @@ namespace Amherst
             }
             // Honk at a sleeping leader only after its light has turned green.
             var leader=c.speed<.2f&&c.waitReason62=="following"&&c.hornIn<=0?ById22(c.waitUid62):null;
-            m.impatient71=leader!=null&&leader.driver.green71>0?m.impatient71+dt:0;
-            if(m.impatient71>(m.driver==Driver22.Hurried?.75f:1.6f)){
+            bool walker497=m.driver==Driver22.Hurried&&c.walker100>=0&&c.speed<.2f&&c.hornIn<=0&&
+                (c.driver.waiting?.kind!=3||c.driver.waiting.Aspect(town.RoadTime)==2);
+            m.impatient71=walker497||leader!=null&&leader.driver.green71>0?m.impatient71+dt:0;
+            if(m.impatient71>(walker497?1.8f:m.driver==Driver22.Hurried?.75f:1.6f)){
                 Sound(c,1,.75f);c.hornIn=9;
             }
             if(c.blockedFor>0 && c.hornIn<=0 && !m.asked &&

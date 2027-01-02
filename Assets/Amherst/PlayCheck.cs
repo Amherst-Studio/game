@@ -295,6 +295,7 @@ namespace Amherst
             "-radar15Probe",
             "-radio15Probe",
             "-rage27Probe",
+            "-walkers497Probe",
             "-rules440Probe","-rules440Pair",
             "-routine22Probe",
             "-rooms19Probe",
@@ -630,6 +631,10 @@ namespace Amherst
             if(Valley.Has("-weight134Probe")){
                 yield return ShotGuard(Move10Probe());
                 Application.Quit(Weight134Finished&&move10Fails==0?0:3);yield break;
+            }
+            if(Valley.Has("-walkers497Probe")){
+                yield return ShotGuard(WalkersProbe497());
+                Application.Quit(walkersPassed497?0:3);yield break;
             }
             if(Valley.Has("-rules440Pair")){
                 yield return ShotGuard(RulesPair440());
