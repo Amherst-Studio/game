@@ -28,7 +28,6 @@ namespace Amherst
         float rag10Notice,rag10HornWait,rag10Hurry=1;
         bool rag10Calm;                  // probe: nobody gets out of the way
         int rag10Fled,rag10Watched,rag10Thumps;
-        float rag10LastHit;
         long rag10Ticks,rag10FrameTicks,rag10Worst;int rag10Frames;
         static readonly float Rag10Ms=1000f/Stopwatch.Frequency;
 
@@ -235,7 +234,7 @@ namespace Amherst
             var walk=new Vector3(f.vel.x,0,-f.vel.y);
             Rag10Activate(r,d,folk9Female[f.rig],Vector3.ClampMagnitude(walk,5)+push,rig.WorldSize);
             f.rag=r;f.vel=default;f.pace=0;
-            rag10Hits++;rag10LastHit=Valley.Time;
+            rag10Hits++;
             Wilhelm20Hit(f.map,f.lift,push,speedIn);
             Rag10Alarm(index,f.map,speedIn);
             if(f.faction28!=0)Factions28Fell(index);
@@ -358,20 +357,6 @@ namespace Amherst
             if(f==null){Rag10End(r);return;}
             for(int i=0;i<folks.Length;i++)if(folks[i]==f&&f.alive){FolkRemove(i);return;}
             Rag10End(r);
-        }
-        // Posing in place of the walk, for someone who is down or getting up.
-        // Keep the settled pose for getting up. While loose, draw the
-        // interpolated transforms without changing the joint solver's samples.
-        void P1DrawDoll(Rag10Body r){
-            if(!r.loose){Rag10Pose(r);return;}
-            var d=r.doll;
-            var hips=d.body[0].transform.position;
-            d.root.position=new Vector3(hips.x,Mathf.Min(hips.y-.1f,Rag10Ground(hips)),hips.z);
-            for(int k=0;k<d.count;k++){
-                int i=d.order[k];
-                d.bone[i].rotation=d.body[i].transform.rotation*d.rest[i];
-                if(i==0)d.hips.position=hips;
-            }
         }
         void Rag10Down(Folk f,float dt){
             var r=f.rag;

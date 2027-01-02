@@ -77,24 +77,13 @@ namespace Amherst
             p.elapsed=0;
             if(dt<=0)return;
             float elapsed=Mathf.Min(dt,.1f);
-#if AMHERST_TESTS
-            long began=System.Diagnostics.Stopwatch.GetTimestamp();
-#endif
             if(!free)Weight134Schedule(f,elapsed);
-            if(!Weight134Near(f)){
-#if AMHERST_TESTS
-                Weight134PeopleCost+=System.Diagnostics.Stopwatch.GetTimestamp()-began;
-#endif
-                return;
-            }
+            if(!Weight134Near(f))return;
             Weight134PersonStart(f,ref p);
             p.from=f.map;
             p.offered=dt;
             p.elapsed=elapsed;
             p.free=free;
-#if AMHERST_TESTS
-            Weight134PeopleCost+=System.Diagnostics.Stopwatch.GetTimestamp()-began;
-#endif
         }
 
         // Local avoidance offers a clear step. Spend only the travel that the supporting leg can produce.
@@ -104,9 +93,6 @@ namespace Amherst
             if(dt<=0)return;
             p.elapsed=0;
             if(p.id!=f.id||f.rag!=null||f.hit132!=null&&f.hit132.Balancing)return;
-#if AMHERST_TESTS
-            long began=System.Diagnostics.Stopwatch.GetTimestamp();
-#endif
             Vector2 proposal=f.map-p.from;
             float travel=proposal.magnitude;
             // A stalled frame can offer a longer navigation step than the body can take.
@@ -143,10 +129,6 @@ namespace Amherst
             p.pace=f.pace;
             f.heading=b.Yaw;
             p.frame=Time.frameCount;
-#if AMHERST_TESTS
-            Weight134PeopleCost+=System.Diagnostics.Stopwatch.GetTimestamp()-began;
-            Weight134PeopleSteps++;
-#endif
         }
 
         // Near impacts share the impulse and support test. Only the authority changes map coordinates.
@@ -205,9 +187,5 @@ namespace Amherst
             rig.head.rotation=Quaternion.Slerp(Quaternion.identity,Quaternion.Inverse(lean),.66f)*rig.head.rotation;
         }
 
-#if AMHERST_TESTS
-        long Weight134PeopleCost;
-        int Weight134PeopleSteps;
-#endif
     }
 }

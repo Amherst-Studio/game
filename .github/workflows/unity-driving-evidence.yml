@@ -1,0 +1,116 @@
+name: Unity driving evidence
+
+on:
+  workflow_dispatch:
+    inputs:
+      pull_request:
+        description: Game pull request number
+        type: string
+        required: true
+      revision:
+        description: Reviewed 40-character pull request head SHA
+        type: string
+        required: true
+      record:
+        description: Record in Unity after validating the revision
+        type: boolean
+        default: true
+
+permissions: {}
+
+jobs:
+  validate:
+    if: github.repository == 'Amherst-Studio/game' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    outputs:
+      revision: ${{ steps.pin.outputs.revision }}
+    steps:
+      - name: Verify the reviewed Game revision
+        id: pin
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ inputs.pull_request }}
+          REVIEWED_SHA: ${{ inputs.revision }}
+          RECORD: ${{ inputs.record }}
+          RUNNER_READY: ${{ vars.AMHERST_UNITY_RUNNER_READY }}
+        run: |
+          if [[ ! "$PR_NUMBER" =~ ^[1-9][0-9]*$ || ! "$REVIEWED_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo '::error::Provide a pull request number and its full lowercase commit SHA.'
+            exit 1
+          fi
+          current_sha=$(
+            gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" |
+              jq -er --arg repo "$GITHUB_REPOSITORY" '
+                select(.state == "open" and .base.ref == "main" and .head.repo.full_name == $repo)
+                | .head.sha
+              '
+          )
+          if [[ "$current_sha" != "$REVIEWED_SHA" ]]; then
+            echo '::error::Review the current pull request head and retry with its SHA.'
+            exit 1
+          fi
+          if [[ "$RECORD" == true && "$RUNNER_READY" != true ]]; then
+            echo '::error::The dedicated licensed Unity runner is pending setup. See Notes/remote-unity-driving.md.'
+            exit 1
+          fi
+          printf 'revision=%s\n' "$current_sha" >> "$GITHUB_OUTPUT"
+          printf 'Validated Game pull request #%s at %s.\n' "$PR_NUMBER" "$current_sha"
+
+  record:
+    if: inputs.record
+    needs: validate
+    runs-on:
+      group: amherst-unity-evidence
+      labels: amherst-unity-driving
+    timeout-minutes: 200
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the recorder from main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          path: recorder
+          sparse-checkout: scripts/driving-evidence.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Check out the reviewed Game revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ needs.validate.outputs.revision }}
+          path: game
+          persist-credentials: false
+      - name: Record source-matched Unity results
+        id: evidence
+        working-directory: game
+        shell: bash
+        env:
+          REVISION: ${{ needs.validate.outputs.revision }}
+        run: |
+          if [[ ! -x "${_AMHERST_UNITY_EDITOR:-}" || ! -d "${_AMHERST_GAME_ASSETS:-}/Assets" || -z "${_AMHERST_GAME_ASSETS:-}" ]]; then
+            echo '::error::The runner needs the licensed Unity executable and a restored Game asset checkout.'
+            exit 1
+          fi
+          actual_sha=$(git rev-parse HEAD)
+          test "$actual_sha" = "$REVISION"
+          output=$(mktemp -d "$RUNNER_TEMP/amherst-driving.XXXXXX")
+          if ! bash scripts/restore-assets.sh "$AMHERST_GAME_ASSETS" > "$output/restore.log" 2>&1; then
+            echo '::error::Game asset restoration failed. Check restore.log on the runner.'
+            exit 1
+          fi
+          python3 -B "$GITHUB_WORKSPACE/recorder/scripts/driving-evidence.py" --record "$AMHERST_UNITY_EDITOR" "$output/raw"
+          mkdir "$output/report"
+          cp scripts/driving-evidence.txt "$output/report/"
+          printf '%s\n' "$actual_sha" > "$output/report/revision.txt"
+          printf 'directory=%s\n' "$output/report" >> "$GITHUB_OUTPUT"
+      - name: Save the validated report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: driving-evidence-${{ needs.validate.outputs.revision }}
+          path: ${{ steps.evidence.outputs.directory }}
+          if-no-files-found: error
+          retention-days: 14

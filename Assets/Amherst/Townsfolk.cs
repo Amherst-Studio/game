@@ -115,7 +115,7 @@ namespace Amherst
             float began=Time.realtimeSinceStartup;
             double until=Time.realtimeSinceStartupAsDouble+.006;
             folkRoot=new GameObject("Townsfolk").transform;
-            folkWalks=new FolkWalks(this);
+            folkWalks=new FolkWalks(this,folkRoot);
             folks=new Folk[FolkCapacity];
             for(int i=0;i<folks.Length;i++)folks[i]=new Folk();
             Folk9Sizes();
@@ -247,6 +247,7 @@ namespace Amherst
         }
         void FolkRemove(int i){
             var f=folks[i];
+            folkWalks.ReleaseSteering(i);
             f.HidePose();
             if(f.shop71!=null)EndShopVisit71(f);
             Park100Release(f,false);
@@ -522,7 +523,10 @@ namespace Amherst
             Load13.End(Load13.Flight301Routine,routine301);
 #endif
             FolkMark105(0);
-            if(coop16Client&&Coop16MirrorFolk(dt)){cine351Count=0;cine351HadWait=false;folkTickCost=folkWatch.Elapsed.TotalMilliseconds;return;}
+            if(coop16Client&&Coop16MirrorFolk(dt)){
+                folkWalks.StopSteering();cine351Count=0;cine351HadWait=false;
+                folkTickCost=folkWatch.Elapsed.TotalMilliseconds;return;
+            }
             Vector2 eye=FolkEye;
             // A camera cut across the same block can leave both views on the same walkers.
             if((eye-folkCentre).sqrMagnitude>240*240){Coop29ResetFolk();folkPrefill=Mathf.Max(folkPrefill,1);}
@@ -626,20 +630,23 @@ namespace Amherst
             peopleNear22.frame=-1;
             Cine351Refresh();
             if(StreetLife)RainCrowd501(Valley.Time);
+            bool steer=!Valley.Headless&&!coop16On&&!coop16Client&&!coop16ServerOn&&folkWalks.RoutesReady;
             for(int i=0;i<folks.Length;i++){
                 var f=folks[i];
                 if(!f.alive)continue;
                 var before=f.map;
                 StepMark105(-1);
                 RainFold501(f,dt);
-                FolkStep(i,f,dt);
+                FolkStep(i,f,dt,steer);
                 StepMark105(6);
                 // Followers and separation pushes must also respect the gap.
                 if(f.rag==null&&(Vector2.Dot(f.map-before,f.guard100)<-.00001f||Vector2.Dot(f.map-before,f.otherGuard100)<-.00001f)){
                     f.map=before;f.vel=default;f.pace=0;
                 }
                 f.guard100=f.otherGuard100=default;
+                folkWalks.FinishSteering(i,f.map,f.lift);
             }
+            FolkSteeringObstacles(eye);
             Load13.End(Load13.FolkStep,r17);r17=Load13.Begin();
             FolkMark105(7);
             FolkPublish();Load13.End(Load13.FolkPublish,r17);
@@ -650,7 +657,33 @@ namespace Amherst
             float a=Angle(from,to);
             return from+Mathf.Clamp(a,-step,step);
         }
-        void FolkStep(int index,Folk f,float dt){
+        bool FolkNativeSteering(int index,Folk f,float wanted,out Vector2 velocity){
+            velocity=default;
+            if(wanted<=0||f.state!=FolkState.Walking||f.walkCorner is not Vector2 corner||
+                f.act!=Doing.None||f.lead>=0||f.group!=0||f.partner>=0||f.visit71!=0||f.faction28!=0||
+                Interrupted22(f)||Protected22(index,f)||(f.wear&(Dog22|Worker22))!=0)return false;
+            float distance=(f.map-folkCentre).sqrMagnitude;
+            if(distance>FolkNearRange*FolkNearRange||
+                distance>18*18&&!folkWalks.HasSteering(index)&&!Valley.Visible(data.World(f.map,f.lift+.85f),1.4f))return false;
+            return folkWalks.TrySteering(index,f.map,corner,f.speed*wanted,out velocity);
+        }
+        void FolkSteeringObstacles(Vector2 eye){
+            if(folkWalks.SteeringActive){
+                if(!BoltwoodBelow&&rooms19Room==null&&floor==null){
+                    bool bike=Bike29Riding;
+                    var velocity=bike?Direction(heading)*Bike29Core.Speed:walking?m10Vel:Direction(heading)*speed;
+                    folkWalks.SteeringObstacle(data.World(player,town.WalkLift(player)),velocity,bike?.65f:walking?.36f:1.2f);
+                }
+                for(int i=0;i<folks.Length;i++){
+                    var f=folks[i];
+                    if(!f.alive||f.state==FolkState.Sitting||f.rag!=null||f.shop71!=null||folkWalks.HasSteering(i)||
+                        (f.map-eye).sqrMagnitude>(FolkNearRange+4)*(FolkNearRange+4))continue;
+                    if(!folkWalks.SteeringObstacle(data.World(f.map,f.lift),f.vel,.32f))break;
+                }
+            }
+            folkWalks.FinishSteeringObstacles();
+        }
+        void FolkStep(int index,Folk f,float dt,bool steer){
             if(f.coop29Down>0){
                 if(Guns27Dead(f)){
                     if(Guns27BodyGone(f.guns27DiedAt,data.World(f.map,f.lift)))FolkRemove(index);
@@ -723,6 +756,7 @@ namespace Amherst
                 }
             }
             f.cine132Wait=cine351Wait;
+            bool decideHeading=false;
             if(cine351Wait){wanted=0;aside=0;}
             else if(!follows&&!RainWalk501(f,ref wanted,dt))switch(f.state){
                 case FolkState.Standing:{
@@ -762,10 +796,43 @@ namespace Amherst
                         StepMark105(0);FolkSteer(f);StepMark105(1);
                         if(f.state==FolkState.Waiting)wanted=0;
                     }
-                    f.heading=FolkTurn(f.heading,f.want,(f.jogger?3.2f:4.2f)*dt);
+                    decideHeading=true;
                     break;
             }
+            Vector2 velocity=default;
+            bool native=steer&&decideHeading&&FolkNativeSteering(index,f,wanted,out velocity);
+            if(decideHeading){
+                float target=native&&velocity.sqrMagnitude>.0025f?Heading(velocity):f.want;
+                f.heading=FolkTurn(f.heading,target,(f.jogger?3.2f:4.2f)*dt);
+            }
             if(f.state==FolkState.Crossing)FolkRound(f,ref wanted,dt);      // FolkCars.cs
+            if(native){
+                StepMark105(3);
+                f.pace=Mathf.MoveTowards(f.pace,velocity.magnitude/Mathf.Max(.1f,f.speed),dt*2.5f);
+                var next=f.map+Vector2.ClampMagnitude(velocity,f.speed*f.pace)*dt;
+                if(next!=f.map){
+                    if(folkWalks.WalkLine(f.map,next,sidewalk:true)&&!FolkBumps(f.map,next))f.map=next;
+                    else{
+                        f.walkCorner=null;
+                        f.pace*=.6f;
+                        f.think=Mathf.Min(f.think,.1f);
+                    }
+                }
+                Organizer30Space(ref f.map);
+                StepMark105(4);
+            }else FolkStepWithoutAgent(index,f,wanted,aside,cine351Wait,dt);
+            Lord127Space(f,dt);
+            StepMark105(5);
+            if(data.boltwood?.Opening(f.map,.65f)==true)f.map=before;
+            f.vel=(f.map-before)/dt;
+            // Looking up the stride also settles the near body's physical step.
+            float stride=Folk9Stride(f);
+            float moved=(f.map-before).magnitude;
+            if(f.pace>.05f)f.phase=Mathf.Repeat(f.phase+moved/stride,1);
+            float lift=f.state==FolkState.Crossing&&folkWalks.Kind(f.map)==FolkWalks.None?0:folkWalks.Lift(f.map);
+            f.lift=Mathf.MoveTowards(f.lift,lift,dt*.9f);
+        }
+        void FolkStepWithoutAgent(int index,Folk f,float wanted,float aside,bool cine351Wait,float dt){
             // Manners: the player and other people.
             Vector2 forward=Direction(f.heading),right=new Vector2(-forward.y,forward.x);
             // One neighborhood query covers passing, companions and separation.
@@ -838,16 +905,6 @@ namespace Amherst
                 Vector2 q=f.map+push*Mathf.Min(room-Mathf.Sqrt(m),1.2f*dt);
                 if(f.state==FolkState.Crossing||folkWalks.WalkLine(f.map,q)&&!FolkBumps(f.map,q))f.map=q;
             }
-            Lord127Space(f,dt);
-            StepMark105(5);
-            if(data.boltwood?.Opening(f.map,.65f)==true)f.map=before;
-            f.vel=(f.map-before)/dt;
-            float moved=(f.map-before).magnitude;
-            // Gait follows the distance travelled, with the stride of this body.
-            float stride=Folk9Stride(f);
-            if(f.pace>.05f)f.phase=Mathf.Repeat(f.phase+moved/stride,1);
-            float lift=f.state==FolkState.Crossing&&folkWalks.Kind(f.map)==FolkWalks.None?0:folkWalks.Lift(f.map);
-            f.lift=Mathf.MoveTowards(f.lift,lift,dt*.9f);
         }
         static void EndShopVisit71(Folk f){
             if(f.shop71!=null&&Rooms19Host.Live)Rooms19Host.Live.EndVisit(f.shop71);
