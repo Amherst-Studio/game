@@ -27,7 +27,7 @@ namespace Amherst
             panel.Word(Pad16.Text(Pad16Hints.Either("Hold {Phone}  Skip","Hold {Cancel}  Skip")),
                 w-139,h-42,130,38,15,Milk,"heavy");
 
-            bool live=missions13SaidLeft>0;
+            bool live=MissionCaption76;
             string words=live?missions13Said1:null;
             string speaker=live?missions13Speaker:cine132Who;
             if(introShotIndex==Street278&&Events16Host.Live!=null){

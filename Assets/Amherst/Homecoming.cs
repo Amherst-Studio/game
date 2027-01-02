@@ -266,7 +266,6 @@ namespace Amherst
             if(!coop16ServerOn&&townAudio!=null){
                 long start75=Load13.Begin();
                 yield return townAudio.LoadCars75();
-                while(Voice76.Loading76)yield return null;
                 if(townAudio.Live){
                     wreck31Loops[0]=townAudio.Clip75("cars/implement");
                     wreck31Loops[1]=townAudio.Clip75("cars/hiss");
@@ -278,7 +277,9 @@ namespace Amherst
             yield return Crash16Warm();
             yield return Props32FinishCast();        // the cast is dressed while the screen is still dark
             if(!coop16ServerOn)Switch30Load(save);
+            if(!coop16ServerOn)while(Voice76.OpeningLoading76)yield return null;
             ready=true;
+            Voice76.BeginBackground76();
             Coop16Boot();
             OpeningStart(save);
 

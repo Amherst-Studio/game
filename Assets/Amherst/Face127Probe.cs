@@ -87,8 +87,29 @@ namespace Amherst
             }
             if(!Check(!Valley.Headless,"graphics and audio available"))yield break;
             double deadline=Time.realtimeSinceStartupAsDouble+120;
+            // A restored mission or a guest can hear a later caller before the
+            // background bank drains. Use a real queued take and the live HUD.
+            var skipped=Voice76.Loop80("mission.sterling",20);
+            if(!Check(skipped?.pending76?.List!=null,"second queued take available for skip"))yield break;
+            Missions13Said("Sterling Blaine",skipped.text,2);
+            Silence278();
+            var cold=Voice76.Loop80("mission.sterling",21);
+            if(!Check(cold?.pending76?.List!=null&&Voice76.Find76(cold.text,1405)==cold,
+                      "later mission queued at handoff"))yield break;
+            Missions13Said("Sterling Blaine",cold.text,2);
+            Check(waitingMission76==cold&&!MissionCaption76&&!Voice76.Speaking76(Voice133Channel)&&
+                  cold.pending76.List.First==cold.pending76,"cold line promoted before caption and audio");
+            double coldLimit=Time.realtimeSinceStartupAsDouble+10;
+            while(!Voice76.Audible76(Voice133Channel,cold)&&Time.realtimeSinceStartupAsDouble<coldLimit)yield return null;
+            Face127Track(cold,out int coldStart,out int coldEnd);
+            Check(!Voice76.Ready76&&MissionCaption76&&missions13Said1==cold.text&&coldEnd>coldStart&&
+                  Voice76.Audible76(Voice133Channel,cold)&&voice133Duration>=cold.clip.length,
+                  "cold take audible with matching caption, duration and speech track");
+            Silence278();
             while((!Voice76.Ready76||!folkReady)&&Time.realtimeSinceStartupAsDouble<deadline)yield return null;
             if(!Check(Voice76.Ready76&&folkReady&&Danny27Prefab(),"voices and cast ready"))yield break;
+            Check(skipped.clip&&!MissionCaption76&&!Voice76.Speaking76(Voice133Channel)&&
+                  Voice76.Failed76==0&&Voice76.Loaded76==Voice76.Lines76,"skip stays silent and full bank finishes");
             var job=missions13Book.Activities[missions13Book.Find("slice")];
             string offer=job.Texts[job.Message],who=missions13Book.People[job.Giver].Name;
             var recorded=Voice76.Find76(offer,Caller76(who));
