@@ -166,6 +166,7 @@ namespace Amherst
             else side15TaxiHold=side15FoodHold=0;
             Side15JobsTick(game,dt);
             Side15RacesTick(game,dt);
+            Side15CheckPinned(game);
             Side15StuntsTick(game,dt);
             if(!game.QuestOn84)Side15FindsTick(game,dt);
             side15SeenImpacts=game.Side15Impacts;
@@ -253,6 +254,22 @@ namespace Amherst
 
         void Side15RestoreTime(){
             if(Time.timeScale<.99f||Time.timeScale>1.01f)Time.timeScale=side15SlowWas>0?side15SlowWas:1;
+        }
+
+        StreetRaceRules.PinnedCar side15Pinned;
+        bool side15PinnedOut;
+        void Side15CheckPinned(Homecoming game){
+            if(!side15RaceOn||side15RaceClock<=0||side15RaceCount>0||game.Side15InSession){
+                side15Pinned=default;
+                side15PinnedOut=false;
+                return;
+            }
+            var p=game.Side15Player;
+            bool trying=Valley.Throttle>.5f&&!Valley.Braking&&Valley.Load>0;
+            if(!side15Pinned.Stuck(side15RaceClock,p.x,p.y,game.Side15Impacts!=side15SeenImpacts,trying))return;
+            side15PinnedOut=true;
+            Side15RaceClear(false);
+            game.Side15Tell("Car stuck after a collision. Race ended.");
         }
 
         bool Side15HitHard(Homecoming game){

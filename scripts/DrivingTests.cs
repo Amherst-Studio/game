@@ -51,6 +51,36 @@ static class DrivingTests
         Require(race.Wrecked(4, 9, 0, true), "wreck during recovery");
     }
 
+    static void PinnedCars()
+    {
+        var car = new StreetRaceRules.PinnedCar();
+        Require(!car.Stuck(60, 0, 0, false, true), "no contact");
+        Require(!car.Stuck(61, 0, 0, true, true), "initial hit");
+        Require(!car.Stuck(72, 1, 0, true, true), "second scrape");
+        Require(car.Stuck(73, 1, 0, false, true), "still pinned after twelve seconds");
+        Require(!car.Stuck(74, 1, 0, false, false), "released gas");
+        Require(!car.Stuck(90, 1, 0, false, false), "waiting");
+        Require(!car.Stuck(91, 1, 0, false, true), "fresh attempt");
+        Require(!car.Stuck(92, 1, 3, false, true), "escaped");
+        Require(!car.Stuck(120, 1, 3, false, true), "old contact cannot end race");
+
+        car = default;
+        Require(!car.Stuck(36.3f, -62.81f, -1088.13f, true, true), "Pleasant 5 traffic hit");
+        Require(!car.Stuck(40, -65.5f, -1096.74f, false, true), "still rolling");
+        Require(!car.Stuck(57, -65.94f, -1103.45f, false, true), "contact too old for a new stall");
+        Require(!car.Stuck(72, -65.78f, -1104, false, true), "unrelated stop");
+
+        car = default;
+        Require(!car.Stuck(1, 0, 0, true, true), "touch");
+        Require(!car.Stuck(3, 26, 0, false, true), "drove clear");
+        Require(!car.Stuck(16, 26, 0, false, true), "distant stop");
+        car = default;
+        Require(!car.Stuck(36.3f, -62.81f, -1088.13f, true, true), "initial scrape");
+        Require(!car.Stuck(46, -66, -1103, false, true), "delayed jam");
+        Require(car.Stuck(58, -65.8f, -1104, false, true), "pinned beyond impact point");
+        Require(!car.Stuck(59, -65, -1107, false, true), "free after jam");
+    }
+
     static void Main()
     {
         const float dt = .01f;
@@ -109,5 +139,8 @@ static class DrivingTests
         count = 0;
         StreetRaces();
         Console.WriteLine($"Street race checks passed: {count}");
+        count = 0;
+        PinnedCars();
+        Console.WriteLine($"Pinned car checks passed: {count}");
     }
 }

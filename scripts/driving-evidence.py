@@ -13,7 +13,7 @@ REPORT = Path("scripts/driving-evidence.txt")
 CORE = set("""
 Bail70 Handling Drivetrain VehicleHandlingDrive NativeTyreSurface Tune18 Cars18 Drive10 Crash8
 Rally21Drive Rally21Rows Burnout20 Manual20 Upgrades20 Upgrades20Shop Pad16 Input/Actions
-ClubHatchProbe ClubRaceCheck DrivingSafetyCheck FleetRaceCheck
+ClubHatchProbe ClubRaceCheck DrivingSafetyCheck FleetRaceCheck Side15 StreetRaceRules
 """.split())
 SETTINGS = {"ProjectSettings/" + f for f in ("ProjectVersion.txt", "DynamicsManager.asset", "TimeManager.asset")}
 RUNNER = "Assets/Editor/FleetRaceCheckRunner.cs"

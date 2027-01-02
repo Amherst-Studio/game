@@ -18,6 +18,38 @@ namespace Amherst
             return Math.Min(top, road);
         }
 
+        // Only after contact. Let the player back out, wait or make a slow
+        // escape. Repeated bumps against the same object cannot restart the clock.
+        internal struct PinnedCar
+        {
+            bool hit;
+            const float StallSeconds = 12;
+            float x, y, since, contactX, contactY, lastHit;
+            internal bool Stuck(float clock, float px, float py, bool impact, bool trying)
+            {
+                if (!hit && !impact) return false;
+                if (impact)
+                {
+                    lastHit = clock;
+                    contactX = px;
+                    contactY = py;
+                }
+                float ax = px - contactX, ay = py - contactY;
+                bool nearby = clock - lastHit < 20 && ax * ax + ay * ay <= 25 * 25;
+                float dx = px - x, dy = py - y;
+                if (!hit || !trying || dx * dx + dy * dy > 4)
+                {
+                    // A scrape can push the car into a jam without registering
+                    // another impact. Allow the stall to start shortly downstream.
+                    hit = nearby;
+                    x = px;
+                    y = py;
+                    since = clock;
+                }
+                return hit && trying && clock - since >= StallSeconds;
+            }
+        }
+
         // A solo driver can save one moderate hit. The race clock, damage,
         // checkpoints and rivals keep running throughout the recovery.
         internal struct Recovery
