@@ -36,8 +36,6 @@ namespace Amherst
         Place[] places;
         int current=-1,ticket,started,misses;
         float lastWet=-1,lastStops;
-        NightRig rig;
-        EffectCards heads;
         bool announced;
 
         internal void Build(WorldData data){
@@ -79,11 +77,9 @@ namespace Amherst
             current=-1;
             if(places!=null)foreach(var p in places)if(p.probe){p.filled=false;p.made=-1000;Open(p,false);}
         }
-        void OnDestroy(){heads?.Release();}
 
         // Once a frame. Starts at most one picture, and never while the player drives fast.
-        internal void Step(NightRig lamps,Vector3 eye,bool streamed){
-            rig=lamps;
+        internal void Step(Vector3 eye,bool streamed){
             // From day to night the street changes by about four stops, which says how far an old picture is off.
             float stops=4*Valley.Night,wet=Valley.Wet;
             bool steady=Mathf.Abs(wet-lastWet)<.002f&&Mathf.Abs(stops-lastStops)<.01f;
@@ -138,22 +134,6 @@ namespace Amherst
             if((cam.transform.position-at).sqrMagnitude>1)return;
             // URP has no shadow setting on the probe itself, and a face would redraw all four sun shadow maps.
             cam.GetUniversalAdditionalCameraData().renderShadows=false;
-            // The glow of a lamp head is a card that is drawn for the player's camera only. Without it the lamps would be
-            // dark in the picture, so the same cards are drawn once more, turned to this camera.
-            if(rig==null||rig.muted)return;
-            float glow=Mathf.Max(NightRig.Lamps,.85f*NightRig.Ramp(.78f,.96f,Valley.Dusk));
-            if(glow<=0)return;
-            if(heads==null){
-                var ink=Valley.NewMaterial("NightGlow");
-                if(ink==null)return;
-                heads=new EffectCards(ink,EffectCards.Shape.Halo);
-            }
-            heads.Begin(cam);
-            foreach(var pair in rig.lamps)foreach(var lamp in pair.Value){
-                float x=lamp.lens.x-at.x,z=lamp.lens.z-at.z;
-                if(x*x+z*z<110*110)heads.Night(lamp.lens+Vector3.down*.04f,lamp.halo,lamp.pull,0,2.6f*glow,1.75f*glow,.92f*glow);
-            }
-            heads.Draw(cam);
         }
         void Announce(){
             if(announced)return;
@@ -174,7 +154,7 @@ namespace Amherst
                 wetProbes18=go.AddComponent<WetProbes18>();
                 wetProbes18.Build(Data);
             }
-            wetProbes18.Step(nightRig,cam.transform.position,Queued==0);
+            wetProbes18.Step(cam.transform.position,Queued==0);
         }
     }
 }
