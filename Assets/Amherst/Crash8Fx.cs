@@ -2,12 +2,10 @@ using UnityEngine;
 
 namespace Amherst
 {
-    // Feel: sparks on a scrape, dust and glass on a hard
-    // hit, hazard lamps on a struck car. Small meshes, fixed pools.
+    // Sparks on a scrape, dust and glass on a hard hit.
     public sealed partial class Homecoming
     {
-        const int Crash8Sparky=0,Crash8Dusty=1,Crash8Glassy=2,Crash8Steamy=3,Crash8Kinds=4,Crash8Pool=96;
-        readonly Matrix4x4[] crash8Poses=new Matrix4x4[Crash8Pool];
+        const int Crash8Sparky=0,Crash8Dusty=1,Crash8Glassy=2,Crash8Steamy=3,Crash8Kinds=4;
         readonly Collider[] crash8Near=new Collider[8];
         int crash8Seed;
 
@@ -78,39 +76,14 @@ namespace Amherst
             if(OnSpray18){
                 CrashFrameSpray18(dt);
             }
-            Crash8Hazards();
 #if AMHERST_TESTS
             long spent=System.Diagnostics.Stopwatch.GetTimestamp()-began;
             crash8FrameTicks+=spent;crash8FrameCount++;if(spent>crash8FrameWorst)crash8FrameWorst=spent;
 #endif
         }
-        // Struck cars flash their own amber lamps (the same glow the indicators use).
-        EffectCards crash8Blinker;
-        void Crash8Hazards(){
-            if(Valley.Headless||Mathf.Repeat(Valley.Time*1.5f,1)>.55f)return;
-            if(!lampReady)return;
-            int n=0;
-            for(int i=0;i<Crash8Slots;i++){
-                var s=crash8Cars[i];
-                if(s==null||!s.active||s.parked||!(s.waiting||s.wreck))continue;
-                var pose=s.go.transform.localToWorldMatrix;
-                var front=lampFleetHead[s.type];var rear=lampFleetTail[s.type];
-                for(int side=-1;side<=1&&n+2<=Crash8Pool;side+=2){
-                    crash8Poses[n++]=pose*Matrix4x4.TRS(new Vector3((front.x+.12f)*side,front.y,front.z-.02f),Quaternion.Euler(0,35*side,0),Vector3.one);
-                    crash8Poses[n++]=pose*Matrix4x4.TRS(new Vector3((rear.x+.08f)*side,rear.y-.05f,rear.z-.03f),Quaternion.Euler(0,180-35*side,0),Vector3.one);
-                }
-            }
-            if(n==0)return;
-            crash8Blinker??=new EffectCards(Valley.NewMaterial("CarLampGlow"),EffectCards.Shape.Lamp);
-            crash8Blinker.Begin(lens);
-            var tint=new Color(1,.42f,.01f)*Mathf.Lerp(2.6f,5,Valley.Night);
-            for(int i=0;i<n;i++)crash8Blinker.Car(crash8Poses[i],.3f,tint);
-            crash8Blinker.Draw(lens);
-        }
         void Crash8Dispose(){
             Crash8CarsDispose();Crash8DamageDispose();DisposeSpray18();
             if(crash8Skin)Destroy(crash8Skin);
-            crash8Blinker?.Release();crash8Blinker=null;
         }
     }
 }

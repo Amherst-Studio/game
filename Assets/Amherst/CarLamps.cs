@@ -227,6 +227,21 @@ namespace Amherst {
             Ride14Hazards();
             SpecialReverse79();
             if(lens)TrafficLamps(level,lens);
+
+            // Keep the existing traffic lens budget independent of wreck hazards.
+            lampFixtureCount=0;
+            CrashHazardLamps();
+        }
+        void CrashHazardLamps(){
+            if(!ready||!crash8Built||Valley.Headless||Mathf.Repeat(Valley.Time*1.5f,1)>.55f)return;
+            foreach(var wreck in crash8Cars){
+                if(wreck==null||!wreck.active||wreck.parked||!(wreck.waiting||wreck.wreck))continue;
+                var pose=wreck.go.transform.localToWorldMatrix;
+                var front=lampFleetHead[wreck.type]+new Vector3(.12f,0,-.02f);
+                var rear=lampFleetTail[wreck.type]+new Vector3(.08f,-.05f,-.03f);
+                LampSignals(pose,front,rear,-1);
+                LampSignals(pose,front,rear,1);
+            }
         }
         void PlayerLampFixtures(){
             var pose=car.localToWorldMatrix;
