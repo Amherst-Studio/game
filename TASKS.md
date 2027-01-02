@@ -22,7 +22,7 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 | #394 Stop duplicate spray during wet rolling burnouts | Codex | `Assets/Amherst/Drive10Fx.cs` | Review |
 | #384 | Codex | `Assets/Amherst/ClubRaceCheck.cs`, `Assets/Amherst/Side15.cs`, `Assets/Amherst/StreetRaceRules.cs`, `scripts/DrivingTests.cs`, `scripts/driving-evidence.txt` | In progress |
 | #366 | Codex | `DRIVING.md`, `scripts/VehicleSim.cs`, `scripts/DrivingTests.csproj`, `scripts/BoltwoodContactTests.cs`, `scripts/boltwood_fixture.py`, `scripts/check-rules.py`, `scripts/test-driving-rules.py`, `scripts/driving-evidence.py`, `scripts/test-driving-evidence.py` | In progress |
-| #376 performance | Codex | `Assets/Amherst/Voice76.cs` | In progress |
+| #376 voice readiness | Codex | `Assets/Amherst/Voice76.cs`, `Assets/Amherst/Face127Probe.cs`, `Assets/Amherst/Missions13Hud.cs`, `Assets/Amherst/Cine132Hud.cs`, `Assets/Amherst/Homecoming.cs` | In progress |
 | #377 performance | Codex | `Assets/Amherst/TrafficLife.cs` | In progress |
 | #378 performance | Codex | `Assets/Amherst/Woodland.cs` | In progress |
 | #371 profiler | Codex | `Assets/Amherst/Load13.cs`, `Assets/Amherst/Streaming.cs` | In progress |
