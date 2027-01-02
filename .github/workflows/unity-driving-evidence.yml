@@ -91,7 +91,7 @@ jobs:
         env:
           REVISION: ${{ needs.validate.outputs.revision }}
         run: |
-          if [[ ! -x "${_AMHERST_UNITY_EDITOR:-}" || ! -d "${_AMHERST_GAME_ASSETS:-}/Assets" || -z "${_AMHERST_GAME_ASSETS:-}" ]]; then
+          if [[ ! -x "${AMHERST_UNITY_EDITOR:-}" || ! -d "${AMHERST_GAME_ASSETS:-}/Assets" || -z "${AMHERST_GAME_ASSETS:-}" ]]; then
             echo '::error::The runner needs the licensed Unity executable and a restored Game asset checkout.'
             exit 1
           fi
